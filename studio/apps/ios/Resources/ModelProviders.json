@@ -12,7 +12,7 @@
     "name": "智谱 GLM",
     "baseURL": "https://open.bigmodel.cn/api/paas/v4",
     "protocolName": "openai-completions",
-    "model": "glm-5.2",
+    "model": "glm-5.4",
     "supportsImages": false
   },
   {
@@ -20,7 +20,7 @@
     "name": "阿里云千问",
     "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "protocolName": "openai-completions",
-    "model": "qwen3.8-max",
+    "model": "qwen4-max",
     "supportsImages": true
   },
   {
@@ -28,7 +28,7 @@
     "name": "Kimi",
     "baseURL": "https://api.moonshot.cn/v1",
     "protocolName": "openai-completions",
-    "model": "kimi-k3",
+    "model": "kimi-k3.1-pro",
     "supportsImages": false
   },
   {
@@ -36,7 +36,7 @@
     "name": "OpenAI",
     "baseURL": "https://api.openai.com/v1",
     "protocolName": "openai-responses",
-    "model": "gpt-5.5",
+    "model": "gpt-6.2-astra",
     "supportsImages": true
   }
 ]

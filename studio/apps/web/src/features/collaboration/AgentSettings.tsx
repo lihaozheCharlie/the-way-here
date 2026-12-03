@@ -39,7 +39,7 @@ const fallbackProvider: AgentProviderPreset = {
     id: "deepseek-v4-pro",
     displayName: "DeepSeek V4 Pro",
     description: "旗舰推理与 Agent",
-    supportedReasoningEfforts: ["off", "low", "medium", "high", "max"],
+    supportedReasoningEfforts: ["off", "low", "high", "max"],
     defaultReasoningEffort: "high",
   }],
 };
