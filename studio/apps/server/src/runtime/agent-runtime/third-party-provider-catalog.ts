@@ -1,3 +1,4 @@
+import { getSupportedThinkingLevels, type Api, type Model } from "@earendil-works/pi-ai";
 import type {
   AgentProviderPreset,
   AgentProviderProtocol,
@@ -20,6 +21,26 @@ type ProviderDefinition = {
   }>;
 };
 
+export const retiredModelSuccessors: Record<string, string> = {
+  "deepseek-v4-flash": "deepseek-flash",
+  "glm-5.2": "glm-5.4",
+  "glm-5.1": "glm-5.3",
+  "glm-4.7-flash": "glm-5.3-flash",
+  "qwen3.8-max": "qwen4-max",
+  "qwen3.6-flash": "qwen3.8-flash",
+  "kimi-k2.7-code-highspeed": "kimi-k3.1-pro-highspeed",
+  "kimi-k2.6": "kimi-k3",
+  "MiniMax-M2.7": "MiniMax-M4",
+  "MiniMax-M2.7-highspeed": "MiniMax-M3.1-Flash",
+  "MiniMax-M2.5": "MiniMax-M3.1-Flash",
+  "gpt-5.5": "gpt-6.2-astra",
+  "gpt-5.4": "gpt-6.2-sol",
+  "gpt-5.4-mini": "gpt-6-luna",
+  "claude-fable-5": "claude-fable-5-2",
+  "claude-opus-5": "claude-opus-5-5",
+  "claude-sonnet-5": "claude-sonnet-5-5",
+};
+
 const providers: ProviderDefinition[] = [
   {
     id: "deepseek",
@@ -28,8 +49,8 @@ const providers: ProviderDefinition[] = [
     protocol: "openai-completions",
     baseUrl: "https://api.deepseek.com",
     models: [
-      model("deepseek-v4-pro", "DeepSeek V4 Pro", "旗舰推理与 Agent", 1_000_000, 384_000, ["off", "low", "medium", "high", "max"], "high"),
-      model("deepseek-v4-flash", "DeepSeek V4 Flash", "更快、更经济", 1_000_000, 384_000, ["off", "low", "medium", "high", "max"], "medium"),
+      model("deepseek-v4-pro", "DeepSeek V4 Pro", "旗舰推理与 Agent", 1_000_000, 384_000, { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high"),
+      model("deepseek-flash", "DeepSeek Flash", "更快、更经济", 1_000_000, 384_000, { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high"),
     ],
   },
   {
@@ -39,9 +60,9 @@ const providers: ProviderDefinition[] = [
     protocol: "openai-completions",
     baseUrl: "https://open.bigmodel.cn/api/paas/v4",
     models: [
-      model("glm-5.2", "GLM-5.2", "旗舰长程 Agent", 1_000_000, 128_000, ["off", "low", "medium", "high", "max"], "high", { compat: { thinkingFormat: "deepseek", supportsReasoningEffort: true } }),
-      model("glm-5.1", "GLM-5.1", "复杂工程与长任务", 200_000, 128_000, ["off", "low", "medium", "high", "max"], "high", { compat: { thinkingFormat: "deepseek", supportsReasoningEffort: true } }),
-      model("glm-4.7-flash", "GLM-4.7 Flash", "快速、低成本", 200_000, 128_000, ["off", "high"], "high", { compat: { thinkingFormat: "zai" } }),
+      model("glm-5.4", "GLM-5.4", "旗舰长程 Agent，支持图像理解", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high", { compat: { thinkingFormat: "zai", supportsReasoningEffort: true, zaiToolStream: true } }),
+      model("glm-5.3", "GLM-5.3", "上一代旗舰，复杂工程与长任务", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high", { compat: { thinkingFormat: "zai", supportsReasoningEffort: true, zaiToolStream: true } }),
+      model("glm-5.3-flash", "GLM-5.3 Flash", "快速、低成本，原生多模态", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high", { compat: { thinkingFormat: "zai", supportsReasoningEffort: true, zaiToolStream: true } }),
     ],
   },
   {
@@ -51,9 +72,9 @@ const providers: ProviderDefinition[] = [
     protocol: "openai-completions",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     models: [
-      model("qwen3.8-max", "Qwen 3.8 Max", "旗舰通用模型", 1_000_000, 128_000, ["off", "high"], "high", { compat: { thinkingFormat: "qwen" } }),
-      model("qwen3.7-plus", "Qwen 3.7 Plus", "均衡能力与成本", 1_000_000, 128_000, ["off", "high"], "high", { compat: { thinkingFormat: "qwen" } }),
-      model("qwen3.6-flash", "Qwen 3.6 Flash", "高速度、低延迟", 1_000_000, 64_000, ["off", "high"], "off", { compat: { thinkingFormat: "qwen" } }),
+      model("qwen4-max", "Qwen 4 Max", "旗舰多模态推理", 1_000_000, 131_072, { off: "none", minimal: null, low: "low", medium: null, high: "high", xhigh: "xhigh", max: null }, "high", { compat: { thinkingFormat: "qwen" } }),
+      model("qwen3.7-plus", "Qwen 3.7 Plus", "均衡能力与成本", 1_000_000, 131_072, { off: "none", minimal: null, low: null, medium: null, high: "high", xhigh: null, max: null }, "high", { compat: { thinkingFormat: "qwen", supportsReasoningEffort: false } }),
+      model("qwen3.8-flash", "Qwen 3.8 Flash", "高速度、低延迟", 1_000_000, 131_072, { off: "none", minimal: null, low: "low", medium: "medium", high: null, xhigh: "xhigh", max: null }, "low", { compat: { thinkingFormat: "qwen" } }),
     ],
   },
   {
@@ -63,9 +84,9 @@ const providers: ProviderDefinition[] = [
     protocol: "openai-completions",
     baseUrl: "https://api.moonshot.cn/v1",
     models: [
-      model("kimi-k3", "Kimi K3", "旗舰长程编程与知识工作", 1_000_000, 128_000, ["low", "high", "max"], "max"),
-      model("kimi-k2.7-code-highspeed", "Kimi K2.7 Code Highspeed", "高速编程 Agent", 256_000, 128_000, ["high"], "high"),
-      model("kimi-k2.6", "Kimi K2.6", "通用多模态与 Agent", 256_000, 128_000, ["off", "high"], "high"),
+      model("kimi-k3.1-pro", "Kimi K3.1 Pro", "旗舰长程编程与知识工作", 1_048_576, 131_072, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "max", { compat: { supportsReasoningEffort: true } }),
+      model("kimi-k3.1-pro-highspeed", "Kimi K3.1 Pro Highspeed", "同等智能，输出更快", 1_048_576, 131_072, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high", { compat: { supportsReasoningEffort: true } }),
+      model("kimi-k3", "Kimi K3", "上一代旗舰，通用多模态与 Agent", 1_048_576, 131_072, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "max", { compat: { supportsReasoningEffort: true } }),
     ],
   },
   {
@@ -75,9 +96,8 @@ const providers: ProviderDefinition[] = [
     protocol: "openai-completions",
     baseUrl: "https://api.minimaxi.com/v1",
     models: [
-      model("MiniMax-M2.7", "MiniMax M2.7", "复杂任务与 Agent", 204_800, 128_000, ["high"], "high"),
-      model("MiniMax-M2.7-highspeed", "MiniMax M2.7 Highspeed", "同等能力、更高速度", 204_800, 128_000, ["high"], "high"),
-      model("MiniMax-M2.5", "MiniMax M2.5", "高性价比推理", 204_800, 128_000, ["high"], "high"),
+      model("MiniMax-M4", "MiniMax M4", "3T 旗舰，长程编码与 Agent", 1_000_000, 131_072, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "high"),
+      model("MiniMax-M3.1-Flash", "MiniMax M3.1 Flash", "原生多模态，更快更省", 1_000_000, 131_072, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "high"),
     ],
   },
   {
@@ -87,9 +107,9 @@ const providers: ProviderDefinition[] = [
     protocol: "openai-responses",
     baseUrl: "https://api.openai.com/v1",
     models: [
-      model("gpt-5.5", "GPT-5.5", "旗舰推理与编程", 1_000_000, 128_000, ["off", "low", "medium", "high", "xhigh"], "high"),
-      model("gpt-5.4", "GPT-5.4", "专业工作与编程", 1_050_000, 128_000, ["off", "low", "medium", "high", "xhigh"], "medium"),
-      model("gpt-5.4-mini", "GPT-5.4 Mini", "更快、更经济", 400_000, 128_000, ["off", "low", "medium", "high", "xhigh"], "medium"),
+      model("gpt-6.2-astra", "GPT-6.2 Astra", "最强旗舰，复杂推理与编程", 1_050_000, 128_000, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "high"),
+      model("gpt-6.2-sol", "GPT-6.2 Sol", "日常主力，智能与成本均衡", 1_050_000, 128_000, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "medium"),
+      model("gpt-6-luna", "GPT-6 Luna", "最快最省，高并发任务", 1_050_000, 128_000, { off: "none", minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "medium"),
     ],
   },
   {
@@ -99,9 +119,9 @@ const providers: ProviderDefinition[] = [
     protocol: "anthropic-messages",
     baseUrl: "https://api.anthropic.com",
     models: [
-      model("claude-fable-5", "Claude Fable 5", "最高能力长程 Agent", 1_000_000, 128_000, ["low", "medium", "high", "max"], "high"),
-      model("claude-opus-5", "Claude Opus 5", "复杂编程与企业任务", 1_000_000, 128_000, ["low", "medium", "high", "max"], "high"),
-      model("claude-sonnet-5", "Claude Sonnet 5", "速度与能力均衡", 1_000_000, 128_000, ["low", "medium", "high"], "medium"),
+      model("claude-fable-5-2", "Claude Fable 5.2", "最高能力长程 Agent", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "high", { compat: { forceAdaptiveThinking: true } }),
+      model("claude-opus-5-5", "Claude Opus 5.5", "复杂编程与企业任务", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "high", { compat: { forceAdaptiveThinking: true } }),
+      model("claude-sonnet-5-5", "Claude Sonnet 5.5", "速度与能力均衡", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" }, "medium", { compat: { forceAdaptiveThinking: true } }),
     ],
   },
 ];
@@ -137,6 +157,18 @@ export function hasThirdPartyProvider(providerId: string): boolean {
   return providers.some((provider) => provider.id === providerId);
 }
 
+export function resolveStoredThirdPartySelection(providerId: string, modelId: string, effort: AgentReasoningEffort): { providerId: string; model: string; effort: AgentReasoningEffort } {
+  const provider = providers.find((entry) => entry.id === providerId) || providers[0]!;
+  const selectedModel = provider.models.find((entry) => entry.id === modelId)
+    || provider.models.find((entry) => entry.id === retiredModelSuccessors[modelId])
+    || provider.models[0]!;
+  return {
+    providerId: provider.id,
+    model: selectedModel.id,
+    effort: selectedModel.supportedReasoningEfforts.includes(effort) ? effort : selectedModel.defaultReasoningEffort,
+  };
+}
+
 export function inferThirdPartySelection(protocol: AgentProviderProtocol, baseUrl: string, modelId: string) {
   const normalizedUrl = baseUrl.replace(/\/$/, "");
   const exact = providers.find((provider) => provider.protocol === protocol && provider.baseUrl === normalizedUrl && provider.models.some((entry) => entry.id === modelId));
@@ -167,10 +199,11 @@ function model(
   description: string,
   contextWindow: number,
   maxOutputTokens: number,
-  supportedReasoningEfforts: AgentReasoningEffort[],
+  thinkingLevelMap: NonNullable<PiModelConfig["thinkingLevelMap"]>,
   defaultReasoningEffort: AgentReasoningEffort,
-  pi: Pick<PiModelConfig, "compat" | "thinkingLevelMap"> = {},
+  pi: Pick<PiModelConfig, "compat"> = {},
 ): ProviderDefinition["models"][number] {
+  const supportedReasoningEfforts = getSupportedThinkingLevels({ reasoning: true, thinkingLevelMap } as Model<Api>) as AgentReasoningEffort[];
   return {
     id,
     displayName,
@@ -180,6 +213,7 @@ function model(
     maxOutputTokens,
     supportedReasoningEfforts,
     defaultReasoningEffort,
+    thinkingLevelMap,
     ...pi,
   };
 }

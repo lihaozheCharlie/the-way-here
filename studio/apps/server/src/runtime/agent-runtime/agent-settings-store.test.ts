@@ -25,7 +25,7 @@ describe("AgentSettingsStore", () => {
     expect((await store.load()).public.dataConsent).toBeUndefined();
     const agreed = await store.update({...update(),dataSharingConsent:true});
     expect(agreed.public.dataConsent?.recipientId).toBe("pi:deepseek");
-    expect((await store.update(update({providerId:"zhipu",model:"glm-5.2"}))).public.dataConsent).toBeUndefined();
+    expect((await store.update(update({providerId:"zhipu",model:"glm-5.4"}))).public.dataConsent).toBeUndefined();
     await expect(store.update({...update(),dataSharingConsent:"yes" as unknown as boolean})).rejects.toThrow();
     expect((await store.update({...update(),dataSharingConsent:false})).public.dataConsent).toBeUndefined();
   });
@@ -61,7 +61,7 @@ describe("AgentSettingsStore", () => {
 
   it("persists a vendor selection while masking its API key", async () => {
     const { store, stateRoot } = await fixture();
-    const saved = await store.update(update({ providerId: "zhipu", model: "glm-5.2", apiKey: "secret-value" }));
+    const saved = await store.update(update({ providerId: "zhipu", model: "glm-5.4", apiKey: "secret-value" }));
     const reloaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot).load();
 
     expect(saved.public).toEqual(reloaded.public);
@@ -76,8 +76,8 @@ describe("AgentSettingsStore", () => {
   it("remembers separate API keys when switching vendors", async () => {
     const { store } = await fixture();
     await store.update(update({ providerId: "deepseek", model: "deepseek-v4-pro", apiKey: "deepseek-key" }));
-    await store.update(update({ providerId: "zhipu", model: "glm-5.2", apiKey: "zhipu-key" }));
-    const deepseek = await store.update(update({ providerId: "deepseek", model: "deepseek-v4-flash" }));
+    await store.update(update({ providerId: "zhipu", model: "glm-5.4", apiKey: "zhipu-key" }));
+    const deepseek = await store.update(update({ providerId: "deepseek", model: "deepseek-flash" }));
 
     expect(deepseek.public.thirdParty.apiKeyConfigured).toBe(true);
     expect(deepseek.public.thirdParty.apiKeyConfiguredProviders).toEqual(expect.arrayContaining(["deepseek", "zhipu"]));
@@ -120,6 +120,62 @@ describe("AgentSettingsStore", () => {
     const loaded = await store.load();
     expect(loaded.public.thirdParty).toMatchObject({ providerId: "deepseek", model: "deepseek-v4-pro", effort: "high", ready: false });
     expect((await store.update(update())).public.thirdParty.ready).toBe(false);
+  });
+
+  it("resolves a retired model to its successor without rewriting the stored file", async () => {
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    const stored = JSON.stringify({
+      version: 2,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty: { providerId: "minimax", model: "MiniMax-M2.5", effort: "high", apiKeys: { minimax: "legacy-minimax-key" } },
+    });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), stored);
+
+    const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot).load();
+    expect(loaded.public.thirdParty).toMatchObject({ providerId: "minimax", model: "MiniMax-M3.1-Flash", effort: "high", ready: true });
+    expect(loaded.provider?.baseUrl).toBe("https://api.minimaxi.com/v1");
+    expect(loaded.provider?.apiKey).toBe("legacy-minimax-key");
+    const after = await readFile(path.join(stateRoot, "agent-settings.json"), "utf8");
+    expect(JSON.parse(after)).toEqual(JSON.parse(stored));
+    expect(after).toContain("MiniMax-M2.5");
+  });
+
+  it("keeps the stored effort when the successor supports it and falls back when it does not", async () => {
+    const settings = (thirdParty: Record<string, unknown>) => JSON.stringify({
+      version: 2,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty,
+    });
+
+    const { stateRoot: lunaRoot } = await fixture();
+    await mkdir(lunaRoot, { recursive: true });
+    await writeFile(path.join(lunaRoot, "agent-settings.json"), settings({ providerId: "openai", model: "gpt-5.4-mini", effort: "medium", apiKeys: { openai: "openai-key" } }));
+    const luna = await new AgentSettingsStore(config, "/anonymous/workspace", lunaRoot).load();
+    expect(luna.public.thirdParty).toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium", ready: true });
+
+    const { stateRoot: proRoot } = await fixture();
+    await mkdir(proRoot, { recursive: true });
+    await writeFile(path.join(proRoot, "agent-settings.json"), settings({ providerId: "deepseek", model: "deepseek-v4-pro", effort: "medium", apiKeys: {} }));
+    const pro = await new AgentSettingsStore(config, "/anonymous/workspace", proRoot).load();
+    expect(pro.public.thirdParty).toMatchObject({ providerId: "deepseek", model: "deepseek-v4-pro", effort: "high" });
+  });
+
+  it("still rejects stored garbage efforts and unknown models on explicit updates", async () => {
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), JSON.stringify({
+      version: 2,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty: { providerId: "deepseek", model: "deepseek-v4-pro", effort: "sideways", apiKeys: {} },
+    }));
+    await expect(new AgentSettingsStore(config, "/anonymous/workspace", stateRoot).load()).rejects.toThrow("思考深度");
+
+    const { store } = await fixture();
+    await expect(store.update(update({ providerId: "minimax", model: "MiniMax-M2.5" }))).rejects.toThrow("模型厂商或模型不受支持");
   });
 
   it("migrates the previous endpoint-based format to a vendor preset", async () => {

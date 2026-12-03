@@ -19,6 +19,7 @@ import {
   hasThirdPartyProvider,
   inferThirdPartySelection,
   piProviderFromPreset,
+  resolveStoredThirdPartySelection,
 } from "./third-party-provider-catalog.js";
 
 const settingsVersion = 2;
@@ -195,7 +196,6 @@ function normalizeStored(value: unknown): StoredAgentSettings {
   const runtimeId = value.runtimeId === "pi" ? "pi" as const : "codex" as const;
   const codex = isRecord(value.codex) ? value.codex : {};
   const thirdParty = isRecord(value.thirdParty) ? value.thirdParty : {};
-  const selection = validateSelection(thirdParty.providerId, thirdParty.model, thirdParty.effort);
   return {
     version: settingsVersion,
     runtimeId,
@@ -204,7 +204,13 @@ function normalizeStored(value: unknown): StoredAgentSettings {
       model: text(codex.model, "Codex 模型", false),
       effort: effort(codex.effort, "Codex 思考深度"),
     },
-    thirdParty: { ...selection, apiKeys: apiKeys(thirdParty.apiKeys), keySources: normalizeKeySources(thirdParty.keySources) },
+    thirdParty: {
+      providerId: text(thirdParty.providerId, "模型厂商", true),
+      model: text(thirdParty.model, "模型", true),
+      effort: effort(thirdParty.effort, "第三方模型思考深度"),
+      apiKeys: apiKeys(thirdParty.apiKeys),
+      keySources: normalizeKeySources(thirdParty.keySources),
+    },
   };
 }
 
@@ -259,23 +265,24 @@ function normalizeUpdate(input: UpdateAgentGlobalSettings, current: StoredAgentS
 }
 
 function snapshotOf(stored: StoredAgentSettings): AgentSettingsSnapshot {
-  const apiKey = stored.thirdParty.apiKeys[stored.thirdParty.providerId];
-  const ready = Boolean(apiKey && findThirdPartySelection(stored.thirdParty.providerId, stored.thirdParty.model));
+  const selection = resolveStoredThirdPartySelection(stored.thirdParty.providerId, stored.thirdParty.model, stored.thirdParty.effort);
+  const apiKey = stored.thirdParty.apiKeys[selection.providerId];
+  const ready = Boolean(apiKey);
   return {
     public: {
       runtimeId: stored.runtimeId,
       dataConsent: stored.dataConsent,
       codex: { ...stored.codex },
       thirdParty: {
-        providerId: stored.thirdParty.providerId,
-        model: stored.thirdParty.model,
-        effort: stored.thirdParty.effort,
+        providerId: selection.providerId,
+        model: selection.model,
+        effort: selection.effort,
         apiKeyConfigured: Boolean(apiKey),
         apiKeyConfiguredProviders: Object.keys(stored.thirdParty.apiKeys).filter((providerId) => Boolean(stored.thirdParty.apiKeys[providerId])),
         ready,
       },
     },
-    provider: ready ? piProviderFromPreset(stored.thirdParty.providerId, stored.thirdParty.model, apiKey!) : undefined,
+    provider: ready ? piProviderFromPreset(selection.providerId, selection.model, apiKey!) : undefined,
   };
 }
 

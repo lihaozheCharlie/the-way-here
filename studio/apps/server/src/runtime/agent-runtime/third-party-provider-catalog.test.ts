@@ -1,5 +1,5 @@
 import type { AgentProviderProtocol, AgentReasoningEffort } from "@the-way-here/shared";
-import type { ThinkingLevel } from "@earendil-works/pi-ai";
+import { clampThinkingLevel, getSupportedThinkingLevels, Type, type Context, type ModelThinkingLevel, type ThinkingLevel } from "@earendil-works/pi-ai";
 import { PiModelCatalog } from "./pi/pi-model-catalog.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,6 +7,8 @@ import {
   findThirdPartySelection,
   listThirdPartyProviderPresets,
   piProviderFromPreset,
+  resolveStoredThirdPartySelection,
+  retiredModelSuccessors,
 } from "./third-party-provider-catalog.js";
 
 describe("third-party provider catalog", () => {
@@ -22,10 +24,10 @@ describe("third-party provider catalog", () => {
 
   it("keeps official endpoints behind the catalog seam", () => {
     expect(piProviderFromPreset("deepseek", "deepseek-v4-pro", "key")?.baseUrl).toBe("https://api.deepseek.com");
-    expect(piProviderFromPreset("zhipu", "glm-5.2", "key")?.baseUrl).toBe("https://open.bigmodel.cn/api/paas/v4");
-    expect(piProviderFromPreset("qwen", "qwen3.8-max", "key")?.baseUrl).toBe("https://dashscope.aliyuncs.com/compatible-mode/v1");
+    expect(piProviderFromPreset("zhipu", "glm-5.4", "key")?.baseUrl).toBe("https://open.bigmodel.cn/api/paas/v4");
+    expect(piProviderFromPreset("qwen", "qwen4-max", "key")?.baseUrl).toBe("https://dashscope.aliyuncs.com/compatible-mode/v1");
     expect(piProviderFromPreset("kimi", "kimi-k3", "key")?.baseUrl).toBe("https://api.moonshot.cn/v1");
-    expect(piProviderFromPreset("minimax", "MiniMax-M2.7", "key")?.baseUrl).toBe("https://api.minimaxi.com/v1");
+    expect(piProviderFromPreset("minimax", "MiniMax-M4", "key")?.baseUrl).toBe("https://api.minimaxi.com/v1");
   });
 
   it("has a valid default model and reasoning effort", () => {
@@ -36,15 +38,105 @@ describe("third-party provider catalog", () => {
     expect(resolved?.model.supportedReasoningEfforts).toContain(selection.effort);
   });
 
+  it("derives supported efforts from the thinking level map and preserves every level", () => {
+    for (const provider of listThirdPartyProviderPresets()) {
+      for (const entry of provider.models) {
+        const catalog = new PiModelCatalog([piProviderFromPreset(provider.id, entry.id, "key")!]);
+        const model = catalog.get(`global-third-party/${entry.id}`);
+        expect(model, entry.id).toBeDefined();
+        expect(getSupportedThinkingLevels(model!), `${entry.id}`).toEqual(entry.supportedReasoningEfforts);
+        for (const level of entry.supportedReasoningEfforts) {
+          expect(clampThinkingLevel(model!, level as ModelThinkingLevel), `${entry.id} ${level}`).toBe(level);
+        }
+      }
+    }
+  });
+
+  it("maps every retired model to a successor inside the same vendor", () => {
+    const presets = listThirdPartyProviderPresets();
+    for (const [retired, successor] of Object.entries(retiredModelSuccessors)) {
+      const owner = presets.find((provider) => provider.models.some((entry) => entry.id === successor));
+      expect(owner, `${retired} -> ${successor}`).toBeDefined();
+      const resolved = resolveStoredThirdPartySelection(owner!.id, retired, "high");
+      expect(resolved.providerId, retired).toBe(owner!.id);
+      expect(resolved.model, retired).toBe(successor);
+    }
+  });
+
   it("delivers every advertised thinking level verbatim in the provider request body", async () => {
     for (const provider of listThirdPartyProviderPresets()) {
       for (const entry of provider.models) {
+        const model = findThirdPartySelection(provider.id, entry.id)?.model;
+        const compat = model?.compat;
+        const explicitEffortSupport = compat && "supportsReasoningEffort" in compat ? (compat as { supportsReasoningEffort?: boolean }).supportsReasoningEffort : undefined;
+        if (explicitEffortSupport === false) continue;
         for (const level of entry.supportedReasoningEfforts) {
           if (level === "off") continue;
           const body = await captureRequestBody(provider.id, entry.id, level);
           expect(effortInBody(body), `${provider.id}/${entry.id} ${level}`).toBe(level);
         }
       }
+    }
+  });
+
+  it("speaks the zhipu contract for glm-5.4 thinking and tool stream", async () => {
+    expect(findThirdPartySelection("zhipu", "glm-5.4")?.model.supportedReasoningEfforts).toEqual(["low", "high", "max"]);
+    for (const level of ["low", "high", "max"] as const) {
+      const body = await captureRequestBody("zhipu", "glm-5.4", level);
+      expect(body.thinking, `glm-5.4 ${level}`).toEqual({ type: "enabled", clear_thinking: false });
+      expect(body.reasoning_effort, `glm-5.4 ${level}`).toBe(level);
+    }
+    const withTools = await captureRequestBody("zhipu", "glm-5.4", "high", true);
+    expect(withTools.tool_stream).toBe(true);
+  });
+
+  it("speaks the deepseek contract for deepseek-flash", async () => {
+    expect(findThirdPartySelection("deepseek", "deepseek-flash")?.model.supportedReasoningEfforts).toEqual(["off", "low", "high", "max"]);
+    const off = await captureRequestBody("deepseek", "deepseek-flash", "off");
+    expect(off.thinking).toEqual({ type: "disabled" });
+    const max = await captureRequestBody("deepseek", "deepseek-flash", "max");
+    expect(max.thinking).toEqual({ type: "enabled" });
+    expect(max.reasoning_effort).toBe("max");
+  });
+
+  it("speaks the qwen contract for qwen4-max and qwen3.7-plus", async () => {
+    const off = await captureRequestBody("qwen", "qwen4-max", "off");
+    expect(off.enable_thinking).toBe(false);
+    expect("reasoning_effort" in off).toBe(false);
+    const xhigh = await captureRequestBody("qwen", "qwen4-max", "xhigh");
+    expect(xhigh.enable_thinking).toBe(true);
+    expect(xhigh.reasoning_effort).toBe("xhigh");
+    for (const level of ["off", "high"] as const) {
+      const body = await captureRequestBody("qwen", "qwen3.7-plus", level);
+      expect("reasoning_effort" in body, `qwen3.7-plus ${level}`).toBe(false);
+    }
+  });
+
+  it("speaks the kimi contract for kimi-k3.1-pro", async () => {
+    for (const level of ["low", "high", "max"] as const) {
+      const body = await captureRequestBody("kimi", "kimi-k3.1-pro", level);
+      expect(body.reasoning_effort, `kimi-k3.1-pro ${level}`).toBe(level);
+    }
+  });
+
+  it("speaks the MiniMax contract for MiniMax-M4", async () => {
+    expect(findThirdPartySelection("minimax", "MiniMax-M4")?.model.supportedReasoningEfforts).not.toContain("off");
+    const max = await captureRequestBody("minimax", "MiniMax-M4", "max");
+    expect(max.reasoning_effort).toBe("max");
+  });
+
+  it("speaks the OpenAI responses contract for gpt-6.2-astra and gpt-6-luna", async () => {
+    const max = await captureRequestBody("openai", "gpt-6.2-astra", "max");
+    expect(effortInBody(max)).toBe("max");
+    const off = await captureRequestBody("openai", "gpt-6-luna", "off");
+    expect(effortInBody(off)).toBe("none");
+  });
+
+  it("speaks the anthropic contract for claude-opus-5-5 adaptive thinking", async () => {
+    for (const level of ["low", "high", "max"] as const) {
+      const body = await captureRequestBody("anthropic", "claude-opus-5-5", level);
+      expect(body.thinking, `claude-opus-5-5 ${level}`).toMatchObject({ type: "adaptive" });
+      expect(effortInBody(body), `claude-opus-5-5 ${level}`).toBe(level);
     }
   });
 });
@@ -55,7 +147,7 @@ function effortInBody(body: Record<string, unknown>): string | undefined {
   return typeof body.reasoning_effort === "string" ? body.reasoning_effort : reasoning?.effort ?? outputConfig?.effort;
 }
 
-async function captureRequestBody(providerId: string, modelId: string, level: AgentReasoningEffort): Promise<Record<string, unknown>> {
+async function captureRequestBody(providerId: string, modelId: string, level: AgentReasoningEffort, withTools = false): Promise<Record<string, unknown>> {
   const providerConfig = piProviderFromPreset(providerId, modelId, "test-key");
   expect(providerConfig, `${providerId}/${modelId}`).toBeDefined();
   const catalog = new PiModelCatalog([providerConfig!]);
@@ -66,7 +158,9 @@ async function captureRequestBody(providerId: string, modelId: string, level: Ag
     body = JSON.parse(String(init?.body));
     return sseReply(providerConfig!.protocol);
   };
-  const stream = catalog.models.streamSimple(model!, { messages: [{ role: "user", content: "hi", timestamp: Date.now() }] }, {
+  const tools = [{ name: "lookup", description: "d", parameters: Type.Object({ q: Type.String() }) }];
+  const context: Context = { messages: [{ role: "user", content: "hi", timestamp: Date.now() }], ...(withTools ? { tools } : {}) };
+  const stream = catalog.models.streamSimple(model!, context, {
     apiKey: "test-key",
     reasoning: level as ThinkingLevel,
     fetch,
