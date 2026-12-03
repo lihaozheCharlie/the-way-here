@@ -173,13 +173,29 @@ export function resolveStoredThirdPartySelection(providerId: string, modelId: st
   };
 }
 
-export function inferThirdPartySelection(protocol: AgentProviderProtocol, baseUrl: string, modelId: string) {
+function findProviderForEndpoint(protocol: AgentProviderProtocol, baseUrl: string, modelId: string) {
   const normalizedUrl = baseUrl.replace(/\/$/, "");
-  const exact = providers.find((provider) => provider.protocol === protocol && provider.baseUrl === normalizedUrl && provider.models.some((entry) => entry.id === modelId));
-  const provider = exact || providers.find((entry) => entry.protocol === protocol && entry.baseUrl === normalizedUrl);
+  return providers.find((provider) => provider.protocol === protocol && provider.baseUrl === normalizedUrl && provider.models.some((entry) => entry.id === modelId))
+    || providers.find((entry) => entry.protocol === protocol && entry.baseUrl === normalizedUrl);
+}
+
+export function inferThirdPartySelection(protocol: AgentProviderProtocol, baseUrl: string, modelId: string) {
+  const provider = findProviderForEndpoint(protocol, baseUrl, modelId);
   if (!provider) return defaultThirdPartySelection();
   const selectedModel = findModelInProvider(provider, modelId);
   return { providerId: provider.id, model: selectedModel.id, effort: selectedModel.defaultReasoningEffort };
+}
+
+export function legacyThirdPartySelection(protocol: AgentProviderProtocol, baseUrl: string, modelId: string): { providerId: string; model: string; effort: AgentReasoningEffort } {
+  const original = modelId.trim();
+  const provider = findProviderForEndpoint(protocol, baseUrl, original);
+  if (!provider) return defaultThirdPartySelection();
+  const selectedModel = findModelInProvider(provider, original);
+  return {
+    providerId: provider.id,
+    model: original && original.length <= 240 ? original : selectedModel.id,
+    effort: selectedModel.defaultReasoningEffort,
+  };
 }
 
 export function piProviderFromPreset(providerId: string, modelId: string, apiKey: string): PiProviderConfig | undefined {

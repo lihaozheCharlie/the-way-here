@@ -18,6 +18,7 @@ import {
   findThirdPartySelection,
   hasThirdPartyProvider,
   inferThirdPartySelection,
+  legacyThirdPartySelection,
   piProviderFromPreset,
   resolveStoredThirdPartySelection,
 } from "./third-party-provider-catalog.js";
@@ -217,10 +218,10 @@ function normalizeStored(value: unknown): StoredAgentSettings {
 function migrateLegacy(value: LegacyAgentSettings): StoredAgentSettings {
   const codex = isRecord(value.codex) ? value.codex : {};
   const thirdParty = isRecord(value.thirdParty) ? value.thirdParty : {};
-  const selection = inferThirdPartySelection(
+  const selection = legacyThirdPartySelection(
     legacyProtocol(thirdParty.protocol),
     typeof thirdParty.baseUrl === "string" ? thirdParty.baseUrl.trim() : "",
-    typeof thirdParty.model === "string" ? thirdParty.model.trim() : "",
+    typeof thirdParty.model === "string" ? thirdParty.model : "",
   );
   const legacyKey = secret(thirdParty.apiKey);
   return {
