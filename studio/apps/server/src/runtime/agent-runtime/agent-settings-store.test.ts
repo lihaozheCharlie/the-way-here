@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AgentRuntimeConfig, UpdateAgentGlobalSettings } from "@the-way-here/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { AgentSettingsStore, AgentSettingsValidationError } from "./agent-settings-store.js";
+import type { SecretCodec } from "./desktop-secret-codec.js";
 import { listThirdPartyProviderPresets, piProviderFromPreset, retiredModelSuccessors } from "./third-party-provider-catalog.js";
 
 const config: AgentRuntimeConfig = {
@@ -34,12 +35,7 @@ describe("AgentSettingsStore", () => {
   it("encrypts legacy credentials and fails closed when the keychain is unavailable", async () => {
     const {store,stateRoot} = await fixture();
     await store.update(update({apiKey:"private-test-key"}));
-    const {randomBytes,createCipheriv,createDecipheriv} = await import("node:crypto");
-    const key=randomBytes(32);
-    const codec = {
-      async encrypt(text:string) { const iv=randomBytes(12); const cipher=createCipheriv("aes-256-gcm",key,iv); const body=Buffer.concat([cipher.update(text,"utf8"),cipher.final()]); return Buffer.concat([iv,cipher.getAuthTag(),body]).toString("base64"); },
-      async decrypt(text:string) { const bytes=Buffer.from(text,"base64");const cipher=createDecipheriv("aes-256-gcm",key,bytes.subarray(0,12));cipher.setAuthTag(bytes.subarray(12,28));return Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString("utf8"); },
-    };
+    const codec = await mockCodec();
     const encrypted = new AgentSettingsStore(config,"/anonymous/workspace",stateRoot,codec);
     expect((await encrypted.load()).provider?.apiKey).toBe("private-test-key");
     const bytes = await readFile(path.join(stateRoot,"agent-settings.json"),"utf8");
@@ -197,6 +193,68 @@ describe("AgentSettingsStore", () => {
     expect(JSON.parse(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8"))).toEqual(JSON.parse(stored));
   });
 
+  it("keeps the user's model id in the encrypted envelope when migrating version 1", async () => {
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), JSON.stringify({
+      version: 1,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty: { protocol: "openai-responses", baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "legacy-key" },
+    }));
+    const codec = await mockCodec();
+
+    const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec).load();
+    expect(loaded.public.thirdParty).toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
+    expect(loaded.provider?.apiKey).toBe("legacy-key");
+    const envelope = JSON.parse(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8")) as { version: number; encrypted: string };
+    expect(envelope.version).toBe(3);
+    expect((JSON.parse(await codec.decrypt(envelope.encrypted)) as { thirdParty: { model: string } }).thirdParty.model).toBe("gpt-5.4-mini");
+  });
+
+  it("never rewrites the stored model id outside a user update", async () => {
+    const legacy = { version: 1, runtimeId: "pi", codex: { model: "", effort: "high" }, thirdParty: { protocol: "openai-responses", baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "legacy-key" } };
+    const plain = { version: 2, runtimeId: "pi", codex: { model: "", effort: "high" }, thirdParty: { providerId: "openai", model: "gpt-5.4-mini", effort: "medium", apiKeys: { openai: "legacy-key" } } };
+    const scenarios: Array<{ label: string; codec: boolean; envelope: unknown }> = [
+      { label: "version 1 plain", codec: false, envelope: legacy },
+      { label: "version 1 with codec", codec: true, envelope: legacy },
+      { label: "version 2 plain", codec: false, envelope: plain },
+      { label: "version 2 with codec", codec: true, envelope: plain },
+    ];
+
+    async function storedModel(stateRoot: string, codec: SecretCodec | undefined): Promise<string | undefined> {
+      const bytes = JSON.parse(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8")) as { version: number; encrypted?: string; thirdParty?: { model?: string } };
+      if (bytes.version === 3 && bytes.encrypted && codec) return (JSON.parse(await codec.decrypt(bytes.encrypted)) as { thirdParty?: { model?: string } }).thirdParty?.model;
+      return bytes.thirdParty?.model;
+    }
+
+    for (const scenario of scenarios) {
+      const codec = scenario.codec ? await mockCodec() : undefined;
+      const { stateRoot } = await fixture();
+      await mkdir(stateRoot, { recursive: true });
+      await writeFile(path.join(stateRoot, "agent-settings.json"), JSON.stringify(scenario.envelope));
+      const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec).load();
+      expect(loaded.public.thirdParty, scenario.label).toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
+      expect(loaded.provider?.apiKey, scenario.label).toBe("legacy-key");
+      expect(await storedModel(stateRoot, codec), scenario.label).toBe("gpt-5.4-mini");
+
+      const reopened = new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec);
+      await reopened.changeSharedKey("openai", "local");
+      expect(await storedModel(stateRoot, codec), `${scenario.label} after changeSharedKey`).toBe("gpt-5.4-mini");
+    }
+
+    const codec = await mockCodec();
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), JSON.stringify({ version: 3, encrypted: await codec.encrypt(JSON.stringify(plain)) }));
+    const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec).load();
+    expect(loaded.public.thirdParty, "version 3 encrypted").toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
+    expect(await storedModel(stateRoot, codec), "version 3 encrypted").toBe("gpt-5.4-mini");
+    const reopened = new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec);
+    await reopened.changeSharedKey("openai", "local");
+    expect(await storedModel(stateRoot, codec), "version 3 encrypted after changeSharedKey").toBe("gpt-5.4-mini");
+  });
+
   it("resolves every retired model in version 1 files to its successor", async () => {
     for (const [retired, successor] of Object.entries(retiredModelSuccessors)) {
       const owner = listThirdPartyProviderPresets().find((provider) => provider.models.some((entry) => entry.id === successor));
@@ -261,6 +319,15 @@ async function fixture() {
   roots.push(root);
   const stateRoot = path.join(root, "state");
   return { stateRoot, store: new AgentSettingsStore(config, "/anonymous/workspace", stateRoot) };
+}
+
+async function mockCodec(): Promise<SecretCodec> {
+  const { randomBytes, createCipheriv, createDecipheriv } = await import("node:crypto");
+  const key = randomBytes(32);
+  return {
+    async encrypt(text: string) { const iv = randomBytes(12); const cipher = createCipheriv("aes-256-gcm", key, iv); const body = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]); return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64"); },
+    async decrypt(text: string) { const bytes = Buffer.from(text, "base64"); const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12)); decipher.setAuthTag(bytes.subarray(12, 28)); return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8"); },
+  };
 }
 
 function update(overrides: Partial<UpdateAgentGlobalSettings["thirdParty"]> = {}): UpdateAgentGlobalSettings {
