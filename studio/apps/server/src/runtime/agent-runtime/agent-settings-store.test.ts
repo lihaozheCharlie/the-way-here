@@ -178,6 +178,24 @@ describe("AgentSettingsStore", () => {
     await expect(store.update(update({ providerId: "minimax", model: "MiniMax-M2.5" }))).rejects.toThrow("模型厂商或模型不受支持");
   });
 
+  it("resolves retired models in version 1 files through the successor table", async () => {
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    const stored = JSON.stringify({
+      version: 1,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty: { protocol: "openai-responses", baseUrl: "https://api.openai.com/v1", model: "gpt-5.4-mini", apiKey: "legacy-key" },
+    });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), stored);
+
+    const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot).load();
+    expect(loaded.public.thirdParty).toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
+    expect(loaded.provider?.apiKey).toBe("legacy-key");
+    expect(loaded.provider?.baseUrl).toBe("https://api.openai.com/v1");
+    expect(JSON.parse(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8"))).toEqual(JSON.parse(stored));
+  });
+
   it("migrates the previous endpoint-based format to a vendor preset", async () => {
     const { stateRoot } = await fixture();
     await mkdir(stateRoot, { recursive: true });
