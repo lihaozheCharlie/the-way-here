@@ -106,6 +106,22 @@ describe("AgentSettingsStore", () => {
     expect((await store.update(update())).public.thirdParty.ready).toBe(false);
   });
 
+  it("resolves stored selections the catalog no longer lists instead of rejecting them", async () => {
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), JSON.stringify({
+      version: 2,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty: { providerId: "moonshot", model: "kimi-k2-90b", effort: "high", apiKeys: {} },
+    }));
+
+    const store = new AgentSettingsStore(config, "/anonymous/workspace", stateRoot);
+    const loaded = await store.load();
+    expect(loaded.public.thirdParty).toMatchObject({ providerId: "deepseek", model: "deepseek-v4-pro", effort: "high", ready: false });
+    expect((await store.update(update())).public.thirdParty.ready).toBe(false);
+  });
+
   it("migrates the previous endpoint-based format to a vendor preset", async () => {
     const { stateRoot } = await fixture();
     await mkdir(stateRoot, { recursive: true });
