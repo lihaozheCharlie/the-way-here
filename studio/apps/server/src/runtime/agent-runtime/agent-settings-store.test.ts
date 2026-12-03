@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AgentRuntimeConfig, UpdateAgentGlobalSettings } from "@the-way-here/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { AgentSettingsStore, AgentSettingsValidationError } from "./agent-settings-store.js";
+import { listThirdPartyProviderPresets, piProviderFromPreset, retiredModelSuccessors } from "./third-party-provider-catalog.js";
 
 const config: AgentRuntimeConfig = {
   defaultRuntime: "auto",
@@ -194,6 +195,43 @@ describe("AgentSettingsStore", () => {
     expect(loaded.provider?.apiKey).toBe("legacy-key");
     expect(loaded.provider?.baseUrl).toBe("https://api.openai.com/v1");
     expect(JSON.parse(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8"))).toEqual(JSON.parse(stored));
+  });
+
+  it("resolves every retired model in version 1 files to its successor", async () => {
+    for (const [retired, successor] of Object.entries(retiredModelSuccessors)) {
+      const owner = listThirdPartyProviderPresets().find((provider) => provider.models.some((entry) => entry.id === successor));
+      expect(owner, successor).toBeDefined();
+      const endpoint = piProviderFromPreset(owner!.id, successor, "");
+      expect(endpoint, successor).toBeDefined();
+      const { stateRoot } = await fixture();
+      await mkdir(stateRoot, { recursive: true });
+      await writeFile(path.join(stateRoot, "agent-settings.json"), JSON.stringify({
+        version: 1,
+        runtimeId: "pi",
+        codex: { model: "", effort: "high" },
+        thirdParty: { protocol: endpoint!.protocol, baseUrl: endpoint!.baseUrl, model: retired, apiKey: "legacy-key" },
+      }));
+
+      const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot).load();
+      expect(loaded.public.thirdParty, `${retired} -> ${successor}`).toMatchObject({ providerId: owner!.id, model: successor });
+    }
+  });
+
+  it("resolves a removed startup-default model to its successor", async () => {
+    const configWithRemovedDefault: AgentRuntimeConfig = {
+      ...config,
+      runtimes: {
+        ...config.runtimes,
+        pi: {
+          enabled: true,
+          providers: [{ id: "openai", protocol: "openai-responses", baseUrl: "https://api.openai.com/v1", models: [{ id: "gpt-5.4-mini", displayName: "GPT-5.4 Mini", reasoning: true, contextWindow: 400_000, maxOutputTokens: 128_000 }] }],
+        },
+      },
+    };
+    const { stateRoot } = await fixture();
+
+    const loaded = await new AgentSettingsStore(configWithRemovedDefault, "/anonymous/workspace", stateRoot).load();
+    expect(loaded.public.thirdParty).toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
   });
 
   it("migrates the previous endpoint-based format to a vendor preset", async () => {

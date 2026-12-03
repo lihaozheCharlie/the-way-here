@@ -157,11 +157,15 @@ export function hasThirdPartyProvider(providerId: string): boolean {
   return providers.some((provider) => provider.id === providerId);
 }
 
-export function resolveStoredThirdPartySelection(providerId: string, modelId: string, effort: AgentReasoningEffort): { providerId: string; model: string; effort: AgentReasoningEffort } {
-  const provider = providers.find((entry) => entry.id === providerId) || providers[0]!;
-  const selectedModel = provider.models.find((entry) => entry.id === modelId)
+function findModelInProvider(provider: ProviderDefinition, modelId: string): ProviderDefinition["models"][number] {
+  return provider.models.find((entry) => entry.id === modelId)
     || provider.models.find((entry) => entry.id === retiredModelSuccessors[modelId])
     || provider.models[0]!;
+}
+
+export function resolveStoredThirdPartySelection(providerId: string, modelId: string, effort: AgentReasoningEffort): { providerId: string; model: string; effort: AgentReasoningEffort } {
+  const provider = providers.find((entry) => entry.id === providerId) || providers[0]!;
+  const selectedModel = findModelInProvider(provider, modelId);
   return {
     providerId: provider.id,
     model: selectedModel.id,
@@ -173,10 +177,9 @@ export function inferThirdPartySelection(protocol: AgentProviderProtocol, baseUr
   const normalizedUrl = baseUrl.replace(/\/$/, "");
   const exact = providers.find((provider) => provider.protocol === protocol && provider.baseUrl === normalizedUrl && provider.models.some((entry) => entry.id === modelId));
   const provider = exact || providers.find((entry) => entry.protocol === protocol && entry.baseUrl === normalizedUrl);
-  const selectedModel = provider?.models.find((entry) => entry.id === modelId) || provider?.models[0];
-  return provider && selectedModel
-    ? { providerId: provider.id, model: selectedModel.id, effort: selectedModel.defaultReasoningEffort }
-    : defaultThirdPartySelection();
+  if (!provider) return defaultThirdPartySelection();
+  const selectedModel = findModelInProvider(provider, modelId);
+  return { providerId: provider.id, model: selectedModel.id, effort: selectedModel.defaultReasoningEffort };
 }
 
 export function piProviderFromPreset(providerId: string, modelId: string, apiKey: string): PiProviderConfig | undefined {
