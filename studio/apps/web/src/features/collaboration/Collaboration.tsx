@@ -12,7 +12,7 @@ import { useDismissLayer } from "../../shared/use-dismiss-layer";
 import { useRememberedWindow } from "../../shared/use-remembered-preview";
 import { AgentComposerSettings, reasoningLabel, useAgentSelection, type AgentSettingsController } from "./AgentSettings";
 import { AgentAnswer, AgentMarkdown } from "./AgentAnswer";
-import { JOURNEY_WRAP_UP_DISPLAY_PROMPT, JOURNEY_WRAP_UP_PROMPT, agentContextIdentity, attachedContextPrompt, boundAgentThreadForPage, boundAgentThreadForTopic, collaborationModes, contextPrompt, groupAgentThreads, isJourneyWrapUpRun, plainPreview, resolveAgentAutoSubmission, resolveComposerMode, resolveRunContext, continuationModelSelection, runCommentary, runDisplayPrompt, runFinalAnswer, shouldSubmitAgentInput, visibleAgentAnswer, type AgentAttachedContext, type AgentAutoSubmission, type AgentContext, type AgentThread, type OpenContextAgentRequest } from "./model";
+import { JOURNEY_WRAP_UP_DISPLAY_PROMPT, JOURNEY_WRAP_UP_PROMPT, agentContextIdentity, attachedContextPrompt, boundAgentThreadForPage, boundAgentThreadForTopic, collaborationModes, contextPrompt, groupAgentThreads, isJourneyWrapUpRun, pendingSubmissionFor, plainPreview, resolveAgentAutoSubmission, resolveComposerMode, resolveRunContext, continuationModelSelection, runCommentary, runDisplayPrompt, runFinalAnswer, shouldSubmitAgentInput, visibleAgentAnswer, type AgentAttachedContext, type AgentAutoSubmission, type AgentContext, type AgentThread, type OpenContextAgentRequest } from "./model";
 import { runActivity } from "./run-activity";
 import { useAgentStream } from "./use-agent-stream";
 import { useI18n, currentLocale, demoLibraryLabel, translate, uiDateLocale } from "../../shared/i18n";
@@ -174,7 +174,7 @@ export function AgentDock({ revision, context, initialRunId = "", embedded = fal
     const pending = pendingAutoSubmissionRef.current;
     if (topicRestore || !pending || view !== "compose" || runId || submitting || vaultLoading || agent.loading || !vault?.agentAvailable) return;
     pendingAutoSubmissionRef.current = undefined;
-    void startRun(pending.prompt, pending.mode, pending.outputTarget, pending.displayPrompt, pending.sourceContext, pending.contextOverride);
+    void startRun(pending.prompt, pending.mode, pending.outputTarget, pending.displayPrompt, pending.sourceContext, pending.contextOverride, "task");
   }, [agent.loading, runId, submitting, vault?.agentAvailable, vaultLoading, view, topicRestore]);
 
   function startNewQuestion() {
@@ -218,7 +218,7 @@ export function AgentDock({ revision, context, initialRunId = "", embedded = fal
     setRunListRevision((value) => value + 1);
   }
 
-  async function startRun(requestText: string, requestedMode = mode, requestedOutputTarget = outputTarget, displayPrompt = requestText, requestedSourceContext = sourceContext, requestedContext = runContextOverride) {
+  async function startRun(requestText: string, requestedMode = mode, requestedOutputTarget = outputTarget, displayPrompt = requestText, requestedSourceContext = sourceContext, requestedContext = runContextOverride, framing: "conversation" | "task" = "conversation") {
     const request = requestText.trim();
     if (requestedMode !== "validate" && !request) {
       setError(tr("先写下你想从哪里开始。"));
@@ -237,7 +237,7 @@ export function AgentDock({ revision, context, initialRunId = "", embedded = fal
         body: JSON.stringify({
           mode: requestedMode === "auto" && conversationMode !== "auto" ? conversationMode === "chat" ? "read" : conversationMode : requestedMode,
           chatOnly: requestedMode === "auto" && conversationMode === "chat",
-          prompt: requestedMode === "validate" ? normalizedRequest : conversationMode === "chat" ? normalizedRequest : contextPrompt(runContext, attachedContext ? attachedContextPrompt(attachedContext, normalizedRequest) : normalizedRequest),
+          prompt: requestedMode === "validate" ? normalizedRequest : conversationMode === "chat" ? normalizedRequest : contextPrompt(runContext, attachedContext ? attachedContextPrompt(attachedContext, normalizedRequest, framing) : normalizedRequest),
           displayPrompt: displayPrompt.trim() || normalizedRequest,
           runtimeId: selection?.runtimeId,
           model: selection?.model,
@@ -266,6 +266,13 @@ export function AgentDock({ revision, context, initialRunId = "", embedded = fal
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // The composer shows a pending task's short label; sending it untouched must submit the task itself, not the label.
+    const pending = pendingSubmissionFor(draft, pendingAutoSubmissionRef.current);
+    if (pending) {
+      pendingAutoSubmissionRef.current = undefined;
+      await startRun(pending.prompt, pending.mode, pending.outputTarget, pending.displayPrompt, pending.sourceContext, pending.contextOverride, "task");
+      return;
+    }
     await startRun(draft);
   }
 

@@ -50,6 +50,18 @@ async function workspaceFixture(): Promise<string> {
   return root;
 }
 
+function shown(result: { content: Array<{ type: string; text?: string }> }): string {
+  return result.content.filter((part) => part.type === "text").map((part) => part.text).join("\n");
+}
+
+type ToolExecution = (callId: string, params: object) => Promise<{ content: Array<{ type: string; text?: string }>; details: unknown }>;
+
+function pick(tools: { name: string }[], name: string): { execute: ToolExecution } {
+  const tool = tools.find((candidate) => candidate.name === name);
+  if (!tool) throw new Error(`missing tool: ${name}`);
+  return tool as unknown as { execute: ToolExecution };
+}
+
 describe("Pi workspace tools", () => {
   it("lets the agent search the bound index with rewritten phrases before reading a page", async () => {
     const root = await workspaceFixture();
@@ -90,6 +102,130 @@ describe("Pi workspace tools", () => {
     await writer.execute("write", { path: "vault/demo/wiki/overview.md", content: "# Updated\n", expectedSha256: sha256 } as any);
     await expect(readFile(path.join(root, config.paths.wiki, "overview.md"), "utf8")).resolves.toBe("# Updated\n");
     await expect(writer.execute("stale", { path: visible.path, content: "stale overwrite", expectedSha256: sha256 } as any)).rejects.toThrow("文件已被其他操作修改");
+  });
+
+  it("shows a long file as head and tail excerpts and reads any line range on request", async () => {
+    const root = await workspaceFixture();
+    await writeFile(path.join(root, config.paths.wiki, "long.md"), `${Array.from({ length: 400 }, (_, index) => `第 ${index + 1} 行：${"内容".repeat(40)}`).join("\n")}\n`, "utf8");
+    const reader = pick(createPiTools({ cwd: root, config, mode: "read" }), "read_file");
+    const excerpt = JSON.parse(shown(await reader.execute("excerpt", { path: "vault/demo/wiki/long.md" })));
+    expect(excerpt).toMatchObject({ path: "vault/demo/wiki/long.md", totalLines: 400, excerpt: true });
+    expect(excerpt.content).toContain("第 1 行：");
+    expect(excerpt.content).toContain("第 400 行：");
+    expect(excerpt.content).not.toContain("第 41 行：");
+    expect(excerpt.content).toContain("第 41–340 行未显示");
+    expect(excerpt.content.length).toBeLessThan(13_000);
+    const tail = JSON.parse(shown(await reader.execute("tail", { path: "vault/demo/wiki/long.md", offset: 390, limit: 20 })));
+    expect(tail).toMatchObject({ sha256: excerpt.sha256, offset: 390, lines: 11 });
+    expect(tail.content.startsWith("第 390 行：")).toBe(true);
+    expect(tail.content).not.toContain("已显示");
+    expect(tail.content.endsWith(`${"内容".repeat(40)}`)).toBe(true);
+    expect(tail.content).toContain("第 400 行：");
+    const window = JSON.parse(shown(await reader.execute("window", { path: "vault/demo/wiki/long.md", offset: 100, limit: 5 })));
+    expect(window.content).toContain("文件共 400 行");
+    await expect(reader.execute("beyond", { path: "vault/demo/wiki/long.md", offset: 401 })).rejects.toThrow("超出文件范围");
+  });
+
+  it("changes a file in place with unique replacements and appends without rewriting it", async () => {
+    const root = await workspaceFixture();
+    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    expect(tools.map((tool) => tool.name)).toEqual(["list_files", "search_text", "read_file", "edit_file", "append_file", "write_file"]);
+    const reader = pick(tools, "read_file");
+    const editor = pick(tools, "edit_file");
+    const appender = pick(tools, "append_file");
+    const overview = path.join(root, config.paths.wiki, "overview.md");
+    const read = JSON.parse(shown(await reader.execute("read", { path: "vault/demo/wiki/overview.md" })));
+    const replace = (callId: string, expectedSha256: string, edits: unknown) => editor.execute(callId, { path: read.path, expectedSha256, edits });
+    await expect(replace("missing", read.sha256, [{ oldText: "不存在的原文", newText: "x" }])).rejects.toThrow("没有找到 oldText");
+    await writeFile(path.join(root, config.paths.wiki, "dup.md"), "重复\n重复\n", "utf8");
+    const duplicate = JSON.parse(shown(await reader.execute("dup", { path: "vault/demo/wiki/dup.md" })));
+    await expect(editor.execute("ambiguous", { path: duplicate.path, expectedSha256: duplicate.sha256, edits: [{ oldText: "重复", newText: "x" }] })).rejects.toThrow("出现了 2 次");
+    expect(await readFile(overview, "utf8")).toBe("# Anonymous Demo\n\n可追溯的演示知识。\n");
+    const edited = shown(await replace("edit", read.sha256, [{ oldText: "可追溯的演示知识。", newText: "可追溯的演示知识。\n\n## 进展" }, { oldText: "## 进展", newText: "## 进展\n已更新。" }]));
+    expect(edited).toContain("2 处替换");
+    const next = edited.split("新的 sha256：")[1]!.trim();
+    expect(next).toMatch(/^[a-f0-9]{64}$/);
+    await expect(replace("stale", read.sha256, [{ oldText: "已更新。", newText: "x" }])).rejects.toThrow("文件已被其他操作修改");
+    await appender.execute("append", { path: read.path, expectedSha256: next, content: "\n## 日志\n\n- 一条记录\n" });
+    expect(await readFile(overview, "utf8")).toBe("# Anonymous Demo\n\n可追溯的演示知识。\n\n## 进展\n已更新。\n\n## 日志\n\n- 一条记录\n");
+    await appender.execute("create", { path: "vault/demo/wiki/fresh.md", content: "# 新文件\n" });
+    expect(await readFile(path.join(root, config.paths.wiki, "fresh.md"), "utf8")).toBe("# 新文件\n");
+    await expect(editor.execute("absent", { path: "vault/demo/wiki/absent.md", expectedSha256: next, edits: [{ oldText: "x", newText: "y" }] })).rejects.toThrow("文件不存在");
+    await expect(appender.execute("no-version", { path: read.path, content: "more" })).rejects.toThrow("expectedSha256");
+  });
+
+  it("keeps edit and append tools inside the writable knowledge folders", async () => {
+    const root = await workspaceFixture();
+    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    const editor = pick(tools, "edit_file");
+    const appender = pick(tools, "append_file");
+    const instructions = JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: "AGENTS.md" })));
+    await expect(editor.execute("rules", { path: "AGENTS.md", expectedSha256: instructions.sha256, edits: [{ oldText: "Anonymous", newText: "Changed" }] })).rejects.toThrow("允许目录");
+    await expect(appender.execute("rules", { path: "AGENTS.md", expectedSha256: instructions.sha256, content: "more" })).rejects.toThrow("允许目录");
+    await expect(appender.execute("traversal", { path: "../outside.md", content: "unsafe" })).rejects.toThrow("超出内容根");
+    expect(await readFile(path.join(root, "AGENTS.md"), "utf8")).toBe("# Anonymous instructions\n");
+    expect(createPiTools({ cwd: root, config, mode: "read" }).some((tool) => ["edit_file", "append_file"].includes(tool.name))).toBe(false);
+  });
+
+  it("refuses to replace a whole file that was only read in part", async () => {
+    const root = await workspaceFixture();
+    const file = path.join(root, config.paths.wiki, "long.md");
+    await writeFile(file, `${Array.from({ length: 400 }, (_, index) => `第 ${index + 1} 行：${"内容".repeat(40)}`).join("\n")}\n`, "utf8");
+    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    const reader = pick(tools, "read_file");
+    const writer = pick(tools, "write_file");
+    const editor = pick(tools, "edit_file");
+    const target = "vault/demo/wiki/long.md";
+    const excerpt = JSON.parse(shown(await reader.execute("excerpt", { path: target })));
+    await expect(writer.execute("blind", { path: target, content: "覆盖", expectedSha256: excerpt.sha256 })).rejects.toThrow("完整读取");
+    await reader.execute("first", { path: target, offset: 1, limit: 200 });
+    await expect(writer.execute("half", { path: target, content: "覆盖", expectedSha256: excerpt.sha256 })).rejects.toThrow("完整读取");
+    await reader.execute("second", { path: target, offset: 201, limit: 200 });
+    const edited = shown(await editor.execute("edit", { path: target, expectedSha256: excerpt.sha256, edits: [{ oldText: "第 400 行：", newText: "第 400 行（已改）：" }] }));
+    const current = edited.split("新的 sha256：")[1]!.trim();
+    await expect(writer.execute("after-edit", { path: target, content: "覆盖", expectedSha256: current })).rejects.toThrow("完整读取");
+    await reader.execute("again-first", { path: target, offset: 1, limit: 200 });
+    await reader.execute("again-second", { path: target, offset: 201, limit: 200 });
+    const written = shown(await writer.execute("whole", { path: target, content: "# 重写\n", expectedSha256: current }));
+    expect(written).toContain("新的 sha256：");
+    expect(await readFile(file, "utf8")).toBe("# 重写\n");
+  });
+
+  it("searches for several words on one line, narrows by path and says when it truncates", async () => {
+    const root = await workspaceFixture();
+    const wiki = path.join(root, config.paths.wiki);
+    await mkdir(path.join(wiki, "04 反复循环"), { recursive: true });
+    await writeFile(path.join(wiki, "04 反复循环", "循环.md"), "被评价触发\n想证明自己\n被评价触发 想证明自己 忽略目标\n", "utf8");
+    await writeFile(path.join(wiki, "overview.md"), "# Anonymous Demo\n\n被评价触发\n", "utf8");
+    const search = pick(createPiTools({ cwd: root, config, mode: "read" }), "search_text");
+    const both = await search.execute("both", { query: "被评价触发 想证明自己" });
+    expect(shown(both)).toBe("vault/demo/wiki/04 反复循环/循环.md（1 处）\n  vault/demo/wiki/04 反复循环/循环.md:3: 被评价触发 想证明自己 忽略目标");
+    expect(both.details).toMatchObject({ count: 1, files: 1 });
+    const narrow = await search.execute("narrow", { query: "被评价触发", path: "04 反复循环" });
+    expect(shown(narrow)).toContain("循环.md（2 处）");
+    expect(shown(narrow)).not.toContain("overview.md");
+    await writeFile(path.join(wiki, "04 反复循环", "循环.md"), `${Array.from({ length: 40 }, () => "被评价触发").join("\n")}\n`, "utf8");
+    const capped = await search.execute("capped", { query: "被评价触发", path: "04 反复循环" });
+    expect(shown(capped)).toContain("循环.md（40 处）");
+    expect(shown(capped)).toContain("只列出了一部分");
+    expect(capped.details).toMatchObject({ count: 40, files: 1 });
+    expect(shown(await search.execute("none", { query: 'type: "letter"' }))).toContain("没有找到匹配内容");
+  });
+
+  it("lists one directory on request and reports totals instead of silently truncating", async () => {
+    const root = await workspaceFixture();
+    await Promise.all(Array.from({ length: 505 }, (_, index) => writeFile(path.join(root, config.paths.wiki, `page-${String(index).padStart(3, "0")}.md`), "x", "utf8")));
+    const list = pick(createPiTools({ cwd: root, config, mode: "read" }), "list_files");
+    const summary = await list.execute("summary", {});
+    expect(shown(summary)).toContain("可读取的文件共 507 个");
+    expect(shown(summary)).toContain("vault/demo/wiki（506）：（根目录） 506");
+    expect(shown(summary)).not.toContain("page-500.md");
+    expect(summary.details).toMatchObject({ count: 0, total: 507 });
+    const scoped = await list.execute("scoped", { path: "page-50", limit: 3 });
+    expect(shown(scoped)).toContain("共 5 个文件，只列出前 3 个");
+    const small = await list.execute("small", { path: "overview" });
+    expect(shown(small)).toBe("vault/demo/wiki/overview.md");
+    expect(small.details).toMatchObject({ count: 1, total: 1 });
   });
 
   it("rejects traversal and writes outside the selected knowledge base", async () => {

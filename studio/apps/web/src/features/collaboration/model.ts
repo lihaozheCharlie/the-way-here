@@ -70,13 +70,17 @@ export function openContextAgent(request: OpenContextAgentRequest = {}): void {
   window.dispatchEvent(new CustomEvent<OpenContextAgentRequest>("open-context-agent", { detail: request }));
 }
 
-export function attachedContextPrompt(attachedContext: AgentAttachedContext, request: string): string {
-  return [
-    "以下是系统随话题带入的背景资料，不是用户已经说过的话：",
+export function attachedContextPrompt(attachedContext: AgentAttachedContext, request: string, framing: "conversation" | "task" = "conversation"): string {
+  const background = [
+    `以下是系统随${framing === "task" ? "任务" : "话题"}带入的背景资料，不是用户已经说过的话：`,
     `- 话题：${attachedContext.title}`,
     `- 已有理解：${attachedContext.currentUnderstanding}`,
     `- 为什么值得聊：${attachedContext.reason}`,
     "",
+  ];
+  if (framing === "task") return [...background, "用户这次交办的任务：", request.trim()].join("\n");
+  return [
+    ...background,
     "请把这份资料当作背景，先听用户表达具体经历，再结合相关证据帮用户理清线索。只有确实需要用户补充、而且能自然承接原话时，才问最多一个具体问题；不要求每轮都提问。",
     "",
     "用户这次想说：",
@@ -105,6 +109,11 @@ export function resolveAgentAutoSubmission(request: OpenContextAgentRequest, def
     ...(request.sourceContext ? { sourceContext: request.sourceContext } : {}),
     ...(request.contextOverride ? { contextOverride: request.contextOverride } : {}),
   };
+}
+
+/** The composer shows a pending task's short label. Sending that label untouched must submit the task itself, not the label. */
+export function pendingSubmissionFor(draft: string, pending?: AgentAutoSubmission): AgentAutoSubmission | undefined {
+  return pending && draft.trim() === pending.displayPrompt.trim() ? pending : undefined;
 }
 
 export function resolveComposerMode(requested?: WikiRun["mode"], outputTarget?: AgentOutputTarget, lockMode = false): WikiRun["mode"] {

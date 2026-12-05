@@ -97,6 +97,10 @@ if WIKI_ROOT.parent != SOURCES_ROOT.parent:
     raise RuntimeError(f"知识库 {KNOWLEDGE_BASE_ID} 的 Wiki 与来源目录必须位于同一个库根目录")
 KNOWLEDGE_BASE_ROOT = WIKI_ROOT.parent
 
+WIKI_LOG = WIKI_ROOT / "log.md"
+# 构建日志超过阈值后，旧条目按原顺序归档到这里，当前日志只保留头部和新条目。
+WIKI_LOG_ARCHIVE_DIR = WIKI_ROOT / "99 维护规则" / "构建日志"
+
 
 if not KNOWLEDGE_BASE_ROOT.is_dir():
     raise RuntimeError(f"知识库目录不存在：{KNOWLEDGE_BASE_ROOT}")

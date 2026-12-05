@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WikiRun } from "@the-way-here/shared";
-import { JOURNEY_WRAP_UP_DISPLAY_PROMPT, agentContextIdentity, attachedContextPrompt, boundAgentThreadForPage, boundAgentThreadForTopic, contextPrompt, continuationModelSelection, groupAgentThreads, isJourneyWrapUpRun, letterRunVersions, resolveAgentAutoSubmission, resolveComposerMode, resolveRunContext, runDisplayPrompt, runFinalAnswer, shouldSubmitAgentInput, visibleAgentAnswer } from "./model";
+import { JOURNEY_WRAP_UP_DISPLAY_PROMPT, agentContextIdentity, attachedContextPrompt, boundAgentThreadForPage, boundAgentThreadForTopic, contextPrompt, continuationModelSelection, groupAgentThreads, isJourneyWrapUpRun, letterRunVersions, pendingSubmissionFor, resolveAgentAutoSubmission, resolveComposerMode, resolveRunContext, runDisplayPrompt, runFinalAnswer, shouldSubmitAgentInput, visibleAgentAnswer } from "./model";
 
 describe("collaboration model", () => {
   it("hides photo payloads, including a partial streaming block", () => {
@@ -46,6 +46,29 @@ describe("collaboration model", () => {
     expect(prompt).toContain("话题：你愿意把哪一种身体信号当作底线？");
     expect(prompt).toContain("用户这次想说：\n我想先说说最近一次晚睡。");
     expect(prompt).toContain("不要求每轮都提问");
+  });
+
+  it("frames a submitted task as a task and leaves out the conversational guidance", () => {
+    const prompt = attachedContextPrompt({
+      title: "2026.12.5 有容乃大",
+      currentUnderstanding: "这份记录可以直接进入构建。",
+      reason: "用户已经明确选择构建。",
+    }, "请按 build-wiki 的冷启入口读取生活记录。", "task");
+
+    expect(prompt).toContain("以下是系统随任务带入的背景资料");
+    expect(prompt).toContain("话题：2026.12.5 有容乃大");
+    expect(prompt).toContain("用户这次交办的任务：\n请按 build-wiki 的冷启入口读取生活记录。");
+    expect(prompt).not.toContain("先听用户表达");
+    expect(prompt).not.toContain("不要求每轮都提问");
+  });
+
+  it("submits the pending task itself when its label is sent untouched, and the typed text otherwise", () => {
+    const pending = resolveAgentAutoSubmission({ prompt: "请按 build-wiki 的冷启入口读取生活记录。", displayPrompt: "构建这份记录", mode: "write", lockMode: true, autoSubmit: true })!;
+
+    expect(pendingSubmissionFor("构建这份记录", pending)).toBe(pending);
+    expect(pendingSubmissionFor("  构建这份记录  ", pending)).toBe(pending);
+    expect(pendingSubmissionFor("构建这份记录，顺便看看金句", pending)).toBeUndefined();
+    expect(pendingSubmissionFor("构建这份记录", undefined)).toBeUndefined();
   });
 
   it("groups multiple turns from one Agent session into one conversation", () => {

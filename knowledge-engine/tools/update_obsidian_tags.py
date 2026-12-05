@@ -7,13 +7,20 @@ import re
 from pathlib import Path
 from typing import Iterable
 
-from vault_context import KNOWLEDGE_BASE_ROOT, SOURCES_ROOT, WORKSPACE_ROOT
+from vault_context import KNOWLEDGE_BASE_ROOT, SOURCES_ROOT, WORKSPACE_ROOT, WIKI_LOG_ARCHIVE_DIR
 from source_access import REFERENCE_ROOT
 
 
 ROOT = KNOWLEDGE_BASE_ROOT
 WIKILINK_RE = re.compile(r"\[\[([^\]#|]+)")
-LOG_DATE_RE = re.compile(r"^## \[(\d{4}-\d{2}-\d{2})\]", re.MULTILINE)
+LOG_DATE_RE = re.compile(r"^## \[?(\d{4}-\d{2}-\d{2})\]", re.MULTILINE)
+
+
+def is_log_archive(path: Path) -> bool:
+    """构建日志的归档页，由 rotate_wiki_log.py 生成；和当前日志按同一类页面处理。"""
+    return path.parent == WIKI_LOG_ARCHIVE_DIR
+
+
 DATE_TOKEN_RE = re.compile(r"(19\d{2}|20\d{2})[.,-](\d{1,2})[.,-](\d{1,2})")
 
 LINK_TAGS = {
@@ -540,6 +547,8 @@ def tags_from_path(path: Path) -> set[str]:
                 tags.update({"类型/历史小记", "主题/历史"})
     elif parts[0] == "wiki":
         tags.update({"来源/wiki", "类型/wiki"})
+        if is_log_archive(path):
+            return tags | {"类型/日志"}
         if len(parts) == 1:
             return tags
         if len(parts) == 2:
@@ -701,6 +710,8 @@ def derive_type(path: Path) -> str:
     rel = path.relative_to(ROOT)
     if rel.parts[0] != "wiki":
         return "note"
+    if is_log_archive(path):
+        return "log"
     if len(rel.parts) == 2:
         if path.stem == "index":
             return "index"
@@ -756,7 +767,7 @@ def derive_status(path: Path, body: str, raw_sources: list[str]) -> str:
     rel = path.relative_to(ROOT)
     if rel.parts[0] != "wiki":
         return "active"
-    if path.stem in {"index", "log", "维护手册", "AGENTS"}:
+    if path.stem in {"index", "log", "维护手册", "AGENTS"} or is_log_archive(path):
         return "active"
     if rel.parts[0] == "wiki" and path.stem.endswith("总览"):
         return "active"
@@ -801,7 +812,7 @@ def derive_start_end(
             return min(date_candidates), max(date_candidates)
     if raw_dates:
         return min(raw_dates), max(raw_dates)
-    if path.stem == "log":
+    if path.stem == "log" or is_log_archive(path):
         log_dates = LOG_DATE_RE.findall(body)
         if log_dates:
             return min(log_dates), max(log_dates)
@@ -830,6 +841,8 @@ def derive_source(path: Path, body: str, raw_sources: list[str]) -> list[str]:
         return raw_sources
     if path.stem == "log":
         return ["wiki/log.md"]
+    if is_log_archive(path):
+        return [path.relative_to(ROOT).as_posix()]
     return ["wiki synthesis"]
 
 

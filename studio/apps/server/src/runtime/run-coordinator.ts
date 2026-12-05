@@ -1,4 +1,5 @@
 import { canWriteRun, isTerminalRunStatus } from "@the-way-here/shared";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { RunOutputs } from "../services/run-outputs.js";
 import { assertRunStaysInActiveLibrary, RunRequestError, type StartRunInput } from "../services/run-request.js";
@@ -15,6 +16,8 @@ import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, pa
 import { runValidationCommands } from "../services/validation-runner.js";
 import type { AgentExecutionRef, AgentRuntimeEnvelope, AgentRuntimeProvider, ResolvedAgentSelection } from "./agent-runtime/types.js";
 import type { KnowledgeRuntime } from "./knowledge-runtime.js";
+
+const LOG_ROTATION_COMMAND = ["python3", "knowledge-engine/tools/rotate_wiki_log.py"];
 
 export class RunCoordinator {
   private readonly runs: RunStore;
@@ -370,6 +373,25 @@ export class RunCoordinator {
     return valid;
   }
 
+  /** 构建日志超过阈值时归档旧条目。它不依赖质量校验配置；失败只记事件，不改变任务结论。 */
+  private async rotateWikiLog(runId: string, run: WikiRun): Promise<void> {
+    if (run.mode !== "write" && run.mode !== "auto") return;
+    if (process.env.TWH_BUNDLED_ENGINE === undefined && !existsSync(path.join(this.knowledge.vaultRoot, LOG_ROTATION_COMMAND[1]!))) return;
+    const { results } = await runValidationCommands({
+      vaultRoot: this.knowledge.vaultRoot,
+      knowledgeBaseId: run.knowledgeBaseId,
+      config: { ...run.configSnapshot, validation: { commands: [LOG_ROTATION_COMMAND] } },
+      timeoutMs: 60_000,
+    });
+    const result = results[0];
+    const summary = result?.output.trim().split("\n").filter(Boolean).at(-1) || "";
+    if (result?.exitCode !== 0) {
+      await this.runs.addEvent(runId, { kind: "diagnostic", message: `构建日志轮换没有完成：${result?.output.trim().slice(-600) || "没有输出"}`, payload: result });
+    } else if (summary.includes("rotated=1")) {
+      await this.runs.addEvent(runId, { kind: "validation", message: `${LOG_ROTATION_COMMAND.join(" ")}：${summary}`, payload: result });
+    }
+  }
+
   private async finish(runId: string): Promise<void> {
     const stored = await this.runs.get(runId);
     if (!stored || ["validating", "completed", "failed", "interrupted"].includes(stored.status)) return;
@@ -408,6 +430,7 @@ export class RunCoordinator {
     this.knowledge.events.broadcast("run", await this.runs.get(runId));
     const valid = await this.validate(runId);
     if (canWriteRun(run)) await this.runs.collectChanges(runId, run.configSnapshot);
+    await this.rotateWikiLog(runId, run);
     await this.knowledge.rebuildIfActive(run.knowledgeBaseId);
     if (valid && run.sourceContext?.operation === "build") {
       const resolved = await this.knowledge.resolve(run.knowledgeBaseId);

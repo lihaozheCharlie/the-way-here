@@ -20,7 +20,7 @@
 
 ## 最小运行日志
 
-有实质 ingest 时，在 `wiki/log.md` 里总结矩阵：
+有实质 ingest 时，在 `wiki/log.md` 末尾追加一条（条目写法见 build-wiki 的「构建日志」），用下面的行总结矩阵：
 
 ```markdown
 - 影响矩阵：personal-line=update, life-stage=link-only, cycle=no-op,

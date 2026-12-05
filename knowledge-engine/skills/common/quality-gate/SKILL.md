@@ -36,7 +36,9 @@ description: "验证 wiki 或 Skill 修改是否满足证据、归档、前置�
 THE_WAY_HERE_KNOWLEDGE_BASE=demo python3 knowledge-engine/tools/gate.py --kb demo
 ```
 
-它依次跑 ruff、标签更新两次、链接、Skill 系统、两个实体审计和本文件的规则表。〔W-10〕 第二次标签更新要报 `updated=0`，链接要报 `missing=0 ambiguous=0`，这些都由命令判断，不靠人读输出。非演示库必须显式写 `--kb <id>`，只靠环境变量选中会被拒绝。演示库没有日记来源，实体审计在它上面总是报告陈旧。
+它依次跑 ruff、标签更新两次、链接、Skill 系统、本文件的规则表、构建日志大小和两个实体审计。〔W-10〕 第二次标签更新要报 `updated=0`，链接要报 `missing=0 ambiguous=0`，这些都由命令判断，不靠人读输出。非演示库必须显式写 `--kb <id>`，只靠环境变量选中会被拒绝。演示库没有日记来源，实体审计在它上面总是报告陈旧。
+
+构建日志单文件超过阈值（默认 100 KB）时先轮换再继续写：`python3 knowledge-engine/tools/rotate_wiki_log.py` 把旧条目按原顺序归档，未超限时不改任何文件。〔W-16〕
 
 ### 会改写 Wiki 的构建
 
@@ -98,3 +100,4 @@ THE_WAY_HERE_KNOWLEDGE_BASE=<id> python3 knowledge-engine/tools/diary_entity_dee
 | W-13 | 只读审计不用写入模式 | 文字 |
 | W-14 | 验证器通过不等于语义工作完成 | 文字 |
 | W-15 | 这张表本身：每条硬规则都登记了谁在强制 | `python3 knowledge-engine/tools/check_rule_table.py` |
+| W-16 | 构建日志超过阈值先轮换再写 | `python3 knowledge-engine/tools/rotate_wiki_log.py --check`（gate 里检查；归档用同一条命令去掉 --check，Studio 在每次写入类任务结束后自动运行，不依赖校验配置） |

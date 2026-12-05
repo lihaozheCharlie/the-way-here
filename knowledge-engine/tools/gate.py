@@ -27,10 +27,12 @@ TAGS_SCRIPT = "update_obsidian_tags.py"
 LINKS_SCRIPT = "validate_wiki_links.py"
 SKILLS_SCRIPT = "validate_skill_system.py"
 RULE_TABLE_SCRIPT = "check_rule_table.py"
+LOG_SCRIPT = "rotate_wiki_log.py"
 AUDIT_SCRIPTS = ("diary_entity_audit.py", "diary_entity_deep_audit.py")
 TRACEABILITY_SCRIPT = "check_traceability.py"
 STEP_TIMEOUT_SECONDS = 600
 DETAIL_LINE_LIMIT = 40
+LOG_SIZE_RE = re.compile(r"(?<!\w)bytes=(\d+)\s+max_bytes=(\d+)")
 TAGS_SUMMARY_RE = re.compile(r"^\s*updated=(\d+)\s+scanned=(\d+)\s*$", re.MULTILINE)
 LINK_COUNT_RES = {
     "missing": re.compile(r"(?<!\w)missing=(\d+)"),
@@ -208,6 +210,20 @@ def step_rule_table(workspace: Path, env: Mapping[str, str]) -> Step:
     return failed(name, command, "有硬规则没登记，或登记的脚本不存在", details, [run])
 
 
+def step_log(workspace: Path, env: Mapping[str, str]) -> Step:
+    name, command = LOG_SCRIPT[:-3], tool_command(LOG_SCRIPT, ["--check"])
+    run = run_tool(LOG_SCRIPT, ["--check"], workspace, env)
+    if run.error:
+        return failed(name, command, run.error, [run])
+    size = LOG_SIZE_RE.search(run.stdout)
+    if not size:
+        return failed(name, command, f"退出码 {run.exit_code}，输出里找不到 bytes=… max_bytes=…", [run])
+    if run.exit_code != 0:
+        hint = "构建日志超过阈值，先运行 python3 knowledge-engine/tools/rotate_wiki_log.py 归档"
+        return failed(name, command, hint, [run])
+    return passed(name, command, f"bytes={size.group(1)} max_bytes={size.group(2)}", runs=[run])
+
+
 def step_audit(script: str, workspace: Path, env: Mapping[str, str], strict: bool) -> Step:
     name, command = f"{script[:-3]} --check", tool_command(script, ["--check"])
     run = run_tool(script, ["--check"], workspace, env)
@@ -254,6 +270,7 @@ def build_steps(
         (tool_command(LINKS_SCRIPT), lambda: step_links(workspace, env)),
         (tool_command(SKILLS_SCRIPT), lambda: step_skills(workspace, env)),
         (tool_command(RULE_TABLE_SCRIPT), lambda: step_rule_table(workspace, env)),
+        (tool_command(LOG_SCRIPT, ["--check"]), lambda: step_log(workspace, env)),
     ]
     for script in AUDIT_SCRIPTS:
         steps.append(
