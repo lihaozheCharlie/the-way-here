@@ -63,7 +63,7 @@ describe("AgentSettingsStore", () => {
 
     expect(saved.public).toEqual(reloaded.public);
     expect(saved.public.thirdParty.apiKeyConfiguredProviders).toEqual(["zhipu"]);
-    expect(saved.provider?.baseUrl).toBe("https://open.bigmodel.cn/api/paas/v4");
+    expect(saved.provider?.baseUrl).toBe("https://open.bigmodel.cn/api/coding/paas/v4");
     expect(saved.provider?.apiKey).toBe("secret-value");
     expect(JSON.stringify(saved.public)).not.toContain("secret-value");
     expect(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8")).toContain("secret-value");
@@ -290,6 +290,51 @@ describe("AgentSettingsStore", () => {
 
     const loaded = await new AgentSettingsStore(configWithRemovedDefault, "/anonymous/workspace", stateRoot).load();
     expect(loaded.public.thirdParty).toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
+  });
+
+  it("recognises the former zhipu endpoint in version 1 files and points requests at the Coding Plan endpoint", async () => {
+    const { stateRoot } = await fixture();
+    await mkdir(stateRoot, { recursive: true });
+    const stored = JSON.stringify({
+      version: 1,
+      runtimeId: "pi",
+      codex: { model: "", effort: "high" },
+      thirdParty: { protocol: "openai-completions", baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-5.2", apiKey: "legacy-zhipu-key" },
+    });
+    await writeFile(path.join(stateRoot, "agent-settings.json"), stored);
+
+    const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot).load();
+    expect(loaded.public.thirdParty).toMatchObject({ providerId: "zhipu", model: "glm-5.4" });
+    expect(loaded.provider?.baseUrl).toBe("https://open.bigmodel.cn/api/coding/paas/v4");
+    expect(loaded.provider?.apiKey).toBe("legacy-zhipu-key");
+    expect(await readFile(path.join(stateRoot, "agent-settings.json"), "utf8")).toBe(stored);
+  });
+
+  it("recognises the former zhipu endpoint in the root config startup default", async () => {
+    const envKey = "THE_WAY_HERE_TEST_ZHIPU_KEY";
+    const previous = process.env[envKey];
+    process.env[envKey] = "legacy-zhipu-key";
+    const configWithLegacyZhipu: AgentRuntimeConfig = {
+      ...config,
+      runtimes: {
+        ...config.runtimes,
+        pi: {
+          enabled: true,
+          providers: [{ id: "zhipu", protocol: "openai-completions", baseUrl: "https://open.bigmodel.cn/api/paas/v4", apiKeyEnv: envKey, models: [{ id: "glm-5.3", displayName: "GLM-5.3", reasoning: true, contextWindow: 1_000_000, maxOutputTokens: 128_000 }] }],
+        },
+      },
+    };
+
+    try {
+      const { stateRoot } = await fixture();
+      const loaded = await new AgentSettingsStore(configWithLegacyZhipu, "/anonymous/workspace", stateRoot).load();
+      expect(loaded.public.thirdParty).toMatchObject({ providerId: "zhipu", model: "glm-5.3" });
+      expect(loaded.provider?.baseUrl).toBe("https://open.bigmodel.cn/api/coding/paas/v4");
+      expect(loaded.provider?.apiKey).toBe("legacy-zhipu-key");
+    } finally {
+      if (previous === undefined) delete process.env[envKey];
+      else process.env[envKey] = previous;
+    }
   });
 
   it("migrates the previous endpoint-based format to a vendor preset", async () => {
