@@ -140,7 +140,7 @@ def log_text(title: str, intro: list[str], archives: list[tuple[str, int, str, s
     for name, count, first, last in archives:
         span = f"，{first} 至 {last}" if first and last else ""
         text += f"> - [[{folder}/{name}|{name}]]（{count} 条{span}）\n"
-    return text
+    return text + "\n"
 
 
 def write_atomic(path: Path, text: str) -> None:

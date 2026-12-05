@@ -125,6 +125,7 @@ class WikiLogRotation(unittest.TestCase):
         self.assertIn("2026-10-01 至 2026-11-24", current)
         self.assertIn(f"[[{FOLDER}|构建日志]]", current)
         self.assertNotIn(".md|", current)
+        self.assertTrue(current.endswith("）\n\n"), current[-40:])
 
     def test_rotated_log_is_left_alone_once_under_the_limit(self):
         self.rotate()
