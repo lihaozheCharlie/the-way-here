@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Iterable
 
-from vault_context import KNOWLEDGE_BASE_ROOT, SOURCES_ROOT, WORKSPACE_ROOT, WIKI_LOG_ARCHIVE_DIR
+from vault_context import CONTENT_ROOT, KNOWLEDGE_BASE_ROOT, SOURCES_ROOT, WORKSPACE_ROOT, WIKI_LOG_ARCHIVE_DIR
 from source_access import REFERENCE_ROOT
 
 
@@ -636,10 +636,18 @@ def basename_from_target(target: str) -> str:
 
 
 def normalize_raw_target(target: str) -> str | None:
+    """来源链接可以按库根写（原始知识库/…），也可以按内容根写；两者都归一成库根路径。"""
     normalized = target.split("|", 1)[0].split("#", 1)[0].replace("\\", "/").strip("/")
-    for prefix in (SOURCES_ROOT.relative_to(WORKSPACE_ROOT).as_posix(), SOURCES_ROOT.relative_to(ROOT).as_posix()):
+    relative = SOURCES_ROOT.relative_to(ROOT).as_posix()
+    prefixes = [relative]
+    for base in (CONTENT_ROOT, WORKSPACE_ROOT):
+        if SOURCES_ROOT.is_relative_to(base):
+            scoped = SOURCES_ROOT.relative_to(base).as_posix()
+            if scoped not in prefixes:
+                prefixes.append(scoped)
+    for prefix in prefixes:
         if normalized.startswith(prefix + "/"):
-            value = SOURCES_ROOT.relative_to(ROOT).as_posix() + normalized[len(prefix):]
+            value = relative + normalized[len(prefix):]
             return value[:-3] if value.lower().endswith(".md") else value
     return None
 
