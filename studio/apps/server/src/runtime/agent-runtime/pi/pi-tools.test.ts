@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VaultConfig } from "@the-way-here/shared";
 import { WikiIndex } from "@the-way-here/wiki-core";
 import { createPiTools } from "./pi-tools.js";
@@ -235,6 +235,105 @@ describe("Pi workspace tools", () => {
     const writer = createPiTools({ cwd: root, config, mode: "write" }).find((tool) => tool.name === "write_file")!;
     await expect(writer.execute("traversal", { path: "../outside.md", content: "unsafe" } as any)).rejects.toThrow("超出内容根");
     await expect(writer.execute("product", { path: "apps/server/injected.ts", content: "unsafe" } as any)).rejects.toThrow("允许目录");
+  });
+
+  it("refuses binary files and never lets one long line past the read budget", async () => {
+    const root = await workspaceFixture();
+    const wiki = path.join(root, config.paths.wiki);
+    await writeFile(path.join(wiki, "photo.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]));
+    await writeFile(path.join(wiki, "broken.txt"), Buffer.from([0x66, 0x6f, 0x6f, 0xc3, 0x28]));
+    await writeFile(path.join(wiki, "notes.json"), `{"text":"${"长".repeat(200_000)}"}\n`, "utf8");
+    const reader = pick(createPiTools({ cwd: root, config, mode: "read" }), "read_file");
+    await expect(reader.execute("photo", { path: "vault/demo/wiki/photo.jpg" })).rejects.toThrow("二进制文件");
+    await expect(reader.execute("broken", { path: "vault/demo/wiki/broken.txt" })).rejects.toThrow("二进制文件");
+    const excerpt = JSON.parse(shown(await reader.execute("json", { path: "vault/demo/wiki/notes.json" })));
+    expect(excerpt.content.length).toBeLessThan(13_000);
+    expect(excerpt.content).toContain("过长的行已截短");
+    const ranged = JSON.parse(shown(await reader.execute("line", { path: "vault/demo/wiki/notes.json", offset: 1, limit: 5 })));
+    expect(ranged).toMatchObject({ truncated: true, longLineTruncated: true, nextOffset: 2 });
+    expect(ranged.content.length).toBeLessThan(50_400);
+    expect(ranged.content).toContain("过长的行只显示了开头部分");
+  });
+
+  it("keeps the narrative of source notes and only lets frontmatter and pipeline sections change", async () => {
+    const root = await workspaceFixture();
+    const diary = "vault/demo/sources/日记.md";
+    const original = "今天散步十分钟。\n心里踏实。\n";
+    await writeFile(path.join(root, diary), original, "utf8");
+    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    const reader = pick(tools, "read_file");
+    const editor = pick(tools, "edit_file");
+    const appender = pick(tools, "append_file");
+    const writer = pick(tools, "write_file");
+    const version = (text: string) => text.split("新的 sha256：")[1]!.trim();
+    let sha256 = JSON.parse(shown(await reader.execute("read", { path: diary }))).sha256;
+    await expect(appender.execute("prose", { path: diary, expectedSha256: sha256, content: "后来又加了一句。\n" })).rejects.toThrow("原始笔记的正文不能改写");
+    await expect(editor.execute("body", { path: diary, expectedSha256: sha256, edits: [{ oldText: "散步十分钟", newText: "散步二十分钟" }] })).rejects.toThrow("原始笔记的正文不能改写");
+    const annotated = `---\ntags:\n  - "日记"\n---\n\n${original}\n## 关联\n\n- [[wiki/01 主线/散步]]\n`;
+    await expect(writer.execute("rewritten", { path: diary, content: annotated.replace("心里踏实", "心里很踏实"), expectedSha256: sha256 })).rejects.toThrow("原始笔记的正文不能改写");
+    expect(await readFile(path.join(root, diary), "utf8")).toBe(original);
+    sha256 = version(shown(await writer.execute("annotated", { path: diary, content: annotated, expectedSha256: sha256 })));
+    const linked = [{ oldText: "## 关联\n\n- [[wiki/01 主线/散步]]", newText: "## 相关日记\n\n- [[日记/昨天]]\n\n## 关联\n\n- [[wiki/01 主线/散步]]\n- [[wiki/04 循环/休息]]" }, { oldText: "  - \"日记\"", newText: "  - \"日记\"\n  - \"类型/日记\"" }];
+    sha256 = version(shown(await editor.execute("links", { path: diary, expectedSha256: sha256, edits: linked })));
+    await appender.execute("more", { path: diary, expectedSha256: sha256, content: "- [[wiki/11 状态/放松]]\n" });
+    expect(await readFile(path.join(root, diary), "utf8")).toBe(`---\ntags:\n  - "日记"\n  - "类型/日记"\n---\n\n${original}\n## 相关日记\n\n- [[日记/昨天]]\n\n## 关联\n\n- [[wiki/01 主线/散步]]\n- [[wiki/04 循环/休息]]\n- [[wiki/11 状态/放松]]\n`);
+  });
+
+  it("keeps hidden entries such as .git and .obsidian out of reach", async () => {
+    const root = await workspaceFixture();
+    const wiki = path.join(root, config.paths.wiki);
+    await mkdir(path.join(wiki, ".obsidian"));
+    await writeFile(path.join(wiki, ".obsidian", "app.json"), "{}", "utf8");
+    await writeFile(path.join(wiki, ".secret.md"), "不应读取", "utf8");
+    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    await expect(pick(tools, "read_file").execute("config", { path: "vault/demo/wiki/.obsidian/app.json" })).rejects.toThrow("隐藏文件或目录");
+    await expect(pick(tools, "read_file").execute("dotfile", { path: "vault/demo/wiki/.secret.md" })).rejects.toThrow("隐藏文件或目录");
+    await expect(pick(tools, "write_file").execute("git", { path: "vault/demo/wiki/.git/config", content: "[core]\n" })).rejects.toThrow("隐藏文件或目录");
+    expect(shown(await pick(tools, "list_files").execute("list", {}))).not.toContain(".secret.md");
+  });
+
+  it("keeps a file ending with a newline when the appended text does not bring one", async () => {
+    const root = await workspaceFixture();
+    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    const appender = pick(tools, "append_file");
+    await appender.execute("new", { path: "vault/demo/wiki/fresh.md", content: "# 新文件" });
+    expect(await readFile(path.join(root, config.paths.wiki, "fresh.md"), "utf8")).toBe("# 新文件\n");
+    await writeFile(path.join(root, config.paths.wiki, "open.md"), "没有结尾换行", "utf8");
+    const { sha256 } = JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: "vault/demo/wiki/open.md" })));
+    await appender.execute("more", { path: "vault/demo/wiki/open.md", expectedSha256: sha256, content: "第二行" });
+    expect(await readFile(path.join(root, config.paths.wiki, "open.md"), "utf8")).toBe("没有结尾换行\n第二行");
+  });
+
+  it("runs the required gate for a runtime without a shell and reports each step honestly", async () => {
+    const root = await workspaceFixture();
+    expect(createPiTools({ cwd: root, config, mode: "write" }).some(tool => tool.name === "run_quality_gate")).toBe(false);
+    await writeFile(path.join(root, config.paths.tools, "update_obsidian_tags.py"), "# 占位\n", "utf8");
+    const passed = [3, 0].map(updated => ({ command: ["python3", "knowledge-engine/tools/update_obsidian_tags.py"], exitCode: 0, output: `updated=${updated} scanned=10\n` }));
+    const links = { command: ["python3", "knowledge-engine/tools/validate_wiki_links.py"], exitCode: 0, output: "files=10 missing=0 ambiguous=0\n" };
+    const outcomes: Array<{ valid: boolean; results: Array<{ command: string[]; exitCode: number | null; output: string }> }> = [
+      { valid: true, results: [...passed, links] },
+      { valid: true, results: [passed[0]!, { ...passed[1]!, output: "updated=1 scanned=10\n" }, links] },
+      { valid: false, results: [passed[1]!, passed[1]!, { ...links, exitCode: 1, output: "files=10 missing=2 ambiguous=0\n\nMISSING\nwiki/a.md -> wiki/b\nwiki/c.md -> wiki/d" }] },
+    ];
+    const run = vi.fn(async (options: { vaultRoot: string; knowledgeBaseId: string; config: VaultConfig }) => {
+      expect(options).toMatchObject({ vaultRoot: root, knowledgeBaseId: "demo", config: { paths: config.paths } });
+      return outcomes.shift()!;
+    });
+    const tools = createPiTools({ cwd: root, config, mode: "write" }, run);
+    expect(tools.map(tool => tool.name).at(-1)).toBe("run_quality_gate");
+    expect(createPiTools({ cwd: root, config, mode: "read" }, run).some(tool => tool.name === "run_quality_gate")).toBe(false);
+    const gate = pick(tools, "run_quality_gate");
+    const clean = await gate.execute("gate", {});
+    expect(shown(clean)).toBe("质量门通过\n1. 标签第一遍：updated=3 scanned=10\n2. 标签第二遍：updated=0 scanned=10\n3. 链接校验：files=10 missing=0 ambiguous=0");
+    expect(clean.details).toMatchObject({ passed: true });
+    expect(run.mock.calls[0]![0].config.validation.commands).toEqual([passed[0]!.command, passed[0]!.command, links.command]);
+    const unsettled = await gate.execute("again", {});
+    expect(shown(unsettled)).toContain("质量门未通过");
+    expect(shown(unsettled)).toContain("第二遍标签仍有更新");
+    expect(unsettled.details).toMatchObject({ passed: false });
+    const broken = await gate.execute("links", {});
+    expect(shown(broken)).toContain("3. 链接校验：失败：退出码 1\nfiles=10 missing=2 ambiguous=0\n\nMISSING\nwiki/a.md -> wiki/b\nwiki/c.md -> wiki/d");
+    expect(broken.details).toMatchObject({ passed: false });
   });
 });
 

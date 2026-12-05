@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { StartAgentExecution } from "../types.js";
 import { createHash, randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "@earendil-works/pi-ai";
@@ -12,6 +12,7 @@ import type { VaultConfig, WikiRun } from "@the-way-here/shared";
 import type { WikiIndex } from "@the-way-here/wiki-core";
 import { searchWiki } from "../../../services/wiki-search.js";
 import { executableTool } from "../../../services/bundled-tools.js";
+import { runValidationCommands, type ValidationResult } from "../../../services/validation-runner.js";
 
 const maxReadBytes = 1_000_000;
 const maxListedFiles = 500;
@@ -26,15 +27,29 @@ const searchLinesPerFile = 5;
 const searchLineChars = 240;
 const searchResultChars = 12_000;
 const maxEdits = 20;
+/** AGENTS.md requires these after every Wiki change, in the form the bundled command runner accepts. */
+const qualityGateCommands = [
+  ["python3", "knowledge-engine/tools/update_obsidian_tags.py"],
+  ["python3", "knowledge-engine/tools/update_obsidian_tags.py"],
+  ["python3", "knowledge-engine/tools/validate_wiki_links.py"],
+];
+const qualityGateLabels = ["标签第一遍", "标签第二遍", "链接校验"];
+const binaryFileNote = "这是二进制文件（图片、音视频、PDF 等），read_file 只能读取文本文件";
+const sourceNoteProtection = "来源目录里的原始笔记只能改 frontmatter 和 `## 状态追踪`、`## 相关日记`、`## 关联` 三个区块，正文必须原样保留";
+const pipelineHeading = /^##\s+(?:状态追踪|相关日记|关联)\s*$/;
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-export function createPiTools(options: {
-  strictReadOnly?: boolean;
-  knowledgeEvidence?: StartAgentExecution["knowledgeEvidence"];
-  knowledgeIndex?: WikiIndex;
-  cwd: string;
-  config: VaultConfig;
-  mode: Exclude<WikiRun["mode"], "validate">;
-}): AgentTool[] {
+export function createPiTools(
+  options: {
+    strictReadOnly?: boolean;
+    knowledgeEvidence?: StartAgentExecution["knowledgeEvidence"];
+    knowledgeIndex?: WikiIndex;
+    cwd: string;
+    config: VaultConfig;
+    mode: Exclude<WikiRun["mode"], "validate">;
+  },
+  runValidation: typeof runValidationCommands = runValidationCommands,
+): AgentTool[] {
   if (options.knowledgeIndex && options.knowledgeIndex.config.knowledgeBaseId !== options.config.knowledgeBaseId) {
     throw new Error("检索索引与本轮绑定的知识库不一致");
   }
@@ -140,7 +155,7 @@ export function createPiTools(options: {
     tools.push({
       name: "edit_file",
       label: "局部修改知识文件",
-      description: "修改已有文件的一小部分。edits 里每项的 oldText 必须与文件中某段文字完全一致（含空白和标点）并且只出现一次，它会被替换成 newText；多项按顺序一次写入，全部命中才生效。适合改一行、插入一段。path 需先 read_file 读取（可只读片段），并填入返回的 sha256。",
+      description: "修改已有文件的一小部分。edits 里每项的 oldText 必须与文件中某段文字完全一致（含空白和标点）并且只出现一次，它会被替换成 newText；多项按顺序一次写入，全部命中才生效。适合改一行、插入一段。path 需先 read_file 读取（可只读片段），并填入返回的 sha256。" + sourceNoteProtection + "。",
       parameters: Type.Object({
         path: Type.String({ minLength: 1 }),
         expectedSha256: Type.String(),
@@ -156,7 +171,7 @@ export function createPiTools(options: {
     }, {
       name: "append_file",
       label: "追加到知识文件末尾",
-      description: "把 content 追加到一个 Wiki/来源目录中文本的末尾，不改动已有内容；文件不存在时新建。给构建日志加条目用它。已有文件需先 read_file（可只读结尾），并填入返回的 sha256。",
+      description: "把 content 追加到一个 Wiki/来源目录中文本的末尾，不改动已有内容；文件不存在时新建。给构建日志加条目用它，条目之间空的那一行要自己带在 content 开头。已有文件需先 read_file（可只读结尾），并填入返回的 sha256。" + sourceNoteProtection + "。",
       parameters: Type.Object({
         path: Type.String({ minLength: 1 }),
         content: Type.String({ minLength: 1 }),
@@ -171,7 +186,7 @@ export function createPiTools(options: {
     }, {
       name: "write_file",
       label: "写入知识文件",
-      description: "创建新文件，或整体替换一个 Wiki/来源目录中的文本文件。整体替换已有文件前，必须在本次任务中完整读取过它（未省略，或已分段读全），并提供最近 read_file 返回的 sha256，填入 expectedSha256；只改局部请用 edit_file 或 append_file。不能修改 AGENTS.md、Skills、Tools 或产品代码。",
+      description: "创建新文件，或整体替换一个 Wiki/来源目录中的文本文件。整体替换已有文件前，必须在本次任务中完整读取过它（未省略，或已分段读全），并提供最近 read_file 返回的 sha256，填入 expectedSha256；只改局部请用 edit_file 或 append_file。不能修改 AGENTS.md、Skills、Tools 或产品代码。" + sourceNoteProtection + "。",
       parameters: Type.Object({
         path: Type.String({ minLength: 1 }),
         content: Type.String(),
@@ -184,6 +199,26 @@ export function createPiTools(options: {
         return textResult(`已写入 ${result.path}。新的 sha256：${result.sha256}`, result);
       },
     });
+    // A runtime without a shell cannot run the gate AGENTS.md requires, so the server runs it on the model's request.
+    if (process.env.TWH_BUNDLED_ENGINE !== undefined || existsSync(path.join(options.cwd, qualityGateCommands[0]![1]!))) {
+      tools.push({
+        name: "run_quality_gate",
+        label: "运行知识质量门",
+        description: "没有 shell 时用它运行规定的质量门：标签工具两遍、链接校验，只在要写入 Wiki 的任务里使用。动手前先运行一次取基线，全部写完（含日志条目）后再运行一次，第二遍标签 updated=0 且断链没有比基线增加才算通过，并把结果如实写进构建日志的 Validation 行。它会改写页面的 frontmatter，之后还要修改同一文件时先重新 read_file 取新的 sha256。",
+        parameters: Type.Object({}),
+        executionMode: "sequential",
+        execute: async () => {
+          const { valid, results } = await runValidation({
+            vaultRoot: options.cwd,
+            knowledgeBaseId: options.config.knowledgeBaseId,
+            config: { ...options.config, validation: { commands: qualityGateCommands } },
+            timeoutMs: 60_000,
+          });
+          const report = qualityGateReport(valid, results);
+          return textResult(report.text, { passed: report.passed, steps: report.steps });
+        },
+      });
+    }
   }
   return tools;
 }
@@ -209,26 +244,23 @@ function splitLines(content: string): string[] {
   return lines;
 }
 
-function takeLines(lines: string[], maxChars: number): { lines: string[]; cut: boolean } {
+/** Takes lines from the start within maxChars. A line longer than that is cut to size and reported, so one line can never blow the budget. */
+function takeLines(lines: string[], maxChars: number): { lines: string[]; cut: boolean; longLine: boolean } {
   const taken: string[] = [];
   let chars = 0;
   for (const line of lines) {
-    if (taken.length && chars + line.length + 1 > maxChars) break;
-    taken.push(line);
-    chars += line.length + 1;
+    const shown = line.length > maxChars ? line.slice(0, maxChars) : line;
+    if (taken.length && chars + shown.length + 1 > maxChars) break;
+    taken.push(shown);
+    chars += shown.length + 1;
+    if (shown.length < line.length) return { lines: taken, cut: true, longLine: true };
   }
-  return { lines: taken, cut: taken.length < lines.length };
+  return { lines: taken, cut: taken.length < lines.length, longLine: false };
 }
 
-function takeLastLines(lines: string[], maxChars: number): { lines: string[]; cut: boolean } {
-  const taken: string[] = [];
-  let chars = 0;
-  for (const line of [...lines].reverse()) {
-    if (taken.length && chars + line.length + 1 > maxChars) break;
-    taken.push(line);
-    chars += line.length + 1;
-  }
-  return { lines: taken.reverse(), cut: taken.length < lines.length };
+function takeLastLines(lines: string[], maxChars: number): { lines: string[]; cut: boolean; longLine: boolean } {
+  const part = takeLines([...lines].reverse(), maxChars);
+  return { lines: part.lines.reverse(), cut: part.cut, longLine: part.longLine };
 }
 
 /** Picks what read_file shows. A range counts toward a complete read only when none of its lines was cut. */
@@ -242,20 +274,27 @@ function viewLines(content: string, totalLines: number, offset?: number, limit?:
     const last = start + part.lines.length - 1;
     const meta: Record<string, number | boolean> = { offset: start, lines: part.lines.length };
     if (part.cut) Object.assign(meta, { truncated: true, nextOffset: last + 1 });
-    const note = last < totalLines ? `\n\n[已显示第 ${start}–${last} 行，文件共 ${totalLines} 行${part.cut ? `；从 offset=${last + 1} 继续` : ""}]` : "";
+    if (part.longLine) meta.longLineTruncated = true;
+    const notes = [
+      ...(last < totalLines ? [`文件共 ${totalLines} 行`] : []),
+      ...(part.cut ? [`从 offset=${last + 1} 继续`] : []),
+      ...(part.longLine ? ["过长的行只显示了开头部分"] : []),
+    ];
+    const note = notes.length ? `\n\n[已显示第 ${start}–${last} 行；${notes.join("；")}]` : "";
     return { content: part.lines.join("\n") + note, ranges: part.cut ? [] : [[start, last]], meta };
   }
   if (content.length <= maxFullReadChars) return { content, ranges: [[1, totalLines]], meta: {} };
   const head = takeLines(lines.slice(0, excerptHeadLines), excerptPartChars);
   const tail = takeLastLines(lines.slice(-excerptTailLines), excerptPartChars);
   const tailStart = lines.length - tail.lines.length + 1;
-  if (tailStart <= head.lines.length) return { content, ranges: [[1, totalLines]], meta: {} };
-  const cutNote = head.cut || tail.cut ? "；过长的行已截短" : "";
+  if (tailStart <= head.lines.length && !head.cut && !tail.cut) return { content, ranges: [[1, totalLines]], meta: {} };
+  const gap = tailStart > head.lines.length ? `第 ${head.lines.length + 1}–${tailStart - 1} 行未显示：` : "";
+  const cutNote = head.longLine || tail.longLine ? "；过长的行已截短" : "";
   const skipped: ReadRange[] = [];
-  if (!head.cut) skipped.push([1, head.lines.length]);
-  if (!tail.cut) skipped.push([tailStart, totalLines]);
+  if (!head.longLine) skipped.push([1, head.lines.length]);
+  if (!tail.longLine) skipped.push([tailStart, totalLines]);
   return {
-    content: `${head.lines.join("\n")}\n\n……（第 ${head.lines.length + 1}–${tailStart - 1} 行未显示：文件共 ${totalLines} 行、${content.length} 字符；用 offset 和 limit 分段读取${cutNote}）……\n\n${tail.lines.join("\n")}`,
+    content: `${head.lines.join("\n")}\n\n……（${gap}文件共 ${totalLines} 行、${content.length} 字符；用 offset 和 limit 分段读取${cutNote}）……\n\n${tail.lines.join("\n")}`,
     ranges: skipped,
     meta: { excerpt: true },
   };
@@ -275,11 +314,60 @@ function countOccurrences(content: string, needle: string): number {
   return needle ? content.split(needle).length - 1 : 0;
 }
 
+/** Text only: binary content would otherwise reach the model as up to a megabyte of noise. */
+async function readText(target: string): Promise<string> {
+  const bytes = await readFile(target);
+  if (bytes.includes(0)) throw new Error(binaryFileNote);
+  try {
+    return utf8.decode(bytes);
+  } catch {
+    throw new Error(binaryFileNote);
+  }
+}
+
+/** Source notes are evidence. Outside the frontmatter and the pipeline sections nothing may change, neither by rewriting nor by appending. */
+function assertNarrativeKept(before: string, after: string): void {
+  if (narrative(before) !== narrative(after)) {
+    throw new Error("原始笔记的正文不能改写或续写：只能修改 frontmatter，以及添加或修改 `## 状态追踪`、`## 相关日记`、`## 关联` 区块");
+  }
+}
+
+function narrative(text: string): string {
+  let body = text;
+  if (text.startsWith("---\n")) {
+    const end = text.indexOf("\n---\n", 4);
+    if (end !== -1) body = text.slice(end + 5);
+  }
+  const lines = body.split("\n");
+  const cut = lines.findIndex(line => pipelineHeading.test(line));
+  return (cut === -1 ? body : lines.slice(0, cut).join("\n")).trim();
+}
+
+/** One line per gate step for the model, plus the tail of whatever a failed step printed. */
+function qualityGateReport(valid: boolean, results: ValidationResult[]) {
+  const steps = qualityGateLabels.map((label, index) => {
+    const result = results[index];
+    if (!result) return { label, outcome: "未运行" };
+    if (result.exitCode === 0) return { label, outcome: result.output.trim().split("\n").filter(Boolean).at(-1) || "没有输出" };
+    return { label, outcome: result.exitCode === null ? "失败：超时" : `失败：退出码 ${result.exitCode}`, output: result.output.trim().slice(-1200) };
+  });
+  const second = results[1];
+  const settled = second?.exitCode === 0 && /updated=0\b/.test(second.output);
+  const passed = valid && Boolean(settled);
+  const text = [
+    `质量门${passed ? "通过" : "未通过"}`,
+    ...steps.map((step, index) => `${index + 1}. ${step.label}：${step.outcome}${"output" in step ? `\n${step.output}` : ""}`),
+    ...(valid && !settled ? ["第二遍标签仍有更新，请再运行一次 run_quality_gate。"] : []),
+  ].join("\n");
+  return { passed, steps, text };
+}
+
 class WorkspaceAccess {
   private readonly root: string;
   private readonly readableDirs: string[];
   private readonly readableFiles: string[];
   private readonly writableDirs: string[];
+  private readonly sourceRoot: string;
   private readonly reads = new Map<string, { sha256: string; totalLines: number; ranges: ReadRange[] }>();
 
   constructor(cwd: string, private readonly config: VaultConfig) {
@@ -295,6 +383,7 @@ class WorkspaceAccess {
     this.readableFiles = [configuredPath(this.root, config.paths.agentInstructions)];
     this.writableDirs = [config.paths.wiki, config.paths.sources].map(contentPath);
     this.writableDirs.push(...(config.sourceConnections || []).filter(item => item.aiWritable).map(item => item.path));
+    this.sourceRoot = contentPath(config.paths.sources);
   }
 
   async listFiles(limit = maxSearchedFiles): Promise<string[]> {
@@ -372,7 +461,7 @@ class WorkspaceAccess {
     const info = await stat(target);
     if (!info.isFile()) throw new Error("只能读取文件");
     if (info.size > maxReadBytes) throw new Error("文件过大，无法通过 Agent 工具读取");
-    const reference = await readFile(target, "utf8");
+    const reference = await readText(target);
     const external = await readExternalSource(this.root, this.config, this.relative(target), reference);
     const content = external?.content ?? reference;
     return { path: this.relative(target), content, sha256: hash(content), totalLines: splitLines(content).length };
@@ -411,7 +500,11 @@ class WorkspaceAccess {
   }
 
   async append(relativePath: string, content: string, expectedSha256?: string): Promise<Mutation> {
-    return this.mutate(relativePath, expectedSha256, (current) => (current && !current.endsWith("\n") ? `${current}\n` : current) + content);
+    return this.mutate(relativePath, expectedSha256, (current) => {
+      const next = (current && !current.endsWith("\n") ? `${current}\n` : current) + content;
+      // A file that ended with a newline still does, unless the appended text is not meant to end one.
+      return !next.endsWith("\n") && (!current || current.endsWith("\n")) ? `${next}\n` : next;
+    });
   }
 
   /** Resolves the target under the write rules, checks concurrency, then atomically replaces it with the transformed content. */
@@ -446,6 +539,7 @@ class WorkspaceAccess {
       if (hash(current) !== expectedSha256) throw new Error("文件已被其他操作修改，请重新读取后再写入");
     }
     const next = transform(current, key, exists);
+    if (exists && inside(resolved ?? target, this.sourceRoot)) assertNarrativeKept(current, next);
     if (Buffer.byteLength(next, "utf8") > maxReadBytes) throw new Error("写入内容过大");
     await this.assertSafeParent(path.dirname(target));
     await mkdir(path.dirname(target), { recursive: true });
@@ -481,13 +575,21 @@ class WorkspaceAccess {
 
   private resolveLexical(relativePath: string): string {
     if (path.isAbsolute(relativePath)) {
-      if (!(this.config.sourceConnections || []).some(item => inside(relativePath, item.path))) throw new Error("文件路径必须相对内容根或位于已打开目录");
+      const opened = (this.config.sourceConnections || []).find(item => inside(relativePath, item.path));
+      if (!opened) throw new Error("文件路径必须相对内容根或位于已打开目录");
+      this.assertNoHiddenSegments(path.relative(opened.path, relativePath));
       return relativePath;
     }
     const base = contentBase(this.root, this.config);
     const target = path.resolve(base, relativePath);
     if (!inside(target, base)) throw new Error("文件路径超出内容根");
+    this.assertNoHiddenSegments(path.relative(base, target));
     return target;
+  }
+
+  /** Dot entries hold app and repository state (`.git`, `.obsidian`), not knowledge the model should touch. */
+  private assertNoHiddenSegments(relative: string): void {
+    if (relative.split(path.sep).some(segment => segment.startsWith("."))) throw new Error("不能读写以 . 开头的隐藏文件或目录");
   }
 
   private async assertSafeParent(directory: string): Promise<void> {

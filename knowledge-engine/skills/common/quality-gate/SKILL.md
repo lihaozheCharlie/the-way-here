@@ -40,6 +40,10 @@ THE_WAY_HERE_KNOWLEDGE_BASE=demo python3 knowledge-engine/tools/gate.py --kb dem
 
 构建日志单文件超过阈值（默认 100 KB）时先轮换再继续写：`python3 knowledge-engine/tools/rotate_wiki_log.py` 把旧条目按原顺序归档，未超限时不改任何文件。〔W-16〕
 
+### 没有 shell 的运行时
+
+Pi 和商店版 Codex 运行不了上面的命令。写入类任务改用 `run_quality_gate` 工具，它依次运行标签两遍和链接校验：〔W-10〕 动手写入前先运行一次取基线，全部写完（含日志条目）后再运行一次，把返回的各行如实写进构建日志的 Validation 行。〔W-14〕 构建日志的轮换由 Studio 在任务结束后自动完成。〔W-16〕 来源清单、实体索引和其余检查在这类运行时里跑不了，日志里要如实记为未运行，不能写成已通过。〔W-14〕
+
 ### 会改写 Wiki 的构建
 
 构建前后各多一步，证明来源正文没被动过：
@@ -96,7 +100,7 @@ THE_WAY_HERE_KNOWLEDGE_BASE=<id> python3 knowledge-engine/tools/diary_entity_dee
 | W-09 | 标签工具不写外部原文和系统引用文件 | 文字 |
 | W-10 | 第二次标签 `updated=0`，链接 `missing=0 ambiguous=0` | `python3 knowledge-engine/tools/gate.py` |
 | W-11 | 索引陈旧是检查结果，不是必须重生成 | 文字 |
-| W-12 | 不改写原始笔记正文 | `python3 knowledge-engine/tools/source_manifest.py` |
+| W-12 | 不改写原始笔记正文 | `python3 knowledge-engine/tools/source_manifest.py`（事后检查）；没有 shell 的运行时里，写入工具在正文有任何增删改时当场拒绝 |
 | W-13 | 只读审计不用写入模式 | 文字 |
 | W-14 | 验证器通过不等于语义工作完成 | 文字 |
 | W-15 | 这张表本身：每条硬规则都登记了谁在强制 | `python3 knowledge-engine/tools/check_rule_table.py` |

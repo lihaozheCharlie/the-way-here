@@ -6,6 +6,7 @@ import type { AgentExecutionRef, AgentRecoveryState, AgentRuntime, StartAgentExe
 import { RuntimeEventSource } from "./types.js";
 import { prepareCodexFrozenScope, verifyCodexRestrictedReads } from "./codex-frozen-scope.js";
 import { MasCodexTools } from "./codex-mas-tools.js";
+import { toolFailureText } from "./tool-failure.js";
 
 // A fixed bundled CLI and private CODEX_HOME keep user/plugin settings from
 // enabling extra recipients or native commands in the store runtime.
@@ -169,8 +170,9 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
     const cwd = this.options.masCwd || process.env.TWH_CODEX_WORKDIR;
     if (!cwd || !path.isAbsolute(cwd)) throw new Error("商店版 Codex 缺少独立工作目录");
     const settings = { sandbox: "read-only" as const, approvalPolicy: "never" as const };
+    const specifications = MasCodexTools.specifications(input);
     const sessionId = input.sessionId || await this.codex.startThread(cwd, input.model, {
-      ...settings, dynamicTools: MasCodexTools.specifications(input),
+      ...settings, dynamicTools: specifications,
     });
     if (this.activeBySession.has(sessionId)) throw new Error("此 Codex 会话仍有活动任务");
     if (input.sessionId) await this.codex.resumeThread(sessionId, cwd, settings);
@@ -178,7 +180,8 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
     tools = new MasCodexTools(input, () => this.masTools.get(sessionId) === tools && Boolean(this.options.allowTools?.()));
     this.masTools.set(sessionId, tools);
     try {
-      const turnId = await this.codex.startTurn(sessionId, `${input.prompt}\n\n使用应用提供的知识工具检索和修改资料。只读任务不允许写入；路径和写入权限由应用校验。无需运行 shell 或外部程序。`, cwd, {
+      const qualityGate = specifications.some(tool => tool.name === "run_quality_gate") ? "质量门用 run_quality_gate 运行，并如实报告结果。" : "";
+      const turnId = await this.codex.startTurn(sessionId, `${input.prompt}\n\n使用应用提供的知识工具检索和修改资料。只读任务不允许写入；路径和写入权限由应用校验。无需运行 shell 或外部程序。${qualityGate}`, cwd, {
         model: input.model, effort: input.effort, imagePaths: input.images?.map(image => image.path), readOnly: true,
       });
       const ref = { runtimeId: this.id, sessionId, turnId } satisfies AgentExecutionRef;
@@ -263,7 +266,9 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       const trackedRead = tool === "read_file" || tool === "read_knowledge_evidence";
       if (trackedRead) this.emit({ ref, event: { type: "tool.started", callId, toolName: tool, summary: JSON.stringify(params.arguments ?? {}).slice(0, 8000) } });
       const respond = (result: Parameters<typeof server.respondToServerRequest>[1]) => {
-        if (trackedRead) this.emit({ ref, event: { type: "tool.completed", callId, toolName: tool, success: !!(result as { success?: boolean })?.success } });
+        const success = !!(result as { success?: boolean })?.success;
+        const failure = success ? undefined : toolFailureText(result);
+        if (trackedRead) this.emit({ ref, event: { type: "tool.completed", callId, toolName: tool, success, ...(failure ? { summary: failure } : {}) } });
         server.respondToServerRequest(request.id, result);
       };
       void tools.execute(tool, params.arguments, callId).then(respond, error => respond(failed(error)));

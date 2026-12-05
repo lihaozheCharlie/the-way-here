@@ -507,7 +507,7 @@ function eventKind(type: string): string {
 function runtimeEventMessage(event: AgentRuntimeEnvelope["event"]): string | undefined {
   if (event.type === "assistant.message") return event.text;
   if (event.type === "tool.started") return event.summary || `正在使用：${event.toolName}`;
-  if (event.type === "tool.completed") return `${event.toolName}${event.success ? "已完成" : "失败"}`;
+  if (event.type === "tool.completed") return event.success ? `${event.toolName}已完成` : `${event.toolName}失败${event.summary ? `：${event.summary}` : ""}`;
   if (event.type === "turn.completed") return event.outcome === "completed" ? "Agent 回合已完成" : event.error || "Agent 回合已结束";
   if (event.type === "diagnostic") return event.message;
   return undefined;
