@@ -2342,7 +2342,7 @@ export const enMessages: Record<string, string> = {
   "运行时初始化失败": "The runtime failed to start",
   "此工作区未启用第三方模型运行方式": "Third-party models aren’t enabled for this workspace",
   "更快、更经济": "Faster and more affordable",
-  "智谱 BigModel 官方 API": "Zhipu BigModel official API",
+  "智谱 Coding Plan 专用端点，需订阅套餐": "Zhipu Coding Plan endpoint; plan subscription required",
   "旗舰长程 Agent": "Flagship long-horizon Agent",
   "复杂工程与长任务": "Complex engineering and long tasks",
   "快速、低成本": "Fast and low cost",

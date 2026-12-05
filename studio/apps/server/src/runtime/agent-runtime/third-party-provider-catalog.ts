@@ -14,6 +14,7 @@ type ProviderDefinition = {
   description: string;
   protocol: AgentProviderProtocol;
   baseUrl: string;
+  formerBaseUrls?: string[];
   models: Array<PiModelConfig & {
     supportedReasoningEfforts: AgentReasoningEffort[];
     defaultReasoningEffort: AgentReasoningEffort;
@@ -56,9 +57,10 @@ const providers: ProviderDefinition[] = [
   {
     id: "zhipu",
     displayName: "智谱 GLM",
-    description: "智谱 BigModel 官方 API",
+    description: "智谱 Coding Plan 专用端点，需订阅套餐",
     protocol: "openai-completions",
-    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
+    formerBaseUrls: ["https://open.bigmodel.cn/api/paas/v4"],
     models: [
       model("glm-5.4", "GLM-5.4", "旗舰长程 Agent，支持图像理解", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high", { compat: { thinkingFormat: "zai", supportsReasoningEffort: true, zaiToolStream: true } }),
       model("glm-5.3", "GLM-5.3", "上一代旗舰，复杂工程与长任务", 1_000_000, 128_000, { off: null, minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: "max" }, "high", { compat: { thinkingFormat: "zai", supportsReasoningEffort: true, zaiToolStream: true } }),
@@ -175,8 +177,9 @@ export function resolveStoredThirdPartySelection(providerId: string, modelId: st
 
 function findProviderForEndpoint(protocol: AgentProviderProtocol, baseUrl: string, modelId: string) {
   const normalizedUrl = baseUrl.replace(/\/$/, "");
-  return providers.find((provider) => provider.protocol === protocol && provider.baseUrl === normalizedUrl && provider.models.some((entry) => entry.id === modelId))
-    || providers.find((entry) => entry.protocol === protocol && entry.baseUrl === normalizedUrl);
+  const ownsEndpoint = (provider: ProviderDefinition) => [provider.baseUrl, ...(provider.formerBaseUrls ?? [])].includes(normalizedUrl);
+  return providers.find((provider) => provider.protocol === protocol && ownsEndpoint(provider) && provider.models.some((entry) => entry.id === modelId))
+    || providers.find((entry) => entry.protocol === protocol && ownsEndpoint(entry));
 }
 
 export function inferThirdPartySelection(protocol: AgentProviderProtocol, baseUrl: string, modelId: string) {
