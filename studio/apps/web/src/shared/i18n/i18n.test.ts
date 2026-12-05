@@ -46,6 +46,11 @@ describe("translate", () => {
     expect(translate("en", "点选照片即可选中，最多 50 张 · 放大查看请点右下角")).toBe("Click a photo to select it — up to 50. Zoom from the lower-right corner.");
   });
 
+  it("uses stable English for the zhipu Coding Plan provider description", () => {
+    expect(translate("en", "智谱 Coding Plan 专用端点，需订阅套餐")).toBe("Zhipu Coding Plan endpoint; plan subscription required");
+    expect(translate("zh", "智谱 Coding Plan 专用端点，需订阅套餐")).toBe("智谱 Coding Plan 专用端点，需订阅套餐");
+  });
+
   it("uses stable English for life-record filters and import controls", () => {
     expect(translate("en", "全部")).toBe("All");
     expect(translate("en", "笔记")).toBe("Notes");
