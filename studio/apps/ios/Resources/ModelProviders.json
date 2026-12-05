@@ -10,7 +10,7 @@
   {
     "id": "zhipu",
     "name": "智谱 GLM",
-    "baseURL": "https://open.bigmodel.cn/api/paas/v4",
+    "baseURL": "https://open.bigmodel.cn/api/coding/paas/v4",
     "protocolName": "openai-completions",
     "model": "glm-5.4",
     "supportsImages": false
