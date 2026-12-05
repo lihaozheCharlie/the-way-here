@@ -24,6 +24,11 @@ describe("third-party provider catalog", () => {
     expect(presets.every((provider) => provider.models.length > 0)).toBe(true);
   });
 
+  it("advertises the zhipu Coding Plan endpoint in the preset description", () => {
+    const zhipu = listThirdPartyProviderPresets().find((provider) => provider.id === "zhipu");
+    expect(zhipu?.description).toBe("智谱 Coding Plan 专用端点，需订阅套餐");
+  });
+
   it("keeps official endpoints behind the catalog seam", () => {
     expect(piProviderFromPreset("deepseek", "deepseek-v4-pro", "key")?.baseUrl).toBe("https://api.deepseek.com");
     expect(piProviderFromPreset("zhipu", "glm-5.4", "key")?.baseUrl).toBe("https://open.bigmodel.cn/api/coding/paas/v4");
