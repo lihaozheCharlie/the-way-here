@@ -18,7 +18,7 @@ export function registerPageRoutes(app: FastifyInstance, knowledge: KnowledgeRun
     return knowledge.index.list({ category: request.query.category, sources });
   });
   app.get<{ Params: { "*": string } }>("/api/pages/*", async (request, reply) => {
-    const page = knowledge.index.get(decodeURIComponent(request.params["*"]));
+    const page = knowledge.index.get(request.params["*"]);
     return page || reply.code(404).send({ error: "页面不存在" });
   });
   app.get<{ Querystring: { q?: string; sources?: string } }>("/api/search", async (request) => request.query.sources === "true" ? knowledge.index.search(request.query.q || "", Number.MAX_SAFE_INTEGER).filter(page => page.isSource) : knowledge.index.search(request.query.q || ""));
@@ -58,5 +58,5 @@ export function registerPageRoutes(app: FastifyInstance, knowledge: KnowledgeRun
     }));
   });
   app.post<{ Body: { pageId?: string; fileName?: string; expectedModifiedAt?: string } }>("/api/pages/rename", async (request, reply) => handleContent(reply, () => writer().rename(request.body?.pageId, request.body?.fileName, request.body?.expectedModifiedAt)));
-  app.put<{ Params: { "*": string }; Body: { markdown?: string; expectedModifiedAt?: string } }>("/api/pages/*", async (request, reply) => handleContent(reply, () => writer().save(decodeURIComponent(request.params["*"]), request.body?.markdown, request.body?.expectedModifiedAt)));
+  app.put<{ Params: { "*": string }; Body: { markdown?: string; expectedModifiedAt?: string } }>("/api/pages/*", async (request, reply) => handleContent(reply, () => writer().save(request.params["*"], request.body?.markdown, request.body?.expectedModifiedAt)));
 }

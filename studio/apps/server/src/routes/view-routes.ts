@@ -7,7 +7,7 @@ import { PhotoMemoryStore } from "../modules/imports/photo-memory-store.js";
 export function registerViewRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime): void {
   app.get("/api/views/today", async () => buildToday(knowledge.index));
   app.get("/api/views/focus/:signalId", async (request, reply) => {
-    const view = buildFocusWorkspace(knowledge.index, decodeURIComponent((request.params as { signalId: string }).signalId));
+    const view = buildFocusWorkspace(knowledge.index, (request.params as { signalId: string }).signalId);
     return view || reply.code(404).send({ error: "当前没有可展开的状态问题" });
   });
   app.get("/api/views/timeline", async () => buildTimeline(knowledge.index));

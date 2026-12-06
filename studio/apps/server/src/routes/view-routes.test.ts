@@ -31,3 +31,28 @@ it("keeps photo person suggestions bound to their requested library after an act
     await app.close(); await knowledge?.close(); await rm(root,{recursive:true,force:true});
   }
 });
+
+it("expands the requested state signal even when its name contains a percent sign", async () => {
+  const root=await realpath(await mkdtemp(path.join(os.tmpdir(),"twh-focus-percent-")));
+  let knowledge: KnowledgeRuntime | undefined;
+  const app=Fastify();
+  try {
+    await writeFile(path.join(root,"the-way-here.config.yaml"),`version: 3\ndefaultKnowledgeBase: first\nknowledgeBases:\n  first:\n    paths: {wiki: vault/first/wiki, sources: vault/first/sources}\n`);
+    const state=path.join(root,"vault/first/wiki/11 状态追踪");
+    await mkdir(state,{recursive:true});
+    await writeFile(path.join(state,"状态追踪总览.md"),"# 状态追踪总览\n\n## 当前追踪面板\n\n| 追踪项 | 类型 | 当前判断 | 观察信号 | 关联页面 |\n|---|---|---|---|---|\n| 日常节律 | 需要关注 | 容易晚睡 | 每周三次 | |\n| 进度 100% | 稳定 | 接近收尾 | 每天推进 | |\n| 信号%41 | 稳定 | 持续观察 | 每周回顾 | |\n");
+    knowledge=await KnowledgeRuntime.create(root,"first");
+    registerViewRoutes(app,knowledge);
+    const encoded=(name:string)=>`/api/views/focus/${encodeURIComponent(name)}`;
+    for(const name of ["进度 100%","信号%41"]) {
+      const response=await app.inject(encoded(name));
+      expect(response.statusCode,name).toBe(200);
+      expect(response.json().signal.name,name).toBe(name);
+    }
+    const unknown=await app.inject(encoded("不存在的信号"));
+    expect(unknown.statusCode).toBe(200);
+    expect(unknown.json().signal.name).toBe("日常节律");
+  } finally {
+    await app.close(); await knowledge?.close(); await rm(root,{recursive:true,force:true});
+  }
+});
