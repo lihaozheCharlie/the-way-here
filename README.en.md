@@ -6,7 +6,7 @@ Tell it what's been happening lately, and it shapes your notes into a personal l
 
 > Over the past ten-plus years I've written more than 600 diary entries and taken tens of thousands of photos. Yet whenever I try to look back, all I find are a few blurry moments.
 
-In English, the shell and the bundled demo are English — the demo shows as **The Way Here demo**, and window titles look like `Now · The Way Here demo`. Your own notes can stay Chinese. Switch with `desktop.locale` (`en` / `zh`).
+In English, the shell and the bundled demo are English — the demo shows as **The Way Here demo**, and window titles look like `Now · The Way Here demo`. Your own notes can stay Chinese. To switch, open Preferences → Language and pick 中文 or English.
 
 ![Now page: jotting down a note about recent days](docs/images/now.png)
 

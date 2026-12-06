@@ -9,7 +9,7 @@
 - `packages/codex-bridge` 只封装 Codex 协议；`packages/run-manager` 只负责运行记录、快照和差异。
 - `packages/shared` 保存跨前后端契约。外部输入必须在服务端做运行时校验，不能把 TypeScript 类型当成安全边界。
 - Studio 不复制 `knowledge-engine/skills` 中的归档、抽取或人生判断规则。
-- 桌面 IPC 的频道名写在三处（`main.mjs`、`preload.cjs`、`bridge.ts`），改一处就要对齐另外两处。
+- 桌面 IPC 的频道名写在三处（`main.mjs`、`preload.cjs`、`bridge.ts`），改一处就要对齐另外两处；`apps/desktop/src/ipc-contract.test.mjs` 会核对三处一致。
 
 ## 多知识库安全
 
