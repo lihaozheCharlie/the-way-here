@@ -5,13 +5,14 @@ import {
   DreamInputError, discoverDreamConversations, discoverDreamPoints, getDreamSuggestions, listDreamPoints, parseDreamDraft, parseDreamFinding, parseDreamGrounding, parseDreamJson, parseDreamPlan,
   parseDreamReview, resolveDreamPoint, type DreamBranch, type DreamDraft, type DreamPlan, type DreamReview, type DreamStoryBibleEntry,
 } from "@the-way-here/life-views";
-import type { DreamCitation, DreamFinding, DreamGroundFact, DreamPoint, DreamPointCandidate, DreamPointDescription, DreamReport, WikiPageSummary, WikiRun, DreamRun, DreamRunListItem, DreamStartInput } from "@the-way-here/shared";
+import type { DreamCitation, DreamFinding, DreamGroundFact, DreamPointDescription, DreamReport, WikiRun, DreamRun, DreamRunListItem, DreamStartInput } from "@the-way-here/shared";
 import { dreamTitle } from "@the-way-here/shared";
-import { buildDreamEvidence, datesIn, dreamGroundPageId, dreamRecordDate, dreamStoryBiblePageId, parseRetrievalPolicy, withDreamGroundFacts, withDreamStoryBible } from "@the-way-here/wiki-core";
+import { buildDreamEvidence, dreamGroundPageId, dreamStoryBiblePageId, parseRetrievalPolicy, withDreamGroundFacts, withDreamStoryBible } from "@the-way-here/wiki-core";
 import { executableTool } from "../../services/bundled-tools.js";
 import type { AgentExecutionRef, AgentRuntimeProvider } from "../agent-runtime/types.js";
 import type { KnowledgeRuntime } from "../knowledge-runtime.js";
 import { executeDreamTurn } from "./dream-execution.js";
+import { checkDreamTopic, conversationPoint, discoveryKey, evidenceAvailability, horizonDate, localDate } from "./dream-points.js";
 import { DreamStore, dreamDigest, isActiveDream, isDreamRunId, type DreamLibraryState, type StoredDream } from "../../modules/dreams/dream-store.js";
 
 const skillRoot = "knowledge-engine/skills";
@@ -62,45 +63,6 @@ class DreamStepError extends Error {}
 export class DreamBusyError extends Error {}
 export class DreamRuntimeError extends Error {}
 
-function localDate() {
-  const today = new Date();
-  return [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, "0")).join("-");
-}
-
-function horizonDate(start: string, horizon: DreamStartInput["point"]["horizon"]) {
-  const today = localDate();
-  if (!horizon || horizon === "now") return today;
-  const [year, month, day] = start.split("-").map(Number) as [number, number, number];
-  const endYear = year + (horizon === "one-year" ? 1 : 3);
-  const lastDay = new Date(Date.UTC(endYear, month, 0)).getUTCDate();
-  const end = new Date(Date.UTC(endYear, month - 1, Math.min(lastDay, day))).toISOString().slice(0, 10);
-  return end < today ? end : today;
-}
-
-function evidenceAvailability(point: DreamPoint, pages: WikiPageSummary[], until: string) {
-  const { earliest, latest } = point.decisionAt;
-  const sources = pages.flatMap(page => {
-    const date = dreamRecordDate(page);
-    return date ? [{ page, date }] : [];
-  });
-  const later = (date: string) => date > latest && date <= until;
-  const supplement = datesIn(point.supplement ?? "").some(later);
-  const aftermathDates = datesIn(point.aftermath ?? "");
-  const aftermath = !!point.aftermath && (aftermathDates.length ? aftermathDates.some(later) : latest < until);
-  return {
-    before: sources.filter(({ page, date }) => (!page.importChannel || page.importChannel === "files") && date < earliest && (!page.end || page.end < earliest)).length + Number(!!point.situation),
-    after: sources.filter(({ date }) => later(date)).length + Number(aftermath) + Number(supplement),
-    sourceDates: Object.fromEntries(sources.map(({ page, date }) => [page.id, date])),
-  };
-}
-
-function checkDreamTopic(point: DreamPoint) {
-  if (/自杀|自伤|自残|亲人离世|重病去世|重大疾病/.test([point.title, point.question, ...point.alternatives ?? []].join(" "))) {
-    throw new DreamInputError("这个时刻更适合聊聊。你可以从现在最想说的事开始。");
-  }
-}
-
-const discoveryKey = ({ source }: DreamPointCandidate) => source.kind + ":" + ("pageId" in source ? source.pageId : source.pointId);
 const unavailableReview: DreamFinding = { text: "入梦点之后缺少可核对的记录。", verdict: "unknown", evidence: [] };
 
 export class DreamService {
@@ -130,7 +92,7 @@ export class DreamService {
     return {
       decisions: [...defaultPoints, ...recent.filter(point => !defaultPoints.some(item =>
         "pageId" in item.source && "pageId" in point.source && item.source.pageId === point.source.pageId)),
-        ...Object.entries(collection.conversations ?? {}).map(([id, point]) => this.conversationPoint(id, point))]
+        ...Object.entries(collection.conversations ?? {}).map(([id, point]) => conversationPoint(id, point))]
         .map(point => ({ ...point, fresh: collection.freshPoints?.includes(discoveryKey(point)) || undefined })),
       described: Object.entries(collection.descriptions).map(([pointId, point]) => ({
         source: { kind: "self-described" as const, pointId }, title: point.title, suggestedDecisionAt: point.decisionAt,
@@ -159,15 +121,10 @@ export class DreamService {
       const seenWiki = new Set(collection.scannedWiki ?? beforeScan);
       collection.scannedWiki = wiki.map(discoveryKey);
       const found = [...wiki.filter(point => !seenWiki.has(discoveryKey(point))), ...fresh,
-        ...newConversations.map(item => this.conversationPoint(item.id, item.point))];
+        ...newConversations.map(item => conversationPoint(item.id, item.point))];
       collection.freshPoints = found.map(discoveryKey);
       return found.map(point => ({ ...point, fresh: true }));
     });
-  }
-
-  private conversationPoint(id: string, point: DreamPointDescription) {
-    return { source: { kind: "conversation" as const, pointId: id }, title: point.title, notes: { situation: point.situation },
-      reason: point.situation?.slice(0, 240), suggestedDecisionAt: point.decisionAt };
   }
 
   async describe(knowledgeBaseId: string, description: DreamPointDescription) {
