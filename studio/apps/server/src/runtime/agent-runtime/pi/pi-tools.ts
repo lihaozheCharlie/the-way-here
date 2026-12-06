@@ -65,14 +65,16 @@ export function createPiTools(
         page: Type.Optional(Type.String()), terms: Type.Optional(Type.Array(Type.String())),
         start: Type.Optional(Type.Integer({minimum:1})), offset: Type.Optional(Type.Integer({minimum:0})),
         limit: Type.Optional(Type.Integer({minimum:1,maximum:200})),
+        exclude: Type.Optional(Type.Array(Type.String({minLength:1,maxLength:120}),{maxItems:5})),
       }),
       execute: async (_callId, params) => {
-        const p = params as {action:string; purpose:string; page?:string; terms?:string[]; start?:number; offset?:number; limit?:number};
+        const p = params as {action:string; purpose:string; page?:string; terms?:string[]; start?:number; offset?:number; limit?:number; exclude?:string[]};
         const reader = process.env.TWH_BUNDLED_ENGINE ? executableTool("knowledge-engine/skills/common/retrieval/scripts/evidence_reader.py", options.cwd) : bound.reader;
         const args = [reader,"--file",bound.file,"--knowledge-base",bound.knowledgeBaseId,"--hash",bound.inputHash,"--action",p.action,"--purpose",p.purpose];
         if (p.page !== undefined) args.push("--page",p.page);
         for (const field of ["start","offset","limit"] as const) if (p[field] !== undefined) args.push(`--${field}`,String(p[field]));
         if (p.terms?.length) args.push("--terms",...p.terms);
+        if (p.exclude?.length) args.push("--exclude",...p.exclude);
         const {stdout} = await promisify(execFile)(process.env.TWH_BUNDLED_PYTHON || "python3",args,{cwd:options.cwd,maxBuffer:4_000_000,timeout:30_000});
         return textResult(stdout,JSON.parse(stdout));
       },
@@ -83,12 +85,15 @@ export function createPiTools(
     ...(options.knowledgeIndex ? [{
       name: "search_wiki",
       label: "检索当前知识库",
-      description: "需要用已有知识回答时，先把用户的问题改写成 1–3 个具体的实体、别名或短语，再传入 queries。不要直接传入整句用户原话。返回少量候选页面和命中片段；片段只用于定位，回答重要结论前用 read_file 核对原文。闲聊不要调用。",
-      parameters: Type.Object({ queries: Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { minItems: 1, maxItems: 3 }) }),
+      description: "需要用已有知识回答时，先把用户的问题改写成 1–3 个具体的实体、别名或短语，再传入 queries。不要直接传入整句用户原话。返回少量候选页面和命中片段；片段只用于定位，回答重要结论前用 read_file 核对原文。任务规则要求不读某类页面时（如写信不读旧回信），把路径片段传给 exclude（如 \"12 近况对话\"），这些页面连片段一起不返回。闲聊不要调用。",
+      parameters: Type.Object({
+        queries: Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { minItems: 1, maxItems: 3 }),
+        exclude: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 120 }), { maxItems: 5 })),
+      }),
       execute: async (_callId: string, params: unknown) => {
-        const { queries } = params as { queries: string[] };
-        const hits = searchWiki(options.knowledgeIndex!, queries);
-        return textResult(JSON.stringify(hits), { count: hits.length, queries });
+        const { queries, exclude } = params as { queries: string[]; exclude?: string[] };
+        const hits = searchWiki(options.knowledgeIndex!, queries, 8, exclude ?? []);
+        return textResult(JSON.stringify(hits), { count: hits.length, queries, exclude: exclude ?? [] });
       },
     } satisfies AgentTool] : []),
     {

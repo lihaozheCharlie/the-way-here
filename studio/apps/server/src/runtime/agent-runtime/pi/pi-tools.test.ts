@@ -78,6 +78,28 @@ describe("Pi workspace tools", () => {
     expect(tools.map((tool) => tool.name)).not.toContain("write_file");
   });
 
+  it("keeps excluded pages and their snippets out of the search", async () => {
+    const root = await workspaceFixture();
+    await writeFile(path.join(root, "the-way-here.config.yaml"), `version: 3\ndefaultKnowledgeBase: demo\nknowledgeBases:\n  demo:\n    paths:\n      wiki: vault/demo/wiki\n      sources: vault/demo/sources\n`, "utf8");
+    await Promise.all([
+      mkdir(path.join(root, config.paths.wiki, "12 近况对话"), { recursive: true }),
+      mkdir(path.join(root, config.paths.wiki, "04 反复循环"), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(path.join(root, config.paths.wiki, "12 近况对话", "2026-01-01 旧信.md"), "# 旧信\n\n海边散步之后想起了旅行安排。\n", "utf8"),
+      writeFile(path.join(root, config.paths.wiki, "04 反复循环", "循环.md"), "# 循环\n\n海边散步与旅行安排。\n", "utf8"),
+    ]);
+    const index = new WikiIndex(root, "demo");
+    await index.rebuild();
+    const search = pick(createPiTools({ cwd: root, config, mode: "read", knowledgeIndex: index }), "search_wiki");
+    const paths = async (params: object) => {
+      const result = await search.execute("search", params);
+      return (JSON.parse(shown(result)) as Array<{ path: string }>).map((hit) => hit.path).sort();
+    };
+    expect(await paths({ queries: ["海边散步"] })).toHaveLength(2);
+    expect(await paths({ queries: ["海边散步"], exclude: ["12 近况对话"] })).toEqual([path.join("vault/demo/wiki/04 反复循环", "循环.md")]);
+  });
+
   it("keeps read runs read-only and exposes only scoped knowledge files", async () => {
     const root = await workspaceFixture();
     const tools = createPiTools({ cwd: root, config, mode: "read" });
