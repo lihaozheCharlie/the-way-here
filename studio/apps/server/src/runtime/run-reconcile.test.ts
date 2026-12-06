@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -145,5 +146,32 @@ describe("runs left unfinished by an app restart", () => {
     expect((await f.store.get(run.id))?.error).toMatch(/ENOENT/);
     await rename(`${f.notes}-moved`, f.notes);
     await expect(f.coordinator.start({ mode: "write", knowledgeBaseId: "demo", prompt: "重新构建" })).resolves.toMatchObject({ mode: "write" });
+  });
+
+  it("removes the snapshot copies when a writing task ends and keeps the collected changes", async () => {
+    const f = await fixture();
+    const run = await f.coordinator.start({ mode: "write", knowledgeBaseId: "demo", prompt: "构建这份记录" });
+    const before = path.join(stateRootForVault(f.root), "runs", run.id, "before");
+    expect(existsSync(path.join(before, "demo/wiki/回信.md"))).toBe(true);
+    await writeFile(path.join(f.root, "demo/wiki/回信.md"), "# 新回信\n新的正文");
+    f.emit(run, { type: "turn.completed", outcome: "completed", finalAnswer: "已写入。" });
+    await vi.waitFor(async () => expect(await f.store.get(run.id)).toMatchObject({ status: "completed" }));
+    expect(existsSync(before)).toBe(false);
+    expect(await f.store.get(run.id)).toMatchObject({ changes: [expect.objectContaining({ path: "demo/wiki/回信.md", kind: "modified", diff: expect.stringContaining("新的正文") })] });
+  });
+
+  it("removes copies left behind by ended runs and keeps those of a running turn", async () => {
+    const f = await fixture();
+    const runs = path.join(stateRootForVault(f.root), "runs");
+    const ended = await f.seed("completed", "write", { snapshot: true });
+    const leftover = path.join(runs, ended.id, "before", "demo/wiki");
+    await mkdir(leftover, { recursive: true });
+    await writeFile(path.join(leftover, "回信.md"), "旧版本留下的副本");
+    const running = await f.seed("running", "write", { turn: true, snapshot: true });
+    f.recover.mockResolvedValue({ status: "running" });
+    await f.coordinator.reconcile();
+    expect(existsSync(path.join(runs, ended.id, "run.json"))).toBe(true);
+    expect(existsSync(path.join(runs, ended.id, "before"))).toBe(false);
+    expect(existsSync(path.join(runs, running.id, "before", "demo/wiki/回信.md"))).toBe(true);
   });
 });

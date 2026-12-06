@@ -143,6 +143,11 @@ export class RunStore {
     return changes;
   }
 
+  /** An ended run keeps its diff in run.json; the before/ copies only feed collectChanges. Cleanup is best effort so it never fails the status write it follows; the next start retries. */
+  async discardSnapshotCopies(id: string): Promise<void> {
+    await rm(path.join(this.runDir(id), "before"), { recursive: true, force: true }).catch(() => undefined);
+  }
+
   async setStatus(id: string, status: RunStatus, error?: string): Promise<WikiRun> {
     return this.update(id, { status, error });
   }
@@ -200,6 +205,7 @@ export class RunStore {
         this.activeWriteRuns.delete(updated.knowledgeBaseId);
       }
       await this.save(updated);
+      if (isTerminalRunStatus(updated.status)) await this.discardSnapshotCopies(id);
       return updated;
     } finally {
       release();

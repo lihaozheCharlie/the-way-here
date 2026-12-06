@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -97,6 +98,42 @@ describe("RunStore", () => {
     await expect(store.get(run.id)).resolves.toBeUndefined();
     await expect(store.delete(run.id)).resolves.toBe(false);
     await expect(readFile(path.join(stateRoot, "runs", run.id, "run.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it.each(["completed", "failed", "interrupted"] as const)("drops the before copies once a run is %s and keeps the collected changes", async (status) => {
+    const { store, stateRoot } = await storeFixture();
+    const bound = config("demo");
+    const wiki = path.join(store.vaultRoot, bound.paths.wiki, "理解.md");
+    await mkdir(path.dirname(wiki), { recursive: true });
+    await writeFile(wiki, "理解一");
+    const run = await store.create("写入演示库", "测试", "write", "demo", bound);
+    await store.snapshot(run.id, bound);
+    await writeFile(wiki, "理解二");
+    const before = path.join(stateRoot, "runs", run.id, "before");
+    expect(existsSync(path.join(before, bound.paths.wiki, "理解.md"))).toBe(true);
+    const changes = await store.collectChanges(run.id, bound);
+    await store.setStatus(run.id, status);
+    expect(existsSync(before)).toBe(false);
+    expect(await store.get(run.id)).toMatchObject({ status, changes });
+    expect(changes).toMatchObject([{ path: `${bound.paths.wiki}/理解.md`, kind: "modified", diff: expect.stringContaining("+理解二") }]);
+  });
+
+  it("keeps the before copies through every unfinished status until an interruption", async () => {
+    const { store, stateRoot } = await storeFixture();
+    const bound = config("demo");
+    const wiki = path.join(store.vaultRoot, bound.paths.wiki, "理解.md");
+    await mkdir(path.dirname(wiki), { recursive: true });
+    await writeFile(wiki, "理解一");
+    const run = await store.create("进行中的写入", "测试", "write", "demo", bound);
+    await store.snapshot(run.id, bound);
+    const before = path.join(stateRoot, "runs", run.id, "before");
+    for (const status of ["running", "waiting-approval", "validating"] as const) {
+      await store.setStatus(run.id, status);
+      expect(existsSync(before)).toBe(true);
+    }
+    await store.addEvent(run.id, { kind: "agent", message: "正在写入" });
+    await store.markInterrupted(run.id, undefined, "测试中断");
+    expect(existsSync(before)).toBe(false);
   });
 
   it("recovers the first complete object from an older corrupted run file", async () => {
