@@ -72,13 +72,15 @@ it("keeps excluded pages out of every action, with or without the library path p
     ]}}));
     const script = fileURLToPath(new URL("../../../../knowledge-engine/skills/common/retrieval/scripts/evidence_reader.py",import.meta.url));
     const bound = (...args:string[])=>[script,"--file",file,"--knowledge-base","demo","--hash","bound","--purpose","只看旧信以外的记录","--exclude","wiki/12 近况对话",...args];
-    const run = (...args:string[])=>JSON.parse(execFileSync("python3",bound(...args),{encoding:"utf8"}));
+    type Page = {pageId:string};
+    const run = (...args:string[])=>JSON.parse(execFileSync("python3",bound(...args),{encoding:"utf8"})) as {
+      request:{exclude:string[]}; result:{results:Page[]; records:Page[]; total:number; neighbors:Page[]} };
     const found = run("--action","search","--terms","搬家");
     expect(found.request.exclude).toEqual(["wiki/12 近况对话"]);
-    expect(found.result.results.map((r:any)=>r.pageId)).toEqual(["wiki/11 状态追踪/状态","wiki/121 别处/名字相近"]);
-    expect(run("--action","chronology").result.records.map((r:any)=>r.pageId)).toEqual(["wiki/11 状态追踪/状态"]);
+    expect(found.result.results.map((hit)=>hit.pageId)).toEqual(["wiki/11 状态追踪/状态","wiki/121 别处/名字相近"]);
+    expect(run("--action","chronology").result.records.map((hit)=>hit.pageId)).toEqual(["wiki/11 状态追踪/状态"]);
     expect(run("--action","person","--terms","搬家").result.total).toBe(2);
-    expect(run("--action","neighbors","--page","wiki/11 状态追踪/状态").result.neighbors.map((n:any)=>n.pageId)).toEqual(["wiki/121 别处/名字相近"]);
+    expect(run("--action","neighbors","--page","wiki/11 状态追踪/状态").result.neighbors.map((hit)=>hit.pageId)).toEqual(["wiki/121 别处/名字相近"]);
     expect(run("--action","overview").result.total).toBe(2);
     expect(spawnSync("python3",bound("--action","read","--page","wiki/12 近况对话/旧信")).status).not.toBe(0);
   } finally {rmSync(dir,{recursive:true,force:true});}
