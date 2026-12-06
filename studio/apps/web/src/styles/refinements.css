@@ -1,45 +1,22 @@
 /* Consistency pass — one hierarchy, readable metadata, neutral information surfaces. */
 .page-header { max-width: 860px; }
-.page-header h1, .run-title h1 { font-weight: 700; letter-spacing: -.045em; }
-.page-header p, .lede { font-size: 14px; line-height: 1.72; }
+.page-header h1 { font-weight: 700; letter-spacing: -.045em; }
+.page-header p { font-size: 14px; line-height: 1.72; }
 
-.growth-route { grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr); }
-.route-sign { display: block; padding: 42px 44px 42px 0; }
-.route-sign h2 { max-width: 18ch; }
-.growth-note::before { display: none; }
-.growth-note { padding-top: 0; }
-
-.person-relationship-context, .letter-origin { padding: 15px 22px; background: var(--canvas); border-bottom: 1px solid var(--line); }
+.person-relationship-context { padding: 15px 22px; background: var(--canvas); border-bottom: 1px solid var(--line); }
 .person-relationship-context > span { color:var(--ink-soft); font-size: 12px; font-weight: 600; }
 .person-relationship-context a { min-height: 30px; display: inline-flex; align-items: center; padding: 5px 9px; color: var(--ink-soft); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-pill); font-size: 12px; }
-.letter-origin { padding: 18px 22px; }
-.letter-origin-themes a, .letter-origin-lens > div > a, .letter-origin-lens > div > button { border-radius: var(--radius-pill); }
-.letter-origin-lens > div > a, .letter-origin-lens > div > button { border-radius: var(--radius-panel); }
-.embedded-page-toolbar { min-height: 56px; padding: 13px 18px; }
-.embedded-page-toolbar span { font-size: 12px; }
-.embedded-page-toolbar b { font-size: 12px; }
-
-.people-groups button { min-height: 34px; padding: 7px 11px; font-size: 12px; }
-.people-groups button.active { color: var(--accent-primary); background: color-mix(in srgb, var(--accent) 9%, transparent); border-color: color-mix(in srgb, var(--accent) 20%, transparent); }
-.people-toolbar input, .library-toolbar input { font-size: 12px; }
-.people-toolbar > span, .library-toolbar > span { font-size: 12px; }
-.people-index span, .people-index small { font-size: 12px; }
-.people-index b { font-size: 12px; }
 
 .search-result small { font-size: 12px; }
 
-.source-folder-pane header, .source-file-pane-meta { font-size: 12px; }
-.source-folder-pane header b, .source-file-pane-meta b { font-size: 12px; }
+.source-folder-pane header { font-size: 12px; }
+.source-folder-pane header b { font-size: 12px; }
 .source-folder-pane > button span { font-size: 12px; }
 .source-folder-pane > button small { font-size: 12px; }
 .source-file-list b { font-size: 12px; }
 .source-file-list time, .source-file-list small, .source-file-list > button.source-file-list-more { font-size: 12px; }
-.source-preview > header span, .source-preview-status, .editable-document-toolbar > span, .new-source-form > header span, .new-source-form > label, .new-source-form > footer span { font-size: 12px; }
-.source-preview > header a, .source-preview > header button, .source-file-tools > button,
-.new-source-form > footer button { font-size: 12px; }
-
-.signal-context > div small, .knowledge-context > div small { font-size: 12px; }
-.signal-context > div b, .knowledge-context > div b { font-size: 12px; }
+.source-preview > header span, .editable-document-toolbar > span { font-size: 12px; }
+.source-preview > header a, .source-preview > header button { font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -49,8 +26,6 @@
 .record-import-trigger { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 14px; color: var(--ink); background: var(--surface-tinted); border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: inherit; font-size: 12px; font-weight: 680; white-space: nowrap; cursor: pointer; transition: color .18s var(--ease), background-color .18s var(--ease), border-color .18s var(--ease); }
 .record-import-trigger:hover { color: var(--ink); background: var(--surface-subtle); border-color: var(--accent-primary); }
 .record-import-trigger:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 22%, transparent); outline-offset: 2px; }
-.home-intro-ways > .record-import-trigger, .organized-sources-page .source-workspace-buttons .record-import-trigger { color: var(--ink); background: var(--surface-tinted); border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
-.home-intro-ways > .record-import-trigger:hover, .organized-sources-page .source-workspace-buttons .record-import-trigger:hover { color: var(--ink); background: var(--surface-subtle); border-color: var(--accent-primary); transform: none; }
 
 .import-modal-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--shadow-ink) 34%, transparent); animation: moment-rise .2s var(--ease) both; }
 .import-modal { width: min(920px, 100%); max-height: min(850px, calc(100vh - 48px)); display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: var(--shadow-float); }
@@ -112,8 +87,6 @@
 .import-destination-options > button { min-height: 46px; display: flex; align-items: center; gap: 9px; padding: 10px 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); text-align: left; }
 .import-destination-options > button.active { background: var(--surface-tinted); border-color: var(--accent-primary); }
 .import-destination-options > button b { font-size: 12px; font-weight: 680; }
-.import-radio { width: 15px; height: 15px; flex: none; border: 1px solid var(--line-strong); border-radius: 50%; }
-.import-destination-options > button.active .import-radio { border: 4px solid var(--accent-primary); background: var(--paper); }
 .import-folder-field { display: grid; gap: 6px; padding: 0 1px 6px; }
 .import-folder-field > span { color:var(--ink-soft); font-size: 12px; font-weight: 620; }
 .import-folder-field select, .import-folder-field input { width: 100%; min-height: 40px; padding: 8px 10px; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-control); outline: 0; font-size: 12px; }
@@ -143,27 +116,14 @@
 .context-agent-compose { padding: 24px; }
 .context-agent-compose > label { margin-bottom: 10px; font-size: 13px; }
 .context-agent-compose > textarea { min-height: 118px; padding: 15px; border-color: var(--line); border-radius: var(--radius-panel); font-size: 14px; }
-.context-suggestions { gap: 0; margin-top: 16px; }
-.context-suggestions > span { margin-bottom: 5px; }
-.context-suggestions button { padding: 8px 0; color: var(--ink-soft); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; line-height: 1.5; }
-.context-suggestions button:hover { color: var(--accent-primary); background: transparent; border-color: var(--line); }
 .context-agent-boundary { margin: 13px 0 0; color:var(--ink-soft); font-size: 12px; }
-.context-agent-submit { margin-top: 15px; }
 .context-run-answer { border: 1px solid color-mix(in srgb, var(--accent) 8%, transparent); border-radius: var(--radius-panel); }
-.working-mark { color: var(--paper); background: var(--accent-primary); box-shadow: var(--shadow-panel); }
-.working-mark i { background: var(--paper); }
-
-.people-explorer { grid-template-columns: minmax(190px, 220px) minmax(0, 1fr); gap: 20px; }
 .note-properties { margin: 20px 0 28px; padding-bottom: 22px; }
 .note-property { min-height: 34px; grid-template-columns: 20px minmax(82px, 112px) minmax(0, 1fr); padding-top: 5px; padding-bottom: 5px; }
 .source-folder-pane > button span { color: var(--ink-soft); font-weight: 560; }
 .source-folder-pane > button small { min-width: 28px; padding: 2px 6px; color: var(--ink-soft); background: color-mix(in srgb, var(--paper) 65%, transparent); border-radius: var(--radius-pill); text-align: center; }
 .source-folder-pane > button.active span { color: var(--accent-primary); font-weight: 680; }
 .source-folder-pane > button.active small { color: var(--paper); background: var(--accent-primary); }
-
-/* Stable Markdown reading and a source-to-knowledge return path. */
-
-/* One page owns the reading scroll; shared Markdown never creates a second viewport. */
 
 /* The source folders remain visible while the document grows with the page. */
 .source-vault { height: auto; min-height: 0; overflow: visible; align-items: start; }

@@ -61,7 +61,6 @@
 .photo-progress button:hover:not(:disabled) { color: var(--ink); background: var(--surface-tinted); }
 .photo-progress button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 4px; }
 .photo-progress button:disabled { cursor: wait; }
-.organized-sources-page .source-preview-photo { display: block; }
 
 /* Photo annotation follows the supplied two-step reference. */
 .photo-memory-redesign { padding: 0; }
@@ -131,8 +130,6 @@
 .photo-story-counter { margin-left: 8px; color: var(--muted); font: 600 13px/1.5 var(--font-ui); }
 .photo-story-label { display: block; margin-bottom: 8px; color:var(--ink-soft); font-size: 12px; font-weight: 600; }
 .photo-memory-redesign .photo-narration-step textarea { min-height: 160px; background: var(--canvas); border-color: var(--line); border-radius:var(--radius-control); }
-.photo-legacy-story { margin-top: 22px; color:var(--ink-soft); font-size: 13px; }
-.photo-legacy-story textarea { margin-top: 10px; }
 .photo-memory-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 26px; border-top: 1px solid var(--line); }
 .photo-memory-footer > div { display: flex; align-items: center; gap: 16px; }
 .photo-memory-footer > button:disabled { visibility: hidden; }

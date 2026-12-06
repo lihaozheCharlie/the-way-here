@@ -15,7 +15,7 @@ body .import-modal .import-summary dl { display: flex; flex-wrap: wrap; gap: 8px
 .desktop-shell .source-vault.file-browser-workspace .source-folder-shell { border-radius: 18px 0 0 18px; background: var(--paper); }
 .desktop-shell .source-vault.file-browser-workspace .source-folder-pane { background: var(--paper); display: flex; flex-direction: column; overflow: hidden; }
 .desktop-shell .source-vault.file-browser-workspace .source-folder-contents { flex: 1; min-height: 0; overflow: auto; }
-.source-pane-shell.collapsed .source-connections, .source-pane-shell.collapsed .source-folder-hint { visibility: hidden; pointer-events: none; }
+.source-pane-shell.collapsed .source-connections { visibility: hidden; pointer-events: none; }
 
 .organized-sources-page .document-relations .source-knowledge-connections { max-width: 100%; margin: 0; padding: 0; border: 0; }
 .document-relations .source-knowledge-connections > h3 { margin: 0 0 12px; font: 650 13px/1.5 var(--font-ui); }

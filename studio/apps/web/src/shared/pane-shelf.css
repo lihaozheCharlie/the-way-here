@@ -17,7 +17,6 @@
 .quiet-scroll::-webkit-scrollbar-track, .collapsible-index-content > aside::-webkit-scrollbar-track { background:transparent; }
 .desktop-shell .organized-sources-page .source-vault .source-pane-shell > :is(.source-folder-pane,.source-file-pane) { display:flex; flex-direction:column; overflow:hidden; }
 .desktop-shell .source-folder-contents { flex:1; min-height:0; overflow:auto; padding-top:8px; }
-.desktop-shell .source-new-folder { flex:none; }
 .desktop-shell .organized-sources-page .source-vault .source-file-list { padding:10px 8px 12px; gap:8px; }
 .desktop-shell .organized-sources-page .source-vault .source-file-row { flex:none; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); }
 .desktop-shell .organized-sources-page .source-vault .source-file-row.active { border-color:var(--accent-primary); background:var(--accent-soft); }

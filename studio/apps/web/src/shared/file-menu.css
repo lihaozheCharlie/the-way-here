@@ -17,8 +17,6 @@ button.file-menu-trigger:hover,button.file-menu-trigger[aria-expanded=true] { ba
 .file-menu-error button { margin-left:12px; }
 
 .source-file-row > .file-menu-trigger { position:absolute; right:7px; top:7px; }
-.letter-index .file-list-row > button.file-menu-trigger,.collection-list .file-list-row > button.file-menu-trigger { width:28px; padding:0; border:0; text-align:center; display:grid; }
-.letter-index .file-list-row > button:first-child,.collection-list .file-list-row > button:first-child { padding-right:40px; }
 .file-list-row > .relationships-person-card { padding-right:40px; }
 .file-list-row > .search-result { display:block; }
 

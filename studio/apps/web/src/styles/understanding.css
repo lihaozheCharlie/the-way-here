@@ -1,7 +1,4 @@
 /* 「已有理解」信息架构与页面视觉，选择器全部限制在该路由家族。 */
-.local-navigation nav .root-tab { color:var(--ink-soft); font-weight: 480; }
-.local-navigation nav .root-tab.active { color: var(--ink); }
-.local-navigation-separator { width: 1px; height: 20px; flex: none; margin: 0 8px; background: var(--line); }
 
 .page-frame:has(.understanding-overview), .page-frame:has(.understanding-self-page), .page-frame:has(.understanding-life-page), .page-frame:has(.understanding-people-page) { width: min(1600px, calc(100% - 96px)); padding-right: 0; padding-left: 0; }
 
@@ -54,37 +51,6 @@
 .understanding-banner-count { min-width: 110px; text-align: right; white-space: nowrap; }
 .understanding-banner-count b { display: block; font-size: 31px; font-weight: 620; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .understanding-banner-count span { display: block; margin-top: 7px; color:var(--muted); font-size: 12px; }
-
-.understanding-focus { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(270px, .85fr); margin-bottom: 34px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); }
-.understanding-focus-main { padding: 34px 36px; }
-.understanding-focus-main > span { display: inline-flex; align-items: center; padding: 5px 10px; color: var(--understanding-self); background: var(--understanding-self-soft); border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; }
-.understanding-focus-main h2 { max-width: var(--ui-copy-max); margin: 14px 0 10px; font-family: var(--font-display); font-size: 25px; font-weight: 540; letter-spacing: -.025em; line-height: 1.3; }
-.understanding-focus-main h2 a:hover { color: var(--understanding-self); }
-.understanding-focus-main > p { max-width: var(--ui-copy-max); margin: 0; color: var(--ink); font-size: 13.5px; line-height: 1.78; }
-.understanding-focus-main > div { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
-.understanding-focus-main > div span { padding: 5px 10px; color:var(--ink-soft); background: var(--surface-subtle); border-radius: var(--radius-pill); font-size: 12px; }
-.understanding-focus > aside { padding: 34px 31px; background: var(--understanding-self-soft); border-left: 1px solid var(--line); }
-.understanding-focus > aside > b { display: block; margin-bottom: 13px; color: var(--understanding-self); font-size: 12px; }
-.understanding-focus > aside ol { margin: 0; padding: 0; list-style: none; }
-.understanding-focus > aside li { padding: 0 0 11px; margin-bottom: 11px; border-bottom: 1px solid var(--line); }
-.understanding-focus > aside li:last-child { margin: 0; padding: 0; border: 0; }
-.understanding-focus > aside li span { color: var(--understanding-self); font-size: 12px; }
-.understanding-focus > aside li p,
-.understanding-focus > aside > p { margin: 4px 0 0; color:var(--ink-soft); font-size: 12px; line-height: 1.6; }
-.understanding-row-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 22px; }
-.understanding-row-group > header { min-height: 54px; display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 10px; }
-.understanding-row-group h2 { margin: 0 0 4px; font-size: 14px; font-weight: 680; }
-.understanding-row-group header p { margin: 0; color:var(--ink-soft); font-size: 12px; line-height: 1.45; }
-.understanding-row-group header > a { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--understanding-self); font-size: 12px; font-weight: 650; }
-.understanding-row-group > div { overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); }
-.understanding-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 72px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
-.understanding-row:last-child { border-bottom: 0; }
-.understanding-row:hover { color: inherit; background: var(--surface-subtle); }
-.understanding-row > span { padding: 4px 7px; color: var(--understanding-self); background: var(--understanding-self-soft); border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.understanding-row div { min-width: 0; }
-.understanding-row b { display: block; overflow: hidden; font-size: 12px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
-.understanding-row p { margin: 3px 0 0; overflow: hidden; color:var(--ink-soft); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
-.understanding-row time { color:var(--muted); font-size: 12px; white-space: nowrap; }
 
 /* 「理解自己」总览：以渐进展开代替摘要列表，页面内容始终来自当前知识库。 */
 .growth-hub.understanding-self-page {
@@ -245,66 +211,21 @@ button.understanding-timeline-item:hover > div,
 .understanding-timeline-item p { margin: 0; color:var(--ink-soft); font-size: 12px; line-height: 1.58; }
 .understanding-timeline-item small { display: block; margin-top: 8px; color: var(--understanding-life); font-size: 12px; }
 .understanding-life-page .stage-focus { width: min(var(--content-wide), 100%); max-width: none; border-radius: var(--radius-control); }
-.understanding-letters-page > .view-switch { margin-top: -2px; }
-
-.understanding-relationship-web { margin-bottom: 26px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); }
-.understanding-relationship-web > header { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding: 22px 24px 0; }
-.understanding-relationship-web h2 { margin: 0 0 5px; font-size: 14px; font-weight: 680; }
-.understanding-relationship-web header p { max-width: 70ch; margin: 0; color:var(--ink-soft); font-size: 12px; line-height: 1.55; }
-.understanding-relationship-web header > span { color:var(--ink-soft); font-size: 12px; white-space: nowrap; }
-.understanding-relationship-web svg { width: 100%; height: 350px; overflow: visible; }
-.relationship-web-edges line { stroke: var(--understanding-people); stroke-width: 1.4; stroke-opacity: .25; }
-.relationship-web-edges line.direct { stroke-dasharray: 4 5; stroke-opacity: .16; }
-.relationship-web-center circle { fill: var(--understanding-people); }
-.relationship-web-center text { fill: var(--paper); font-size: 12px; font-weight: 700; text-anchor: middle; }
-.relationship-web-role circle { fill: var(--understanding-people-soft); stroke: color-mix(in srgb, var(--understanding-people) 30%, transparent); }
-.relationship-web-role text { fill: var(--understanding-people); font-size: 12px; font-weight: 650; text-anchor: middle; }
-.relationship-web-person { cursor: pointer; }
-.relationship-web-person circle { fill: var(--paper); stroke: var(--understanding-people); stroke-width: 1.5; }
-.relationship-web-person:hover circle,
-.relationship-web-person:focus circle { fill: var(--understanding-people-soft); stroke-width: 2.5; }
-.relationship-web-person text { fill: var(--ink); font-size: 12px; font-weight: 600; text-anchor: middle; }
-.relationship-web-person:focus-visible { outline: none; }
-.understanding-relationship-web > footer { display: flex; gap: 20px; padding: 0 24px 18px; color:var(--ink-soft); font-size: 12px; }
-.understanding-relationship-web footer span { display: inline-flex; align-items: center; gap: 6px; }
-.understanding-relationship-web footer i { width: 8px; height: 8px; border-radius: 50%; }
-.understanding-relationship-web footer i.center { background: var(--understanding-people); }
-.understanding-relationship-web footer i.role { background: var(--understanding-people-soft); border: 1px solid color-mix(in srgb, var(--understanding-people) 35%, transparent); }
-.understanding-relationship-web footer i.person { background: var(--paper); border: 1px solid var(--understanding-people); }
 @media (max-width: 1180px) {
   .understanding-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 900px) {
-  .understanding-row-groups { grid-template-columns: 1fr; }
-  .understanding-relationship-web svg { height: 310px; }
-}
-
 @media (max-width: 680px) {
-  .local-navigation-inner { overflow: hidden; }
-  .local-navigation-inner nav { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .local-navigation-inner nav::-webkit-scrollbar { display: none; }
-  .local-navigation nav a { padding-right: 9px; padding-left: 9px; font-size: 12px; }
-  .local-navigation nav a.active::after { right: 9px; left: 9px; }
-  .local-navigation-separator { margin: 0 3px; }
   .page-frame:has(.understanding-overview), .page-frame:has(.understanding-self-page), .page-frame:has(.understanding-life-page), .page-frame:has(.understanding-people-page) { width: calc(100% - 28px); }
   .understanding-entry-grid { grid-template-columns: 1fr; }
   .understanding-overview-lede p,
-  .understanding-banner p,
-  .understanding-focus-main h2,
-  .understanding-focus-main > p { max-width: 100%; }
+  .understanding-banner p { max-width: 100%; }
   .understanding-entry { min-height: 0; padding: 20px; }
   .understanding-banner { grid-template-columns: auto minmax(0, 1fr); gap: 15px; padding: 22px 20px; }
   .understanding-banner-count { grid-column: 2; min-width: 0; display: flex; align-items: baseline; gap: 6px; text-align: left; }
   .understanding-banner-count b { font-size: 22px; }
   .understanding-banner-count span { margin: 0; }
-  .understanding-focus { grid-template-columns: 1fr; }
-  .understanding-focus-main { padding: 26px 23px; }
-  .understanding-focus > aside { padding: 24px 23px; border-top: 1px solid var(--line); border-left: 0; }
-  .understanding-overview-foot,
-  .understanding-relationship-web > header { align-items: start; flex-direction: column; }
-  .understanding-relationship-web { overflow-x: auto; }
-  .understanding-relationship-web svg { width: 680px; height: 320px; }
+  .understanding-overview-foot { align-items: start; flex-direction: column; }
   .understanding-timeline-item.is-parallel > div { margin-left: 14px; }
 }
 
