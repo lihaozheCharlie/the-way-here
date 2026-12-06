@@ -112,7 +112,7 @@ Project Workspace（用户拥有）
       └─ AGENTS.md：仅适用于 Studio 的工程协作协议
 ```
 
-Studio 不把知识构建规则重新写进 TypeScript。它提供编排、展示和安全边界；归档判断由根 `AGENTS.md`、Skill 注册表与 `knowledge-engine/skills/` 决定。启动时从配置选择知识库：显式指定的 ID 优先；未指定时优先打开已注册的非 `demo` 知识库，只有不存在个人库时才进入演示库。索引、编辑和运行记录只作用于该库声明的内容路径；Skills 与工具不复制到各库。
+Studio 不把知识构建规则重新写进 TypeScript。它提供编排、展示和安全边界；归档判断由根 `AGENTS.md`、Skill 注册表与 `knowledge-engine/skills/` 决定。启动时从配置选择知识库：显式指定的 ID 优先；未指定时优先打开已注册的非 `demo` 知识库，只有不存在个人库时才进入演示库。索引、编辑和运行记录只作用于该库声明的内容路径；Skills 与工具不复制到各库。对话构建任务的提示词只把 Agent 指向 `build-wiki` 的对话摄取模式并附上对话材料，不重述归档规则；对话材料按该 Skill 记入对话分析索引，不写成日记。
 
 ### 内容根（contentRoot）
 
