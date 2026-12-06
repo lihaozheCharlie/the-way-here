@@ -10,7 +10,7 @@
 | 思维模型 | update/link-only/no-op/defer | 这份材料是否形成、验证、限制或推翻了一个可复用的判断机制？ | 使用 `knowledge-engine/skills/build/life-review/SKILL.md`，加载 `knowledge-engine/skills/build/life-review/references/thinking-model.md` |
 | 现实系统 | update/link-only/no-op/defer | 这份材料是否改变家庭、职业、身体、资产、注意力、表达、城市、时间或风险管理系统？ | 使用 `knowledge-engine/skills/build/life-experience/SKILL.md` 的“现实系统”流程 |
 | 事件/决策 | update/link-only/no-op/defer | 这是否是重大人生节点，或是否验证/修正了既有事件或决策页？ | 使用 `knowledge-engine/skills/build/life-review/SKILL.md`，加载 `knowledge-engine/skills/build/life-review/references/event-decision.md` |
-| 人物与关系 | update/link-only/no-op/defer | 人物、别名或关系功能是否获得了新的证据？ | 使用 `knowledge-engine/skills/build/people/SKILL.md` |
+| 人物与关系 | update/link-only/no-op/defer | 材料里出现的人物有没有新的原话、新的动作，或与用户关系上的变化？出现新人物、新别名，或已有的人物页还没收进这次的原话和动作，都算。 | 使用 `knowledge-engine/skills/build/people/SKILL.md` |
 | 城市、组织与地点 | update/link-only/no-op/defer | 城市、组织、项目或地点是否获得了新的证据或现实功能？ | 使用 `knowledge-engine/skills/build/life-experience/SKILL.md` |
 | 状态追踪 | update/link-only/no-op/defer | 这份材料是否显示优化、劣化、稳定或证据不足？ | 使用 `knowledge-engine/skills/build/state-tracking/SKILL.md` |
 | 来源索引 | update/link-only/no-op/defer | 来源数量、代表条目、生成索引或导航是否发生变化？ | 使用 `knowledge-engine/skills/build/wiki-build/SKILL.md`，加载 `knowledge-engine/skills/build/wiki-build/references/source-index.md` |
