@@ -4,7 +4,7 @@ import { access, lstat, mkdir, readFile, realpath, readdir, rename, writeFile } 
 import path from "node:path";
 import YAML from "yaml";
 import chokidar, { type FSWatcher } from "chokidar";
-import { loadVaultConfig, EXTERNAL_SOURCE_FOLDER } from "@the-way-here/wiki-core";
+import { loadVaultConfig, EXTERNAL_SOURCE_FOLDER, contentBase } from "@the-way-here/wiki-core";
 import type { SourceConnection, VaultConfig } from "@the-way-here/shared";
 import type { KnowledgeRuntime } from "./knowledge-runtime.js";
 import type { RunCoordinator } from "./run-coordinator.js";
@@ -168,12 +168,12 @@ export class SourceConnections {
     await this.knowledge.rebuildIfActive(this.knowledge.index.config.knowledgeBaseId);
     for (const [key, watcher] of this.watchers) if (!keys.has(key)) { await watcher.close(); this.watchers.delete(key); }
   }
-  private statePath(config: VaultConfig, connection: SourceConnection) { return path.join(this.knowledge.vaultRoot, config.paths.sources, ".connections", `${connection.id}.json`); }
+  private statePath(config: VaultConfig, connection: SourceConnection) { return path.join(contentBase(this.knowledge.vaultRoot, config), config.paths.sources, ".connections", `${connection.id}.json`); }
   private async state(config: VaultConfig, connection: SourceConnection): Promise<State> {
     try { return JSON.parse(await readFile(this.statePath(config, connection), "utf8")); }
     catch (error: any) { if (error.code !== "ENOENT") throw error; return { files: [], pending: {} }; }
   }
-  private async save(config: VaultConfig, connection: SourceConnection, state: State) { await atomic(this.statePath(config, connection), JSON.stringify(state, null, 2), this.knowledge.vaultRoot); }
+  private async save(config: VaultConfig, connection: SourceConnection, state: State) { await atomic(this.statePath(config, connection), JSON.stringify(state, null, 2), contentBase(this.knowledge.vaultRoot, config)); }
   private async scan(config: VaultConfig, connection: SourceConnection) {
     const state = await this.state(config, connection);
     const found: Array<{ relativePath: string; hash: string }> = [];
@@ -234,9 +234,10 @@ export class SourceConnections {
   private async reference(config: VaultConfig, connection: SourceConnection, file: FileVersion) {
     const metadata = { connectionId: connection.id, relativePath: file.relativePath, sha256: file.hash, status: file.missing ? "missing" : "available" };
     const body = `---\n${YAML.stringify({ twh_external: metadata })}---\n# ${path.basename(file.relativePath)}\n\n此文件只记录来源引用，不保存原文副本。\n\n原始文件：${path.join(connection.path, file.relativePath)}\n\n状态：${file.missing ? "原文件已移走或删除。不得根据此引用补写原文。" : "请读取原文件获取内容；修改原文时直接写入原始路径。"}\n`;
-    const target = path.resolve(this.knowledge.vaultRoot, file.ref);
-    if (!inside(path.resolve(this.knowledge.vaultRoot, config.paths.sources, EXTERNAL_SOURCE_FOLDER, connection.id), target)) throw new Error("来源引用路径越界");
-    await atomic(target, body, this.knowledge.vaultRoot);
+    const base = contentBase(this.knowledge.vaultRoot, config);
+    const target = path.resolve(base, file.ref);
+    if (!inside(path.resolve(base, config.paths.sources, EXTERNAL_SOURCE_FOLDER, connection.id), target)) throw new Error("来源引用路径越界");
+    await atomic(target, body, base);
   }
   private async pump() {
     if (this.closed) return;

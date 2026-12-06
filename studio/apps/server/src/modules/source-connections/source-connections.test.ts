@@ -12,21 +12,40 @@ import { registerSourceConnectionRoutes } from "../../routes/source-connection-r
 import { createPiTools } from "../../runtime/agent-runtime/pi/pi-tools.js";
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const close of cleanup.splice(0)) await close(); });
-async function fixture() {
+async function fixture(externalContent = false) {
   const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), "twh-linked-")));
   const root = path.join(temp, "workspace");
   const original = path.join(temp, "notes");
+  const content = path.join(temp, "synced", "content");
   await mkdir(root); await mkdir(original);
-  await writeFile(path.join(root, "the-way-here.config.yaml"), "version: 3\ndefaultKnowledgeBase: one\nknowledgeBases:\n  one:\n    paths: {wiki: app/one/wiki, sources: app/one/sources}\n  two:\n    paths: {wiki: app/two/wiki, sources: app/two/sources}\n");
+  if (externalContent) await mkdir(content, { recursive: true });
+  await writeFile(path.join(root, "the-way-here.config.yaml"), `version: 3\n${externalContent ? `storage:\n  contentRoot: ${JSON.stringify(content)}\n` : ""}defaultKnowledgeBase: one\nknowledgeBases:\n  one:\n    paths: {wiki: app/one/wiki, sources: app/one/sources}\n  two:\n    paths: {wiki: app/two/wiki, sources: app/two/sources}\n`);
   const knowledge = await KnowledgeRuntime.create(root, "one");
   const runMap = new Map<string, WikiRun>();
   const runs = { get: vi.fn(async (id: string) => runMap.get(id)), hasActiveKnowledgeBaseRun: vi.fn(async () => false), start: vi.fn(async (input: any) => { const run = { ...input, id: `run-${runMap.size}`, status: "running" } as WikiRun; runMap.set(run.id, run); return run; }) };
   const connections = new SourceConnections(knowledge, runs);
   const app = Fastify(); registerSourceConnectionRoutes(app, knowledge, connections);
   cleanup.push(async () => { await app.close(); await connections.close(); await knowledge.close(); await rm(temp, { recursive: true, force: true }); });
-  return { root, original, knowledge, connections, runs, runMap, app, temp };
+  return { root, original, content, knowledge, connections, runs, runMap, app, temp };
 }
 describe("local source directories", () => {
+  it("keeps reference files and connection state inside a configured content root", async () => {
+    const f = await fixture(true);
+    await writeFile(path.join(f.original, "日记.md"), "原话只存在于原始目录");
+    const [connection] = await f.connections.connect("one", f.original, false);
+    const page = f.knowledge.index.list({ sources: true })[0];
+    expect(page?.externalSource?.status, "the connected record is indexed from the content root").toBe("available");
+    const reference = path.join(f.content, page!.relativePath);
+    expect(await readFile(reference, "utf8")).toContain("twh_external");
+    const stateFile = path.join(f.content, "app/one/sources/.connections", `${connection!.id}.json`);
+    expect(JSON.parse(await readFile(stateFile, "utf8")).files).toHaveLength(1);
+    await rename(path.join(f.original, "日记.md"), path.join(f.original, "改名.md"));
+    await f.connections.update("one", connection!.id, false);
+    expect(f.knowledge.index.get(page!.id)?.externalSource?.originalPath).toBe(path.join(f.original, "改名.md"));
+    expect(await readFile(reference, "utf8")).toContain("改名.md");
+    await expect(readFile(path.join(f.root, page!.relativePath))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(path.join(f.root, "app/one/sources/.connections", `${connection!.id}.json`))).rejects.toMatchObject({ code: "ENOENT" });
+  });
   it("reconnects a moved folder with the same logical root and rejects other-library requests", async () => {
     const f = await fixture();
     const [connection] = await f.connections.connect("one", f.original, false, false);
