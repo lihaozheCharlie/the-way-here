@@ -221,12 +221,12 @@ function registerIPC() {
       if (!planResponse.ok) throw new Error(plan.error || t('无法生成迁移计划'));
       if (!plan.entries?.length) throw new Error(t('没有需要移动的知识库内容'));
       const summary = plan.entries.map(entry => `${entry.name} · ${entry.fileCount} 项`).join('\n');
-      const proceed = await dialog.showMessageBox({ type: 'question', message: t('确认移动内容'), detail: t('目标位置：{destination}\n\n将移动：\n{summary}\n\n保持不动：演示知识库、任务快照、做梦产物、录音缓存与 AI 配置。', { destination, summary }) + '\n\n' + t('迁移期间请保持电脑联网与供电，不要关闭应用。'), buttons: [t('开始迁移'), t('取消')], cancelId: 1 });
+      const proceed = await dialog.showMessageBox({ type: 'question', message: t('确认移动内容'), detail: t('目标位置：${destination}\n\n将移动：\n${summary}\n\n保持不动：演示知识库、任务快照、做梦产物、录音缓存与 AI 配置。', { destination, summary }) + '\n\n' + t('迁移期间请保持电脑联网与供电，不要关闭应用。'), buttons: [t('开始迁移'), t('取消')], cancelId: 1 });
       if (proceed.response !== 0) return false;
       const migrateResponse = await runtimeClient.request(new Request(origin + '/api/storage/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
       const result = await migrateResponse.json();
       if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
-      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 {destination}，应用将重启以启用新位置。原目录保留为恢复副本。', { destination }) });
+      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。', { destination }) });
       await saveWorkspace(app.getPath('userData'), workspace);
       app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
     } finally { updateReadiness.resume(windows); }
