@@ -351,10 +351,10 @@ export function AppShell({ revision }: { revision: number }) {
             <Route path="/" element={<Today revision={revision} />} />
             <Route path="/dreams/*" element={!vault ? vaultGate
               : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <section className="dream-page">
-                <h1>{dreamLibrary ? "梦境在另一个知识库" : "找不到这个梦境的知识库"}</h1>
+                <h1>{dreamLibrary ? t("梦境在另一个知识库") : t("找不到这个梦境的知识库")}</h1>
                 {dreamLibrary ? <button disabled={knowledgeBaseSwitching} onClick={() => void switchKnowledgeBase(dreamLibrary.id, location.pathname)}>
-                  打开「{demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name)}」中的梦境
-                </button> : <Link to="/dreams">返回梦境</Link>}
+                  {t("打开「${name}」中的梦境", { name: demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name) })}
+                </button> : <Link to="/dreams">{t("返回梦境")}</Link>}
               </section> : <Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} />} />
             <Route path="/predict-self" element={vault ? <Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
             <Route path="/questions" element={<QuestionsHub revision={revision} />} />

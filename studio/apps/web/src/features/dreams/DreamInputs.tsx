@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { DreamEnvironment, DreamHorizon, DreamPointCandidate, DreamPointDescription, DreamPointInput } from "@the-way-here/shared";
 import { Link } from "react-router-dom";
 import { dateRange } from "./dream-model";
+import { tr } from "../../shared/i18n";
 
 export function DreamCrumb({ label, points = false }: { label: string; points?: boolean }) {
-  return <nav className="dream-crumb" aria-label="梦境导航"><Link to="/dreams">梦境</Link><span aria-hidden="true">/</span>
-    {points && <><Link to="/dreams/points">入梦点</Link><span aria-hidden="true">/</span></>}{label}</nav>;
+  return <nav className="dream-crumb" aria-label={tr("梦境导航")}><Link to="/dreams">{tr("梦境")}</Link><span aria-hidden="true">/</span>
+    {points && <><Link to="/dreams/points">{tr("入梦点")}</Link><span aria-hidden="true">/</span></>}{label}</nav>;
 }
 export function DreamHeading({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
   return <header className="dream-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{children && <div className="dream-actions">{children}</div>}</header>;
@@ -33,22 +34,22 @@ export function DescribeDream({ initial, initialDate, scenario, busy, save }: {
     save({ title, decisionAt, situation, actualChoice, aftermath }, submitter?.value === "enter");
   }
   return <>
-    <DreamCrumb label="描述入梦点" points />
-    <DreamHeading title="描述一个入梦点" description="从你记得的那个时刻说起。下面三个问题，答得出来就答。" />
+    <DreamCrumb label={tr("描述入梦点")} points />
+    <DreamHeading title={tr("描述一个入梦点")} description={tr("从你记得的那个时刻说起。下面三个问题，答得出来就答。")} />
     <div className="dream-columns"><form className="dream-fields" onSubmit={submit}>
-      {scenario && <p className="dream-note">承接上一版的假设情境。{scenario}</p>}
-      <label>你想回到哪个时刻？<textarea required rows={2} maxLength={300} value={title} onChange={e => setTitle(e.target.value)} placeholder="例如：大四那年，我放弃了保研，直接去工作" /></label>
-      <label>1 · 大概是什么时候？<input value={when} onChange={e => setWhen(e.target.value)} placeholder="例如：2018-06 至 2018-08" /><small>记得年月就可以，入梦前再确认时间。</small></label>
-      <label>2 · 你当时实际选了什么？<input maxLength={1200} value={actualChoice} onChange={e => setActualChoice(e.target.value)} /></label>
-      <label>3 · 之后发生了哪些大事？<textarea rows={3} maxLength={2400} value={aftermath} onChange={e => setAftermath(e.target.value)} placeholder="可以写下年份和发生的事" /></label>
-      <label>当时的处境（可选）<textarea rows={2} maxLength={2400} value={situation} onChange={e => setSituation(e.target.value)} /></label>
-      {error && <p role="alert" className="dream-error">{error}</p>}
-      <div className="dream-actions"><button disabled={busy} type="submit" value="save">保存为入梦点</button><button className="dream-primary" disabled={busy} type="submit" value="enter">保存并入梦</button></div>
+      {scenario && <p className="dream-note">{tr("承接上一版的假设情境。")}{scenario}</p>}
+      <label>{tr("你想回到哪个时刻？")}<textarea required rows={2} maxLength={300} value={title} onChange={e => setTitle(e.target.value)} placeholder={tr("例如：大四那年，我放弃了保研，直接去工作")} /></label>
+      <label>{tr("1 · 大概是什么时候？")}<input value={when} onChange={e => setWhen(e.target.value)} placeholder={tr("例如：2018-06 至 2018-08")} /><small>{tr("记得年月就可以，入梦前再确认时间。")}</small></label>
+      <label>{tr("2 · 你当时实际选了什么？")}<input maxLength={1200} value={actualChoice} onChange={e => setActualChoice(e.target.value)} /></label>
+      <label>{tr("3 · 之后发生了哪些大事？")}<textarea rows={3} maxLength={2400} value={aftermath} onChange={e => setAftermath(e.target.value)} placeholder={tr("可以写下年份和发生的事")} /></label>
+      <label>{tr("当时的处境（可选）")}<textarea rows={2} maxLength={2400} value={situation} onChange={e => setSituation(e.target.value)} /></label>
+      {error && <p role="alert" className="dream-error">{tr(error)}</p>}
+      <div className="dream-actions"><button disabled={busy} type="submit" value="save">{tr("保存为入梦点")}</button><button className="dream-primary" disabled={busy} type="submit" value="enter">{tr("保存并入梦")}</button></div>
     </form><aside className="dream-panel dream-meter">
-      <h3>这个梦能拿到多少环境</h3>
-      {[[title.trim(), "描述了这个时刻"], [decisionAt, "给出了入梦时间"], [actualChoice.trim(), "知道你当时选了什么"], [aftermath.trim(), "有后续的真实时间点"]].map(([on, label]) => <p key={String(label)}><span className={on ? "filled" : ""} aria-label={on ? "已填写" : "待补充"} />{String(label)}</p>)}
-      <p className="dream-confidence">可信度上限 <b>{decisionAt && actualChoice.trim() && aftermath.trim() ? "中" : "中低"}</b></p>
-      <div className="dream-note">依据主要来自你的自述。补上后来发生的事，可以帮助核对梦境。</div>
+      <h3>{tr("这个梦能拿到多少环境")}</h3>
+      {[[title.trim(), "描述了这个时刻"], [decisionAt, "给出了入梦时间"], [actualChoice.trim(), "知道你当时选了什么"], [aftermath.trim(), "有后续的真实时间点"]].map(([on, label]) => <p key={String(label)}><span className={on ? "filled" : ""} aria-label={on ? tr("已填写") : tr("待补充")} />{tr(String(label))}</p>)}
+      <p className="dream-confidence">{tr("可信度上限")} <b>{tr(decisionAt && actualChoice.trim() && aftermath.trim() ? "中" : "中低")}</b></p>
+      <div className="dream-note">{tr("依据主要来自你的自述。补上后来发生的事，可以帮助核对梦境。")}</div>
     </aside></div>
   </>;
 }
@@ -145,52 +146,52 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
     start({ ...input(), alternatives: automatic ? undefined : picked.map(option => option.text) });
   }
   return <>
-    <DreamCrumb label="入梦准备" points /><DreamHeading title="入梦准备" description={point.title} />
+    <DreamCrumb label={tr("入梦准备")} points /><DreamHeading title={tr("入梦准备")} description={point.title} />
     <form className="dream-columns" onSubmit={submit}><div className="dream-steps">
-      <section className="dream-panel"><h3><span>1</span>入梦点 T <small>{decisionAt?.earliest ?? "待确认"}{decisionAt && decisionAt.latest !== decisionAt.earliest ? " 至 " + decisionAt.latest : ""}</small></h3>
+      <section className="dream-panel"><h3><span>1</span>{tr("入梦点 T")} <small>{decisionAt?.earliest ?? tr("待确认")}{decisionAt && decisionAt.latest !== decisionAt.earliest ? " " + tr("至 ${date}", { date: decisionAt.latest }) : ""}</small></h3>
         {!editing && situation && <p>{situation}</p>}
         {!editing && !situation && point.reason && <p>{point.reason}</p>}
         {editing && <div className="dream-fields">
-          <div className="dream-date-fields"><label>开始日期<input type="date" required value={earliest} onChange={e => setEarliest(e.target.value)} /></label><label>结束日期<input type="date" min={earliest} value={latest} onChange={e => setLatest(e.target.value)} /></label></div>
-          <small>记得具体日期就填同一天。只记得范围时，会以范围起点封存当时的资料。</small>
-          <label>当时的处境<textarea rows={2} value={situation} maxLength={2400} onChange={e => setSituation(e.target.value)} /></label>
+          <div className="dream-date-fields"><label>{tr("开始日期")}<input type="date" required value={earliest} onChange={e => setEarliest(e.target.value)} /></label><label>{tr("结束日期")}<input type="date" min={earliest} value={latest} onChange={e => setLatest(e.target.value)} /></label></div>
+          <small>{tr("记得具体日期就填同一天。只记得范围时，会以范围起点封存当时的资料。")}</small>
+          <label>{tr("当时的处境")}<textarea rows={2} value={situation} maxLength={2400} onChange={e => setSituation(e.target.value)} /></label>
         </div>}
-        <button type="button" className="dream-ghost" onClick={() => setEditing(!editing)}>{editing ? "收起修改" : "我记得不太一样，修改"}</button>
+        <button type="button" className="dream-ghost" onClick={() => setEditing(!editing)}>{editing ? tr("收起修改") : tr("我记得不太一样，修改")}</button>
       </section>
-      <section className="dream-panel"><h3><span>2</span>你实际选了 <small>用于对照和回测</small></h3><label className="dream-field"><span className="dream-sr">实际选择</span><textarea rows={2} value={actualChoice} onChange={e => setActual(e.target.value)} maxLength={1200} placeholder="补充你当时实际做的选择（可选）" /></label></section>
-      <section className="dream-panel"><h3><span>3</span>想梦见的另一种选择 <small>最多 3 条</small></h3>
+      <section className="dream-panel"><h3><span>2</span>{tr("你实际选了")} <small>{tr("用于对照和回测")}</small></h3><label className="dream-field"><span className="dream-sr">{tr("实际选择")}</span><textarea rows={2} value={actualChoice} onChange={e => setActual(e.target.value)} maxLength={1200} placeholder={tr("补充你当时实际做的选择（可选）")} /></label></section>
+      <section className="dream-panel"><h3><span>3</span>{tr("想梦见的另一种选择")} <small>{tr("最多 3 条")}</small></h3>
         {options.map(option => <label className="dream-option" key={option.text}>
           <input type="checkbox" checked={option.chosen && !automatic} disabled={!automatic && !option.chosen && count >= 3} onChange={() => {
             setOptions(current => current.map(item => item === option ? { ...item, chosen: automatic || !item.chosen } : automatic ? { ...item, chosen: false } : item));
             setAutomatic(false);
-          }} /><span><strong>{option.text}</strong><small>{option.from}</small></span>
+          }} /><span><strong>{option.text}</strong><small>{tr(option.from)}</small></span>
         </label>)}
         <div className="dream-recommend">
-          <button type="button" disabled={recommending || busy} onClick={() => void suggest()}>{recommending ? "正在寻找备选…" : "推荐几个假如"}</button>
-          <label><input type="checkbox" checked={automatic} onChange={e => setAutomatic(e.target.checked)} /> 入梦时自动规划</label>
+          <button type="button" disabled={recommending || busy} onClick={() => void suggest()}>{recommending ? tr("正在寻找备选…") : tr("推荐几个假如")}</button>
+          <label><input type="checkbox" checked={automatic} onChange={e => setAutomatic(e.target.checked)} /> {tr("入梦时自动规划")}</label>
         </div>
-        {recommendationStatus && <p className="dream-muted" role="status">{recommendationStatus}</p>}
-        <div className="dream-add"><input aria-label="自己加一个假如" placeholder="自己加一个：如果当时……" value={added} maxLength={240} onChange={e => setAdded(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} /><button type="button" disabled={!added.trim()} onClick={add}>添加</button></div>
+        {recommendationStatus && <p className="dream-muted" role="status">{tr(recommendationStatus)}</p>}
+        <div className="dream-add"><input aria-label={tr("自己加一个假如")} placeholder={tr("自己加一个：如果当时……")} value={added} maxLength={240} onChange={e => setAdded(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} /><button type="button" disabled={!added.trim()} onClick={add}>{tr("添加")}</button></div>
       </section>
-      <section className="dream-panel"><h3><span>4</span>梦多远</h3><div className="dream-segment">{([["one-year", "到 T 之后 1 年"], ["three-years", "到 T 之后 3 年"], ["now", "一直到现在"]] as const).map(([key, label]) =>
-        <button type="button" key={key} aria-pressed={key === horizon} onClick={() => setHorizon(key)}>{label}</button>)}</div>
-        {coverage?.until && <p className="dream-muted dream-horizon">推演到 {coverage.until}。现实记录用于核对这段时间。</p>}</section>
-      <section className="dream-panel dream-fields"><h3><span>5</span>补充你记得的 <small>可选</small></h3>
-        {initial?.reviewFocus && <p className="dream-note">请重新核对这一处：{initial.reviewFocus}</p>}
-        <textarea ref={supplementInput} aria-label="补充你记得的" rows={3} maxLength={2400} value={supplement} onChange={e => setSupplement(e.target.value)} placeholder="当时的顾虑、想补充或纠正的地方……" />
-        <label>后来实际发生的事<textarea rows={2} maxLength={2400} value={aftermath} onChange={e => setAftermath(e.target.value)} placeholder="记得日期的话，可以一起填上" /></label>
+      <section className="dream-panel"><h3><span>4</span>{tr("梦多远")}</h3><div className="dream-segment">{([["one-year", "到 T 之后 1 年"], ["three-years", "到 T 之后 3 年"], ["now", "一直到现在"]] as const).map(([key, label]) =>
+        <button type="button" key={key} aria-pressed={key === horizon} onClick={() => setHorizon(key)}>{tr(label)}</button>)}</div>
+        {coverage?.until && <p className="dream-muted dream-horizon">{tr("推演到 ${date}。现实记录用于核对这段时间。", { date: coverage.until })}</p>}</section>
+      <section className="dream-panel dream-fields"><h3><span>5</span>{tr("补充你记得的")} <small>{tr("可选")}</small></h3>
+        {initial?.reviewFocus && <p className="dream-note">{tr("请重新核对这一处：")}{initial.reviewFocus}</p>}
+        <textarea ref={supplementInput} aria-label={tr("补充你记得的")} rows={3} maxLength={2400} value={supplement} onChange={e => setSupplement(e.target.value)} placeholder={tr("当时的顾虑、想补充或纠正的地方……")} />
+        <label>{tr("后来实际发生的事")}<textarea rows={2} maxLength={2400} value={aftermath} onChange={e => setAftermath(e.target.value)} placeholder={tr("记得日期的话，可以一起填上")} /></label>
       </section>
-      {error && <p role="alert" className="dream-error">{error}</p>}
+      {error && <p role="alert" className="dream-error">{tr(error)}</p>}
       <footer className="dream-stick">
-        {confidence === "中低" && <button className="dream-ghost" type="button" onClick={() => supplementInput.current?.focus()}>补充你记得的</button>}
-        <small>可以离开，醒来后会通知你</small><Link to="/dreams" className="dream-button">取消</Link><button disabled={busy || recommending || (!count && !automatic)} className="dream-primary" type="submit">{busy ? "正在入梦…" : "入梦"}</button></footer>
+        {confidence === "中低" && <button className="dream-ghost" type="button" onClick={() => supplementInput.current?.focus()}>{tr("补充你记得的")}</button>}
+        <small>{tr("可以离开，醒来后会通知你")}</small><Link to="/dreams" className="dream-button">{tr("取消")}</Link><button disabled={busy || recommending || (!count && !automatic)} className="dream-primary" type="submit">{busy ? tr("正在入梦…") : tr("入梦")}</button></footer>
     </div><aside className="dream-panel dream-meter">
-      <h3>这次梦能拿到的环境</h3>
-      {coverage ? <><p>入梦前的有日期记录 <b>{coverage.before}</b></p><p>入梦后的有日期记录 <b>{coverage.after}</b></p></> : <p>确认日期后可查看资料范围。</p>}
-      <p>实际选择 <b>{actualChoice ? "已补充" : "待核对"}</b></p>
-      {confidence && <p>可信度上限 <b>{confidence}</b></p>}
-      {coverage && !coverage.after && <div className="dream-note">这段时间暂无后续记录。这次会保留推演，节点标为无法验证。</div>}
-      <div className="dream-note">{automatic ? "由梦境规划备选路径。" : `现实对照 + ${count} 条假如`}<br />推演使用当时的信息，后续资料用来核对。</div>
+      <h3>{tr("这次梦能拿到的环境")}</h3>
+      {coverage ? <><p>{tr("入梦前的有日期记录")} <b>{coverage.before}</b></p><p>{tr("入梦后的有日期记录")} <b>{coverage.after}</b></p></> : <p>{tr("确认日期后可查看资料范围。")}</p>}
+      <p>{tr("实际选择")} <b>{tr(actualChoice ? "已补充" : "待核对")}</b></p>
+      {confidence && <p>{tr("可信度上限")} <b>{tr(confidence)}</b></p>}
+      {coverage && !coverage.after && <div className="dream-note">{tr("这段时间暂无后续记录。这次会保留推演，节点标为无法验证。")}</div>}
+      <div className="dream-note">{automatic ? tr("由梦境规划备选路径。") : tr("现实对照 + ${count} 条假如", { count })}<br />{tr("推演使用当时的信息，后续资料用来核对。")}</div>
     </aside></form>
   </>;
 }

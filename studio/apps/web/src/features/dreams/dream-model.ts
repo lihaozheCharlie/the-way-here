@@ -1,4 +1,5 @@
 import type { DreamDateRange, DreamRun, DreamPointCandidate, DreamPointInput, DreamReport } from "@the-way-here/shared";
+import { tr } from "../../shared/i18n";
 export { dreamTitle } from "@the-way-here/shared";
 
 export const dreamActive = (run: DreamRun) => run.status === "queued" || run.status === "running";
@@ -53,7 +54,7 @@ function singleDateRange(value: string): DreamDateRange | undefined {
 }
 
 export function dateRange(value: string): DreamDateRange | undefined {
-  const [from, to, extra] = value.split(/至|~|～|–|—/);
+  const [from, to, extra] = value.split(/至|to|~|～|–|—/);
   const first = singleDateRange(from ?? "");
   if (to === undefined) return first;
   const last = singleDateRange(to);
@@ -74,9 +75,9 @@ export function dreamLanes(run: DreamRun, report: DreamReport): DreamLane[] {
   const real = report.actualTimeline?.filter(node => node.date >= start && node.finding.evidence.length)
     .sort((a, b) => a.date.localeCompare(b.date)) ?? [];
   return [{
-    id: "actual", title: "现实",
+    id: "actual", title: tr("现实"),
     nodes: real.length ? real.map((node, i) => ({ id: "actual-" + i, year: Number(node.date.slice(0, 4)), label: node.date, text: node.finding.text, date: node.date, evidence: node.finding.evidence }))
-      : report.actualPath.evidence.length ? [{ id: "actual-path", label: "真实路径", text: report.actualPath.text, evidence: report.actualPath.evidence }] : [],
+      : report.actualPath.evidence.length ? [{ id: "actual-path", label: tr("真实路径"), text: report.actualPath.text, evidence: report.actualPath.evidence }] : [],
   }, ...report.branches.map(branch => ({
     id: branch.id, title: branch.title,
     nodes: branch.timeline.map((entry, i) => {

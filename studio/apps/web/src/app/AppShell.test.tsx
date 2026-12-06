@@ -22,6 +22,8 @@ const vault = { knowledgeBaseId: "demo", knowledgeBases: [{ id: "demo", name: "�
 const gated = ["/capture", "/dreams", "/predict-self"];
 
 function main(path: string) {
+  const [pathname, search = ""] = path.split("?");
+  vi.stubGlobal("location", { search: search && `?${search}`, pathname });
   const html = renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><InspectorProvider><AppShell revision={0} /></InspectorProvider></MemoryRouter>);
   return html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 }
@@ -53,6 +55,18 @@ describe("knowledge base gate in the shell", () => {
     expect(html).toContain("The library settings can’t be read");
     expect(html).toMatch(/<button[^>]*>Try again<\/button>/);
     expect(html).not.toContain("Opening the library…");
+  });
+
+  it("says in English when the dream belongs to another library", () => {
+    storage.set("desktop.locale", "en");
+    const libraries = { name: "Demo library", knowledgeBaseId: "demo", knowledgeBases: [{ id: "demo", name: "Demo library" }, { id: "personal", name: "Personal" }] } as VaultInfo;
+    mocks.useApi.mockImplementation((url: string) => ({ data: url === "/api/vault" ? libraries : undefined, loading: false }));
+    const other = main("/dreams?knowledgeBaseId=personal");
+    expect(other).toContain("This dream is in another library");
+    expect(other).toMatch(/<button[^>]*>Open dreams in “Personal”</);
+    const missing = main("/dreams?knowledgeBaseId=nowhere");
+    expect(missing).toContain("The library for this dream can’t be found");
+    expect(missing).toContain("Back to dreams");
   });
 
   it("keeps saying the library is opening while the vault is still loading", () => {
