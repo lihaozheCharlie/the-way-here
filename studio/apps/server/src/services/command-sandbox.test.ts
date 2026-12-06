@@ -168,8 +168,8 @@ describe("command environment and PATH", () => {
     expect(env.THE_WAY_HERE_CONTENT_ROOT).toBe("/Users/demo/Library");
   });
 
-  it("puts the real interpreter and developer commands before the forwarders in /usr/bin", () => {
-    expect(commandPath("/usr/bin:/bin", { directory: "/x/python/bin", tools: "/x/usr" })).toBe("/x/usr/bin:/x/python/bin:/usr/bin:/bin");
+  it("puts the real interpreter ahead of every other folder and drops empty entries", () => {
+    expect(commandPath("/usr/bin:/x/python/bin::/bin", "/x/python/bin")).toBe("/x/python/bin:/usr/bin:/bin");
     expect(commandPath("/usr/bin::/bin", undefined)).toBe("/usr/bin:/bin");
   });
 
@@ -273,6 +273,18 @@ describe("commands in the macOS sandbox", () => {
     expect(lines[0]).toBe("3002");
     expect(lines.at(-3)).toBe("5000");
     expect(lines.at(-1)).toContain("输出过长");
+  });
+
+  real("keeps the interpreter that comes first on PATH", async () => {
+    // A folder of other tools may also hold a `python3`; putting it ahead of PATH would replace the chosen interpreter.
+    const first = path.join(await temporary("twh-shell-python-"), "bin");
+    await mkdir(first);
+    const chosen = path.dirname((await run(repository, false, "python3 -c 'import sys; print(sys.executable)'")).output.trim());
+    await symlink(path.join(chosen, "python3"), path.join(first, "python3"));
+    vi.stubEnv("PATH", [first, process.env.PATH ?? ""].join(path.delimiter));
+    const result = await run(path.join(first, "..", "workspace"), false, "command -v python3; python3 -c 'import sys; print(sys.version_info[:2])'");
+    expect(result.exitCode).toBe(0);
+    expect(path.dirname(result.output.split("\n")[0]!)).toBe(chosen);
   });
 
   real("runs the engine's tools against the bound knowledge base and keeps the others closed", async () => {

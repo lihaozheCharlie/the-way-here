@@ -38,8 +38,6 @@ export interface Interpreter {
   directory: string;
   /** The interpreter's own folders: its standard library and the packages installed for it or for the user. */
   roots: string[];
-  /** The folder of the real developer commands behind the forwarders, such as git. Empty without Xcode or its command line tools. */
-  tools: string;
 }
 
 export interface CommandResult {
@@ -90,29 +88,23 @@ export function commandScope(cwd: string, config: VaultConfig, writable: boolean
 }
 
 /**
- * What commands need besides the workspace: the interpreter and its packages, and the real commands
- * behind Apple's forwarders in /usr/bin, which look for a cache folder the sandbox keeps closed.
+ * The interpreter commands start and the folders it needs. Nothing else goes ahead of PATH: a folder
+ * of other tools may hold a second `python3`, which would quietly replace the one chosen for the workspace.
  */
 export async function interpreter(pathValue: string): Promise<Interpreter | undefined> {
   const script = [
-    "import json, os, site, subprocess, sys",
+    "import json, os, site, sys",
     "executable = os.path.realpath(sys.executable)",
     "roots = {os.path.dirname(executable), sys.prefix, sys.base_prefix, *sys.path}",
     'for name in ("getuserbase", "getusersitepackages"):',
     "    try: roots.add(getattr(site, name)())",
     "    except Exception: pass",
-    "tools = ''",
-    "try:",
-    "    found = subprocess.run(['/usr/bin/xcode-select', '-p'], capture_output=True, text=True, timeout=5)",
-    "    if found.returncode == 0 and os.path.isfile(found.stdout.strip() + '/usr/bin/git'):",
-    "        tools = os.path.realpath(found.stdout.strip() + '/usr')",
-    "except Exception: pass",
     "real = []",
     "for root in roots:",
     "    if root and os.path.isdir(root):",
     "        target = os.path.realpath(root)",
     "        if target not in real: real.append(target)",
-    "print(json.dumps({'directory': os.path.dirname(executable), 'roots': real, 'tools': tools}))",
+    "print(json.dumps({'directory': os.path.dirname(executable), 'roots': real}))",
   ].join("\n");
   try {
     const { stdout } = await execFileAsync("python3", ["-c", script], {
@@ -124,10 +116,10 @@ export async function interpreter(pathValue: string): Promise<Interpreter | unde
   }
 }
 
-/** PATH as commands see it: the real interpreter and the real developer commands come first. */
-export function commandPath(pathValue: string, found: Pick<Interpreter, "directory" | "tools"> | undefined): string {
-  const front = [found?.tools && path.join(found.tools, "bin"), found?.directory].filter(entry => entry !== undefined);
-  return [...front, ...pathValue.split(path.delimiter).filter(entry => entry !== "" && !front.includes(entry))].join(path.delimiter);
+/** PATH as commands see it: the real interpreter comes first, so `python3` is never a forwarder with its own cache. */
+export function commandPath(pathValue: string, directory: string | undefined): string {
+  const entries = pathValue.split(path.delimiter).filter(entry => entry !== "" && entry !== directory);
+  return directory ? [directory, ...entries].join(path.delimiter) : entries.join(path.delimiter);
 }
 
 /**
@@ -292,8 +284,8 @@ export interface CommandRuntime {
 export async function commandRuntime(cwd: string): Promise<CommandRuntime> {
   await mkdir(path.join(cwd, scratchRelative), { recursive: true });
   const found = await interpreter(process.env.PATH ?? "");
-  const pathValue = commandPath(process.env.PATH ?? "", found);
-  return { pathValue, extraReadableRoots: [...found?.roots ?? [], ...(found?.tools ? [found.tools] : []), ...pathRoots(pathValue)] };
+  const pathValue = commandPath(process.env.PATH ?? "", found?.directory);
+  return { pathValue, extraReadableRoots: [...found?.roots ?? [], ...pathRoots(pathValue)] };
 }
 
 export function createShellTool(options: { cwd: string; config: VaultConfig; writable: boolean }): AgentTool {
