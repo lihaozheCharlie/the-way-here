@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import Fastify from "fastify";
 import { afterEach, expect, it, vi } from "vitest";
-import type { AgentRuntimeId, DreamRun } from "@the-way-here/shared";
+import type { AgentRuntimeId, DreamRun, WikiRun } from "@the-way-here/shared";
 import type { AgentExecutionRef, AgentRuntime, AgentRuntimeProvider, StartAgentExecution } from "../agent-runtime/types.js";
 import { RuntimeEventSource } from "../agent-runtime/types.js";
 import { KnowledgeRuntime } from "../knowledge-runtime.js";
@@ -79,7 +79,7 @@ knowledgeBases:
     resolve: async () => ({ runtime, runtimeId, model: { id: "anonymous-model" }, effort: "high" }),
     require: () => runtime,
   } as unknown as AgentRuntimeProvider;
-  const makeService = () => new DreamService(knowledge, runtimes, app.log, store);
+  const makeService = (conversations?: (knowledgeBaseId: string) => Promise<WikiRun[]>) => new DreamService(knowledge, runtimes, app.log, store, conversations);
   const service = makeService();
   registerDreamRoutes(app, knowledge, service);
   cleanups.push(async () => {
@@ -90,6 +90,12 @@ knowledgeBases:
   });
   return { service, makeService, app, runtime, knowledge, store };
 }
+
+const calendarDate = (offset = 0) => {
+  const day = new Date();
+  day.setDate(day.getDate() + offset);
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+};
 
 async function waitForCall(runtime: FixtureRuntime, phase: string, marker = "") {
   const matches = () => runtime.calls.filter(({ input }) => input.prompt.includes("当前阶段: " + phase + "\n") && input.prompt.includes(marker));
@@ -563,4 +569,125 @@ it("keeps listing healthy dreams when one stored state file is damaged", async (
   expect(runs).not.toContain(foreign);
   expect(await service.hasActive("demo")).toBe(true);
   await expect(store.load("demo", foreign)).rejects.toThrow("不匹配");
+});
+
+it("refuses a moment about self-harm or loss before any model call", async () => {
+  const { app, runtime } = await fixture();
+  const describe = async (payload: object) => (await app.inject({ method: "POST", url: "/api/dreams/points?knowledgeBaseId=demo", payload: { decisionAt: date, ...payload } })).json().source;
+  const neutral = await describe({ title: "如果要辞职" });
+  const refused = { error: "这个时刻更适合聊聊。你可以从现在最想说的事开始。" };
+  const titled = await Promise.all(["如果我当初自杀了", "亲人离世前的告别", "确诊重病去世之前"].map(title => describe({ title })));
+  for (const point of [...titled, neutral, neutral].map((source, index) => ({ ...source, decisionAt: date,
+    ...[{}, {}, {}, { alternatives: ["因为重大疾病辞职"] }, { question: "自伤之后怎么办" }][index] }))) {
+    for (const url of ["/api/dreams", "/api/dreams/suggestions"]) {
+      const response = await app.inject({ method: "POST", url, payload: { knowledgeBaseId: "demo", point } });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual(refused);
+    }
+  }
+  expect(runtime.calls).toEqual([]);
+  const preview = app.inject({ method: "POST", url: "/api/dreams/suggestions", payload: { ...startRequest, point: { ...neutral, decisionAt: date } } });
+  runtime.complete((await waitForCall(runtime, "recommend")).index, { suggestions: ["提交内部申请"] });
+  expect((await preview).json()).toEqual({ suggestions: ["提交内部申请"] });
+});
+
+it("rejects malformed suggestions, trims valid ones and refuses a parallel preview", async () => {
+  const { app, runtime } = await fixture();
+  const ask = async () => {
+    const count = runtime.calls.length;
+    const response = app.inject({ method: "POST", url: "/api/dreams/suggestions", payload: startRequest });
+    await vi.waitFor(() => expect(runtime.calls.length).toBeGreaterThan(count));
+    return { index: runtime.calls.length - 1, response };
+  };
+  for (const answer of [{ suggestions: ["一", "二", "三", "四"] }, { suggestions: ["一", 2] }, { suggestions: ["一", "   "] },
+    { suggestions: ["一".repeat(241)] }, { suggestions: "提交内部申请" }, null]) {
+    const { index, response } = await ask();
+    runtime.complete(index, answer);
+    expect((await response).statusCode).toBe(503);
+    expect((await response).json()).toEqual({ error: "备选没有生成成功，请重试或自己添加一个假如" });
+  }
+  expect((await app.inject("/api/dreams?knowledgeBaseId=demo")).json()).toEqual({ knowledgeBaseId: "demo", runs: [] });
+  const { index, response } = await ask();
+  const busy = await app.inject({ method: "POST", url: "/api/dreams/suggestions", payload: startRequest });
+  expect(busy.statusCode).toBe(409);
+  expect(busy.json()).toEqual({ error: "这个知识库正在推荐备选" });
+  expect(runtime.calls).toHaveLength(index + 1);
+  runtime.complete(index, { suggestions: [" 提交内部申请 ", "提交内部申请", "先试做短期项目"] });
+  expect((await response).json()).toEqual({ suggestions: ["提交内部申请", "先试做短期项目"] });
+  const empty = await ask();
+  runtime.complete(empty.index, { suggestions: [] });
+  expect((await empty.response).json()).toEqual({ suggestions: [] });
+});
+
+it("ends the dream at the horizon or today, whichever comes first", async () => {
+  const { app } = await fixture();
+  const until = async (latest: string, horizon?: string) => {
+    const described = await app.inject({ method: "POST", url: "/api/dreams/points?knowledgeBaseId=other",
+      payload: { title: "如果换一条路", decisionAt: { earliest: latest, latest } } });
+    expect(described.statusCode).toBe(200);
+    const point = { ...described.json().source, decisionAt: { earliest: latest, latest }, horizon };
+    return (await app.inject({ method: "POST", url: "/api/dreams/environment", payload: { knowledgeBaseId: "other", point } })).json().until;
+  };
+  const today = calendarDate();
+  expect(await until("2020-03-02", "one-year")).toBe("2021-03-02");
+  expect(await until("2020-03-02", "three-years")).toBe("2023-03-02");
+  expect(await until("2020-02-29", "one-year")).toBe("2021-02-28");
+  expect(await until(today, "three-years")).toBe(today);
+  expect(await until(today)).toBe(today);
+  expect(await until(today, "now")).toBe(today);
+  expect(await until(calendarDate(-10), "three-years")).toBe(today);
+  const tomorrow = { earliest: calendarDate(1), latest: calendarDate(1) };
+  const future = await app.inject({ method: "POST", url: "/api/dreams/points?knowledgeBaseId=other", payload: { title: "如果明天", decisionAt: tomorrow } });
+  expect(future.statusCode).toBe(400);
+  expect(future.json()).toEqual({ error: "入梦日期不能晚于今天" });
+});
+
+it("counts records around the moment for the environment", async () => {
+  const { app, runtime } = await fixture();
+  const describe = async (knowledgeBaseId: string, payload: object) => (await app.inject({ method: "POST", url: "/api/dreams/points?knowledgeBaseId=" + knowledgeBaseId,
+    payload: { title: "如果换工作", decisionAt: date, situation: "当时在同一城市", ...payload } })).json().source;
+  const environment = async (knowledgeBaseId: string, point: object) =>
+    (await app.inject({ method: "POST", url: "/api/dreams/environment", payload: { knowledgeBaseId, point } })).json();
+  const cover = (source: object, payload: object = {}) => environment("other", { ...source, decisionAt: date, ...payload });
+  expect(await environment("demo", startRequest.point)).toEqual({ before: 1, after: 1, until: calendarDate(), suggestions: [] });
+  const plain = await describe("other", { aftermath: "同年接了新的项目" });
+  expect(await cover(plain)).toMatchObject({ before: 1, after: 1 });
+  expect(await cover(plain, { aftermath: "" })).toMatchObject({ before: 1, after: 0 });
+  expect(await cover(await describe("other", { aftermath: "2020-06-01 之后换了项目" }))).toMatchObject({ after: 1 });
+  expect(await cover(await describe("other", { aftermath: "1999-01-01 的回忆" }))).toMatchObject({ after: 0 });
+  expect(await cover(plain, { supplement: "2020-04-15 的补充记录" })).toMatchObject({ after: 2 });
+  expect(await cover(plain, { supplement: "2021-04-15 的补充记录", horizon: "one-year" })).toMatchObject({ after: 1, until: "2021-03-02" });
+  const april = { earliest: "2019-04-30", latest: "2019-04-30" };
+  expect(await environment("demo", { ...await describe("demo", { decisionAt: april }), decisionAt: april, horizon: "one-year" }))
+    .toEqual({ before: 1, after: 2, until: "2020-04-30", suggestions: [] });
+  expect(runtime.calls).toEqual([]);
+});
+
+it("discovers new decision points and conversation moments once", async () => {
+  const { knowledge, makeService } = await fixture();
+  const conversation = (id: string, knowledgeBaseId: string, prompt: string, extra: object = {}): WikiRun => ({
+    id, knowledgeBaseId, configSnapshot: knowledge.index.config, title: id, prompt, mode: "read", status: "completed",
+    createdAt: "2020-05-01T00:00:00.000Z", updatedAt: "2020-05-01T00:00:00.000Z", events: [], approvals: [], changes: [], ...extra,
+  });
+  const long = "2020-04-06 那天我决定是否转岗，" + "要考虑住房和通勤。".repeat(30);
+  const dreams = makeService(async () => [
+    conversation("talk-transfer", "demo", "2020-04-02 那天我决定是否转岗"),
+    conversation("talk-long", "demo", long),
+    conversation("talk-other", "other", "2020-04-03 那天我决定搬家"),
+    conversation("talk-validate", "demo", "2020-04-04 那天我决定离职", { mode: "validate" }),
+    conversation("talk-running", "demo", "2020-04-05 那天我决定签约", { status: "running" }),
+  ]);
+  cleanups.push(() => dreams.close());
+  const found = [
+    { source: { kind: "decision", pageId: sameDay }, title: "2020-03-01 当天记录", suggestedDecisionAt: { earliest: "2020-03-01", latest: "2020-03-01" },
+      stageId: stage, stageTitle: "匿名阶段 " + secret, stageStart: "2019-01-01", stageEnd: "2020-03-15", reason: "此前已拿到调岗资格。后来最终决定留任。" + secret },
+    { source: { kind: "conversation", pointId: "talk-transfer" }, title: "talk-transfer", notes: { situation: "2020-04-02 那天我决定是否转岗" },
+      reason: "2020-04-02 那天我决定是否转岗", suggestedDecisionAt: { earliest: "2020-04-02", latest: "2020-04-02" } },
+    { source: { kind: "conversation", pointId: "talk-long" }, title: "talk-long", notes: { situation: long },
+      reason: long.slice(0, 240), suggestedDecisionAt: { earliest: "2020-04-06", latest: "2020-04-06" } },
+  ];
+  expect(await dreams.discover("demo")).toEqual(found.map(point => ({ ...point, fresh: true })));
+  expect((await dreams.workspacePoints("demo")).decisions).toEqual(found.map(point => ({ ...point, fresh: true })));
+  expect(await dreams.discover("demo")).toEqual([]);
+  expect((await dreams.workspacePoints("demo")).decisions).toEqual(found);
 });
