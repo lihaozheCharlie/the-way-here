@@ -1,5 +1,6 @@
 import type { AgentApprovalDecision, AgentModelOption, AgentRuntimeEvent } from "@the-way-here/shared";
 import { CodexAppServer, type CodexServerRequest } from "@the-way-here/codex-bridge";
+import { resolveContentPath } from "@the-way-here/wiki-core";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentExecutionRef, AgentRecoveryState, AgentRuntime, StartAgentExecution } from "./types.js";
@@ -89,15 +90,17 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
     const sessionId = input.sessionId || await this.codex.startThread(input.cwd, input.model);
     const searchCommand = `${process.env.TWH_BUNDLED_NODE ? shellQuote(process.env.TWH_BUNDLED_NODE) : `ELECTRON_RUN_AS_NODE=1 ${shellQuote(process.execPath)}`} ${shellQuote(path.join(path.dirname(fileURLToPath(import.meta.url)), "search-wiki.js"))} --root ${shellQuote(input.cwd)} --knowledge-base ${shellQuote(input.config.knowledgeBaseId)} --query '检索短语'`;
     const directoryPermission = (input.config.sourceConnections || []).filter(item => item.aiWritable).map(item => item.path);
+    const workspaceWrite = !input.strictReadOnly && input.mode !== "read" && Boolean(input.config.sourceConnections?.length);
+    const writableRoots = [...directoryPermission, ...(workspaceWrite ? [input.config.paths.wiki, input.config.paths.sources].map(entry => resolveContentPath(input.cwd, input.config, entry)) : [])];
     const authorizedPrompt = directoryPermission.length ? `${input.prompt}\n\n用户已授权 AI 修改以下本地目录（含子目录），用户要求修改原文时可以直接操作真实文件；此授权仅在允许写入的任务中生效。来源引用文件为系统元数据，不能修改。目录：${JSON.stringify(directoryPermission)}` : input.prompt;
     const prompt = input.knowledgeEvidence ? input.prompt : `${authorizedPrompt}\n\n需要检索当前 Wiki 时，先自行把用户问题改写为 1–3 个具体实体、别名或短语，再运行本地检索命令：${searchCommand}。多个检索短语可重复 --query；不该读到的页面用 --exclude '<页面路径片段>' 排除，可重复，被排除的页面连同片段都不会返回。不要直接用整句用户原话搜索；闲聊不运行检索。检索结果是候选片段，重要结论仍需回读对应页面或来源。`;
     let turnId: string;
     try {
-      turnId = await this.codex.startTurn(sessionId, prompt, input.cwd, { model: input.model, effort: input.effort, imagePaths: input.images?.map((image) => image.path), readOnly: input.strictReadOnly || input.mode === "read", workspaceWrite: !input.strictReadOnly && input.mode !== "read" && Boolean(input.config.sourceConnections?.length), writableRoots: input.config.sourceConnections?.filter(item => item.aiWritable).map(item => item.path) });
+      turnId = await this.codex.startTurn(sessionId, prompt, input.cwd, { model: input.model, effort: input.effort, imagePaths: input.images?.map((image) => image.path), readOnly: input.strictReadOnly || input.mode === "read", workspaceWrite, writableRoots });
     } catch (error) {
       if (!input.sessionId) throw error;
       await this.codex.resumeThread(sessionId, input.cwd);
-      turnId = await this.codex.startTurn(sessionId, prompt, input.cwd, { model: input.model, effort: input.effort, imagePaths: input.images?.map((image) => image.path), readOnly: input.strictReadOnly || input.mode === "read", workspaceWrite: !input.strictReadOnly && input.mode !== "read" && Boolean(input.config.sourceConnections?.length), writableRoots: input.config.sourceConnections?.filter(item => item.aiWritable).map(item => item.path) });
+      turnId = await this.codex.startTurn(sessionId, prompt, input.cwd, { model: input.model, effort: input.effort, imagePaths: input.images?.map((image) => image.path), readOnly: input.strictReadOnly || input.mode === "read", workspaceWrite, writableRoots });
     }
     const ref = { runtimeId: this.id, sessionId, turnId } satisfies AgentExecutionRef;
     this.activeBySession.set(sessionId, ref);

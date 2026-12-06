@@ -56,6 +56,23 @@ describe("Codex per-turn permissions", () => {
       expect(start.mock.calls[1]![3]).toMatchObject({ readOnly: false });
     } finally { adapter.close(); }
   });
+
+  it("adds the content-root Wiki and sources directories to a sandboxed write turn", async () => {
+    const start = vi.spyOn(CodexAppServer.prototype, "startTurn").mockResolvedValue("turn-1");
+    const adapter = new CodexRuntimeAdapter("unused");
+    try {
+      const connection = { id: "c1", name: "Notes", path: "/notes", autoBuild: false, aiWritable: true };
+      const run = (config: VaultConfig) => adapter.start({ cwd: "/workspace", prompt: "更新 Wiki", model: "demo", effort: "high", config, mode: "write", sessionId: "existing-session" });
+      await run({ ...config, sourceConnections: [connection], storage: { contentRoot: "/synced/library" } });
+      await run({ ...config, sourceConnections: [connection] });
+      await run({ ...config, storage: { contentRoot: "/synced/library" } });
+      expect(start.mock.calls.map((call) => call[3])).toEqual([
+        expect.objectContaining({ readOnly: false, workspaceWrite: true, writableRoots: ["/notes", "/synced/library/demo/wiki", "/synced/library/demo/sources"] }),
+        expect.objectContaining({ readOnly: false, workspaceWrite: true, writableRoots: ["/notes", "/workspace/demo/wiki", "/workspace/demo/sources"] }),
+        expect.objectContaining({ readOnly: false, workspaceWrite: false }),
+      ]);
+    } finally { adapter.close(); }
+  });
 });
 
 describe("MAS Codex request binding", () => {
