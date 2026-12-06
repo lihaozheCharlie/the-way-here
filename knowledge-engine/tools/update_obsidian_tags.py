@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Iterable
 
+import yaml
+
 from kb_rules import RULES
 from vault_context import CONTENT_ROOT, KNOWLEDGE_BASE_ROOT, SOURCES_ROOT, WORKSPACE_ROOT, WIKI_LOG_ARCHIVE_DIR
 from source_access import REFERENCE_ROOT
@@ -40,6 +42,7 @@ MANAGED_PREFIXES = (
     "追踪/",
 )
 
+LIST_PROPERTIES = ("aliases", "tags", "location", "source")
 MANAGED_PROPERTIES = {
     "type",
     "aliases",
@@ -75,6 +78,17 @@ def split_frontmatter(text: str) -> tuple[list[str], str]:
     return frontmatter, body
 
 
+def parse_inline_list(raw: str) -> list[str]:
+    """行内数组 `[a, b]` 读成列表；只写一个值时当作只有一个元素；空值是空列表。"""
+    try:
+        parsed = yaml.safe_load(raw)
+    except yaml.YAMLError:
+        parsed = raw
+    if isinstance(parsed, list):
+        return [str(item).strip() for item in parsed if str(item).strip()]
+    return [raw.strip().strip("'\"")] if raw.strip() else []
+
+
 def parse_frontmatter(frontmatter: list[str]) -> tuple[dict[str, object], list[str]]:
     data: dict[str, object] = {}
     kept: list[str] = []
@@ -82,16 +96,7 @@ def parse_frontmatter(frontmatter: list[str]) -> tuple[dict[str, object], list[s
     while i < len(frontmatter):
         line = frontmatter[i]
         stripped = line.strip()
-        for key in ("aliases", "tags", "location", "source"):
-            if stripped == f"{key}: []":
-                data[key] = []
-                i += 1
-                break
-        else:
-            key = None
-        if key is not None:
-            continue
-        if stripped in {"aliases:", "tags:", "location:", "source:"}:
+        if stripped in {f"{key}:" for key in LIST_PROPERTIES}:
             key = stripped[:-1]
             values: list[str] = []
             i += 1
@@ -105,6 +110,10 @@ def parse_frontmatter(frontmatter: list[str]) -> tuple[dict[str, object], list[s
         if ": " in line or stripped.endswith(":"):
             key, _, value = line.partition(":")
             key = key.strip()
+            if key in LIST_PROPERTIES:
+                data[key] = parse_inline_list(value)
+                i += 1
+                continue
             if key in MANAGED_PROPERTIES:
                 cleaned = value.strip().strip("'\"")
                 if cleaned:
