@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { RunSnapshots } from "./snapshots";
-import { RunStore } from "./index";
+import { RunStore, SNAPSHOT_RETENTION } from "./index";
 import type { VaultConfig } from "@the-way-here/shared";
 
 const temporaryRoots: string[] = [];
@@ -100,7 +100,7 @@ describe("RunStore", () => {
     await expect(readFile(path.join(stateRoot, "runs", run.id, "run.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it.each(["completed", "failed", "interrupted"] as const)("drops the before copies once a run is %s and keeps the collected changes", async (status) => {
+  it.each(["completed", "failed", "interrupted"] as const)("keeps the before copies of a newly ended run once it is %s, along with the collected changes", async (status) => {
     const { store, stateRoot } = await storeFixture();
     const bound = config("demo");
     const wiki = path.join(store.vaultRoot, bound.paths.wiki, "理解.md");
@@ -113,12 +113,12 @@ describe("RunStore", () => {
     expect(existsSync(path.join(before, bound.paths.wiki, "理解.md"))).toBe(true);
     const changes = await store.collectChanges(run.id, bound);
     await store.setStatus(run.id, status);
-    expect(existsSync(before)).toBe(false);
+    expect(existsSync(before)).toBe(true);
     expect(await store.get(run.id)).toMatchObject({ status, changes });
     expect(changes).toMatchObject([{ path: `${bound.paths.wiki}/理解.md`, kind: "modified", diff: expect.stringContaining("+理解二") }]);
   });
 
-  it("keeps the before copies through every unfinished status until an interruption", async () => {
+  it("keeps the before copies through every unfinished status and after an interruption", async () => {
     const { store, stateRoot } = await storeFixture();
     const bound = config("demo");
     const wiki = path.join(store.vaultRoot, bound.paths.wiki, "理解.md");
@@ -133,7 +133,37 @@ describe("RunStore", () => {
     }
     await store.addEvent(run.id, { kind: "agent", message: "正在写入" });
     await store.markInterrupted(run.id, undefined, "测试中断");
-    expect(existsSync(before)).toBe(false);
+    expect(existsSync(before)).toBe(true);
+  });
+
+  it("keeps only the newest snapshot copies of each library and never touches an unfinished run", async () => {
+    const { store } = await storeFixture();
+    const bound = config("demo");
+    const other = config("personal");
+    for (const library of [bound, other]) {
+      const wiki = path.join(store.vaultRoot, library.paths.wiki, "理解.md");
+      await mkdir(path.dirname(wiki), { recursive: true });
+      await writeFile(wiki, "理解一");
+    }
+    const ended: string[] = [];
+    for (let index = 0; index < SNAPSHOT_RETENTION + 2; index += 1) {
+      const run = await store.create(`第 ${index + 1} 次写入`, "测试", "write", "demo", bound);
+      await store.snapshot(run.id, bound);
+      await store.update(run.id, { createdAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString() });
+      await store.setStatus(run.id, "completed");
+      ended.push(run.id);
+    }
+    expect(await Promise.all(ended.map((id) => store.hasSnapshotCopies(id)))).toEqual([false, false, ...Array<boolean>(SNAPSHOT_RETENTION).fill(true)]);
+    const elsewhere = await store.create("另一个知识库里更早结束的写入", "测试", "write", "personal", other);
+    await store.snapshot(elsewhere.id, other);
+    await store.update(elsewhere.id, { createdAt: "2020-01-01T00:00:00.000Z" });
+    await store.setStatus(elsewhere.id, "failed");
+    expect(await store.hasSnapshotCopies(elsewhere.id)).toBe(true);
+    const unfinished = await store.create("更早开始、尚未结束的写入", "测试", "write", "demo", bound);
+    await store.snapshot(unfinished.id, bound);
+    await store.update(unfinished.id, { createdAt: "2020-01-01T00:00:00.000Z" });
+    await store.pruneSnapshots();
+    expect(await store.hasSnapshotCopies(unfinished.id)).toBe(true);
   });
 
   it("recovers the first complete object from an older corrupted run file", async () => {

@@ -273,7 +273,6 @@ export class RunCoordinator {
       if (await this.runs.isLegacyWorkspaceRun(run.id) && !run.recoveredFromLegacyWorkspace && isTerminalRunStatus(run.status)) {
         await this.runs.update(run.id, { recoveredFromLegacyWorkspace: true, changes: [] });
       }
-      if (isTerminalRunStatus(run.status)) await this.runs.discardSnapshotCopies(run.id);
     }
     for (const run of persisted.filter((entry) => !isTerminalRunStatus(entry.status) && !(entry.runtimeId && entry.runtimeSessionId && entry.runtimeTurnId))) {
       await this.runs.setStatus(run.id, "failed", "应用关闭时任务尚未完成，请重新发起");
@@ -296,6 +295,7 @@ export class RunCoordinator {
         this.logger.warn({ err: error, runId: run.id }, "Agent 任务状态恢复失败，已标记为失败");
       }
     }
+    await this.runs.pruneSnapshots();
   }
 
   close(): void {

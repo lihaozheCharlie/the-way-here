@@ -5,7 +5,7 @@ import path from "node:path";
 import type { FastifyBaseLogger } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentRuntimeEvent, VaultConfig, WikiRun } from "@the-way-here/shared";
-import { RunStore, stateRootForVault } from "@the-way-here/run-manager";
+import { RunStore, SNAPSHOT_RETENTION, stateRootForVault } from "@the-way-here/run-manager";
 import type { AgentExecutionRef, AgentRuntimeEnvelope, AgentRuntimeProvider, AgentRecoveryState, StartAgentExecution } from "./agent-runtime/types.js";
 import { KnowledgeRuntime } from "./knowledge-runtime.js";
 import { RunCoordinator } from "./run-coordinator.js";
@@ -148,7 +148,7 @@ describe("runs left unfinished by an app restart", () => {
     await expect(f.coordinator.start({ mode: "write", knowledgeBaseId: "demo", prompt: "重新构建" })).resolves.toMatchObject({ mode: "write" });
   });
 
-  it("removes the snapshot copies when a writing task ends and keeps the collected changes", async () => {
+  it("keeps the snapshot copies and the collected changes of a writing task that has just ended", async () => {
     const f = await fixture();
     const run = await f.coordinator.start({ mode: "write", knowledgeBaseId: "demo", prompt: "构建这份记录" });
     const before = path.join(stateRootForVault(f.root), "runs", run.id, "before");
@@ -156,22 +156,25 @@ describe("runs left unfinished by an app restart", () => {
     await writeFile(path.join(f.root, "demo/wiki/回信.md"), "# 新回信\n新的正文");
     f.emit(run, { type: "turn.completed", outcome: "completed", finalAnswer: "已写入。" });
     await vi.waitFor(async () => expect(await f.store.get(run.id)).toMatchObject({ status: "completed" }));
-    expect(existsSync(before)).toBe(false);
+    expect(existsSync(before)).toBe(true);
     expect(await f.store.get(run.id)).toMatchObject({ changes: [expect.objectContaining({ path: "demo/wiki/回信.md", kind: "modified", diff: expect.stringContaining("新的正文") })] });
   });
 
-  it("removes copies left behind by ended runs and keeps those of a running turn", async () => {
+  it("keeps the ten newest snapshot copies of ended runs, drops the older ones and never touches a running turn", async () => {
     const f = await fixture();
     const runs = path.join(stateRootForVault(f.root), "runs");
-    const ended = await f.seed("completed", "write", { snapshot: true });
-    const leftover = path.join(runs, ended.id, "before", "demo/wiki");
-    await mkdir(leftover, { recursive: true });
-    await writeFile(path.join(leftover, "回信.md"), "旧版本留下的副本");
+    const ended: string[] = [];
+    for (let index = 0; index <= SNAPSHOT_RETENTION; index += 1) {
+      const run = await f.seed("completed", "write", { snapshot: true });
+      await f.store.update(run.id, { createdAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString() });
+      ended.push(run.id);
+    }
     const running = await f.seed("running", "write", { turn: true, snapshot: true });
+    await f.store.update(running.id, { createdAt: "2020-01-01T00:00:00.000Z" });
     f.recover.mockResolvedValue({ status: "running" });
     await f.coordinator.reconcile();
-    expect(existsSync(path.join(runs, ended.id, "run.json"))).toBe(true);
-    expect(existsSync(path.join(runs, ended.id, "before"))).toBe(false);
+    expect(await Promise.all(ended.map((id) => f.store.hasSnapshotCopies(id)))).toEqual([false, ...Array<boolean>(SNAPSHOT_RETENTION).fill(true)]);
+    expect(existsSync(path.join(runs, ended[0]!, "run.json"))).toBe(true);
     expect(existsSync(path.join(runs, running.id, "before", "demo/wiki/回信.md"))).toBe(true);
   });
 });

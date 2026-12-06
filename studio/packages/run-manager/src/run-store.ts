@@ -7,6 +7,9 @@ import { atomicWriteJson, normalizeLegacyRun, parseRecoverableJson } from "./run
 import { stateRootForVault } from "./state-paths.js";
 import { RunSnapshots } from "./snapshots.js";
 
+/** Snapshot copies are a library's only local copy from before a write, so ended runs keep this many of the newest instead of dropping each one. */
+export const SNAPSHOT_RETENTION = 10;
+
 export class RunStore {
   readonly vaultRoot: string;
   readonly stateRoot: string;
@@ -143,9 +146,24 @@ export class RunStore {
     return changes;
   }
 
-  /** An ended run keeps its diff in run.json; the before/ copies only feed collectChanges. Cleanup is best effort so it never fails the status write it follows; the next start retries. */
+  async hasSnapshotCopies(id: string): Promise<boolean> {
+    try { await stat(path.join(this.runDir(id), "before")); return true; } catch { return false; }
+  }
+
+  /** Removal is best effort so it never fails the status write it follows; a copy that survives is retried by the next prune. */
   async discardSnapshotCopies(id: string): Promise<void> {
     await rm(path.join(this.runDir(id), "before"), { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  /** Keeps the newest `keep` snapshot copies of each library and removes the older ones. Runs that have not ended are never touched. */
+  async pruneSnapshots(keep = SNAPSHOT_RETENTION): Promise<void> {
+    const kept = new Map<string, number>();
+    for (const run of await this.list()) {
+      if (!isTerminalRunStatus(run.status) || !(await this.hasSnapshotCopies(run.id))) continue;
+      const count = kept.get(run.knowledgeBaseId) || 0;
+      kept.set(run.knowledgeBaseId, count + 1);
+      if (count >= keep) await this.discardSnapshotCopies(run.id);
+    }
   }
 
   async setStatus(id: string, status: RunStatus, error?: string): Promise<WikiRun> {
@@ -205,7 +223,7 @@ export class RunStore {
         this.activeWriteRuns.delete(updated.knowledgeBaseId);
       }
       await this.save(updated);
-      if (isTerminalRunStatus(updated.status)) await this.discardSnapshotCopies(id);
+      if (isTerminalRunStatus(updated.status) && !isTerminalRunStatus(run.status)) await this.pruneSnapshots();
       return updated;
     } finally {
       release();
