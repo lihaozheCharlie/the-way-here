@@ -403,6 +403,15 @@ it("stops a staged run when the frozen corpus changes between details",async()=>
   await writeFile(path.join(root,"demo/sources/staged.md"),"新的事实");finish(2,JSON.stringify(detailOf(full.scenarios[0])));
   await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));
   expect(start).toHaveBeenCalledTimes(2);expect((await service.view("demo")).report).toBeUndefined();
+  expect((await service.view("demo")).error).toContain("预测期间资料或规则已更新，请重新预测");
+});
+it("stops before any scenario expands when the corpus changes during the outline stage",async()=>{
+  const {root,service,start,finish,full}=await stagedFixture();
+  await service.request("demo");
+  await writeFile(path.join(root,"demo/sources/staged.md"),"大纲阶段写入的新事实");finish(1,JSON.stringify(outlineOf(full)));
+  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));
+  expect(start).toHaveBeenCalledTimes(1);expect((await service.view("demo")).report).toBeUndefined();
+  expect((await service.view("demo")).error).toContain("预测期间资料或规则已更新，请重新预测");
 });
 it("repairs only one detail fragment and continues with the next scenario",async()=>{
   const {service,start,finish,full}=await stagedFixture();
