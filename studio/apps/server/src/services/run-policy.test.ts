@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { VaultConfig } from "@the-way-here/shared";
 import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, parseAgentRuntimePreference, parseReasoningEffort, parseRunMode } from "./run-policy.js";
@@ -45,6 +46,15 @@ describe("run policy", () => {
     expect(prompt).toContain("知识库 ID：demo");
     expect(prompt).toContain("THE_WAY_HERE_KNOWLEDGE_BASE=demo");
     expect(prompt).toContain("vault/demo/wiki");
+    expect(prompt).toContain(`Wiki 路径：${config.paths.wiki}\n来源路径：${config.paths.sources}\n`);
+    expect(prompt).not.toContain("工作区根");
+  });
+
+  it("gives absolute content paths when the library lives under a configured content root", () => {
+    const prompt = buildRunPrompt("write", "更新演示内容", { ...config, storage: { contentRoot: "/synced/library" } });
+    expect(prompt).toContain(`Wiki 路径：${path.join("/synced/library", config.paths.wiki)}\n来源路径：${path.join("/synced/library", config.paths.sources)}\n`);
+    expect(prompt).toContain("Skills、工具和 AGENTS.md 仍在工作区根");
+    for (const entry of [config.paths.skills, config.paths.tools, config.paths.agentInstructions]) expect(prompt).toContain(entry);
   });
 
   it("answers casual conversation before considering knowledge work", () => {

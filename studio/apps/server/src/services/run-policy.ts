@@ -1,3 +1,4 @@
+import path from "node:path";
 import { captureTimeZone } from "../modules/content/capture-dates.js";
 import { JOURNEY_REPORT_OUTPUT_END, JOURNEY_REPORT_OUTPUT_START, type AgentOutputTarget, type AgentReasoningEffort, type AgentRuntimePreference, type VaultConfig, type WikiRun } from "@the-way-here/shared";
 
@@ -94,10 +95,12 @@ ${JSON.stringify(target.originalText)}`;
 }
 
 export function buildRunPrompt(mode: Exclude<WikiRun["mode"], "validate">, prompt: string, config: VaultConfig): string {
+  const contentRoot = config.storage?.contentRoot;
   const context = [
     `本次任务绑定知识库 ID：${config.knowledgeBaseId}`,
-    `Wiki 路径：${config.paths.wiki}`,
-    `来源路径：${config.paths.sources}`,
+    `Wiki 路径：${contentRoot ? path.join(contentRoot, config.paths.wiki) : config.paths.wiki}`,
+    `来源路径：${contentRoot ? path.join(contentRoot, config.paths.sources) : config.paths.sources}`,
+    ...(contentRoot ? [`Wiki 与来源在内容根下，请使用上面的绝对路径读写。Skills、工具和 AGENTS.md 仍在工作区根（当前工作目录），对应 ${config.paths.skills}、${config.paths.tools}、${config.paths.agentInstructions}。`] : []),
     "来源目录中的外部来源是系统维护的引用文件，不是原文副本。读取其 twh_external 元数据后访问原始路径；使用 Pi read_file 时已自动解引用。引用 Wiki 时链接引用文件，保留追溯关系。不得修改这些引用文件；外部原文仅在本轮允许写入、对应目录已授权 AI 修改且用户要求修改原文时可修改；不可用的来源不得当作当前有效证据。",
     `已授权 AI 修改的本地目录（含子目录）：${JSON.stringify((config.sourceConnections || []).filter(item => item.aiWritable).map(item => item.path))}。此授权允许用户交办的原文编辑，优先于通用的原始笔记保护约定；普通 Wiki 构建仍保留原文。`,
     `运行维护命令时必须显式设置 THE_WAY_HERE_KNOWLEDGE_BASE=${config.knowledgeBaseId}。`,
