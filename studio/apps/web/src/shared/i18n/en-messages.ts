@@ -2941,11 +2941,11 @@ export const enMessages: Record<string, string> = {
   "无法生成迁移计划": "The migration plan could not be created",
   "没有需要移动的知识库内容": "There is no knowledge base content to move",
   "确认移动内容": "Confirm the move",
-  "目标位置：{destination}\n\n将移动：\n{summary}\n\n保持不动：演示知识库、任务快照、做梦产物、录音缓存与 AI 配置。": "Destination: {destination}\n\nMoving:\n{summary}\n\nStaying put: the demo library, task snapshots, dream artifacts, recording caches, and AI configuration.",
+  "目标位置：{destination}\n\n将移动：\n{summary}\n\n保持不动：演示知识库、任务快照、做梦产物、录音缓存与 AI 配置。": "Destination: ${destination}\n\nMoving:\n${summary}\n\nStaying put: the demo library, task snapshots, dream artifacts, recording caches, and AI configuration.",
   "迁移期间请保持电脑联网与供电，不要关闭应用。": "Keep this Mac online and powered while the migration runs, and keep the app open.",
   "开始迁移": "Start Migration",
   "迁移完成": "Migration finished",
-  "内容已复制到 {destination}，应用将重启以启用新位置。原目录保留为恢复副本。": "Content was copied to {destination}. The app will restart to use the new location. The original folder is kept as a recovery copy.",
+  "内容已复制到 {destination}，应用将重启以启用新位置。原目录保留为恢复副本。": "Content was copied to ${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy.",
   "请先保存内容并完成正在进行的任务。": "Save your work and finish active tasks first.",
   "检测到 ${count} 个同步冲突副本文件，可在 Finder 中核对后保留其中一份。": "${count} sync conflict copies were found. Review them in Finder and keep one copy.",
 
