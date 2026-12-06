@@ -10,7 +10,7 @@ import "./today.css";
 
 export function Today({ revision }: { revision: number }) {
   const { t } = useI18n();
-  const { data: vault, error } = useApi<VaultInfo>("/api/vault", revision);
+  const { data: vault, error, refreshError } = useApi<VaultInfo>("/api/vault", revision);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -20,7 +20,7 @@ export function Today({ revision }: { revision: number }) {
   if (!vault) return <Loading label={t("正在打开此刻")} />;
   const days = companionshipDays(vault.companionshipStartedAt, now);
   return <div className="home-overview today-simple">
-    {error ? <p className="today-vault-status" role="status">{t("刚才没能刷新知识库，下面仍是上次打开的内容。")}</p> : null}
+    {refreshError ? <p className="today-vault-status" role="status">{t("刚才没能刷新知识库，下面仍是上次打开的内容。")}</p> : null}
     <section className="today-companion-card" aria-labelledby="home-intro-title">
       <span className="today-companion-badge"><Icon name="heart" size={18} />{t("长期陪伴 · 已相处 ${days} 天", { days })}</span>
       <h1 id="home-intro-title">{t("有什么，都可以聊聊")}</h1>

@@ -80,7 +80,7 @@ export function Predictions({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const [localRevision, setLocalRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState("");
-  const { data, error } = useApi<PredictionView>(`/api/predictions?knowledgeBaseId=${encodeURIComponent(knowledgeBaseId)}`, localRevision);
+  const { data, error, refreshError } = useApi<PredictionView>(`/api/predictions?knowledgeBaseId=${encodeURIComponent(knowledgeBaseId)}`, localRevision);
   useEffect(() => {
     const events = new EventSource("/api/events");
     let timer: ReturnType<typeof setTimeout>;
@@ -100,8 +100,9 @@ export function Predictions({ knowledgeBaseId }: { knowledgeBaseId: string }) {
     finally { setBusy(false); }
   }
   const { t, locale } = useI18n();
-  if (!data || data.knowledgeBaseId !== knowledgeBaseId) return <div className="prediction-page" role={error ? "alert" : "status"}><h1>{t("看见未来")}</h1><p>{error ? t(error) : t("正在整理对你的了解…")}</p>{error && <button onClick={() => setLocalRevision(value => value + 1)}>{t("重试")}</button>}</div>;
+  const failure = error || refreshError;
+  if (!data || data.knowledgeBaseId !== knowledgeBaseId) return <div className="prediction-page" role={failure ? "alert" : "status"}><h1>{t("看见未来")}</h1><p>{failure ? t(failure) : t("正在整理对你的了解…")}</p>{failure && <button onClick={() => setLocalRevision(value => value + 1)}>{t("重试")}</button>}</div>;
   const summary = data.report ? demoJsonText(knowledgeBaseId, locale, "predictions/state.json", "$.report.current", data.report.current) : t("从真实经历聊起，慢慢理解你想成为的人。");
-  const alert = requestError || error;
+  const alert = requestError || failure;
   return <>{alert && <p role="alert">{t(alert)}</p>}<PredictionContent key={knowledgeBaseId} view={data} busy={busy} scan={() => void refresh("", true)} refresh={(thoughts,kind) => void refresh(thoughts,false,kind)} /><PageAgentContext context={{ scope: t("看见未来"), title: t("聊聊未来的可能性"), summary, defaultMode: "read", suggestions: [t("这条预测里有哪些假设还需要我补充？"), t("我想说说自己想成为什么样的人。")] }} /></>;
 }

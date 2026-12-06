@@ -107,7 +107,8 @@ function GlobalKnowledgeBaseSwitcher({ vault, disabled, onChange, onCreate, onDe
 export function AppShell({ revision }: { revision: number }) {
   useUpdatePreparation();
   const { t, locale } = useI18n();
-  const { data: vault } = useApi<VaultInfo>("/api/vault", revision);
+  const [vaultRetry, setVaultRetry] = useState(0);
+  const { data: vault, error: vaultError } = useApi<VaultInfo>("/api/vault", revision + vaultRetry);
   const initialKnowledgeBase = useRef<string | undefined>(undefined);
   const explicitKnowledgeBaseNavigation = useRef(false);
   useEffect(() => {
@@ -309,6 +310,9 @@ export function AppShell({ revision }: { revision: number }) {
     if (!nextLibraryName) return;
     try { sessionStorage.setItem(libraryLabelKey, nextLibraryName); } catch { /* The title still updates in this session. */ }
   }, [windowTitle, nextLibraryName]);
+  const vaultGate = vault ? null : vaultError
+    ? <div className="knowledge-base-error" role="alert">{t("暂时无法读取知识库，请刷新重试。")} {tr(vaultError)} <button type="button" onClick={() => setVaultRetry(value => value + 1)}>{t("重试")}</button></div>
+    : <p role="status">{t("正在打开知识库…")}</p>;
   return (
     <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><div className={`app-shell desktop-shell${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${inspectorOpen && !utilityWindow && !detached && !localConversation ? " inspector-visible" : ""}${localConversation ? " local-conversation-mode" : ""}${window.desktop ? " native-desktop" : ""}`}>
       <a className="skip-link" href="#main-content">{t("跳到主要内容")}</a>
@@ -343,16 +347,16 @@ export function AppShell({ revision }: { revision: number }) {
             <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
             <Route path="/preferences" element={<Preferences revision={revision} />} />
             <Route path="/privacy" element={<Privacy />} />
-            <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : <p role="status">{t("正在打开知识库…")}</p>} />
+            <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
             <Route path="/" element={<Today revision={revision} />} />
-            <Route path="/dreams/*" element={!vault ? <p role="status">{t("正在打开知识库…")}</p>
+            <Route path="/dreams/*" element={!vault ? vaultGate
               : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <section className="dream-page">
                 <h1>{dreamLibrary ? "梦境在另一个知识库" : "找不到这个梦境的知识库"}</h1>
                 {dreamLibrary ? <button disabled={knowledgeBaseSwitching} onClick={() => void switchKnowledgeBase(dreamLibrary.id, location.pathname)}>
                   打开「{demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name)}」中的梦境
                 </button> : <Link to="/dreams">返回梦境</Link>}
               </section> : <Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} />} />
-            <Route path="/predict-self" element={vault ? <Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /> : <p role="status">{t("正在打开知识库…")}</p>} />
+            <Route path="/predict-self" element={vault ? <Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
             <Route path="/questions" element={<QuestionsHub revision={revision} />} />
             <Route path="/sources" element={<OrganizedSources revision={revision} />} />
             <Route path="/sources/materials" element={<OrganizedSources revision={revision} />} />

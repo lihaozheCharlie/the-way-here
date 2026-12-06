@@ -298,7 +298,7 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
       {!!collection.insights.length && <Link className="dream-insights-link" to="/dreams/insights">查看已收藏的洞察 →</Link>}
     </>;
   }
-  const alert = error || (["", "points", "insights"].includes(path) ? history.error || data.error || candidates.error : undefined);
+  const alert = error || (["", "points", "insights"].includes(path) ? history.error || history.refreshError || data.error || data.refreshError || candidates.error || candidates.refreshError : undefined);
   return <div className="dream-page">
     {alert && <div className="dream-error" role="alert">{alert} <button className="dream-ghost" onClick={() => { setError(""); update(); }}>刷新</button>
       {alert.includes("更适合聊聊") && <button onClick={() => openContextAgent({ mode: "read", attachedContext: preparation ? {

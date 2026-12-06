@@ -85,9 +85,9 @@ export function Letters({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
   const { data, loading, error } = useApi<LettersView>("/api/views/letters", revision);
-  const { data: lenses, error: lensesError } = useApi<ReasoningLens[]>("/api/lenses", revision);
+  const { data: lenses, error: lensesError, refreshError: lensesRefreshError } = useApi<ReasoningLens[]>("/api/lenses", revision);
   const { data: lifeMap } = useApi<LifeMapView>("/api/views/life-map", revision);
-  const { data: runList, loading: runsLoading, error: runsError } = useApi<WikiRun[]>("/api/runs", revision);
+  const { data: runList, loading: runsLoading, error: runsError, refreshError: runsRefreshError } = useApi<WikiRun[]>("/api/runs", revision);
   const [params, setParams] = useSearchParams();
   const [year, setYear] = useState("");
   const [view, setView] = useState<"chronology" | "themes">("chronology");
@@ -136,7 +136,7 @@ export function Letters({ revision }: { revision: number }) {
         hint={t("按写信时间从新到旧排列")}
         leading={<div className="letters-view-switch" role="group" aria-label={t("回信阅读方式")}><button type="button" aria-pressed={view === "chronology"} onClick={() => { setView("chronology"); selectLetter(undefined, true); }}>{t("按时间阅读")}</button><button type="button" aria-pressed={view === "themes"} onClick={() => { setView("themes"); selectLetter(undefined, true); }}>{t("沿主题追踪")}</button></div>}
       />
-      {(runsError || lensesError) && <p className="letters-load-warning" role="status">{runsError ? t("历史版本暂时无法读取，当前显示原始回信。") : t("重读视角暂时无法读取。")} {t("请刷新重试。")}</p>}
+      {(runsError || runsRefreshError || lensesError || lensesRefreshError) && <p className="letters-load-warning" role="status">{runsError || runsRefreshError ? t("历史版本暂时无法读取，当前显示原始回信。") : t("重读视角暂时无法读取。")} {t("请刷新重试。")}</p>}
       <FileBrowserWorkspace label={t("近况回信工作区")} filesOpen={indexOpen}>
         <FileBrowserPane label={t("回信列表")} count={t("${count} 封", { count: filtered.length })} open={indexOpen} onToggle={() => setIndexOpen(value => !value)} toggleLabel={t("回信列表")}>
           {pendingRequests.map(run => <button key={run.id} type="button" className="letter-request-pending" onClick={() => openContextAgent({ runId: run.id })}><span className="letter-request-spinner" aria-hidden="true" /><b>{t("正在写信：${title}", { title: run.displayPrompt?.slice(REQUEST_LABEL.length) ?? "" })}</b><small>{t("查看写信进度")}</small></button>)}

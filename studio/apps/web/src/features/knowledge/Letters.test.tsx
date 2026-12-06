@@ -25,17 +25,19 @@ const version = { id: "version-1", status: "completed", createdAt: "2026-02-21T1
 let runs: WikiRun[];
 let lettersError: string | undefined;
 let runsError: string | undefined;
+let lensesRefreshError: string | undefined;
 let view: LettersView;
 
 beforeEach(() => {
   runs = [];
   lettersError = undefined;
   runsError = undefined;
+  lensesRefreshError = undefined;
   view = data;
   mocks.useApi.mockImplementation((url: string) => {
     if (url === "/api/views/letters") return { data: lettersError ? undefined : view, loading: false, error: lettersError };
     if (url === "/api/runs") return { data: runs, loading: false, error: runsError };
-    if (url === "/api/lenses") return { data: [{ id: "lens", displayName: "示例", attention: "关注证据" }], loading: false };
+    if (url === "/api/lenses") return { data: [{ id: "lens", displayName: "示例", attention: "关注证据" }], loading: false, refreshError: lensesRefreshError };
     return { data: document, loading: false };
   });
 });
@@ -257,6 +259,14 @@ describe("letter reader", () => {
     runsError = "历史读取失败";
     expect(render()).toContain("历史版本暂时无法读取");
     expect(render()).toContain("原始回信正文。");
+  });
+
+  it("still warns when the reread lenses stop refreshing", () => {
+    lensesRefreshError = "网络中断";
+    const html = render();
+    expect(html).toContain("重读视角暂时无法读取");
+    expect(html).toContain("原始回信正文。");
+    expect(html).not.toContain("网络中断");
   });
 
   it("keeps both letters when English would have stored the translated word for all", () => {

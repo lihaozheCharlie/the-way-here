@@ -3,8 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WikiPageSummary } from "@the-way-here/shared";
+type SearchReply = { data?: unknown; loading?: boolean; refreshError?: string };
+const search = vi.hoisted((): { response: SearchReply } => ({ response: { data: undefined, loading: false } }));
 vi.mock("../../shared/use-api", () => ({
   useApi: (url: string) => {
+    if (url.startsWith("/api/search?sources=true")) return search.response;
     if (url.startsWith("/api/pages?sources=true")) {
       const pages: WikiPageSummary[] = Array.from({ length: 121 }, (_, index) => ({
         id: `note-${index}`,
@@ -46,7 +49,7 @@ function englishStorage(extra: Record<string, string> = {}) {
   });
 }
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { search.response = { data: undefined, loading: false }; vi.unstubAllGlobals(); });
 
 describe("English life-record and model chrome", () => {
   it("renders filters, search, import, and show-more in English", () => {
@@ -70,6 +73,15 @@ describe("English life-record and model chrome", () => {
     const moreStart = html.indexOf('<button class="source-file-list-more"');
     const moreEnd = html.indexOf("</button>", moreStart) + "</button>".length;
     writeChromeArtifact("life-records", `${html.slice(toolsStart, toolsEnd)}\n${html.slice(moreStart, moreEnd)}`);
+  });
+
+  it("keeps matching records on screen and reports a failed refresh of the search", () => {
+    englishStorage();
+    const page: WikiPageSummary = { id: "note-3", relativePath: "sources/note-3.md", title: "记录 3", category: "sources", aliases: [], tags: [], locations: [], sources: [], excerpt: "中文摘录", modifiedAt: "2026-10-11T00:00:00.000Z", isSource: true };
+    search.response = { data: [page], loading: false, refreshError: "网络中断" };
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/sources?q=term"]}><OrganizedSources revision={0} /></MemoryRouter>);
+    expect(html).toContain('<p role="alert">网络中断</p>');
+    expect(html).toContain("note-3.md");
   });
 
   it("renders the dismissed model-setup strip in English", () => {

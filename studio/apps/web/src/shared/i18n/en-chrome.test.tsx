@@ -15,6 +15,7 @@ import { Cards } from "../../features/knowledge/Cards";
 import { MentalModels } from "../../features/knowledge/MentalModels";
 import { Relationships } from "../../features/knowledge/Relationships";
 import { QuestionsHub } from "../../features/overview/QuestionsHub";
+import { KnowledgeHome } from "../../features/overview/KnowledgeHome";
 import { SourceProperties } from "../DocumentProperties";
 import { SourceKnowledgeConnections } from "../../features/sources/Sources";
 import { LetterLensPicker } from "../../features/knowledge/LetterLensPicker";
@@ -123,6 +124,27 @@ describe("English chrome", () => {
     expect(html).toContain("Default lens");
     expect(html).toContain("【中文片段】");
     expect(chromeText(html)).not.toMatch(CJK);
+  });
+
+  it("keeps Now on screen and flags a failed background refresh in English", () => {
+    mocks.useApi.mockImplementation((url: string) => url === "/api/vault" ? { data: vault, loading: false, refreshError: "网络中断" } : { data: undefined, loading: false });
+    const html = renderNow();
+    expect(html).toContain("A long companionship");
+    expect(html).toContain("Couldn’t refresh the library just now. What’s below is still the last opened copy.");
+    expect(html).not.toContain("网络中断");
+  });
+
+  it("flags a failed refresh of the latest understanding in English", () => {
+    mocks.useApi.mockImplementation((url: string) => {
+      if (url === "/api/vault") return { data: vault, loading: false };
+      if (url === "/api/pages?sources=false") return { data: [], loading: false, refreshError: "网络中断" };
+      return { data: undefined, loading: false };
+    });
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><KnowledgeHome revision={0} /></ActiveLibraryProvider></MemoryRouter>);
+    expect(html).toContain("Understanding");
+    const warning = "Couldn’t load the latest understanding. You can still open categories.";
+    expect(html.split(warning).length - 1).toBe(4);
+    expect(html).not.toContain("网络中断");
   });
 
   it("translates the reasoning lenses", () => {

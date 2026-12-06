@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PredictionView } from "@the-way-here/shared";
-import { PredictionContent } from "./Predictions";
+import { PredictionContent, Predictions } from "./Predictions";
+
+const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
+vi.mock("../../shared/use-api", () => ({ useApi: mocks.useApi }));
 const view: PredictionView = { knowledgeBaseId: "demo", understanding: {version:1,score:60,threshold:60,unlocked:false,facets:[]},status:"locked",stale:false };
 const render = (data: PredictionView) => renderToStaticMarkup(<MemoryRouter><PredictionContent view={data} refresh={() => undefined} busy={false} /></MemoryRouter>);
 describe("prediction page states", () => {
@@ -88,6 +91,13 @@ it("tracks the scan and ready stages and hides assessment before the first scan"
  expect(ready).toContain("了解程度 82/100 · 已达标");
  expect(ready).toContain("查看了解度依据");
  expect(ready).toContain('data-state="active" aria-current="step"><span class="prediction-step-dot" aria-hidden="true">3');
- const rescanning = render({...view, understanding:{...view.understanding, scannedAt:"2026-09-19T00:00:00Z", scanStatus:"running"}});
- expect(rescanning).toContain('data-state="active" aria-current="step"><span class="prediction-step-dot" aria-hidden="true">1');
+  const rescanning = render({...view, understanding:{...view.understanding, scannedAt:"2026-09-19T00:00:00Z", scanStatus:"running"}});
+  expect(rescanning).toContain('data-state="active" aria-current="step"><span class="prediction-step-dot" aria-hidden="true">1');
+});
+
+it("keeps the page on screen and flags a failed background refresh", () => {
+  mocks.useApi.mockReturnValue({ data: view, loading: false, refreshError: "网络中断" });
+  const html = renderToStaticMarkup(<MemoryRouter><Predictions knowledgeBaseId="demo" /></MemoryRouter>);
+  expect(html).toContain('<p role="alert">网络中断</p>');
+  expect(html).toContain("开始扫描");
 });

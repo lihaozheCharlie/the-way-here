@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 
-export function useApi<T>(url: string, revision = 0): { data?: T; loading: boolean; error?: string } {
+/** `error` means a load failed with nothing to show. A failed refresh keeps `data` and reports through `refreshError` until a refresh succeeds. */
+export function useApi<T>(url: string, revision = 0): { data?: T; loading: boolean; error?: string; refreshError?: string } {
   const [data, setData] = useState<T>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [refreshError, setRefreshError] = useState<string>();
   const currentUrl = useRef(url);
   const hasData = useRef(false);
   useEffect(() => {
@@ -15,6 +17,7 @@ export function useApi<T>(url: string, revision = 0): { data?: T; loading: boole
     if (urlChanged) {
       hasData.current = false;
       setData(undefined);
+      setRefreshError(undefined);
     }
     if (!url) {
       setLoading(false);
@@ -28,9 +31,13 @@ export function useApi<T>(url: string, revision = 0): { data?: T; loading: boole
         if (!active) return;
         hasData.current = true;
         setData(result);
+        setRefreshError(undefined);
       })
       .catch((reason) => {
-        if (active && reason?.name !== "AbortError") setError(reason instanceof Error ? reason.message : String(reason));
+        if (!active || reason?.name === "AbortError") return;
+        const message = reason instanceof Error ? reason.message : String(reason);
+        if (hasData.current) setRefreshError(message);
+        else setError(message);
       })
       .finally(() => active && setLoading(false));
     return () => {
@@ -38,5 +45,5 @@ export function useApi<T>(url: string, revision = 0): { data?: T; loading: boole
       controller.abort();
     };
   }, [url, revision]);
-  return { data, loading, error };
+  return { data, loading, error, refreshError };
 }
