@@ -94,12 +94,17 @@ Project Workspace（用户拥有）
   │   ├─ skills/：全部知识库共享的构建规则
   │   └─ tools/：公共质量与维护工具
   └─ studio/
-      ├─ wiki-core：配置、Markdown、frontmatter、链接、搜索索引
-      ├─ life-views：今天、阶段地图、人物、关系、回信、状态信号与“值得聊聊”问题池
-      ├─ codex-bridge：Codex app-server JSONL 协议
-      ├─ run-manager：任务、快照、差异、审批和验证记录
-      ├─ server：本地 API、Agent 运行时、文件监控、SSE、静态页面与任务编排服务
-      ├─ web：阅读、探索、编辑和任务工作台
+      ├─ apps/
+      │   ├─ server：本地 API、Agent 运行时、文件监控、SSE、静态页面与任务编排服务
+      │   ├─ web：阅读、探索、编辑和任务工作台
+      │   ├─ desktop：Electron 宿主，负责窗口、IPC、更新和系统集成
+      │   └─ ios：原生 iPhone 客户端（开发中）
+      ├─ packages/
+      │   ├─ shared：跨前后端契约
+      │   ├─ wiki-core：配置、Markdown、frontmatter、链接、搜索索引
+      │   ├─ life-views：今天、阶段地图、人物、关系、回信、状态信号与“值得聊聊”问题池
+      │   ├─ codex-bridge：Codex app-server JSONL 协议
+      │   └─ run-manager：任务、快照、差异、审批和验证记录
       └─ AGENTS.md：仅适用于 Studio 的工程协作协议
 ```
 
@@ -490,7 +495,7 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 
 桌面主进程的 `updates.mjs` 在启动就绪约 10 秒后获取固定 GitHub latest-release `update.json`，重新激活时按 6 小时窗口复查；开发运行与 MAS 不检查。请求具有 15 秒超时、64 KiB 响应上限和并发去重，网络或格式错误只影响更新状态。它不读取知识库，不上传录音或对话。仅接受三段稳定版号、当前 CPU 架构、匹配版本的固定仓库 HTTPS DMG 路径、SHA-256、大小与最低 macOS 版本；旧版本、预发布、缺少架构或系统不兼容均不能下载。
 
-经过验证的 URL 只留在主进程。preload 向可信来源暴露状态、检查与下载三个操作和状态订阅；renderer 不能提交任意下载地址。主窗口显示非模态更新条，可展开纯文本说明、点击下载或稍后；设置持续提供当前版本、检查、错误恢复与下载。菜单手动检查使用系统提示。只有用户点击才调用 shell.openExternal，由浏览器下载并由用户退出替换安装，不自动覆盖、重启或执行安装包。退出会终止检查并清理定时器。
+经过验证的版本和安装包信息只留在主进程。preload 向可信来源暴露读取状态、检查、下载、安装四个操作，以及更新前准备和更新后恢复两种订阅；renderer 不传任何下载地址。主窗口显示非模态更新条，可展开纯文本说明、点击下载或稍后；设置持续提供当前版本、检查、错误恢复与下载。菜单手动检查使用系统提示。下载由用户点击触发，下载和安装交给 `update-installer.mjs` 里的 electron-updater：从固定发布地址取 ZIP，逐项核对文件名、大小和校验值，由 Squirrel.Mac 校验应用签名后替换；安装前等各窗口回报准备就绪，再退出替换并重新启动，不接受预发布或降级版本。退出会终止检查并清理定时器。
 
 `prepare-update-feed.mjs` 从已通过公证的 release.json 生成 schemaVersion=1 的 version / notes.zh,en / downloads.arch 信息。`publish-direct.mjs` 复核当前构建、签名票据与哈希，只发布高于当前公开版的版本；先上传 DMG、SHA256SUMS.txt 和 update.json 到草稿，验证托管端安装包及 feed 摘要后才公开并设为 latest。已公开版不可原地覆盖；失败草稿可重试。用户需手动安装一次 0.1.4，后续版本沿用固定检查地址。
 
@@ -523,11 +528,11 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 补充已保存日记继续使用其原路径和原记录日期；“只存原文”在最终保存时取本地日期。草稿创建日仍可保留作为草稿元数据，不能决定新日记的最终日期。已有历史记录不批量改写。
 
 
-## iPhone 客户端（规划）
+## iPhone 客户端（开发中）
 
-旧「手机文件协议」测试功能已于 2026-11 从 Mac 端整体移除：`mobile-space.json` 清单、`/api/mobile-sync/prepare` 空间复制、手机任务执行器（`MobileSyncWorker`）、手机密钥共享路由、共享空间生命周期、Handoff 接收与对应设置页「iPhone 与 iCloud」区块全部删除；服务端冻结证据输入链路（`frozenEvidence`）随执行器一并移除，预测与做梦直接使用 `knowledgeEvidence` 的冻结读取基础设施保持不变。`apps/ios` 中的探索性客户端保留源码，但不再与桌面产品互通。
+旧「手机文件协议」测试功能已于 2026-11 从 Mac 端整体移除：`mobile-space.json` 清单、`/api/mobile-sync/prepare` 空间复制、手机任务执行器（`MobileSyncWorker`）、手机密钥共享路由、共享空间生命周期、Handoff 接收与对应设置页「iPhone 与 iCloud」区块全部删除；服务端冻结证据输入链路（`frozenEvidence`）随执行器一并移除，预测与做梦直接使用 `knowledgeEvidence` 的冻结读取基础设施保持不变。`apps/ios` 不再依赖这套协议。
 
-规划中的 iPhone 端是薄数据输入客户端：直接指向用户选定的 iCloud Drive 内容根目录，只做语音/文字输入与保存（转写与随手记写入 sources），不构建 Wiki、不运行索引与质量门，也不需要 workspace/knowledge-engine 概念；桌面端负责全部构建与理解。内容层目录布局将作为跨设备契约在稳定后文档化。
+iPhone 端是独立的原生客户端（iOS 17+），当前范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：负责用户输入、保存和已有内容展示，只开放手机能独立执行的功能，不创建或转交 Mac 任务，Apple Watch 不在范围内。两端通过同一个 iCloud Drive 内容根目录交换资料：手机追加的记录和纠正进入 sources，Wiki 在手机上只读，Wiki 构建仍由桌面端负责。可选的手机模型只用于手机本机的日记整理、照片故事和对话，失败时保留输入，不转给其他设备。内容层目录布局是两端的跨设备契约。
 
 容器声明保留：桌面 `electron-builder.yml` 的 `NSUbiquitousContainers` 与 iOS entitlements 声明同一 iCloud 容器，`icloud-container-config.test.mjs` 校验两端一致；桌面仍不携带 iCloud 签名能力。Codex 冻结资料读取边界继续适用于预测与做梦任务，见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
 
