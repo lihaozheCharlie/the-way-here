@@ -115,7 +115,7 @@ export class PhotoMemoryStore {
     const manifest = path.join(sourceRoot, ".imports", `${id}.json`);
     await this.checkPath(config, manifest, sourceRoot);
     await mkdir(directory, { recursive: true });
-    const memory: PhotoMemory = { id, knowledgeBaseId: config.knowledgeBaseId, title, revision: 1, createdAt: new Date().toISOString(), reportPath: path.relative(this.root, report).split(path.sep).join("/"), photos: [], draft: "", confirmedStory: "" };
+    const memory: PhotoMemory = { id, knowledgeBaseId: config.knowledgeBaseId, title, revision: 1, createdAt: new Date().toISOString(), reportPath: path.relative(contentBase(this.root, config), report).split(path.sep).join("/"), photos: [], draft: "", confirmedStory: "" };
     for (const [index, file] of files.entries()) {
       const photoId = `photo-${index + 1}`;
       await writeFile(path.join(directory, `${photoId}.original`), file.bytes, { flag: "wx" });

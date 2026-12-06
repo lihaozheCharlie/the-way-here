@@ -8,12 +8,21 @@ import { WikiIndex } from "@the-way-here/wiki-core";
 import { buildRelationships } from "@the-way-here/life-views";
 import type { PhotoMemoryOutputTarget } from "@the-way-here/shared";
 import { PhotoMemoryStore, validatePhotoPeople } from "./photo-memory-store.js";
+import { ImportStore } from "./import-store.js";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
-async function fixture() {
+async function fixture(externalContent = false) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "twh-photo-test-")));
   roots.push(root);
+  let contentRoot = root;
+  if (externalContent) {
+    const outer = await realpath(await mkdtemp(path.join(os.tmpdir(), "twh-photo-content-")));
+    roots.push(outer);
+    contentRoot = path.join(outer, "nested", "content");
+    await mkdir(contentRoot, { recursive: true });
+    await writeFile(path.join(root, "the-way-here.config.yaml"), `version: 3\nstorage:\n  contentRoot: ${JSON.stringify(contentRoot)}\n`);
+  }
   const index = new WikiIndex(root);
   await index.rebuild();
   const store = new PhotoMemoryStore(root);
@@ -22,7 +31,7 @@ async function fixture() {
   const batch = await store.create(index.config, { title: "匿名测试记忆", files: [file] });
   await index.rebuild();
   const target: PhotoMemoryOutputTarget = { kind: "photo-memory", importId: batch.id, storedPath: batch.files[0]!.storedPath, label: "测试", phase: "enrich" };
-  return { root, index, store, file, batch, target, config: index.config };
+  return { root, contentRoot, index, store, file, batch, target, config: index.config };
 }
 const person = { id: "person-1", name: "测试人物", box: { x: 0.2, y: 0.1, width: 0.5, height: 0.6 }, useAsAvatar: true };
 const bindingsOutput = (people: unknown[]) => `<photo-people>${JSON.stringify({ people })}</photo-people>`;
@@ -35,6 +44,16 @@ async function addPerson(root: string, index: WikiIndex, name: string) {
 }
 
 describe("photo memories", () => {
+  it("keeps a photo memory listed, annotatable and confirmable when content lives outside the workspace", async () => {
+    const { root, contentRoot, store, config, batch, target, index } = await fixture(true);
+    const report = path.join(contentRoot, "sources", "照片记忆", `照片记忆-${batch.id.slice(0, 8)}.md`);
+    expect(await readFile(report, "utf8")).toContain("匿名测试记忆");
+    const imports = new ImportStore({ vaultRoot: root, index, events: { broadcast() {} } });
+    expect((await imports.list()).find((item) => item.id === batch.id)?.files.map((file) => file.storedPath), "the import list still shows the memory").toEqual([target.storedPath]);
+    await store.update(config, batch.id, { revision: 1, story: "已确认的故事" }, index);
+    expect(await readFile(report, "utf8")).toContain("已确认的故事");
+    await expect(store.assertBuild(config, batch.id, target.storedPath)).resolves.toBeUndefined();
+  });
   it("preserves selected page IDs through saving, conversation context and build context", async () => {
     const { root, store, config, target, batch, index } = await fixture();
     const page = await addPerson(root, index, "测试人物");
