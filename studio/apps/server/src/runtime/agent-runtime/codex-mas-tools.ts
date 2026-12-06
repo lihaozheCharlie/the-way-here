@@ -1,4 +1,4 @@
-import { validateToolArguments } from "@earendil-works/pi-ai";
+import { validateToolArguments, type ToolCall } from "@earendil-works/pi-ai";
 import type { CodexDynamicTool } from "@the-way-here/codex-bridge";
 import { createPiTools } from "./pi/pi-tools.js";
 import type { StartAgentExecution } from "./types.js";
@@ -33,7 +33,7 @@ export class MasCodexTools {
       if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("工具参数必须是对象");
       const properties = (tool.parameters as { properties?: Record<string, unknown> }).properties || {};
       if (Object.keys(args).some(key => !Object.hasOwn(properties, key))) throw new Error("工具包含未允许的参数");
-      const validated = validateToolArguments(tool, { type: "toolCall", id: callId, name, arguments: args as Record<string, unknown> });
+      const validated = validateToolArguments(tool, { type: "toolCall", id: callId, name, arguments: args as ToolCall["arguments"] });
       if (!this.allowed()) throw new Error("任务已停止或 AI 共享许可已撤回");
       const result = await tool.execute(callId, validated);
       return { success: true, contentItems: result.content.filter(item => item.type === "text").map(item => ({ type: "inputText" as const, text: item.text })) };

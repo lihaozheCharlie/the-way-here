@@ -6,6 +6,8 @@ import type { AgentApprovalDecision, AgentRuntimeEvent, VaultConfig } from "@the
 import type { AgentExecutionRef, AgentRecoveryState, AgentRuntime, StartAgentExecution } from "../types.js";
 import { RuntimeEventSource } from "../types.js";
 import { toolFailureText } from "../tool-failure.js";
+import { PiContextGuard } from "./pi-context-guard.js";
+import { createContextSummarizer } from "./pi-context-summary.js";
 import { PiModelCatalog, type PiProviderConfig } from "./pi-model-catalog.js";
 import { PiSessionRepository } from "./pi-session-repository.js";
 import { createPiTools } from "./pi-tools.js";
@@ -13,9 +15,13 @@ import { createPiTools } from "./pi-tools.js";
 type ActivePiExecution = {
   ref: AgentExecutionRef;
   agent: Agent;
+  guard: PiContextGuard;
   model: string;
   finalAnswer?: string;
   interrupted: boolean;
+  /** The provider refused the request for size; the run goes on once more with a compacted context. */
+  retryAfterOverflow: boolean;
+  overflowRetried: boolean;
   messageIndex: number;
 };
 
@@ -60,19 +66,22 @@ export class PiRuntimeAdapter extends RuntimeEventSource implements AgentRuntime
     const turnId = randomUUID();
     const ref = { runtimeId: this.id, sessionId, turnId } satisfies AgentExecutionRef;
     const tools = createPiTools({ cwd: input.cwd, config: input.config, mode: input.mode, strictReadOnly: input.strictReadOnly, knowledgeEvidence: input.knowledgeEvidence, knowledgeIndex: input.knowledgeIndex });
+    const guard = new PiContextGuard(model.contextWindow, model.maxTokens, createContextSummarizer(this.catalog.models, model), (notice) => this.emit({ ref, event: { type: "diagnostic", ...notice } }));
     const agent = new Agent({
       initialState: {
         systemPrompt: piSystemPrompt(input.config, tools),
         model,
         thinkingLevel: piThinkingLevel(input.effort),
         tools,
-        messages: restored?.messages || [],
+        messages: conversationMessages(restored?.messages),
       },
       streamFn: this.catalog.models.streamSimple.bind(this.catalog.models),
       sessionId,
       toolExecution: "sequential",
+      transformContext: (messages, signal) => guard.request(messages, signal),
+      beforeToolCall: () => guard.beforeTool(),
     });
-    const execution: ActivePiExecution = { ref, agent, model: input.model, interrupted: false, messageIndex: 0 };
+    const execution: ActivePiExecution = { ref, agent, guard, model: input.model, interrupted: false, retryAfterOverflow: false, overflowRetried: false, messageIndex: 0 };
     this.active.set(sessionId, execution);
     agent.subscribe((event) => this.onAgentEvent(execution, event));
     await this.sessions.save({ id: sessionId, model: input.model, messages: agent.state.messages, status: "running" });
@@ -135,20 +144,50 @@ export class PiRuntimeAdapter extends RuntimeEventSource implements AgentRuntime
     const normalized = normalizePiEvent(event);
     if (normalized) this.emit({ ref: execution.ref, event: normalized });
     if (event.type === "message_end") {
+      if (execution.guard.review(event.message) === "rejected") execution.retryAfterOverflow = true;
       execution.messageIndex += 1;
       const text = assistantText(event.message);
       if (text) execution.finalAnswer = text;
       await this.sessions.save({ id: execution.ref.sessionId, model: execution.model, messages: execution.agent.state.messages, finalAnswer: execution.finalAnswer, status: "running" });
     }
     if (event.type === "agent_end") {
+      if (execution.retryAfterOverflow && !execution.overflowRetried && !execution.interrupted) {
+        execution.overflowRetried = true;
+        execution.retryAfterOverflow = false;
+        await this.continueAfterOverflow(execution);
+        return;
+      }
       const error = execution.agent.state.errorMessage;
       await this.finish(execution, execution.interrupted ? "interrupted" : error ? "failed" : "completed", error);
     }
   }
 
-  private async finish(execution: ActivePiExecution, status: "completed" | "failed" | "interrupted", error?: string): Promise<void> {
+  /** The provider refused the request for size: drop the failed reply and let the run go on once with a compacted context. */
+  private async continueAfterOverflow(execution: ActivePiExecution): Promise<void> {
+    const messages = execution.agent.state.messages;
+    const last = messages[messages.length - 1];
+    // continue() needs a user or tool-result message last.
+    if (last?.role === "assistant" && last.stopReason === "error") messages.pop();
+    execution.guard.retryAfterOverflow();
+    this.emit({ ref: execution.ref, event: { type: "diagnostic", level: "warning", message: "模型服务端因为上下文过大拒绝了这次请求，压缩后重试一次。" } });
+    await this.sessions.save({ id: execution.ref.sessionId, model: execution.model, messages, finalAnswer: execution.finalAnswer, status: "running" });
+    // Not awaited: this listener is part of the run that is still settling.
+    void execution.agent.waitForIdle().then(async () => {
+      if (this.active.get(execution.ref.sessionId) !== execution) return;
+      if (execution.interrupted) return this.finish(execution, "interrupted");
+      await execution.agent.continue().catch(async (error: any) => {
+        await this.finish(execution, execution.interrupted ? "interrupted" : "failed", error.message || String(error));
+      });
+    });
+  }
+
+  private async finish(execution: ActivePiExecution, status: "completed" | "failed" | "interrupted", failure?: string): Promise<void> {
     if (this.active.get(execution.ref.sessionId) !== execution) return;
+    const error = status === "failed" ? execution.guard.explain(failure) : failure;
     this.active.delete(execution.ref.sessionId);
+    // A commentary line, not part of the answer: the final answer stays the model's own last message.
+    const ending = status === "completed" ? execution.guard.ending() : undefined;
+    if (ending) this.emit({ ref: execution.ref, event: { type: "assistant.message", text: ending, final: false } });
     await this.sessions.save({
       id: execution.ref.sessionId,
       model: execution.model,
@@ -181,6 +220,11 @@ export function normalizePiEvent(event: AgentEvent): AgentRuntimeEvent | undefin
     return { type: "tool.completed", callId: event.toolCallId, toolName: event.toolName, success: !event.isError, ...(failure ? { summary: failure } : {}) };
   }
   return undefined;
+}
+
+/** The saved conversation without system messages: each run installs its own prompt and tool list, and pi keeps whichever the transcript starts with. */
+export function conversationMessages(saved: AgentMessage[] | undefined): AgentMessage[] {
+  return (saved ?? []).filter(message => message.role !== "system");
 }
 
 /** Says only what this run can do. Promising a check nobody runs is how “Validation: 由服务端运行” got into a build log. */

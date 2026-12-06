@@ -1,5 +1,6 @@
 import type { AgentProviderProtocol, AgentReasoningEffort } from "@the-way-here/shared";
-import { clampThinkingLevel, getSupportedThinkingLevels, Type, type Context, type ModelThinkingLevel, type ThinkingLevel } from "@earendil-works/pi-ai";
+import { clampThinkingLevel, getSupportedThinkingLevels, type Context, type ModelThinkingLevel, type ThinkingLevel } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import { PiModelCatalog } from "./pi/pi-model-catalog.js";
 import { describe, expect, it } from "vitest";
 import {
