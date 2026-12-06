@@ -378,7 +378,7 @@ h1, h2, h3 { scroll-margin-top: 88px; }
 .source-file-pane > label { min-height: 42px; display: flex; align-items: center; gap: 8px; margin: 11px; padding: 0 10px; color:var(--ink-soft); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .source-file-pane input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; font-size: 12px; }
 .source-file-list { min-height: 0; overflow: auto; border-top: 1px solid var(--line); }
-.source-file-list > button { width: 100%; min-height: 68px; display: grid; gap: 5px; padding: 11px 13px; content-visibility: auto; contain-intrinsic-size: 68px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); text-align: left; }
+.source-file-list > button { width: 100%; min-height: 68px; display: grid; gap: 5px; padding: 11px 13px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); text-align: left; }
 .source-file-list > button:hover { background: var(--surface-tinted); }
 .source-file-list > button.active { background: var(--signal-soft); box-shadow: inset 3px 0 0 var(--signal); }
 .source-file-list > button > span { min-width: 0; display: flex; justify-content: space-between; gap: 10px; }

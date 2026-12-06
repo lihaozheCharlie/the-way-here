@@ -671,6 +671,8 @@
   position: relative;
   flex: none;
   overflow: visible;
+  content-visibility: auto;
+  contain-intrinsic-size: 68px;
   background: var(--paper);
   border: 1px solid var(--source-line);
   border-radius: var(--radius-control);
