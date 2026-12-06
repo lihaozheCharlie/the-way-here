@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -128,6 +128,15 @@ describe("PageWriter source files", () => {
     await expect(readFile(filePath, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     expect(rebuild).toHaveBeenCalledOnce();
     expect(broadcast).toHaveBeenCalledWith("index", expect.objectContaining({ deletedPath: page.relativePath }));
+  });
+
+  it("keeps concurrent saves of one page whole and leaves no temporary file behind", async () => {
+    const { filePath, page, writer } = await fixture();
+    const contents = Array.from({ length: 8 }, (_, index) => `第 ${index} 稿。`.repeat(5_000 * (index + 1)));
+    const outcomes = await Promise.allSettled(contents.map((markdown) => writer.save(page.id, markdown, page.modifiedAt)));
+    expect(outcomes.filter((outcome) => outcome.status === "rejected").map((outcome) => String(outcome.reason))).toEqual([]);
+    expect(contents).toContain(await readFile(filePath, "utf8"));
+    expect((await readdir(path.dirname(filePath))).filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });
 
   it("deletes a selected folder recursively but protects the source root", async () => {

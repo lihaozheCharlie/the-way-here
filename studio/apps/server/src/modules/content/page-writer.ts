@@ -2,7 +2,7 @@ import { moveSource } from "./source-mover.js";
 import { ContentRequestError } from "./content-error.js";
 import { sourceDestination, sourceFile, assertSourcePath } from "./source-access.js";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pageIdForPath, contentBase, resolveContentPath } from "@the-way-here/wiki-core";
@@ -203,7 +203,7 @@ export class PageWriter {
     if (typeof markdown !== "string") throw new ContentRequestError(400, "缺少 Markdown 内容");
     const absolutePath = page.externalSource ? await sourceFile(this.knowledge.vaultRoot, this.knowledge.index.config, page) : this.editablePath(page.relativePath, "路径超出可编辑目录");
     await this.assertCurrent(absolutePath, expectedModifiedAt);
-    const temporary = `${absolutePath}.${process.pid}.tmp`;
+    const temporary = `${absolutePath}.${randomUUID()}.tmp`;
     await writeFile(temporary, markdown, "utf8");
     await rename(temporary, absolutePath);
     await this.refresh();
