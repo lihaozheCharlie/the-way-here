@@ -215,7 +215,7 @@ export class RunCoordinator {
     const runs = await this.list();
     const source = runs.find((run) => run.id === id);
     if (!source) throw new RunRequestError(404, "对话不存在或不属于当前知识库");
-    if (source.mode === "validate" || source.outputTarget) throw new RunRequestError(400, "这段任务不能整理成日记");
+    if (source.mode === "validate" || source.outputTarget) throw new RunRequestError(400, "这段任务不能把对话收入 Wiki");
     const thread = runs.filter((run) => run.id === id || Boolean(source.runtimeSessionId
       && run.runtimeSessionId === source.runtimeSessionId && run.runtimeId === source.runtimeId))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));

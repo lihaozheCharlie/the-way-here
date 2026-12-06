@@ -108,9 +108,9 @@ describe("shared conversation model settings", () => {
   it("keeps the build action available after a conversation starts and offers all four modes", () => {
     mocks.useApi.mockReturnValue({ data: fixture("completed"), loading: false });
     const html = renderToStaticMarkup(<MemoryRouter><ContextualRunPanel agent={agent} runId="demo-run" revision={0} runList={[]} onRunId={() => {}} onNew={() => {}} onClose={() => {}} /></MemoryRouter>);
-    expect(html).toContain('aria-label="整理成日记并构建 Wiki"');
+    expect(html).toContain('aria-label="将对话收入 Wiki"');
     expect(html).toContain('class="agent-wiki-build-button is-ready"');
-    expect(html).toContain('class="agent-wiki-build-tooltip" role="tooltip">整理成日记并构建 Wiki</span>');
+    expect(html).toContain('class="agent-wiki-build-tooltip" role="tooltip">将对话收入 Wiki</span>');
     expect(html).toContain("聊天模式");
     expect(html).toContain("Wiki 只读模式");
     expect(html).toContain("Wiki 写入模式");
