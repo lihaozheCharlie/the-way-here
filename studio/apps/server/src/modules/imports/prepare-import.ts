@@ -78,7 +78,12 @@ function decodeZipEntries(buffer: Buffer): Array<{ name: string; content: Buffer
     const dataEnd = dataStart + compressedSize;
     if (dataEnd > buffer.length) throw new Error(`ZIP 中的 ${name} 内容不完整`);
     const compressed = buffer.subarray(dataStart, dataEnd);
-    const content = method === 8 ? inflateRawSync(compressed) : Buffer.from(compressed);
+    let content: Buffer;
+    try { content = method === 8 ? inflateRawSync(compressed, { maxOutputLength: MAX_UNCOMPRESSED_BYTES }) : Buffer.from(compressed); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ERR_BUFFER_TOO_LARGE") throw error;
+      throw new Error(`ZIP 中的 ${name} 解压后超过 100 MB，请拆分后重试`, { cause: error });
+    }
     if (content.length !== uncompressedSize) throw new Error(`ZIP 中的 ${name} 解压后大小不一致`);
     totalBytes += content.length;
     if (totalBytes > MAX_UNCOMPRESSED_BYTES) throw new Error("ZIP 解压后的内容超过 100 MB，请拆分后重试");
