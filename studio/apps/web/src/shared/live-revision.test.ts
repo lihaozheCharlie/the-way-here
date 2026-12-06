@@ -1,31 +1,82 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { subscribeLiveRevision } from "./live-revision";
 
-afterEach(() => vi.unstubAllGlobals());
+let stream: EventTarget & { close: ReturnType<typeof vi.fn> };
+let window: EventTarget;
+let document: EventTarget & { visibilityState: string };
+let refresh: ReturnType<typeof vi.fn>;
+let dispose: () => void;
+const fire = (target: EventTarget, type: string) => target.dispatchEvent(new Event(type));
 
-it("recovers missed completion on reconnect and returning to the page, and cleans up", () => {
-  const stream = Object.assign(new EventTarget(), { close: vi.fn() });
+beforeEach(() => {
+  vi.useFakeTimers();
+  stream = Object.assign(new EventTarget(), { close: vi.fn() });
   vi.stubGlobal("EventSource", vi.fn(function () { return stream; }));
-  const window = new EventTarget();
-  const document = Object.assign(new EventTarget(), { visibilityState: "hidden" });
+  window = new EventTarget();
+  document = Object.assign(new EventTarget(), { visibilityState: "hidden" });
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", document);
-  const refresh = vi.fn();
-  const dispose = subscribeLiveRevision(refresh);
-  stream.dispatchEvent(new Event("open"));
-  stream.dispatchEvent(new Event("run"));
-  stream.dispatchEvent(new Event("open"));
-  expect(refresh).toHaveBeenCalledTimes(3);
-  document.dispatchEvent(new Event("visibilitychange"));
-  expect(refresh).toHaveBeenCalledTimes(3);
-  document.visibilityState = "visible";
-  document.dispatchEvent(new Event("visibilitychange"));
-  window.dispatchEvent(new Event("focus"));
-  stream.dispatchEvent(new Event("import"));
-  expect(refresh).toHaveBeenCalledTimes(6);
+  refresh = vi.fn();
+  dispose = subscribeLiveRevision(refresh);
+});
+afterEach(() => {
   dispose();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("refreshes once at the end of the window for a burst of triggers inside it", () => {
+  fire(stream, "run");
+  fire(stream, "file");
+  fire(window, "focus");
+  fire(document, "visibilitychange");
+  vi.advanceTimersByTime(299);
+  expect(refresh).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(refresh).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(1000);
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("refreshes once per trigger when the gaps are longer than the window", () => {
+  fire(stream, "open");
+  expect(refresh).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(300);
+  expect(refresh).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(300);
+  fire(stream, "import");
+  vi.advanceTimersByTime(300);
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it("refreshes on reconnect and on returning to a visible page, not while hidden", () => {
+  fire(stream, "open");
+  fire(document, "visibilitychange");
+  vi.advanceTimersByTime(300);
+  expect(refresh).toHaveBeenCalledOnce();
+  document.visibilityState = "visible";
+  fire(document, "visibilitychange");
+  vi.advanceTimersByTime(300);
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it("keeps refreshing while events keep arriving", () => {
+  for (let index = 0; index < 10; index++) {
+    fire(stream, "file");
+    vi.advanceTimersByTime(100);
+  }
+  expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(3);
+  expect(refresh.mock.calls.length).toBeLessThanOrEqual(4);
+});
+
+it("stops refreshing after dispose, including a refresh still waiting", () => {
+  fire(stream, "import");
+  dispose();
+  vi.advanceTimersByTime(1000);
+  fire(window, "focus");
+  document.visibilityState = "visible";
+  fire(document, "visibilitychange");
+  vi.advanceTimersByTime(1000);
+  expect(refresh).not.toHaveBeenCalled();
   expect(stream.close).toHaveBeenCalledOnce();
-  document.dispatchEvent(new Event("visibilitychange"));
-  window.dispatchEvent(new Event("focus"));
-  expect(refresh).toHaveBeenCalledTimes(6);
 });
