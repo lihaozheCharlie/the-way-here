@@ -57,8 +57,8 @@ description: "编排个人 wiki 摄取，适用于宽泛运行、变更日记、
 
 - 读取：只读结尾几十行；`log.md` 超过两万字符，整读会占掉大量上下文。
 - 写入：追加到末尾，不重写整个文件，也不插到开头——旧日志或归档开头的条目可能看起来是新在前，不要据此判断位置。
-- 质量门：没有 shell 的运行时写完日志条目后运行 `run_quality_gate`，再把结果用 edit_file 补进本条日志的 Validation 行；有 shell 的运行时按 common-quality-gate 运行命令。库里有历史断链时，与写入前取得的基线对比，没有新增才算通过。
-- 轮换：单文件超过 100 KB 时，`python3 knowledge-engine/tools/rotate_wiki_log.py` 把旧条目按原顺序归档到 `wiki/99 维护规则/构建日志/`，条目正文原样保留；未超限时不改任何文件。有 shell 时写完日志后自己运行一次；Pi 这类没有 shell 的运行时由 Studio 在任务结束后自动运行。归档只供查阅，不再追加。
+- 质量门：按 common-quality-gate 运行命令（Pi 用 `bash`），写完日志条目后运行，再把结果用 edit_file 补进本条日志的 Validation 行。库里有历史断链时，与写入前取得的基线对比，没有新增才算通过。
+- 轮换：单文件超过 100 KB 时，`python3 knowledge-engine/tools/rotate_wiki_log.py` 把旧条目按原顺序归档到 `wiki/99 维护规则/构建日志/`，条目正文原样保留；未超限时不改任何文件。写完日志后自己运行一次；Studio 在任务结束后也会自动运行，不依赖校验配置。归档只供查阅，不再追加。
 
 ## 核心契约
 

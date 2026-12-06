@@ -22,7 +22,8 @@ DEFAULT_KNOWLEDGE_BASE = "demo"
 SUMMARY_FORMAT = "the-way-here/gate-summary"
 SUMMARY_VERSION = 1
 TOOL = "knowledge-engine/tools/gate.py"
-RUFF_COMMAND = ["uvx", "ruff", "check", "knowledge-engine"]
+# 不写缓存：门是只读检查，pi 的沙箱也写不了工作区里的缓存目录。
+RUFF_ARGUMENTS = ["check", "--no-cache", "knowledge-engine"]
 # 工具自己的测试。第一项只用于显示命令，执行时换成启动 gate 的那个解释器。
 TESTS_COMMAND = ["python3", "-m", "unittest", "discover", "-s", "knowledge-engine/tools/tests"]
 TAGS_SCRIPT = "update_obsidian_tags.py"
@@ -71,6 +72,8 @@ class Step:
     detail: str
     output: list[str] = field(default_factory=list)
     runs: list[Run] = field(default_factory=list)
+    # 这一步在当前环境里不适用，例如内置引擎没有 ruff。不算失败，也不能记成通过。
+    skipped: bool = False
 
     def clipped_output(self) -> list[str]:
         if len(self.output) <= DETAIL_LINE_LIMIT:
@@ -131,20 +134,47 @@ def failed(name: str, command: str, reason: str, runs: list[Run]) -> Step:
     return Step(name, command, False, reason, output, runs)
 
 
+def skipped(name: str, command: str, detail: str) -> Step:
+    return Step(name, command, False, detail, skipped=True)
+
+
+def find_ruff(workspace: Path, env: Mapping[str, str]) -> tuple[list[str], str] | None:
+    """ruff 的启动方式和版本：PATH 上的可执行文件、当前解释器装的模块、uvx 的临时环境。都没有返回 None。"""
+    search_path = env.get("PATH")
+    candidates: list[list[str]] = []
+    if shutil.which("ruff", path=search_path) is not None:
+        candidates.append(["ruff"])
+    candidates.append([sys.executable, "-m", "ruff"])
+    if shutil.which("uvx", path=search_path) is not None:
+        candidates.append(["uvx", "ruff"])
+    for prefix in candidates:
+        probe = execute([*prefix, "--version"], workspace, env)
+        version = probe.stdout.strip() if probe.exit_code == 0 else ""
+        if version.startswith("ruff "):
+            return prefix, version
+    return None
+
+
 def step_ruff(workspace: Path, env: Mapping[str, str]) -> Step:
-    name, command = "ruff", " ".join(RUFF_COMMAND)
-    if shutil.which("uvx") is None:
-        return failed(name, command, "PATH 里找不到 uvx，无法运行 ruff；门命令不跳过这一步", [])
-    run = execute(RUFF_COMMAND, workspace, env)
+    name = "ruff"
+    command = " ".join(["ruff", *RUFF_ARGUMENTS])
+    if env.get("TWH_BUNDLED_ENGINE"):
+        return skipped(name, command, "内置引擎随应用分发，工具源码不在这里修改，不检查")
+    found = find_ruff(workspace, env)
+    if found is None:
+        return failed(
+            name, command, "找不到 ruff：先运行 pip install -r knowledge-engine/requirements.txt，或安装 uv", []
+        )
+    prefix, version = found
+    command = " ".join([*prefix, *RUFF_ARGUMENTS])
+    run = execute([*prefix, *RUFF_ARGUMENTS], workspace, env)
     if run.error:
         return failed(name, command, run.error, [run])
     if run.exit_code == 0:
-        version = execute(["uvx", "ruff", "--version"], workspace, env)
-        version_text = version.stdout.strip() if version.exit_code == 0 else ""
-        return passed(name, command, version_text or "ruff 版本未知", runs=[run, version])
-    found = RUFF_FOUND_RE.search(run.stdout)
-    if run.exit_code == 1 and found:
-        return failed(name, command, f"ruff 报告 {found.group(1)} 处问题", [run])
+        return passed(name, command, version, runs=[run])
+    found_errors = RUFF_FOUND_RE.search(run.stdout)
+    if run.exit_code == 1 and found_errors:
+        return failed(name, command, f"ruff 报告 {found_errors.group(1)} 处问题", [run])
     last = run.lines()[-1] if run.lines() else "没有任何输出"
     return failed(name, command, f"ruff 无法运行（退出码 {run.exit_code}）：{last}", [run])
 
@@ -278,7 +308,7 @@ def build_steps(
     workspace: Path, env: Mapping[str, str], manifest: str | None, strict: bool
 ) -> list[tuple[str, Callable[[], Step]]]:
     steps: list[tuple[str, Callable[[], Step]]] = [
-        (" ".join(RUFF_COMMAND), lambda: step_ruff(workspace, env)),
+        (" ".join(["ruff", *RUFF_ARGUMENTS]), lambda: step_ruff(workspace, env)),
         (" ".join(TESTS_COMMAND), lambda: step_tests(workspace, env)),
         (tool_command(TAGS_SCRIPT), lambda: step_tags(workspace, env)),
         (tool_command(LINKS_SCRIPT), lambda: step_links(workspace, env)),
@@ -354,6 +384,9 @@ def write_summary(workspace: Path, summary: dict[str, object]) -> Path:
 
 
 def print_step(step: Step) -> None:
+    if step.skipped:
+        print(f"SKIP: {step.name}（{step.detail}）", flush=True)
+        return
     status = "PASS" if step.passed else "FAIL"
     detail = f"（{step.detail}）" if step.passed else f" {step.detail}"
     print(f"{status}: {step.name}{detail}", flush=True)
@@ -362,10 +395,11 @@ def print_step(step: Step) -> None:
 
 
 def to_record(step: Step) -> dict[str, object]:
+    status = "skip" if step.skipped else "pass" if step.passed else "fail"
     return {
         "name": step.name,
         "command": step.command,
-        "status": "pass" if step.passed else "fail",
+        "status": status,
         "detail": step.detail,
         "output": step.output,
         "runs": [
@@ -435,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         step = run()
         results.append(step)
         print_step(step)
-    ok = all(step.passed for step in results)
+    ok = all(step.passed or step.skipped for step in results)
     exit_code = 0 if ok else 1
     summary: dict[str, object] = {
         "format": SUMMARY_FORMAT,
@@ -456,11 +490,12 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as exc:
         print(f"FAIL: summary 无法写入摘要（{exc.strerror or exc}）", flush=True)
         return 1
-    failed_count = sum(not step.passed for step in results)
+    failed_count = sum(not step.passed and not step.skipped for step in results)
+    skipped_count = sum(step.skipped for step in results)
     verdict = "PASS" if ok else "FAIL"
     print(
-        f"gate: {verdict} 知识库={knowledge_base} 通过={len(results) - failed_count} "
-        f"失败={failed_count} 摘要={written.relative_to(workspace)}",
+        f"gate: {verdict} 知识库={knowledge_base} 通过={len(results) - failed_count - skipped_count} "
+        f"跳过={skipped_count} 失败={failed_count} 摘要={written.relative_to(workspace)}",
         flush=True,
     )
     return exit_code

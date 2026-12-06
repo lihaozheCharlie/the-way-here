@@ -40,9 +40,13 @@ THE_WAY_HERE_KNOWLEDGE_BASE=demo python3 knowledge-engine/tools/gate.py --kb dem
 
 构建日志单文件超过阈值（默认 100 KB）时先轮换再继续写：`python3 knowledge-engine/tools/rotate_wiki_log.py` 把旧条目按原顺序归档，未超限时不改任何文件。〔W-16〕
 
-### 没有 shell 的运行时
+### 在 AI 任务里运行
 
-Pi 和商店版 Codex 运行不了上面的命令。写入类任务改用 `run_quality_gate` 工具，它依次运行标签两遍和链接校验：〔W-10〕 动手写入前先运行一次取基线，全部写完（含日志条目）后再运行一次，把返回的各行如实写进构建日志的 Validation 行。〔W-14〕 构建日志的轮换由 Studio 在任务结束后自动完成。〔W-16〕 来源清单、实体索引和其余检查在这类运行时里跑不了，日志里要如实记为未运行，不能写成已通过。〔W-14〕
+Pi 用 `bash` 工具运行上面的命令，各步都按同一份输出判断。命令在系统沙箱里：没有网络，读限于当前知识库、Skill 和工具，只有允许写入的任务才能改知识库目录和 `studio/.runtime`。动手写入前先运行一次取基线，全部写完（含日志条目）后再运行一次，把最后一行结论和各步状态如实写进构建日志的 Validation 行。〔W-10〕〔W-14〕 构建日志的轮换由 Studio 在任务结束后自动完成。〔W-16〕
+
+沙箱不可用时没有 `bash` 工具，命令运行不了；日志里要如实记为未运行，不能写成已通过。〔W-14〕
+
+ruff 依次找 PATH 上的可执行文件、解释器里的模块（`pip install -r knowledge-engine/requirements.txt`）和 `uvx ruff`。随应用分发的内置引擎没有 ruff，这一步记为 SKIP，不算通过也不算失败，其余步骤照常运行。
 
 ### 会改写 Wiki 的构建
 
@@ -58,7 +62,7 @@ THE_WAY_HERE_KNOWLEDGE_BASE=<id> python3 knowledge-engine/tools/gate.py --kb <id
 
 ### 只读维护
 
-健康检查、不修复时，跑同一条命令。实体审计报告生成索引陈旧时，这是检查结果，不等于必须立即重新生成；〔W-11〕 加 `--strict` 才算失败。只读审计绝不使用写入模式。〔W-13〕
+健康检查、不修复时，跑同一条命令。实体审计报告生成索引陈旧时，这是检查结果，不等于必须立即重新生成；〔W-11〕 加 `--strict` 才算失败。只读审计绝不使用写入模式。〔W-13〕 Pi 的只读任务没有写入权限，这条命令写不了摘要而失败；这时单独运行不需要写入的 `validate_wiki_links.py` 和 `validate_skill_system.py`。
 
 ### 重新生成实体索引
 
@@ -100,7 +104,7 @@ THE_WAY_HERE_KNOWLEDGE_BASE=<id> python3 knowledge-engine/tools/diary_entity_dee
 | W-09 | 标签工具不写外部原文和系统引用文件 | 文字 |
 | W-10 | 第二次标签 `updated=0`，链接 `missing=0 ambiguous=0` | `python3 knowledge-engine/tools/gate.py` |
 | W-11 | 索引陈旧是检查结果，不是必须重生成 | 文字 |
-| W-12 | 不改写原始笔记正文 | `python3 knowledge-engine/tools/source_manifest.py`（事后检查）；没有 shell 的运行时里，写入工具在正文有任何增删改时当场拒绝 |
+| W-12 | 不改写原始笔记正文 | `python3 knowledge-engine/tools/source_manifest.py`（事后检查）；Pi 的写入工具在正文有任何增删改时当场拒绝 |
 | W-13 | 只读审计不用写入模式 | 文字 |
 | W-14 | 验证器通过不等于语义工作完成 | 文字 |
 | W-15 | 这张表本身：每条硬规则都登记了谁在强制 | `python3 knowledge-engine/tools/check_rule_table.py` |

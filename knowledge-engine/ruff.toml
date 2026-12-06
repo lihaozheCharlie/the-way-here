@@ -1,7 +1,7 @@
 # knowledge-engine 的保守规则集。
 #
-# 在仓库根运行：uvx ruff check knowledge-engine
-# （knowledge-engine/tools/gate.py 跑的是同一条命令。）
+# 在仓库根运行：ruff check knowledge-engine
+# ruff 在 requirements.txt 里；knowledge-engine/tools/gate.py 跑的是同一条命令，带 --no-cache。
 #
 # 约束：本机 Python 3.9，CI Python 3.12，代码必须两边都能跑，所以 target-version 固定为 py39。
 

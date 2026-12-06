@@ -39,7 +39,7 @@ Use this EXACT format:
 Keep each section concise. Preserve exact file paths, function names, and error messages.
 When a <previous-summary> is given, carry forward everything in it that still holds and add what happened after it.
 
-Additional focus: 这是一次知识库任务的中途摘要。逐项写清：已经写入或修改了哪些文件（完整相对路径）以及各改了什么；计划里还没做的部分；run_quality_gate 每次运行的结果；被推迟的项和原因。用户的原话原样保留，不要改写。`;
+Additional focus: 这是一次知识库任务的中途摘要。逐项写清：已经写入或修改了哪些文件（完整相对路径）以及各改了什么；计划里还没做的部分；质量门每次运行的命令和结果；被推迟的项和原因。用户的原话原样保留，不要改写。`;
 
 /** Asks the model for the checkpoint that replaces the summarised messages. */
 export function createContextSummarizer(models: Pick<Models, "completeSimple">, model: Model<Api>): ContextSummarizer {

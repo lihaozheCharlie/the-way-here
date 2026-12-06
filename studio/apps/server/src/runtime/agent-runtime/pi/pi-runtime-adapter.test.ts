@@ -27,16 +27,17 @@ describe("Pi system prompt", () => {
   it("does not promise a server-side check for a knowledge base that has none", () => {
     const prompt = piSystemPrompt(config, named("list_files", "search_text", "read_file", "edit_file", "append_file", "write_file"));
     expect(prompt).toContain("本轮结束后 Studio 服务端运行的检查：无（这个知识库没有配置服务端检查）");
-    expect(prompt).not.toContain("run_quality_gate");
     expect(prompt).toContain("正文由工具保护");
+    expect(prompt).toContain("当前环境不提供 shell");
   });
 
-  it("names the configured checks and the gate tool when the workspace has it", () => {
+  it("names the configured checks and the sandbox limits when the run has a shell", () => {
     const withCommands = { ...config, validation: { commands: [["python3", "knowledge-engine/tools/validate_wiki_links.py"]] } };
-    const prompt = piSystemPrompt(withCommands, named("read_file", "write_file", "run_quality_gate"));
+    const prompt = piSystemPrompt(withCommands, named("read_file", "write_file", "bash"));
     expect(prompt).toContain("python3 knowledge-engine/tools/validate_wiki_links.py。");
-    expect(prompt).toContain("质量门用 run_quality_gate 运行");
-    expect(prompt).toContain("updated=0");
+    expect(prompt).toContain("Skills 里要求运行的命令用 bash 运行");
+    expect(prompt).toContain("没有网络");
+    expect(prompt).not.toContain("不提供 shell");
   });
 
   it("only describes the tools a frozen-evidence run actually has", () => {
@@ -56,12 +57,14 @@ describe("Pi tool events", () => {
       .toEqual({ type: "tool.completed", callId: "c2", toolName: "write_file", success: true });
   });
 
-  it("offers the gate only where its tools exist", async () => {
+  it("offers the shell tool only where the caller allows one", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "twh-pi-prompt-"));
     temporaryRoots.push(root);
     for (const dir of [config.paths.wiki, config.paths.sources, config.paths.tools]) await mkdir(path.join(root, dir), { recursive: true });
-    const names = (cwd: string) => createPiTools({ cwd, config, mode: "write" }).map(tool => tool.name);
-    expect(names(root)).not.toContain("run_quality_gate");
-    expect(piSystemPrompt(config, createPiTools({ cwd: root, config, mode: "write" }))).not.toContain("run_quality_gate");
+    const names = (shell: boolean, mode: "read" | "write") => createPiTools({ cwd: root, config, mode }, shell).map(tool => tool.name);
+    expect(names(true, "read")).toContain("bash");
+    expect(names(true, "write")).toContain("bash");
+    expect(names(false, "write")).not.toContain("bash");
+    expect(piSystemPrompt(config, createPiTools({ cwd: root, config, mode: "write" }, true))).toContain("系统沙箱");
   });
 });

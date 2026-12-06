@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { VaultConfig } from "@the-way-here/shared";
 import { WikiIndex } from "@the-way-here/wiki-core";
 import { createPiTools } from "./pi-tools.js";
@@ -102,7 +102,7 @@ describe("Pi workspace tools", () => {
 
   it("keeps read runs read-only and exposes only scoped knowledge files", async () => {
     const root = await workspaceFixture();
-    const tools = createPiTools({ cwd: root, config, mode: "read" });
+    const tools = createPiTools({ cwd: root, config, mode: "read" }, false);
     expect(tools.map((tool) => tool.name)).toEqual(["list_files", "search_text", "read_file"]);
     const list = tools.find((tool) => tool.name === "list_files")!;
     const result = await list.execute("list", {} as any);
@@ -150,7 +150,7 @@ describe("Pi workspace tools", () => {
 
   it("changes a file in place with unique replacements and appends without rewriting it", async () => {
     const root = await workspaceFixture();
-    const tools = createPiTools({ cwd: root, config, mode: "write" });
+    const tools = createPiTools({ cwd: root, config, mode: "write" }, false);
     expect(tools.map((tool) => tool.name)).toEqual(["list_files", "search_text", "read_file", "edit_file", "append_file", "write_file"]);
     const reader = pick(tools, "read_file");
     const editor = pick(tools, "edit_file");
@@ -324,38 +324,6 @@ describe("Pi workspace tools", () => {
     const { sha256 } = JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: "vault/demo/wiki/open.md" })));
     await appender.execute("more", { path: "vault/demo/wiki/open.md", expectedSha256: sha256, content: "第二行" });
     expect(await readFile(path.join(root, config.paths.wiki, "open.md"), "utf8")).toBe("没有结尾换行\n第二行");
-  });
-
-  it("runs the required gate for a runtime without a shell and reports each step honestly", async () => {
-    const root = await workspaceFixture();
-    expect(createPiTools({ cwd: root, config, mode: "write" }).some(tool => tool.name === "run_quality_gate")).toBe(false);
-    await writeFile(path.join(root, config.paths.tools, "update_obsidian_tags.py"), "# 占位\n", "utf8");
-    const passed = [3, 0].map(updated => ({ command: ["python3", "knowledge-engine/tools/update_obsidian_tags.py"], exitCode: 0, output: `updated=${updated} scanned=10\n` }));
-    const links = { command: ["python3", "knowledge-engine/tools/validate_wiki_links.py"], exitCode: 0, output: "files=10 missing=0 ambiguous=0\n" };
-    const outcomes: Array<{ valid: boolean; results: Array<{ command: string[]; exitCode: number | null; output: string }> }> = [
-      { valid: true, results: [...passed, links] },
-      { valid: true, results: [passed[0]!, { ...passed[1]!, output: "updated=1 scanned=10\n" }, links] },
-      { valid: false, results: [passed[1]!, passed[1]!, { ...links, exitCode: 1, output: "files=10 missing=2 ambiguous=0\n\nMISSING\nwiki/a.md -> wiki/b\nwiki/c.md -> wiki/d" }] },
-    ];
-    const run = vi.fn(async (options: { vaultRoot: string; knowledgeBaseId: string; config: VaultConfig }) => {
-      expect(options).toMatchObject({ vaultRoot: root, knowledgeBaseId: "demo", config: { paths: config.paths } });
-      return outcomes.shift()!;
-    });
-    const tools = createPiTools({ cwd: root, config, mode: "write" }, run);
-    expect(tools.map(tool => tool.name).at(-1)).toBe("run_quality_gate");
-    expect(createPiTools({ cwd: root, config, mode: "read" }, run).some(tool => tool.name === "run_quality_gate")).toBe(false);
-    const gate = pick(tools, "run_quality_gate");
-    const clean = await gate.execute("gate", {});
-    expect(shown(clean)).toBe("质量门通过\n1. 标签第一遍：updated=3 scanned=10\n2. 标签第二遍：updated=0 scanned=10\n3. 链接校验：files=10 missing=0 ambiguous=0");
-    expect(clean.details).toMatchObject({ passed: true });
-    expect(run.mock.calls[0]![0].config.validation.commands).toEqual([passed[0]!.command, passed[0]!.command, links.command]);
-    const unsettled = await gate.execute("again", {});
-    expect(shown(unsettled)).toContain("质量门未通过");
-    expect(shown(unsettled)).toContain("第二遍标签仍有更新");
-    expect(unsettled.details).toMatchObject({ passed: false });
-    const broken = await gate.execute("links", {});
-    expect(shown(broken)).toContain("3. 链接校验：失败：退出码 1\nfiles=10 missing=2 ambiguous=0\n\nMISSING\nwiki/a.md -> wiki/b\nwiki/c.md -> wiki/d");
-    expect(broken.details).toMatchObject({ passed: false });
   });
 });
 

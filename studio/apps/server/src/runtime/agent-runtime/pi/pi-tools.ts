@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { StartAgentExecution } from "../types.js";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { lstat, mkdir, readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "typebox";
@@ -12,7 +12,7 @@ import type { VaultConfig, WikiRun } from "@the-way-here/shared";
 import type { WikiIndex } from "@the-way-here/wiki-core";
 import { searchWiki } from "../../../services/wiki-search.js";
 import { executableTool } from "../../../services/bundled-tools.js";
-import { runValidationCommands, type ValidationResult } from "../../../services/validation-runner.js";
+import { createShellTool, sandboxAvailable } from "../../../services/command-sandbox.js";
 
 const maxReadBytes = 1_000_000;
 const maxListedFiles = 500;
@@ -27,13 +27,6 @@ const searchLinesPerFile = 5;
 const searchLineChars = 240;
 const searchResultChars = 12_000;
 const maxEdits = 20;
-/** AGENTS.md requires these after every Wiki change, in the form the bundled command runner accepts. */
-const qualityGateCommands = [
-  ["python3", "knowledge-engine/tools/update_obsidian_tags.py"],
-  ["python3", "knowledge-engine/tools/update_obsidian_tags.py"],
-  ["python3", "knowledge-engine/tools/validate_wiki_links.py"],
-];
-const qualityGateLabels = ["标签第一遍", "标签第二遍", "链接校验"];
 const binaryFileNote = "这是二进制文件（图片、音视频、PDF 等），read_file 只能读取文本文件";
 const sourceNoteProtection = "来源目录里的原始笔记只能改 frontmatter 和 `## 状态追踪`、`## 相关日记`、`## 关联` 三个区块，正文必须原样保留";
 const pipelineHeading = /^##\s+(?:状态追踪|相关日记|关联)\s*$/;
@@ -48,7 +41,7 @@ export function createPiTools(
     config: VaultConfig;
     mode: Exclude<WikiRun["mode"], "validate">;
   },
-  runValidation: typeof runValidationCommands = runValidationCommands,
+  shell = sandboxAvailable(),
 ): AgentTool[] {
   if (options.knowledgeIndex && options.knowledgeIndex.config.knowledgeBaseId !== options.config.knowledgeBaseId) {
     throw new Error("检索索引与本轮绑定的知识库不一致");
@@ -156,6 +149,8 @@ export function createPiTools(
       },
     },
   ];
+  // Where the system sandbox exists, Skills run their command-line tools through it.
+  if (shell) tools.push(createShellTool({ cwd: options.cwd, config: options.config, writable: !options.strictReadOnly && options.mode !== "read" }));
   if (!options.strictReadOnly && options.mode !== "read") {
     tools.push({
       name: "edit_file",
@@ -204,26 +199,6 @@ export function createPiTools(
         return textResult(`已写入 ${result.path}。新的 sha256：${result.sha256}`, result);
       },
     });
-    // A runtime without a shell cannot run the gate AGENTS.md requires, so the server runs it on the model's request.
-    if (process.env.TWH_BUNDLED_ENGINE !== undefined || existsSync(path.join(options.cwd, qualityGateCommands[0]![1]!))) {
-      tools.push({
-        name: "run_quality_gate",
-        label: "运行知识质量门",
-        description: "没有 shell 时用它运行规定的质量门：标签工具两遍、链接校验，只在要写入 Wiki 的任务里使用。动手前先运行一次取基线，全部写完（含日志条目）后再运行一次，第二遍标签 updated=0 且断链没有比基线增加才算通过，并把结果如实写进构建日志的 Validation 行。它会改写页面的 frontmatter，之后还要修改同一文件时先重新 read_file 取新的 sha256。",
-        parameters: Type.Object({}),
-        executionMode: "sequential",
-        execute: async () => {
-          const { valid, results } = await runValidation({
-            vaultRoot: options.cwd,
-            knowledgeBaseId: options.config.knowledgeBaseId,
-            config: { ...options.config, validation: { commands: qualityGateCommands } },
-            timeoutMs: 60_000,
-          });
-          const report = qualityGateReport(valid, results);
-          return textResult(report.text, { passed: report.passed, steps: report.steps });
-        },
-      });
-    }
   }
   return tools;
 }
@@ -346,25 +321,6 @@ function narrative(text: string): string {
   const lines = body.split("\n");
   const cut = lines.findIndex(line => pipelineHeading.test(line));
   return (cut === -1 ? body : lines.slice(0, cut).join("\n")).trim();
-}
-
-/** One line per gate step for the model, plus the tail of whatever a failed step printed. */
-function qualityGateReport(valid: boolean, results: ValidationResult[]) {
-  const steps = qualityGateLabels.map((label, index) => {
-    const result = results[index];
-    if (!result) return { label, outcome: "未运行" };
-    if (result.exitCode === 0) return { label, outcome: result.output.trim().split("\n").filter(Boolean).at(-1) || "没有输出" };
-    return { label, outcome: result.exitCode === null ? "失败：超时" : `失败：退出码 ${result.exitCode}`, output: result.output.trim().slice(-1200) };
-  });
-  const second = results[1];
-  const settled = second?.exitCode === 0 && /updated=0\b/.test(second.output);
-  const passed = valid && Boolean(settled);
-  const text = [
-    `质量门${passed ? "通过" : "未通过"}`,
-    ...steps.map((step, index) => `${index + 1}. ${step.label}：${step.outcome}${"output" in step ? `\n${step.output}` : ""}`),
-    ...(valid && !settled ? ["第二遍标签仍有更新，请再运行一次 run_quality_gate。"] : []),
-  ].join("\n");
-  return { passed, steps, text };
 }
 
 class WorkspaceAccess {
