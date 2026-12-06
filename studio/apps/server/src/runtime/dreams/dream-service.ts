@@ -3,16 +3,18 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   DreamInputError, discoverDreamConversations, discoverDreamPoints, getDreamSuggestions, listDreamPoints, parseDreamDraft, parseDreamFinding, parseDreamGrounding, parseDreamJson, parseDreamPlan,
-  parseDreamReview, resolveDreamPoint, type DreamBranch, type DreamDraft, type DreamPlan, type DreamReview, type DreamStoryBibleEntry,
+  parseDreamReview, resolveDreamPoint, type DreamBranch, type DreamPlan, type DreamReview,
 } from "@the-way-here/life-views";
-import type { DreamCitation, DreamFinding, DreamGroundFact, DreamPointDescription, DreamReport, WikiRun, DreamRun, DreamRunListItem, DreamStartInput } from "@the-way-here/shared";
+import type { DreamFinding, DreamPointDescription, WikiRun, DreamRun, DreamRunListItem, DreamStartInput } from "@the-way-here/shared";
 import { dreamTitle } from "@the-way-here/shared";
-import { buildDreamEvidence, dreamGroundPageId, dreamStoryBiblePageId, parseRetrievalPolicy, withDreamGroundFacts, withDreamStoryBible } from "@the-way-here/wiki-core";
+import { buildDreamEvidence, dreamGroundPageId, parseRetrievalPolicy, withDreamGroundFacts, withDreamStoryBible } from "@the-way-here/wiki-core";
 import { executableTool } from "../../services/bundled-tools.js";
 import type { AgentExecutionRef, AgentRuntimeProvider } from "../agent-runtime/types.js";
 import type { KnowledgeRuntime } from "../knowledge-runtime.js";
 import { executeDreamTurn } from "./dream-execution.js";
 import { checkDreamTopic, conversationPoint, discoveryKey, evidenceAvailability, horizonDate, localDate } from "./dream-points.js";
+import { buildDreamReport, unavailableReview } from "./dream-report.js";
+import type { BranchResult, Context, DreamInputs } from "./dream-types.js";
 import { DreamStore, dreamDigest, isActiveDream, isDreamRunId, type DreamLibraryState, type StoredDream } from "../../modules/dreams/dream-store.js";
 
 const skillRoot = "knowledge-engine/skills";
@@ -23,47 +25,14 @@ const cancelled = new Error("用户已取消本次梦境");
 const shutdown = new Error("Studio 已关闭");
 const transientFiles = ["decision-evidence.json", "review-evidence.json", "grounded-evidence.json", "bible-evidence.json", "inputs.json", "evidence-reader.py"];
 
-type Evidence = ReturnType<typeof buildDreamEvidence>;
 type Phase = "ground" | "plan" | "verify" | "enrich" | "organize" | "refine" | "calibrate" | "review";
 const phaseLabels: Record<Phase, string> = {
   ground: "还原当时", plan: "规划分岔", verify: "查找分支依据", enrich: "补充分支依据",
   organize: "推演分支", refine: "审梦修订", calibrate: "盲推实际选择以回测", review: "核对并整理结果",
 };
-interface BranchAnalysis {
-  draft: DreamDraft;
-  verified: DreamFinding;
-  checks: Record<string, DreamFinding>;
-  stoppingFinding?: DreamFinding;
-}
-type BranchResult = { branch: DreamBranch; analysis?: BranchAnalysis; error?: string };
-
-interface DreamInputs {
-  protocolVersion?: 2;
-  fingerprint: string;
-  instructions: string;
-  sourceIds: Record<string, string>;
-  sourceDates?: Record<string, string>;
-  postDecisionEvidence?: boolean;
-  decisionDigest: string;
-  reviewDigest: string;
-  readerDigest: string;
-}
-
-interface Context {
-  state: StoredDream;
-  decision: Evidence["decision"];
-  review: Evidence["review"];
-  inputs: DreamInputs;
-  signal: AbortSignal;
-  groundedFacts?: DreamGroundFact[];
-  storyBible?: DreamStoryBibleEntry[];
-}
-
 class DreamStepError extends Error {}
 export class DreamBusyError extends Error {}
 export class DreamRuntimeError extends Error {}
-
-const unavailableReview: DreamFinding = { text: "入梦点之后缺少可核对的记录。", verdict: "unknown", evidence: [] };
 
 export class DreamService {
   private readonly active = new Map<string, { id: string; controller: AbortController; work: Promise<void> }>();
@@ -568,14 +537,14 @@ export class DreamService {
           sourceIds: context.inputs.sourceIds, groundedFacts: context.groundedFacts, blind,
         }, output => parseDreamReview(output, context.review, pending, state.run.until, blind, expected));
         controller.signal.throwIfAborted();
-        state.run.report = this.report(context, plan, results, {
+        state.run.report = buildDreamReport(context, plan, results, {
           ...review, reviews: [...retained, ...review.reviews], backtest: review.backtest ?? prior?.backtest,
           actualPath: prior && prior.actualPath.verdict !== "unknown" ? prior.actualPath : review.actualPath,
           actualTimeline: review.actualTimeline?.length ? review.actualTimeline : prior?.actualTimeline,
           comparison: review.comparison?.length ? review.comparison : prior?.comparison,
         });
       } else {
-        state.run.report = this.report(context, plan, results, { ...prior, reviews: retained });
+        state.run.report = buildDreamReport(context, plan, results, { ...prior, reviews: retained });
       }
       controller.signal.throwIfAborted();
       state.retrying = undefined;
@@ -674,45 +643,6 @@ export class DreamService {
     return result;
   }
 
-  private report(context: Context, plan: DreamPlan, results: BranchResult[], review: DreamReview): DreamReport {
-    const hasPostEvidence = context.inputs.postDecisionEvidence !== false;
-    const dated = (citation: DreamCitation): DreamCitation => ({ ...citation, date: context.inputs.sourceDates?.[citation.pageId] });
-    const checked = (finding: DreamFinding): DreamFinding => ({ ...finding, evidence: finding.evidence.map(dated) });
-    const source = (citation: DreamCitation): DreamCitation[] => {
-      if (citation.pageId === dreamGroundPageId && context.groundedFacts) {
-        return context.groundedFacts[citation.line - 1]?.evidence.map(dated) ?? [];
-      }
-      // The story bible is a setting the plan chose, not source evidence.
-      if (citation.pageId === dreamStoryBiblePageId) return [];
-      return [dated({ ...citation, pageId: context.inputs.sourceIds[citation.pageId] ?? citation.pageId })];
-    };
-    const verified = hasPostEvidence && review.reviews.some(branch => branch.claims.some(claim => claim.verdict !== "unknown"));
-    const outcomes = results.flatMap(({ analysis }) => analysis?.draft.outcome ? [analysis.draft.outcome] : []);
-    return {
-      decision: plan.decision, summary: review.summary || outcomes.join("\n\n"),
-      verification: verified ? "reviewed" : "unreviewed",
-      actualPath: hasPostEvidence ? checked(review.actualPath) : unavailableReview,
-      actualTimeline: hasPostEvidence ? review.actualTimeline?.map(entry => ({ ...entry, finding: checked(entry.finding) })) : undefined,
-      comparison: verified ? review.comparison : undefined, unchanged: verified ? review.unchanged : undefined,
-      changed: verified ? review.changed : undefined, takeaways: verified ? review.takeaways : undefined,
-      backtest: hasPostEvidence ? review.backtest?.map(item => ({ ...item, review: checked(item.review) })) : undefined,
-      groundedFacts: context.groundedFacts, branchLimitReason: plan.branchLimitReason,
-      branches: results.map(({ branch, analysis, error }) => {
-        const claims = review.reviews.find(item => item.branchId === branch.id)?.claims;
-        return {
-          id: branch.id, title: branch.title, intervention: branch.intervention,
-          status: claims?.length ? "reviewed" : "incomplete",
-          timeline: claims ? analysis!.draft.timeline.map((entry, i) => ({
-            ...entry, basis: entry.basis.flatMap(source), review: hasPostEvidence ? checked(claims[i]!) : unavailableReview,
-          })) : [],
-          stoppingFinding: analysis?.stoppingFinding && {
-            ...analysis.stoppingFinding, evidence: analysis.stoppingFinding.evidence.flatMap(source),
-          },
-          gaps: analysis?.draft.gaps ?? [error || "分支缺少经过验证的依据"],
-        };
-      }),
-    };
-  }
 
   private message(error: unknown) {
     return error instanceof Error ? error.message.slice(0, 500) : "梦境生成失败";
