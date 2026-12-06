@@ -200,7 +200,7 @@ body { color: var(--ink); background: var(--canvas); font-family: var(--font-ui)
 .context-history-meta time::before { margin-right: 7px; content: "·"; }
 .context-history-open > b { overflow: hidden; font-size: 12.5px; font-weight: 650; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .context-history-open > p { margin: 0; overflow: hidden; color:var(--ink-soft); font-size:14px; line-height: 1.55; text-overflow: ellipsis; white-space: nowrap;  font-weight:450; }
-.context-history-open > small { color:var(--ink-soft); font-size: 9.5px; }
+.context-history-open > small { color:var(--ink-soft); font-size: 10px; }
 .context-history-delete { width: 32px; height: 32px; position: absolute; top: 10px; right: 2px; display: grid; place-items: center; padding: 0; color:var(--ink-soft); background: transparent; border: 0; border-radius: var(--radius-control); opacity: .48; transition: color .16s var(--ease), background-color .16s var(--ease), opacity .16s var(--ease); }
 .context-history-item:hover .context-history-delete, .context-history-item:focus-within .context-history-delete { opacity: 1; }
 .context-history-delete:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); transform: none; }
@@ -219,8 +219,8 @@ body { color: var(--ink); background: var(--canvas); font-family: var(--font-ui)
 .context-user-message { width: min(82%, 400px); justify-self: end; display: block; padding: 9px 13px; color: var(--paper); background:var(--accent); border-radius: 14px 14px 4px 14px; }
 .context-user-message > p { margin: 0; font-size:14px; line-height: 1.65; white-space: pre-wrap; }
 .context-message-meta { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 2px; color:var(--muted); }
-.context-message-meta time { font-size: 9.5px; font-variant-numeric: tabular-nums; }
-.context-message-meta .run-status { color:var(--muted); font-size: 9.5px; }
+.context-message-meta time { font-size: 10px; font-variant-numeric: tabular-nums; }
+.context-message-meta .run-status { color:var(--muted); font-size: 10px; }
 .context-message-meta .run-status i { width: 6px; height: 6px; }
 .context-thread .context-run-answer { max-width: 100%; margin: 0; padding: 2px; background: transparent; border: 0; border-radius: 0; font-size: 12.5px; line-height: 1.78; }
 .context-thread .context-run-answer p { margin: 0 0 9px; }
@@ -233,7 +233,7 @@ body { color: var(--ink); background: var(--canvas); font-family: var(--font-ui)
 .context-approval-box > span { color: var(--watch); font-size: 12px; font-weight: 700; }
 .context-approval-box h3 { margin: 4px 0 6px; font-family: var(--font-ui); font-size: 12.5px; font-weight: 650; }
 .context-approval-box p, .context-approval-box small { display: block; margin: 0; font-size:14px; line-height: 1.6; }
-.context-approval-box small { margin-top: 5px; color: var(--ink-soft); font-size: 9.5px; }
+.context-approval-box small { margin-top: 5px; color: var(--ink-soft); font-size: 10px; }
 .context-approval-box > div { display: flex; gap: 8px; margin-top: 11px; }
 .context-approval-box > div > button { min-height: 32px; flex: 1; padding: 6px 9px; color:var(--ink-soft); background: transparent; border: 1px solid var(--muted); border-radius: var(--radius-control); font-size: 12px; font-weight: 620; }
 .context-approval-box > div > .primary-action { color: var(--paper); background:var(--accent); border-color: var(--accent); }

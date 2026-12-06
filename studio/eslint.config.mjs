@@ -79,7 +79,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.test.*', 'studio/test/**'],
+    files: ['**/*.test.*'],
     rules: { 'no-restricted-syntax': ['error', { selector: "CallExpression[callee.property.name='only'][callee.object.name=/^(it|test|describe)$/]", message: '测试不能 .only()。只跑一个用例用 vitest -t 或 node --test --test-name-pattern。' }] },
   },
 );

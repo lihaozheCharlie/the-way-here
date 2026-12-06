@@ -40,7 +40,7 @@
 .relationships-role-node,
 .relationships-person-node { cursor: pointer; outline: none; }
 .relationships-role-node circle { fill: var(--relationship-role-soft); stroke: var(--relationship-role); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; transition: transform .18s var(--ease); }
-.relationships-role-node text { fill: var(--relationship-role); font-size: 9.5px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.relationships-role-node text { fill: var(--relationship-role); font-size: 10px; font-weight: 700; text-anchor: middle; pointer-events: none; }
 .relationships-role-node:hover circle,
 .relationships-role-node:focus-visible circle,
 .relationships-role-node.is-selected circle { transform: scale(1.08); stroke-width: 2.5; }

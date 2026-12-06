@@ -23,7 +23,7 @@
 .bill-memory-build { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
 .bill-memory-build > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 16px; color: var(--paper); background:var(--accent); border: 1px solid var(--accent); border-radius: 5px; font-size: 12px; font-weight: 680; }
 .bill-memory-build > button:disabled { color:var(--ink-soft); background: var(--paper); border-color: var(--line); opacity: .72; }
-.bill-memory-build small { max-width: 250px; color:var(--ink-soft); font-size: 9.5px; line-height: 1.5; text-align: right; }
+.bill-memory-build small { max-width: 250px; color:var(--ink-soft); font-size: 10px; line-height: 1.5; text-align: right; }
 
 .bill-clue-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; padding: 24px 30px 36px; }
 .bill-clue-card { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 17px; background: var(--paper); border: 1px solid var(--line); border-radius:var(--radius-control); transition: border-color .16s var(--ease), background-color .16s var(--ease), opacity .16s var(--ease); }
@@ -33,11 +33,11 @@
 .bill-clue-card.is-skipped { opacity: .68; }
 .bill-clue-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .bill-clue-card h3 { margin: 0; font-size: 13px; font-weight: 680; line-height: 1.55; text-wrap: balance; }
-.bill-clue-count { position: relative; flex: none; padding: 2px 7px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; outline: none; font-size: 9.5px; white-space: nowrap; }
+.bill-clue-count { position: relative; flex: none; padding: 2px 7px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; outline: none; font-size: 10px; white-space: nowrap; }
 .bill-clue-count.has-tooltip { cursor: help; }
 .bill-clue-count:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-primary) 28%, transparent); outline-offset: 2px; border-color: var(--accent-primary); }
 .bill-clue-summary { margin: 0; color:var(--ink-soft); font-size: 11px; line-height: 1.7; }
-.bill-clue-status { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; color:var(--ink-soft); background: var(--canvas); border: 1px solid var(--line); border-radius: 999px; font-size: 9.5px; font-weight: 630; }
+.bill-clue-status { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; color:var(--ink-soft); background: var(--canvas); border: 1px solid var(--line); border-radius: 999px; font-size: 10px; font-weight: 630; }
 .bill-clue-status i { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
 .bill-clue-status.is-confirmed { color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 8%, var(--paper)); border-color: transparent; }
 .bill-clue-status.is-brief { color: var(--bill-gold); background: color-mix(in srgb, var(--attention-gold) 10%, var(--paper)); border-color: transparent; }
@@ -54,13 +54,13 @@
 .bill-clue-panel > p { margin: 0; color:var(--ink-soft); font-size: 11px; line-height: 1.65; }
 .bill-clue-panel > p b { color: var(--ink); font-weight: 650; }
 .bill-clue-evidence { min-width: 0; padding: 11px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 5px; }
-.bill-clue-evidence > span { color:var(--ink-soft); font-size: 9.5px; font-weight: 680; }
+.bill-clue-evidence > span { color:var(--ink-soft); font-size: 10px; font-weight: 680; }
 .bill-clue-evidence ul { display: grid; gap: 0; margin: 7px 0 0; padding: 0; color: var(--ink); font-size: 10px; line-height: 1.55; list-style: none; }
 .bill-clue-evidence-row, .bill-clue-evidence-more { position: relative; min-width: 0; padding: 5px 0; border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent); outline: none; }
 .bill-clue-evidence-row > span:first-child, .bill-clue-evidence-more > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bill-clue-evidence-row:hover::before, .bill-clue-evidence-more:hover::before { width: min(360px, calc(100vw - 96px)); height: 10px; position: absolute; left: 0; bottom: 100%; z-index: 9; content: ""; }
 .bill-clue-evidence-row:focus-visible, .bill-clue-evidence-more:focus-visible { box-shadow: inset 0 0 0 1px var(--accent-primary); border-radius: 5px; }
-.bill-clue-evidence-more { color:var(--ink-soft); font-size: 9.5px; }
+.bill-clue-evidence-more { color:var(--ink-soft); font-size: 10px; }
 .bill-clue-evidence-tooltip { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 10; width: min(360px, calc(100vw - 96px)); max-height: 220px; overflow: auto; padding: 9px 11px; color: var(--paper); background:var(--accent); border-radius: 5px; box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-ink) 20%, transparent); font-size: 10px; line-height: 1.65; white-space: pre-line; opacity: 0; visibility: hidden; transform: translateY(3px); transition: opacity .16s var(--ease), transform .16s var(--ease), visibility .16s var(--ease); pointer-events: none; }
 .bill-clue-count:hover::after { width: min(360px, calc(100vw - 96px)); height: 10px; position: absolute; top: 100%; right: 0; z-index: 9; content: ""; }
 .bill-clue-count > .bill-clue-evidence-tooltip { top: calc(100% + 6px); right: 0; bottom: auto; left: auto; text-align: left; overflow-wrap: anywhere; }
@@ -73,12 +73,12 @@
 .bill-clue-result { margin-top: auto; padding-top: 2px; }
 .bill-clue-result > button { width: 100%; display: grid; gap: 5px; padding: 10px 0 0; text-align: left; color:var(--ink-soft); background: transparent; border: 0; border-top: 1px dashed var(--line); }
 .bill-clue-result > button span { color: var(--ink); font-size: 10.5px; line-height: 1.65; }
-.bill-clue-result > button small { color:var(--ink-soft); font-size: 9.5px; }
+.bill-clue-result > button small { color:var(--ink-soft); font-size: 10px; }
 .bill-clue-result > button:hover small { color: var(--accent-primary); }
 
 .bill-memory-error { position: sticky; bottom: 16px; z-index: 6; width: max-content; max-width: calc(100% - 60px); margin: -20px 30px 24px; padding: 10px 13px; color: var(--danger); background: var(--danger-soft); border: 1px solid var(--danger-line); border-radius: 5px; font-size: 11px; }
 .bill-memory-toast { position: fixed; top: 28px; right: max(28px, calc((100vw - min(1280px, calc(100vw - 64px))) / 2 + 28px)); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 15px; color: var(--paper); background:var(--accent); border-radius: 5px; box-shadow: 0 14px 34px color-mix(in srgb, var(--shadow-ink) 22%, transparent); font-size: 11px; }
-.bill-memory-toast small { color: color-mix(in srgb, var(--paper) 68%, transparent); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.bill-memory-toast small { color: color-mix(in srgb, var(--paper) 68%, transparent); font-size: 10px; font-variant-numeric: tabular-nums; }
 .bill-memory-toast button { min-height: 30px; padding: 4px 9px; color: var(--paper); background: transparent; border: 1px solid color-mix(in srgb, var(--paper) 45%, transparent); border-radius: 5px; font-size: 10px; }
 
 .bill-build-layer { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: 30px; background: color-mix(in srgb, var(--shadow-ink) 34%, transparent); }
