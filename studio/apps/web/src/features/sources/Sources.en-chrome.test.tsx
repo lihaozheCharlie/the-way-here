@@ -1,4 +1,3 @@
-import { existsSync, writeFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -68,11 +67,6 @@ describe("English life-record and model chrome", () => {
     expect(html).not.toContain("导入资料");
     expect(html).not.toContain("继续显示");
     expect(html).not.toContain("搜索标题或内容");
-    const toolsStart = html.indexOf('<section class="source-discovery-tools"');
-    const toolsEnd = html.indexOf('<div class="source-vault');
-    const moreStart = html.indexOf('<button class="source-file-list-more"');
-    const moreEnd = html.indexOf("</button>", moreStart) + "</button>".length;
-    writeChromeArtifact("life-records", `${html.slice(toolsStart, toolsEnd)}\n${html.slice(moreStart, moreEnd)}`);
   });
 
   it("keeps matching records on screen and reports a failed refresh of the search", () => {
@@ -91,13 +85,5 @@ describe("English life-record and model chrome", () => {
     expect(html).toContain("Set up");
     expect(html).not.toContain("尚未配置");
     expect(html).not.toContain("去配置");
-    writeChromeArtifact("model-onboarding", html);
   });
 });
-
-function writeChromeArtifact(name: string, html: string) {
-  try {
-    if (!existsSync("/opt/cursor/artifacts")) return;
-    writeFileSync(`/opt/cursor/artifacts/en-shell-${name}.html`, `<!doctype html><meta charset="utf-8"><title>${name}</title>\n${html}\n`);
-  } catch { /* Evidence files are optional outside this agent workspace. */ }
-}
