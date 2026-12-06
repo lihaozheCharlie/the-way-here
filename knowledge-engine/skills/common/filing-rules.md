@@ -1,16 +1,3 @@
----
-type: "wiki"
-aliases: []
-tags:
-  - "来源/wiki"
-  - "类型/wiki"
-status: "active"
-Start: 2013-06-02
-end: 2026-07-19
-location: []
-source:
-  - "wiki 综合"
----
 # 个人 Wiki 归档规则
 
 ## 首要规则

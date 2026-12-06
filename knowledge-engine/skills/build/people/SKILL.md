@@ -39,7 +39,7 @@ description: "在 wiki/05 和 wiki/07 的人物分支中构建或更新有证据
 
 ```bash
 python3 knowledge-engine/skills/build/people/scripts/collect_person_evidence.py \
-  --page "wiki/07 人物与城市/人物/认识的人/工作/赵晓明.md" \
+  --page "wiki/07 人物与城市/人物/认识的人/工作/林知远.md" \
   --format json
 ```
 
@@ -47,8 +47,8 @@ python3 knowledge-engine/skills/build/people/scripts/collect_person_evidence.py 
 
 ```bash
 python3 knowledge-engine/skills/build/people/scripts/collect_person_evidence.py \
-  --person "赵晓明" \
-  --aliases "晓明,xm" \
+  --person "林知远" \
+  --aliases "知远,zy" \
   --format json
 ```
 
