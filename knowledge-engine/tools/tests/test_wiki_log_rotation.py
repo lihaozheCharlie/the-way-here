@@ -59,8 +59,9 @@ class WikiLogRotation(unittest.TestCase):
             },
         }
         (self.root / "the-way-here.config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True))
+        # 不继承外层的内容根：桌面版启动过的 shell 会导出它，测试只在自己的临时工作区里运行。
         self.env = {
-            **os.environ,
+            **{key: value for key, value in os.environ.items() if key != "THE_WAY_HERE_CONTENT_ROOT"},
             "THE_WAY_HERE_KNOWLEDGE_BASE": self.kb,
             "PYTHONPATH": str(self.root / "knowledge-engine/tools"),
         }

@@ -63,6 +63,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -r knowledge-engine/requirements.txt
       - uses: astral-sh/setup-uv@v5
+      - name: Python tool tests
+        run: python3 -m unittest discover -s knowledge-engine/tools/tests
       # 标签更新会写文件：跑完之后 demo 库必须和提交里一模一样。
       - name: Gate, then confirm the demo library is unchanged
         run: |

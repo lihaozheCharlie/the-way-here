@@ -18,7 +18,7 @@ class LinkedSourceCompatibility(unittest.TestCase):
         self.root = Path(self.temp.name) / "workspace"
         self.root.mkdir()
         shutil.copytree(PROJECT / "knowledge-engine", self.root / "knowledge-engine", ignore=shutil.ignore_patterns("__pycache__"))
-        self.kb = os.environ["THE_WAY_HERE_KNOWLEDGE_BASE"]
+        self.kb = "demo"
         self.base = self.root / "app" / self.kb
         self.sources = self.base / "sources"
         self.wiki = self.base / "wiki"
@@ -37,7 +37,9 @@ class LinkedSourceCompatibility(unittest.TestCase):
         self.page = self.wiki / "01 主线" / "理解.md"
         self.page.parent.mkdir()
         self.page.write_text(f"# 理解\n[[{self.link(self.a)}|A]]\n[[{self.b.relative_to(self.root).with_suffix('')}|B]]\n")
-        self.env = {**os.environ, "THE_WAY_HERE_KNOWLEDGE_BASE": self.kb, "PYTHONPATH": str(self.root / "knowledge-engine/tools")}
+        # 不继承外层的内容根：桌面版启动过的 shell 会导出它，测试只在自己的临时工作区里运行。
+        shell = {key: value for key, value in os.environ.items() if key != "THE_WAY_HERE_CONTENT_ROOT"}
+        self.env = {**shell, "THE_WAY_HERE_KNOWLEDGE_BASE": self.kb, "PYTHONPATH": str(self.root / "knowledge-engine/tools")}
 
     def source(self, name, body):
         original = self.original / name

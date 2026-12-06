@@ -23,6 +23,8 @@ SUMMARY_FORMAT = "the-way-here/gate-summary"
 SUMMARY_VERSION = 1
 TOOL = "knowledge-engine/tools/gate.py"
 RUFF_COMMAND = ["uvx", "ruff", "check", "knowledge-engine"]
+# 工具自己的测试。第一项只用于显示命令，执行时换成启动 gate 的那个解释器。
+TESTS_COMMAND = ["python3", "-m", "unittest", "discover", "-s", "knowledge-engine/tools/tests"]
 TAGS_SCRIPT = "update_obsidian_tags.py"
 LINKS_SCRIPT = "validate_wiki_links.py"
 SKILLS_SCRIPT = "validate_skill_system.py"
@@ -147,6 +149,17 @@ def step_ruff(workspace: Path, env: Mapping[str, str]) -> Step:
     return failed(name, command, f"ruff 无法运行（退出码 {run.exit_code}）：{last}", [run])
 
 
+def step_tests(workspace: Path, env: Mapping[str, str]) -> Step:
+    command = " ".join(TESTS_COMMAND)
+    run = execute([sys.executable, *TESTS_COMMAND[1:]], workspace, env)
+    if run.error:
+        return failed("unittest", command, run.error, [run])
+    summary = [line for line in run.stderr.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))]
+    if run.exit_code == 0 and any(line.startswith("OK") for line in summary):
+        return passed("unittest", command, "，".join(summary), runs=[run])
+    return failed("unittest", command, f"退出码 {run.exit_code}，工具测试没有全部通过", [run])
+
+
 def step_tags(workspace: Path, env: Mapping[str, str]) -> Step:
     name, command = TAGS_SCRIPT[:-3], tool_command(TAGS_SCRIPT)
     runs = [run_tool(TAGS_SCRIPT, [], workspace, env), run_tool(TAGS_SCRIPT, [], workspace, env)]
@@ -266,6 +279,7 @@ def build_steps(
 ) -> list[tuple[str, Callable[[], Step]]]:
     steps: list[tuple[str, Callable[[], Step]]] = [
         (" ".join(RUFF_COMMAND), lambda: step_ruff(workspace, env)),
+        (" ".join(TESTS_COMMAND), lambda: step_tests(workspace, env)),
         (tool_command(TAGS_SCRIPT), lambda: step_tags(workspace, env)),
         (tool_command(LINKS_SCRIPT), lambda: step_links(workspace, env)),
         (tool_command(SKILLS_SCRIPT), lambda: step_skills(workspace, env)),
