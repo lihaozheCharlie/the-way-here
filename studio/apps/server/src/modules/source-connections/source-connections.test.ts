@@ -2,14 +2,18 @@ import { listSourceFolders } from "../content/source-folder-catalog.js";
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import Fastify from "fastify";
+import Fastify, { type FastifyBaseLogger } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WikiRun } from "@the-way-here/shared";
+import { stateRootForVault } from "@the-way-here/run-manager";
+import type { AgentRuntimeProvider, StartAgentExecution } from "../../runtime/agent-runtime/types.js";
 import { KnowledgeRuntime } from "../../runtime/knowledge-runtime.js";
+import { RunCoordinator } from "../../runtime/run-coordinator.js";
 import { SourceConnections } from "../../runtime/source-connections.js";
 import { PageWriter } from "../content/page-writer.js";
 import { registerSourceConnectionRoutes } from "../../routes/source-connection-routes.js";
 import { createPiTools } from "../../runtime/agent-runtime/pi/pi-tools.js";
+import type { StartRunInput } from "../../services/run-request.js";
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const close of cleanup.splice(0)) await close(); });
 async function fixture(externalContent = false) {
@@ -22,11 +26,23 @@ async function fixture(externalContent = false) {
   await writeFile(path.join(root, "the-way-here.config.yaml"), `version: 3\n${externalContent ? `storage:\n  contentRoot: ${JSON.stringify(content)}\n` : ""}defaultKnowledgeBase: one\nknowledgeBases:\n  one:\n    paths: {wiki: app/one/wiki, sources: app/one/sources}\n  two:\n    paths: {wiki: app/two/wiki, sources: app/two/sources}\n`);
   const knowledge = await KnowledgeRuntime.create(root, "one");
   const runMap = new Map<string, WikiRun>();
-  const runs = { get: vi.fn(async (id: string) => runMap.get(id)), hasActiveKnowledgeBaseRun: vi.fn(async () => false), start: vi.fn(async (input: any) => { const run = { ...input, id: `run-${runMap.size}`, status: "running" } as WikiRun; runMap.set(run.id, run); return run; }) };
+  const runs = { get: vi.fn(async (id: string) => runMap.get(id)), hasActiveKnowledgeBaseRun: vi.fn(async () => false), startInternal: vi.fn(async (input: StartRunInput) => { const run = { ...input, id: `run-${runMap.size}`, status: "running" } as WikiRun; runMap.set(run.id, run); return run; }) };
   const connections = new SourceConnections(knowledge, runs);
   const app = Fastify(); registerSourceConnectionRoutes(app, knowledge, connections);
   cleanup.push(async () => { await app.close(); await connections.close(); await knowledge.close(); await rm(temp, { recursive: true, force: true }); });
   return { root, original, content, knowledge, connections, runs, runMap, app, temp };
+}
+function agentRuns(knowledge: KnowledgeRuntime) {
+  const runtime = {
+    start: vi.fn(async (input: StartAgentExecution) => ({ runtimeId: "codex" as const, sessionId: input.sessionId || "session", turnId: "turn" })),
+  };
+  const provider = {
+    subscribe: () => () => undefined,
+    resolve: vi.fn(async () => ({ runtimeId: "codex", runtime, model: { id: "test-model", inputModalities: ["text"] }, effort: "high" })),
+    require: vi.fn(() => runtime),
+    close: vi.fn(),
+  } as unknown as AgentRuntimeProvider;
+  return new RunCoordinator(knowledge, provider, { error: vi.fn(), warn: vi.fn() } as unknown as FastifyBaseLogger);
 }
 describe("local source directories", () => {
   it("keeps reference files and connection state inside a configured content root", async () => {
@@ -161,19 +177,34 @@ describe("local source directories", () => {
     const [connection] = await f.connections.connect("one", f.original, false);
     await f.knowledge.activate("two");
     await f.connections.sync("one", connection!.id);
-    expect(f.runs.start.mock.calls[0]?.[0].knowledgeBaseId).toBe("one");
+    expect(f.runs.startInternal.mock.calls[0]?.[0].knowledgeBaseId).toBe("one");
     await writeFile(path.join(f.original, "a.md"), "第二版");
     await f.connections.update("one", connection!.id, false);
     const firstRun = [...f.runMap.values()][0]!; firstRun.status = "completed";
     await f.connections.sync("one", connection!.id);
-    expect(f.runs.start).toHaveBeenCalledTimes(2);
+    expect(f.runs.startInternal).toHaveBeenCalledTimes(2);
     expect(f.knowledge.index.config.knowledgeBaseId).toBe("two");
     expect(f.knowledge.index.list()).toHaveLength(0);
+  });
+  it("starts a bound build for a library that is not the active one", async () => {
+    const f = await fixture(); await writeFile(path.join(f.original, "a.md"), "非活动库的原文");
+    const coordinator = agentRuns(f.knowledge);
+    const connections = new SourceConnections(f.knowledge, coordinator);
+    try {
+      await f.knowledge.activate("two");
+      const [connection] = await connections.connect("one", f.original, true);
+      await connections.sync("one", connection!.id);
+      expect(await coordinator.list("one")).toMatchObject([{ knowledgeBaseId: "one", mode: "write", status: "running" }]);
+      expect((await connections.list("one"))[0]).toMatchObject({ autoBuild: true, runId: expect.any(String) });
+      expect((await connections.list("one"))[0]?.error).toBeUndefined();
+      expect(f.knowledge.index.config.knowledgeBaseId).toBe("two");
+      await expect(coordinator.start({ mode: "read", knowledgeBaseId: "one", prompt: "浏览器旧标签页的请求" })).rejects.toMatchObject({ statusCode: 409 });
+    } finally { await connections.close(); coordinator.close(); await rm(stateRootForVault(f.root), { recursive: true, force: true }); }
   });
   it("reports unavailable AI and offline directories without losing pending references", async () => {
     const f = await fixture(); await writeFile(path.join(f.original, "a.md"), "原话");
     const [connection] = await f.connections.connect("one", f.original, false);
-    f.runs.start.mockRejectedValueOnce(new Error("没有可用的 AI"));
+    f.runs.startInternal.mockRejectedValueOnce(new Error("没有可用的 AI"));
     await f.connections.sync("one", connection!.id);
     expect((await f.connections.list("one"))[0]?.error).toContain("没有可用");
     await rename(f.original, `${f.original}-offline`);
@@ -211,8 +242,8 @@ describe("local source directories", () => {
     await f.connections.start();
     await writeFile(path.join(f.original, "a.md"), "自动同步的原文");
     await f.connections.connect("one", f.original, true);
-    await vi.waitFor(() => expect(f.runs.start).toHaveBeenCalledTimes(1), { timeout: 7000 });
-    expect(f.runs.start.mock.calls[0]?.[0].knowledgeBaseId).toBe("one");
+    await vi.waitFor(() => expect(f.runs.startInternal).toHaveBeenCalledTimes(1), { timeout: 7000 });
+    expect(f.runs.startInternal.mock.calls[0]?.[0].knowledgeBaseId).toBe("one");
     [...f.runMap.values()][0]!.status = "completed";
     await vi.waitFor(async () => expect((await f.connections.list("one"))[0]?.pendingCount).toBe(0), { timeout: 7000 });
   }, 16000);

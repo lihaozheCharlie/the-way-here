@@ -35,6 +35,8 @@ it.each([
     expect(stale.statusCode).toBe(409);
     const cross = await runtime.app.inject({ method: "POST", url: "/api/runs", payload: { mode: "read", prompt: "不要写入", knowledgeBaseId: "other-library" } });
     expect(cross.statusCode).toBe(409);
+    const injected = await runtime.app.inject({ method: "POST", url: "/api/runs", payload: { mode: "read", prompt: "不要写入", knowledgeBaseId: "other-library", internal: true, suggestionForRunId: "run-1", conversationBuildRunIds: [] } });
+    expect(injected.statusCode).toBe(409);
     expect((await runtime.app.inject({ method: "GET", url: "/api/runs", headers: { "x-twh-knowledge-base": "stale-tab" } })).statusCode).toBe(200);
     expect(runtime.app.server.listening).toBe(false);
   } finally {await runtime?.close();await rm(root,{recursive:true,force:true});await rm(stateRootForVault(root),{recursive:true,force:true});}

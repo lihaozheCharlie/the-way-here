@@ -85,11 +85,11 @@ export class RunCoordinator {
     return deleted;
   }
 
-  async start(input: StartRunInput, suggestionForRunId?: string, conversationBuildRunIds?: string[]): Promise<WikiRun> {
+  async start(input: StartRunInput, suggestionForRunId?: string, conversationBuildRunIds?: string[], internal = false): Promise<WikiRun> {
     for (const [field, value] of [["prompt", input.prompt], ["displayPrompt", input.displayPrompt], ["title", input.title], ["knowledgeBaseId", input.knowledgeBaseId], ["contextPageId", input.contextPageId], ["contextTopicId", input.contextTopicId], ["sourceModule", input.sourceModule]] as const) {
       if (value !== undefined && typeof value !== "string") throw new RunRequestError(400, `${field} 必须是字符串`);
     }
-    assertRunStaysInActiveLibrary(this.knowledge.index.config.knowledgeBaseId, input.knowledgeBaseId, suggestionForRunId);
+    if (!internal) assertRunStaysInActiveLibrary(this.knowledge.index.config.knowledgeBaseId, input.knowledgeBaseId, suggestionForRunId);
     const prompt = input.prompt?.trim();
     const mode = parseRunMode(input.mode || "read");
     if (!mode) throw new RunRequestError(400, "任务模式无效");
@@ -204,6 +204,11 @@ export class RunCoordinator {
       const failed = await this.runs.setStatus(run.id, "failed", error.message);
       throw new RunRequestError(500, error.message, failed);
     }
+  }
+
+  /** Server-side jobs name the library that owns the work, so the stale-tab guard does not apply to them. */
+  startInternal(input: StartRunInput): Promise<WikiRun> {
+    return this.start(input, undefined, undefined, true);
   }
 
   async buildConversation(id: string): Promise<WikiRun> {
