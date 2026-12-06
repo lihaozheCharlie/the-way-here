@@ -1,4 +1,4 @@
-// Real bundled CLI, isolated anonymous HOME, no authentication and no model RPCs.
+// Real installed CLI, isolated anonymous HOME, no authentication and no model RPCs.
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFile, cp, mkdtemp, mkdir, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -8,7 +8,10 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const studio=fileURLToPath(new URL('../',import.meta.url));
-const originalBinary=await realpath(process.argv.slice(2).find(value=>!value.startsWith('--')) || path.join(studio,'.runtime/package/codex/bin/codex'));
+// Real installed CLI: the app ships none of its own, so the binary is always passed in.
+const requested=process.argv.slice(2).find(value=>!value.startsWith('--'));
+if(!requested)throw new Error('Usage: verify-codex-frozen-protocol.mjs <codex binary> [--anonymous-adhoc-copy] [--no-outer-seatbelt]');
+const originalBinary=await realpath(requested);
 let binary=originalBinary;
 const hashFile=async file=>{const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex');};
 const originalSha256=await hashFile(originalBinary);

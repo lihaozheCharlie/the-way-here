@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { MasCodexTools } from "./codex-mas-tools.js";
+import { CodexDynamicTools } from "./codex-dynamic-tools.js";
 import type { StartAgentExecution } from "./types.js";
 
 let root: string;
 let input: StartAgentExecution;
 beforeEach(async () => {
-  root = await mkdtemp(path.join(tmpdir(), "twh-mas-tools-"));
+  root = await mkdtemp(path.join(tmpdir(), "twh-dynamic-tools-"));
   for (const dir of ["demo/wiki", "demo/sources", "other/wiki"]) await mkdir(path.join(root, dir), { recursive: true });
   await writeFile(path.join(root, "demo/wiki/example.md"), "虚构记录：散步十分钟。");
   await writeFile(path.join(root, "other/wiki/private.md"), "另一知识库的内容");
@@ -20,9 +20,9 @@ beforeEach(async () => {
 });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
-describe("MAS Codex client tools", () => {
+describe("Codex dynamic tools for frozen-evidence runs", () => {
   it("reads bound knowledge and rejects another knowledge base and parent traversal", async () => {
-    const tools = new MasCodexTools(input, () => true);
+    const tools = new CodexDynamicTools(input, () => true);
     const result = await tools.execute("read_file", { path: "demo/wiki/example.md" }, "r1");
     expect(result.contentItems[0]?.text).toContain("散步十分钟");
     await expect(tools.execute("read_file", { path: "other/wiki/private.md" }, "r2")).rejects.toThrow();
@@ -30,12 +30,12 @@ describe("MAS Codex client tools", () => {
   });
   it("does not expose writes in read-only tasks, including strictReadOnly with write mode", async () => {
     for (const context of [input, { ...input, mode: "write" as const, strictReadOnly: true }]) {
-      const tools = new MasCodexTools(context, () => true);
+      const tools = new CodexDynamicTools(context, () => true);
       await expect(tools.execute("write_file", { path: "demo/wiki/new.md", content: "不应保存" }, "w1")).rejects.toThrow("不允许");
     }
   });
   it("enforces optimistic writes and rejects protected paths", async () => {
-    const tools = new MasCodexTools({ ...input, mode: "write" }, () => true);
+    const tools = new CodexDynamicTools({ ...input, mode: "write" }, () => true);
     const result = await tools.execute("read_file", { path: "demo/wiki/example.md" }, "r1");
     const { sha256 } = JSON.parse(result.contentItems[0]!.text);
     await tools.execute("write_file", { path: "demo/wiki/example.md", content: "更新后的虚构记录", expectedSha256: sha256 }, "w1");
@@ -45,7 +45,7 @@ describe("MAS Codex client tools", () => {
   });
   it("fails closed for malformed arguments, arbitrary tools and revoked consent", async () => {
     let allowed = true;
-    const tools = new MasCodexTools(input, () => allowed);
+    const tools = new CodexDynamicTools(input, () => allowed);
     await expect(tools.execute("read_file", { path: "demo/wiki/example.md", cwd: "other" }, "bad")).rejects.toThrow("未允许");
     await expect(tools.execute("read_file", {}, "bad")).rejects.toThrow();
     await expect(tools.execute("exec_command", { cmd: "cat anything" }, "bad")).rejects.toThrow("不允许");

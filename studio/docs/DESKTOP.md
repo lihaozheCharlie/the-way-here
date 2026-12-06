@@ -1,7 +1,5 @@
 # Mac 桌面端
 
-Mac App Store 上架材料、个人开发者账号协作步骤和商店版工程阻塞项见 [上架操作手册](app-store/README.md)。以下现有 DMG 打包流程用于商店外测试，不能直接用于商店提交。
-
 The Way Here 由 Electron 主进程托管知识运行时和 React 工作区。客户端通过私有消息通道访问共享业务能力，不监听本地端口；Web 版使用独立 HTTP 入口。窗口使用系统标题栏按钮、系统菜单和本机文件选择器。首次启动自动创建本机知识空间；已有用户继续打开原来保存的位置。应用包不包含任何私人材料。
 
 ## 开发与打包
@@ -73,7 +71,7 @@ pnpm desktop:package
 
 点击照片可在结果上方查看大图；iCloud 照片默认不下载，需要点击“下载预览”。收起、离开、切换知识库后清除内存结果，不导入知识库、不发送给 AI、不修改原照片。拒绝授权时可打开系统设置并重新检查。浏览器与非 macOS 只提供不可用说明和原有导入路径。
 
-验证：`pnpm typecheck`、`pnpm test`、`pnpm build`，原生组件由 `pnpm desktop:native` 编译；`node scripts/verify-photo-library.mjs` 使用临时匿名 demo 和模拟照片 IPC 验证卡片交互与截图，不访问真实照片。发布前须用签名开发包在 macOS 15 和当前系统实测首次授权、拒绝/撤回、HEIC、iCloud、定位缺失、分页和图库切换，确认辅助程序继承沙盒与授权归属。当前工程接入不代表这些真实图库和 MAS 场景已经验收。
+验证：`pnpm typecheck`、`pnpm test`、`pnpm build`，原生组件由 `pnpm desktop:native` 编译；`node scripts/verify-photo-library.mjs` 使用临时匿名 demo 和模拟照片 IPC 验证卡片交互与截图，不访问真实照片。发布前须用签名开发包在 macOS 15 和当前系统实测首次授权、拒绝/撤回、HEIC、iCloud、定位缺失、分页和图库切换，确认辅助程序继承沙盒与授权归属。当前工程接入不代表这些真实图库场景已经验收。
 
 所有录音入口最多录制 20 分钟，可随时再次点击结束。原生识别每 45 秒换接一段请求，麦克风连续采集，按顺序汇总各段文字，避免单次系统识别的一分钟限制。
 
@@ -110,12 +108,6 @@ pnpm desktop:verify
 `node scripts/verify-first-install.mjs` 将实际安装包复制到临时 Applications 目录，用全新的用户数据目录启动，不提供工作区环境变量，并仅提供系统 PATH。验证默认打开 demo、只注册 demo、随包资料一致、Python 四项质量命令可运行，以及重启后继续使用同一空间。`pnpm desktop:verify` 先运行 Web 匿名功能验收，再通过真实 Electron 及 IPC 核对九个主页面、原目录打开与移除、导入菜单及快捷键。文件选择和授权对话框使用测试替身，真实系统授权及 AI 生成需单独验收。
 
 桌面端演示内容直接从 Web 端的 `vault/demo` 打包，不从 UX 设计稿生成故事或数据。保留 Wiki、原始记录、照片、账单及隐藏附件目录，继续使用 `vault/demo` 路径以维持已有资源引用。首次启动默认打开 demo，旧版托管空间升级会注册缺失的 demo；已有 demo 和个人内容不覆盖。
-
-## Mac App Store 的 Codex 连接
-
-MAS 包包含固定版本的官方 Codex，无需选择外部可执行文件。在「偏好设置 → AI 助手 → 连接已登录的 Codex…」选择保存既有 ChatGPT 登录的目录；应用只复制登录材料到独立私有目录，原 Codex 的配置、插件与历史不会导入。此连接仅支持 ChatGPT 登录，其他模型继续使用第三方 API 配置。AI 共享许可默认关闭，需要另外同意才可发送任务。
-
-商店版关闭 Codex 的原生 shell 与扩展能力，通过应用提供的受限文件工具访问本轮绑定的知识库。只读任务不能写文件；写入任务复用路径与内容版本检查。取消任务或撤回许可后，后续工具调用会被拒绝。开发签名构建与实际验收范围见 [MAS 验收记录](app-store/mas-validation.md)。
 
 ### 轻量系统语音识别
 

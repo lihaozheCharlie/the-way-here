@@ -37,7 +37,7 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
       pi: config.runtimes.pi.enabled,
     };
     this.pi = new PiRuntimeAdapter(vaultRoot, config.runtimes.pi.enabled, globalSettings.provider ? [globalSettings.provider] : []);
-    this.register(new CodexRuntimeAdapter(process.env.TWH_CODEX_COMMAND || config.runtimes.codex.command, { allowTools: () => hasDataConsent("codex", this.globalSettings.public) }));
+    this.register(new CodexRuntimeAdapter(process.env.TWH_CODEX_COMMAND || config.runtimes.codex.command));
     this.register(this.pi);
     if (process.env.TWH_DESKTOP_SECURE_SETTINGS === "1") { this.sharedKeyRefresh = setInterval(() => { void this.refreshSharedKeys().catch(() => undefined); }, 15_000); this.sharedKeyRefresh.unref(); }
   }

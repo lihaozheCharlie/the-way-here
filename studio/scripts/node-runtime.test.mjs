@@ -24,7 +24,7 @@ test('pins a published official macOS LTS runtime and both package architectures
   }
 });
 test('maps electron-builder arch enums and rejects unknown target plans', () => {
-  assert.equal(nodeRuntimeBuildPlan({ arch: 3, platform: 'mas' }).arch, 'arm64');
+  assert.equal(nodeRuntimeBuildPlan({ arch: 3, platform: 'darwin' }).arch, 'arm64');
   assert.equal(nodeRuntimeBuildPlan({ arch: 1, platform: 'darwin' }).arch, 'x64');
   assert.equal(nodeRuntimeBuildPlan({ arch: 'x86_64', platform: 'darwin' }).arch, 'x64');
   for (const arch of ['universal', 'ia32', '../x64', '__proto__', 'constructor', 0]) {

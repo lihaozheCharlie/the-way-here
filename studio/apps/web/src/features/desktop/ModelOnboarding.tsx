@@ -20,10 +20,7 @@ const providerLinks: Record<string, string> = {
   anthropic: "https://platform.claude.com/settings/keys",
 };
 
-// Keep existing-credential setup available while the store payment model is
-// being clarified. Removing acquisition links alone does not resolve 3.1.1.
 export function ProviderKeyLink({ providerId, className, children }: { providerId: string; className?: string; children: ReactNode }) {
-  if (typeof window !== "undefined" && window.desktop?.isMacAppStore) return null;
   const href = providerLinks[providerId];
   return href ? <a className={className} href={href} target="_blank" rel="noopener noreferrer">{children}</a> : null;
 }

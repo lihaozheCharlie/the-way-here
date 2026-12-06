@@ -1,6 +1,6 @@
 # macOS 官网分发
 
-官网版与 MAS 使用独立发布入口。原来的 `desktop:package` 仍只生成本机测试包，不可当作官网正式包。
+`desktop:package` 只生成本机测试包，不可当作官网正式包。
 
 ## 客户端内自动更新（0.1.7 起）
 
@@ -48,7 +48,7 @@ Sites 第 13 版已部署成功，源码提交 `1bbb9cbe4add4b1193d4517e39e9c36f
 
 `pnpm desktop:release:prepare` 生成 `.runtime/direct/builder.yml` 和公开运营信息，不签名、不上传。`pnpm desktop:release:check` 核验本机 Developer ID Application 身份与钥匙串公证凭据。没有对应私钥、没有公证凭据或苹果拒绝公证时必须停止，不能退回未签名发布。若受限环境报告找不到既有 profile，先通过已授权发布流程验证钥匙串访问，再判断是否真的缺失；不要仅凭受限预检结果要求用户重新配置。
 
-需要账号持有人在 Apple Developer 的 Certificates 中创建 **Developer ID Application**，不是 Mac App Distribution 或 Developer ID Installer。证书必须与本机 CSR 私钥配对。不要吊销现有商店证书，也不要将私钥或密码提交到仓库。
+需要账号持有人在 Apple Developer 的 Certificates 中创建 **Developer ID Application**，不是 Mac App Distribution 或 Developer ID Installer。证书必须与本机 CSR 私钥配对。不要将私钥或密码提交到仓库。
 
 公证使用 `xcrun notarytool store-credentials <profile>` 的交互入口，由账号持有人输入账号、Team ID 与 App 专用密码，凭据保存在系统钥匙串；不要把密码发到聊天或写进命令历史。之后设置 `APPLE_KEYCHAIN_PROFILE` 为该 profile 名称。存在多张 Developer ID 证书时用 `TWH_DEVELOPER_ID` 选择。
 
@@ -62,7 +62,7 @@ APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release:check
 APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release
 ```
 
-构建沿用匿名 demo、原生语音/照片组件、Python 与知识工具打包；不收录私人库。官网版保留通过用户选择的外部 Codex 程序连接方式，不使用 MAS 的内置 CLI 或沙盒补丁。前端第三方许可证随包保存。
+构建沿用匿名 demo、原生语音/照片组件、Python 与知识工具打包；不收录私人库。Codex 使用用户本机安装的程序，应用不随包分发。前端第三方许可证随包保存。
 
 正式配置强制 Developer ID 签名、Hardened Runtime 与苹果公证。electron-builder 先公证并附票据到应用，再生成 DMG；脚本核验应用签名、票据及 Gatekeeper，再单独公证 DMG、附票据、核验 Gatekeeper，最后生成 `release.json` 与 `SHA256SUMS.txt`。所有产物位于忽略提交的 `.runtime/direct/`。仅生成配置不代表公证成功；以苹果 Accepted 回执、票据及 Gatekeeper 实测为准。
 
@@ -76,7 +76,7 @@ APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release
 
 设置 `TWH_DOWNLOAD_URL` 为安装包 HTTPS 地址，再运行 `node scripts/prepare-direct-site.mjs`：它核对本地哈希、公证票据和 Gatekeeper，并下载线上文件核验相同哈希后才生成下载按钮。不要把 DMG 放进 Sites 源码仓库。发布网页时沿用现有 Sites 项目与受支持的源码同步流程，不覆盖线上已有支持/隐私内容。
 
-官网版隐私与支持说明位于 `docs/direct-download/site/`：外部 Codex 使用用户自己的程序和配置，可能影响接收方；官网版用户数据位于 Electron 的应用支持目录；更新由用户回官网下载安装。发布时将这三页一同部署，保留现有商店版说明到独立路径，避免改变原 MAS 隐私政策链接。正式构建的 `TWH_PRIVACY_URL` 与 `TWH_SUPPORT_URL` 必须指向最终官网版页面；默认地址已指向上线的官网版 `/download/` 页面；原有根路径继续服务商店版。
+官网版隐私与支持说明位于 `docs/direct-download/site/`：外部 Codex 使用用户自己的程序和配置，可能影响接收方；官网版用户数据位于 Electron 的应用支持目录；更新由用户回官网下载安装。发布时将这三页一同部署。正式构建的 `TWH_PRIVACY_URL` 与 `TWH_SUPPORT_URL` 必须指向最终官网版页面；默认地址已指向上线的官网版 `/download/` 页面。
 
 ## 已发布版本：2026-10-27
 

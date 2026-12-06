@@ -69,7 +69,7 @@ export default tseslint.config(
   {
     // 启动 Electron 只允许出现在隔离层，新脚本一律走 installed-app-session。
     files: ['scripts/**/*.{mjs,cjs}', 'apps/desktop/**/*.{mjs,cjs}'],
-    ignores: ['scripts/installed-app-session.mjs', 'scripts/dev-desktop.mjs', 'scripts/prepare-app-store-assets.mjs', 'apps/desktop/src/main.mjs', 'apps/desktop/src/preload.cjs'],
+    ignores: ['scripts/installed-app-session.mjs', 'scripts/dev-desktop.mjs', 'apps/desktop/src/main.mjs', 'apps/desktop/src/preload.cjs'],
     rules: {
       'no-restricted-imports': [
         'warn',

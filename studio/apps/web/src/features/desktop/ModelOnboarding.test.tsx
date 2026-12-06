@@ -6,13 +6,9 @@ afterEach(() => vi.unstubAllGlobals());
 const providers = ["deepseek", "zhipu", "qwen", "kimi", "minimax", "openai", "anthropic"];
 const links = () => renderToStaticMarkup(<>{providers.map(id => <ProviderKeyLink key={id} providerId={id}>Get {id} key</ProviderKeyLink>)}</>);
 
-describe("API credential acquisition by distribution channel", () => {
-  it("does not direct Mac App Store users to any provider's credential console", () => {
-    vi.stubGlobal("window", { desktop: { isMacAppStore: true } });
-    expect(links()).toBe("");
-  });
-  it("retains provider links for direct distribution and the web", () => {
-    for (const desktop of [{ isMacAppStore: false }, undefined]) {
+describe("API credential acquisition links", () => {
+  it("links every known provider to its own credential console in the app and on the web", () => {
+    for (const desktop of [{ platform: "darwin" }, undefined]) {
       vi.stubGlobal("window", { desktop });
       const html = links();
       expect(html.match(/<a /g)).toHaveLength(providers.length);

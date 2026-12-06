@@ -48,9 +48,9 @@ export function mobileKeychainBuildPlan({configuration,profile,identities,archit
   if(entitlements['com.apple.security.app-sandbox']===true)requested['com.apple.security.app-sandbox']=true;
   return {enabled:true,bundleID:MOBILE_KEYCHAIN_BUNDLE_ID,bundleName:MOBILE_KEYCHAIN_BUNDLE_NAME,executable:MOBILE_KEYCHAIN_EXECUTABLE,executableRelativePath:'Contents/MacOS/'+MOBILE_KEYCHAIN_EXECUTABLE,profileRelativePath:'Contents/embedded.provisionprofile',architecture,team,group,identityHash:identity.hash,signingKind:identity.kind,expiresAt:profile.ExpirationDate,entitlements:requested,timestamp:development?'none':'secure'};
 }
-function parentCandidates({identity,type,platform,identities}) {
+function parentCandidates({identity,type,identities}) {
   insist(typeof identity==='string'&&identity.trim(),'A profile-enabled helper requires an explicitly signed desktop parent.');
-  const kind=type==='development'?'development':platform==='mas'?'distribution':'developer-id';
+  const kind=type==='development'?'development':'developer-id';
   return {kind,selected:identities.filter(item=>item.kind===kind&&(item.hash===identity.toUpperCase()||item.name===identity||item.name.includes(identity)))};
 }
 function certificateMetadata(certificate) {
@@ -66,9 +66,9 @@ function parentCertificate(identity,profile,run) {
   insist(candidates.length===1,'The desktop signing identity could not be bound to its public certificate Team.');
   return {...identity,team:candidates[0].team};
 }
-export function validateMobileKeychainParent({plan,identity,type,platform,identities,appID}) {
+export function validateMobileKeychainParent({plan,identity,type,identities,appID}) {
   insist(['com.thewayhere.desktop','com.thewayhere.desktop.dev'].includes(appID),'The shared helper may only be packaged in its authorized desktop parent.');
-  const {kind,selected}=parentCandidates({identity,type,platform,identities});
+  const {kind,selected}=parentCandidates({identity,type,identities});
   insist(selected.length===1&&selected[0].team===plan.team,'The desktop parent signing identity must resolve uniquely to the helper Team.');
   insist(plan.signingKind===kind,'The helper profile/certificate must use the same development or distribution channel as the parent.');
   return selected[0];
@@ -169,20 +169,19 @@ async function requireSafePackageOutput(context,target) {
 function packageSigningOptions(context) {
   const cfg=context.packager.config||{},active=context.packager._activePackConfig;
   if(active)return active;
-  if(context.electronPlatformName==='mas')return {...cfg.mac,...cfg.mas,...(context.targets?.some(target=>target.name==='mas-dev')?{...cfg.masDev,type:'development'}:{})};
   return context.packager.platformSpecificBuildOptions||cfg.mac||{};
 }
 export async function preparePackagedMobileKeychain(context,{env=process.env,run=nativeTool}={}) {
-  if(!['darwin','mas'].includes(context.electronPlatformName))return;
+  if(context.electronPlatformName!=='darwin')return;
   const target=packagedMobileKeychainPaths(context),configuration=mobileKeychainConfiguration(env);
   await requireSafePackageOutput(context,target);
   if(!configuration.enabled) {await rm(target.bundle,{recursive:true,force:true});return {enabled:false};}
   const architecture=typeof context.arch==='number'?({1:'x86_64',3:'arm64'})[context.arch]:context.arch==='x64'?'x86_64':context.arch|| (process.arch==='arm64'?'arm64':'x86_64');
   const source=locations(context.packager.projectDir),{plan,profileDigest,identities,profile}=await signedProfilePlan(context.packager.projectDir,configuration,architecture,run),options=packageSigningOptions(context);
-  const parent=parentCandidates({identity:options.identity,type:options.type,platform:context.electronPlatformName,identities});
+  const parent=parentCandidates({identity:options.identity,type:options.type,identities});
   insist(parent.selected.length===1,'The desktop signing identity must resolve uniquely before packaging the shared helper.');
   const verifiedParent=parentCertificate(parent.selected[0],profile,run);
-  validateMobileKeychainParent({plan,identity:options.identity,type:options.type,platform:context.electronPlatformName,identities:[verifiedParent],appID:context.packager.config?.appId});
+  validateMobileKeychainParent({plan,identity:options.identity,type:options.type,identities:[verifiedParent],appID:context.packager.config?.appId});
   const ignore=Array.isArray(options.signIgnore)?options.signIgnore:[options.signIgnore].filter(Boolean);
   insist(ignore.some(pattern=>new RegExp(pattern).test(target.bundle)&&new RegExp(pattern).test(path.join(target.bundle,plan.executableRelativePath))),'The desktop signer must preserve the independently signed MobileKeychain.app and its exact entitlements.');
   const sourceDigest=sha256(await readFile(source.source)),metadata=JSON.parse(await readFile(source.metadata,'utf8'));
@@ -192,7 +191,7 @@ export async function preparePackagedMobileKeychain(context,{env=process.env,run
   await rm(target.bare,{force:true});return {enabled:true};
 }
 export async function verifyPackagedMobileKeychain(context,{env=process.env,run=nativeTool}={}) {
-  if(!['darwin','mas'].includes(context.electronPlatformName))return;
+  if(context.electronPlatformName!=='darwin')return;
   const configuration=mobileKeychainConfiguration(env),target=packagedMobileKeychainPaths(context);
   await requireSafePackageOutput(context,target);
   if(!configuration.enabled) {try{await lstat(target.bundle);throw new Error('A shared-Keychain helper was packaged without an explicit signing profile.');}catch(error){if(error.code!=='ENOENT')throw error;}return {enabled:false};}

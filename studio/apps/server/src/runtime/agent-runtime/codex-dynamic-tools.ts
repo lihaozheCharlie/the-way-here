@@ -3,10 +3,10 @@ import type { CodexDynamicTool } from "@the-way-here/codex-bridge";
 import { createPiTools } from "./pi/pi-tools.js";
 import type { StartAgentExecution } from "./types.js";
 
-// Reuse the same knowledge-base path checks and optimistic writes as the API
-// runtime. No shell commands, executable paths or arbitrary host functions are
-// exposed to Codex in the Mac App Store build.
-export class MasCodexTools {
+// The tools a frozen-evidence run may call. The app executes them with the same
+// knowledge-base path checks and optimistic writes as the pi runtime. No shell
+// commands, executable paths or arbitrary host functions are exposed to Codex.
+export class CodexDynamicTools {
   private readonly tools;
   private queue: Promise<unknown> = Promise.resolve();
   constructor(input: StartAgentExecution, private readonly allowed: () => boolean) {

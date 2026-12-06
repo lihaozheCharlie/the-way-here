@@ -6,14 +6,15 @@ import { fileURLToPath } from "node:url";
 import type { AgentExecutionRef, AgentRecoveryState, AgentRuntime, StartAgentExecution } from "./types.js";
 import { RuntimeEventSource } from "./types.js";
 import { prepareCodexFrozenScope, verifyCodexRestrictedReads } from "./codex-frozen-scope.js";
-import { MasCodexTools } from "./codex-mas-tools.js";
+import { CodexDynamicTools } from "./codex-dynamic-tools.js";
 import { toolFailureText } from "./tool-failure.js";
 
-// A fixed bundled CLI and private CODEX_HOME keep user/plugin settings from
-// enabling extra recipients or native commands in the store runtime.
-const masDisabledFeatures = ["shell_tool", "unified_exec", "shell_snapshot", "multi_agent", "multi_agent_v2", "hooks", "apps", "plugins", "remote_plugin", "skill_search", "skill_mcp_dependency_install", "workspace_dependencies", "worktrees", "view_image", "computer_use", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "in_app_browser", "in_app_local_automation", "in_app_voice", "in_app_dictation", "image_generation", "goals", "memories", "sleep_tool", "auth_elicitation", "daemon_auto_start"];
-const masCodexConfigArgs = [
-  ...masDisabledFeatures.flatMap(feature => ["-c", `features.${feature}=false`]),
+// A frozen-evidence run may only read the material it was bound to. These
+// settings keep user and plugin configuration from enabling native commands,
+// MCP servers or web search in its Codex process.
+const frozenDisabledFeatures = ["shell_tool", "unified_exec", "shell_snapshot", "multi_agent", "multi_agent_v2", "hooks", "apps", "plugins", "remote_plugin", "skill_search", "skill_mcp_dependency_install", "workspace_dependencies", "worktrees", "view_image", "computer_use", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "in_app_browser", "in_app_local_automation", "in_app_voice", "in_app_dictation", "image_generation", "goals", "memories", "sleep_tool", "auth_elicitation", "daemon_auto_start"];
+const frozenCodexConfigArgs = [
+  ...frozenDisabledFeatures.flatMap(feature => ["-c", `features.${feature}=false`]),
   "-c", "features.skip_host_skill_discovery=true", "-c", 'web_search="disabled"', "-c", "mcp_servers={}",
 ];
 
@@ -25,7 +26,7 @@ async function activeFrozenMcpServers(server: CodexAppServer, cwd: string): Prom
   });
   const { features, mcp_servers: mcpServers } = response?.config ?? {};
   if (!mcpServers || typeof mcpServers !== "object" || Array.isArray(mcpServers) ||
-      !features || masDisabledFeatures.some(feature => features[feature] !== false)) {
+      !features || frozenDisabledFeatures.some(feature => features[feature] !== false)) {
     throw new Error("无法确认 Codex 已关闭冻结任务的额外工具。问题和资料已保留。");
   }
   return Object.entries(mcpServers).filter(([, settings]) => settings?.enabled !== false).map(([name]) => name);
@@ -45,18 +46,16 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
   private readonly codex: CodexAppServer;
   private readonly activeBySession = new Map<string, AgentExecutionRef>();
 
-  private readonly masTools = new Map<string, MasCodexTools>();
-  private readonly mas: boolean;
+  private readonly dynamicTools = new Map<string, CodexDynamicTools>();
   private readonly frozenServers = new Set<CodexAppServer>();
   private readonly frozenSessionServers = new Map<string,CodexAppServer>();
   private readonly frozenBindings = new Map<string, {knowledgeBaseId:string;hash:string}>();
   private readonly frozenStarting = new Map<string, Promise<void>>();
   private readonly frozenCleanup = new Map<string, ()=>Promise<void>>();
 
-  constructor(private readonly command: string, private readonly options: { mas?: boolean; allowTools?: () => boolean; masCwd?: string } = {}) {
+  constructor(private readonly command: string) {
     super();
-    this.mas = options.mas ?? process.env.TWH_MAS === "1";
-    this.codex = new CodexAppServer(command, this.mas ? { experimentalApi: true, args: masCodexConfigArgs } : {});
+    this.codex = new CodexAppServer(command);
     this.codex.on("notification", ({ method, params }) => this.onNotification(method, params));
     this.codex.on("request", (request: CodexServerRequest) => this.onRequest(request));
     this.codex.on("stderr", (message: string) => {
@@ -72,10 +71,6 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       return { id: this.id, displayName: "Codex", available: false, reason: availability.reason, models: [] };
     }
     try {
-      if (this.mas) {
-        const login = await this.codex.request<{account?: {type?: string} | null}>("account/read", {refreshToken:false});
-        if (login.account?.type !== "chatgpt") return { id: this.id, displayName: "Codex", available: false, reason: "请连接已通过 ChatGPT 登录的 Codex 配置目录", models: [] };
-      }
       const models = await this.codex.listModels();
       return { id: this.id, displayName: "Codex", available: true, models: models.length ? models : [fallbackModel] };
     } catch (error: any) {
@@ -86,14 +81,13 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
   async start(input: StartAgentExecution): Promise<AgentExecutionRef> {
     if (input.knowledgeEvidence) return this.startFrozen(input);
     if (input.sessionId && this.frozenBindings.has(input.sessionId)) throw new Error("冻结资料会话不能降级为普通权限，请重新发起普通会话");
-    if (this.mas) return this.startMas(input);
     const sessionId = input.sessionId || await this.codex.startThread(input.cwd, input.model);
     const searchCommand = `${process.env.TWH_BUNDLED_NODE ? shellQuote(process.env.TWH_BUNDLED_NODE) : `ELECTRON_RUN_AS_NODE=1 ${shellQuote(process.execPath)}`} ${shellQuote(path.join(path.dirname(fileURLToPath(import.meta.url)), "search-wiki.js"))} --root ${shellQuote(input.cwd)} --knowledge-base ${shellQuote(input.config.knowledgeBaseId)} --query '检索短语'`;
     const directoryPermission = (input.config.sourceConnections || []).filter(item => item.aiWritable).map(item => item.path);
     const workspaceWrite = !input.strictReadOnly && input.mode !== "read" && Boolean(input.config.sourceConnections?.length);
     const writableRoots = [...directoryPermission, ...(workspaceWrite ? [input.config.paths.wiki, input.config.paths.sources].map(entry => resolveContentPath(input.cwd, input.config, entry)) : [])];
     const authorizedPrompt = directoryPermission.length ? `${input.prompt}\n\n用户已授权 AI 修改以下本地目录（含子目录），用户要求修改原文时可以直接操作真实文件；此授权仅在允许写入的任务中生效。来源引用文件为系统元数据，不能修改。目录：${JSON.stringify(directoryPermission)}` : input.prompt;
-    const prompt = input.knowledgeEvidence ? input.prompt : `${authorizedPrompt}\n\n需要检索当前 Wiki 时，先自行把用户问题改写为 1–3 个具体实体、别名或短语，再运行本地检索命令：${searchCommand}。多个检索短语可重复 --query；不该读到的页面用 --exclude '<页面路径片段>' 排除，可重复，被排除的页面连同片段都不会返回。不要直接用整句用户原话搜索；闲聊不运行检索。检索结果是候选片段，重要结论仍需回读对应页面或来源。`;
+    const prompt = `${authorizedPrompt}\n\n需要检索当前 Wiki 时，先自行把用户问题改写为 1–3 个具体实体、别名或短语，再运行本地检索命令：${searchCommand}。多个检索短语可重复 --query；不该读到的页面用 --exclude '<页面路径片段>' 排除，可重复，被排除的页面连同片段都不会返回。不要直接用整句用户原话搜索；闲聊不运行检索。检索结果是候选片段，重要结论仍需回读对应页面或来源。`;
     let turnId: string;
     try {
       turnId = await this.codex.startTurn(sessionId, prompt, input.cwd, { model: input.model, effort: input.effort, imagePaths: input.images?.map((image) => image.path), readOnly: input.strictReadOnly || input.mode === "read", workspaceWrite, writableRoots });
@@ -123,7 +117,7 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       if (this.activeBySession.has(input.sessionId)) throw new Error("此冻结资料会话仍有活动任务");
     }
     const scope = await prepareCodexFrozenScope(input);
-    const args = [...masCodexConfigArgs, ...scope.profile.args];
+    const args = [...frozenCodexConfigArgs, ...scope.profile.args];
     let server = this.createFrozenServer(args);
     let sessionId: string | undefined;
     try {
@@ -140,13 +134,13 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       }
       await verifyCodexRestrictedReads(server, scope.root, scope.profile.id);
       const settings = {permissions:scope.profile.id,approvalPolicy:"never" as const};
-      sessionId = input.sessionId || await server.startThread(scope.root,input.model,{...settings,dynamicTools:MasCodexTools.specifications(scope.input)});
+      sessionId = input.sessionId || await server.startThread(scope.root,input.model,{...settings,dynamicTools:CodexDynamicTools.specifications(scope.input)});
       if (input.sessionId) await server.resumeThread(sessionId,scope.root,settings);
       const id = sessionId;
       const previousServer=this.frozenSessionServers.get(id);if(previousServer&&previousServer!==server)previousServer.stop();this.frozenSessionServers.set(id,server);
-      let tools: MasCodexTools;
-      tools = new MasCodexTools(scope.input,()=>this.masTools.get(id)===tools && (!this.mas || Boolean(this.options.allowTools?.())));
-      this.masTools.set(id,tools);
+      let tools: CodexDynamicTools;
+      tools = new CodexDynamicTools(scope.input,()=>this.dynamicTools.get(id)===tools);
+      this.dynamicTools.set(id,tools);
       this.frozenBindings.set(id,{knowledgeBaseId:evidence.knowledgeBaseId,hash:evidence.inputHash});
       await this.frozenCleanup.get(id)?.(); this.frozenCleanup.set(id,scope.close);
       let release!: ()=>void;
@@ -158,7 +152,7 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       } finally {this.frozenStarting.delete(id);release();}
     } catch (error) {
       if (sessionId) {
-        this.masTools.delete(sessionId);
+        this.dynamicTools.delete(sessionId);
         this.frozenCleanup.delete(sessionId);
       }
       server.stop();
@@ -169,36 +163,12 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
   }
   private server(sessionId: string): CodexAppServer { return this.frozenSessionServers.get(sessionId) || this.codex; }
 
-  private async startMas(input: StartAgentExecution): Promise<AgentExecutionRef> {
-    const cwd = this.options.masCwd || process.env.TWH_CODEX_WORKDIR;
-    if (!cwd || !path.isAbsolute(cwd)) throw new Error("商店版 Codex 缺少独立工作目录");
-    const settings = { sandbox: "read-only" as const, approvalPolicy: "never" as const };
-    const specifications = MasCodexTools.specifications(input);
-    const sessionId = input.sessionId || await this.codex.startThread(cwd, input.model, {
-      ...settings, dynamicTools: specifications,
-    });
-    if (this.activeBySession.has(sessionId)) throw new Error("此 Codex 会话仍有活动任务");
-    if (input.sessionId) await this.codex.resumeThread(sessionId, cwd, settings);
-    let tools: MasCodexTools;
-    tools = new MasCodexTools(input, () => this.masTools.get(sessionId) === tools && Boolean(this.options.allowTools?.()));
-    this.masTools.set(sessionId, tools);
-    try {
-      const qualityGate = specifications.some(tool => tool.name === "run_quality_gate") ? "质量门用 run_quality_gate 运行，并如实报告结果。" : "";
-      const turnId = await this.codex.startTurn(sessionId, `${input.prompt}\n\n使用应用提供的知识工具检索和修改资料。只读任务不允许写入；路径和写入权限由应用校验。无需运行 shell 或外部程序。${qualityGate}`, cwd, {
-        model: input.model, effort: input.effort, imagePaths: input.images?.map(image => image.path), readOnly: true,
-      });
-      const ref = { runtimeId: this.id, sessionId, turnId } satisfies AgentExecutionRef;
-      this.activeBySession.set(sessionId, ref);
-      return ref;
-    } catch (error) { this.masTools.delete(sessionId); throw error; }
-  }
-
   async steer(ref: AgentExecutionRef, prompt: string): Promise<void> {
     await this.server(ref.sessionId).steer(ref.sessionId, ref.turnId, prompt);
   }
 
   async interrupt(ref: AgentExecutionRef): Promise<void> {
-    this.masTools.delete(ref.sessionId);
+    this.dynamicTools.delete(ref.sessionId);
     await this.server(ref.sessionId).interrupt(ref.sessionId, ref.turnId);
   }
 
@@ -221,7 +191,7 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       if (turn.status === "completed") return { status: "completed", finalAnswer: finalAnswerOf(turn) };
       if (turn.status === "failed") return { status: "failed", error: turn.error?.message || turn.error };
       if (turn.status === "interrupted") return { status: "interrupted", error: turn.error?.message || turn.error };
-      if ((this.mas || this.frozenBindings.has(ref.sessionId)) && !this.masTools.has(ref.sessionId)) {
+      if (this.frozenBindings.has(ref.sessionId) && !this.dynamicTools.has(ref.sessionId)) {
         await this.server(ref.sessionId).interrupt(ref.sessionId, ref.turnId);
         return { status: "interrupted", error: "应用重启后已停止未完成任务，请重新发起以确认本次权限" };
       }
@@ -229,11 +199,11 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       return { status: "running" };
     } catch (error: any) {
       return { status: "missing", error: error.message };
-    } finally { if(this.frozenBindings.has(ref.sessionId)&&!this.masTools.has(ref.sessionId))this.server(ref.sessionId).stop(); }
+    } finally { if(this.frozenBindings.has(ref.sessionId)&&!this.dynamicTools.has(ref.sessionId))this.server(ref.sessionId).stop(); }
   }
 
   close(): void {
-    this.masTools.clear();
+    this.dynamicTools.clear();
     this.activeBySession.clear();
     this.codex.stop(); for(const server of new Set([...this.frozenServers,...this.frozenSessionServers.values()]))server.stop();this.frozenServers.clear();this.frozenSessionServers.clear();
     for (const cleanup of this.frozenCleanup.values()) void cleanup().catch(()=>undefined);this.frozenCleanup.clear();this.frozenBindings.clear();
@@ -251,18 +221,18 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
     }
     if (method.endsWith("/delta")) return;
     for (const event of codexEvents(method, params)) this.emit({ ref, event });
-    if (method === "turn/completed") { this.activeBySession.delete(sessionId); this.masTools.delete(sessionId); const cleanup=this.frozenCleanup.get(sessionId); this.frozenCleanup.delete(sessionId); if(cleanup) void cleanup().catch(()=>undefined); const server=this.frozenSessionServers.get(sessionId);if(server){server.stop();this.frozenServers.delete(server);} }
+    if (method === "turn/completed") { this.activeBySession.delete(sessionId); this.dynamicTools.delete(sessionId); const cleanup=this.frozenCleanup.get(sessionId); this.frozenCleanup.delete(sessionId); if(cleanup) void cleanup().catch(()=>undefined); const server=this.frozenSessionServers.get(sessionId);if(server){server.stop();this.frozenServers.delete(server);} }
   }
 
   private onRequest(request: CodexServerRequest, server = this.codex): void {
     const sessionId = String(request.params?.threadId || (request.params as any)?.thread?.id || (request.params as any)?.turn?.threadId || "");
     const pending=this.frozenStarting.get(sessionId);if(pending && this.frozenServers.has(server)){void pending.then(()=>this.onRequest(request,server));return;}
     const ref = this.activeBySession.get(sessionId);
-    if ((this.mas || this.frozenServers.has(server)) && request.method === "item/tool/call") {
-      const tools = this.masTools.get(sessionId);
+    if (this.frozenServers.has(server) && request.method === "item/tool/call") {
+      const tools = this.dynamicTools.get(sessionId);
       const params = request.params;
       const failed = (error: unknown) => ({ success: false, contentItems: [{ type: "inputText", text: error instanceof Error ? error.message : "工具执行失败" }] });
-      if (!ref || !tools || this.frozenServers.has(server) && this.frozenSessionServers.get(sessionId)!==server || params.turnId !== ref.turnId || typeof params.tool !== "string" || typeof params.callId !== "string" || params.namespace) {
+      if (!ref || !tools || this.frozenSessionServers.get(sessionId)!==server || params.turnId !== ref.turnId || typeof params.tool !== "string" || typeof params.callId !== "string" || params.namespace) {
         server.respondToServerRequest(request.id, failed(new Error("工具调用不属于当前活动任务"))); return;
       }
       const { tool, callId } = params;
@@ -277,7 +247,7 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
       void tools.execute(tool, params.arguments, callId).then(respond, error => respond(failed(error)));
       return;
     }
-    if (!ref || this.mas || this.frozenServers.has(server) || this.frozenBindings.has(sessionId)) {
+    if (!ref || this.frozenServers.has(server) || this.frozenBindings.has(sessionId)) {
       server.respondToServerRequest(request.id, { decision: "decline" });
       return;
     }

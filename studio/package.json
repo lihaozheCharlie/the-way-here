@@ -29,15 +29,10 @@
     "ios:build": "node scripts/verify-ios.mjs --require-ios",
     "ios:test": "node scripts/verify-ios.mjs --require-ios --simulator",
     "desktop:native": "node scripts/build-desktop-native.mjs",
-    "desktop:verify": "pnpm web:verify && node scripts/verify-desktop.mjs",
-    "appstore:assets": "pnpm build && node scripts/prepare-app-store-assets.mjs",
-    "appstore:check": "node scripts/package-mas.mjs",
-    "appstore:dev": "node scripts/package-mas.mjs --build",
-    "appstore:release": "node scripts/package-mas.mjs --build --release"
+    "desktop:verify": "pnpm web:verify && node scripts/verify-desktop.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@openai/codex": "0.162.1",
     "@playwright/test": "^1.63.0",
     "concurrently": "^9.2.1",
     "electron": "^44.3.0",

@@ -30,7 +30,7 @@ function useUpdates() {
 export function AppUpdatePreferences() {
   const { t, locale } = useI18n();
   const { state, actionError, check, download } = useUpdates();
-  if (!window.desktop?.getUpdateState || window.desktop.isMacAppStore || state?.status === 'disabled') return null;
+  if (!window.desktop?.getUpdateState || state?.status === 'disabled') return null;
   return <section className="preferences-group app-update-preferences" aria-labelledby="app-update-heading">
     <h2 id="app-update-heading">{t('应用更新')}</h2>
     <p>{t('自动检查新版，下载完成后自动重启安装。')}</p>
@@ -63,7 +63,7 @@ function updateLabel(state: DesktopUpdateState, t: ReturnType<typeof useI18n>['t
 export function AppUpdateSidebar() {
   const { t } = useI18n();
   const { state, actionError, download } = useUpdates();
-  if (!state || window.desktop?.isMacAppStore || !['available','downloading','ready','installing','download-error','install-error'].includes(state.status)) return null;
+  if (!state || !['available','downloading','ready','installing','download-error','install-error'].includes(state.status)) return null;
   const busy = !actionError && ['downloading','ready','installing'].includes(state.status);
   const label = actionError ? t(['ready','installing','install-error'].includes(state.status) ? '重试安装' : '重试下载') : updateLabel(state,t);
   const retry = actionError || ['download-error','install-error'].includes(state.status);

@@ -14,7 +14,6 @@ export interface DesktopBridge {
   onPreferenceChange?: (callback: (key: string) => void) => () => void;
   readPreference?: (key: string) => string | null;
   writePreference?: (key: string, value: string, source?: "user" | "legacy-import") => string;
-  isMacAppStore?: boolean;
   getUpdateState?: () => Promise<DesktopUpdateState>;
   checkForUpdates?: () => Promise<DesktopUpdateState>;
   downloadUpdate?: () => Promise<void>;
@@ -22,7 +21,6 @@ export interface DesktopBridge {
   onPrepareUpdate?: (prepare: () => Promise<boolean>) => () => void;
   onResumeAfterUpdate?: (callback: () => void) => () => void;
   onUpdateState?: (callback: (state: DesktopUpdateState) => void) => () => void;
-  connectCodexCLI?: () => Promise<boolean>;
   openPrivacy?: () => Promise<void>;
   photoLibraryStatus?: () => Promise<PhotoLibraryAuthorization>;
   photoLibraryFilters?: () => Promise<PhotoLibraryFilters>;

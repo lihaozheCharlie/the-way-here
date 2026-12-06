@@ -62,7 +62,7 @@ if (build) {
 // Fail before expensive packaging; a MAS certificate cannot sign direct releases.
 const identities = run('/usr/bin/security', ['find-identity', '-v', '-p', 'codesigning'], true);
 const candidates = identities.split('\n').filter(line => line.includes('"Developer ID Application:') && (!env.TWH_DEVELOPER_ID || line.includes(env.TWH_DEVELOPER_ID)));
-if (candidates.length !== 1) throw new Error('需要唯一匹配的 Developer ID Application 证书及私钥；可用 TWH_DEVELOPER_ID 选择。商店证书不能替代。');
+if (candidates.length !== 1) throw new Error('需要唯一匹配的 Developer ID Application 证书及私钥；可用 TWH_DEVELOPER_ID 选择。');
 // electron-builder selects the Developer ID certificate type itself and rejects
 // the type prefix in its identity qualifier.
 config.mac.identity = candidates[0].match(/"Developer ID Application: ([^"]+)"/)?.[1];

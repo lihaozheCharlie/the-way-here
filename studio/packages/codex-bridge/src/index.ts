@@ -76,7 +76,7 @@ export class CodexAppServer extends EventEmitter {
     if (result.status === 0) return { available: true };
     const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
     if (code === "ENOENT") return { available: false, reason: "未找到 Codex 命令，请选择已安装的 CLI 程序。" };
-    if (code === "EACCES" || code === "EPERM") return { available: false, reason: `系统拒绝执行 Codex（${code}），请检查程序权限及商店沙盒限制。` };
+    if (code === "EACCES" || code === "EPERM") return { available: false, reason: `系统拒绝执行 Codex（${code}），请检查程序权限。` };
     return { available: false, reason: `Codex 启动检查失败（${code || result.signal || result.status || "unknown"}），请检查程序及其依赖。` };
   }
 

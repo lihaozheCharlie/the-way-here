@@ -292,10 +292,7 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
   const { draft } = agent;
   const codexSelected = draft.runtimeId === "codex";
   const recipientId = draft.runtimeId === "pi" ? `pi:${agent.selectedProvider.id}` : "codex";
-  const isStore = typeof window !== "undefined" && window.desktop?.isMacAppStore;
-  const recipient = codexSelected ? isStore ? tr("OpenAI（内置 Codex，使用你导入的 ChatGPT 登录）")
-    : tr("你选择的 Codex CLI 及其配置的模型服务（默认 OpenAI）")
-    : agent.selectedProvider.displayName;
+  const recipient = codexSelected ? tr("你选择的 Codex CLI 及其配置的模型服务（默认 OpenAI）") : agent.selectedProvider.displayName;
   const [editingKey, setEditingKey] = useState(false);
   useEffect(() => { setEditingKey(false); }, [draft.thirdParty.providerId]);
 
@@ -338,10 +335,9 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
     <section className="ai-data-sharing" aria-labelledby={`${id}-data-heading`}>
       <h3 id={`${id}-data-heading`}>{tr("允许 AI 使用哪些资料")}</h3>
       <p>{tr("接收方：${recipient}。对话、整理和自动更新可能发送输入、相关日记、知识页面、照片预览、账单内容及历史对话；AI 可继续读取当前知识库及你授权目录中的任务相关资料。用途是回答、整理和更新知识。", { recipient })}</p>
-      <p>{tr("资料会离开设备。服务商的保留、训练使用及处理地区以其政策和账户设置为准。撤回许可会阻止新请求并停止活动任务，已发送的资料需向服务商申请删除。更换服务后需重新同意。")}{!isStore && draft.runtimeId !== "pi" && tr("修改本机 CLI 的模型服务配置前请先撤回许可。")}</p>
+      <p>{tr("资料会离开设备。服务商的保留、训练使用及处理地区以其政策和账户设置为准。撤回许可会阻止新请求并停止活动任务，已发送的资料需向服务商申请删除。更换服务后需重新同意。")}{draft.runtimeId !== "pi" && tr("修改本机 CLI 的模型服务配置前请先撤回许可。")}</p>
       <label><input type="checkbox" disabled={agent.loading || agent.saving} checked={agent.draft.dataConsent?.version === 1 && agent.draft.dataConsent.recipientId === recipientId} onChange={event => void agent.changeDataConsent(event.target.checked).catch(() => undefined)} /><span>{tr("我已了解并允许向上述服务发送任务所需资料，包括我启用的自动更新")}</span></label>
       <a href="/privacy" target="_blank" rel="noreferrer">{tr("隐私与数据使用说明")}</a>
-      {typeof window !== "undefined" && window.desktop?.isMacAppStore && codexSelected && <button type="button" disabled={agent.saving} onClick={() => void window.desktop?.connectCodexCLI?.().then(connected => { if (connected) window.location.reload(); }).catch(reason => window.alert(reason instanceof Error ? tr(reason.message) : tr("未能连接 Codex，请重试。")))}>{tr("连接已登录的 Codex…")}</button>}
     </section>
     {(agent.error || agent.loadError) && <p className="ai-config-error" role="alert">{tr(agent.error || agent.loadError || "")}</p>}
     </div>

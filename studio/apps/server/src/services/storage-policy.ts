@@ -34,7 +34,7 @@ export function storagePolicy(vaultRoot: string, config: VaultConfig) {
       { id: "speech-input", location: speechRoot, retention: "conditional", purpose: "原始录音、预览和精确转写、时间轴", cleanupRequirements: ["录音、转写及整理均已结束", "确认不再被任一窗口或未保存草稿引用", "现阶段未建立录音到日记的持久关联，必须人工确认，不能按时间自动删除"] },
       { id: "speech-conversion", location: path.join(speechRoot, "*", "recognition-input.wav"), retention: "rebuildable", purpose: "可由 recording.caf 重新转换的识别中间文件", cleanupRequirements: ["对应录音及转写已结束", "完整 recording.caf 仍存在且可读取", "只能删除该中间文件，不能删除会话目录"] },
       { id: "legacy-speech", location: path.join(path.dirname(desktopCache), "speech-recordings"), retention: "conditional", purpose: "旧版本原始录音与转写", cleanupRequirements: ["保留原位置，不自动搬迁或删除", "与新版录音相同，需人工确认"] },
-      { id: "desktop-state", location: path.dirname(desktopCache), retention: "protected", purpose: "空间位置、文件授权书签、登录、user-preferences.json 中的偏好设置和浏览器草稿", cleanupRequirements: ["缓存清理不能删除 workspace.json、user-preferences.json 及其备份、scoped-access.json、codex-mas、Local Storage、IndexedDB 或整个用户数据目录"] },
+      { id: "desktop-state", location: path.dirname(desktopCache), retention: "protected", purpose: "空间位置、user-preferences.json 中的偏好设置和浏览器草稿", cleanupRequirements: ["缓存清理不能删除 workspace.json、user-preferences.json 及其备份、Local Storage、IndexedDB 或整个用户数据目录"] },
     );
   }
   return { version: 1, knowledgeBaseId: config.knowledgeBaseId, cacheRoot, stateRoot, unknownPaths: "protected" as const, categories };

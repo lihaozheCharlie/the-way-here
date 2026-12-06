@@ -8,7 +8,7 @@ export const NODE_RUNTIME = Object.freeze(JSON.parse(await readFile(new URL('./n
 const insist = (condition, message) => { if (!condition) throw new Error(message); };
 const digest = data => createHash('sha256').update(data).digest('hex');
 export function nodeRuntimeBuildPlan({ arch = process.arch, platform = process.platform } = {}) {
-  insist(platform === 'darwin' || platform === 'mas', 'Bundled Node supports macOS only.');
+  insist(platform === 'darwin', 'Bundled Node supports macOS only.');
   arch = arch === 3 ? 'arm64' : arch === 1 || arch === 'x86_64' ? 'x64' : arch;
   insist(['arm64', 'x64'].includes(arch), 'Bundled Node requires an explicit arm64 or x64 architecture.');
   const archive = NODE_RUNTIME.archives[arch];

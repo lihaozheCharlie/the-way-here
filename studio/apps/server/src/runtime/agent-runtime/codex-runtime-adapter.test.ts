@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodexAppServer } from "@the-way-here/codex-bridge";
-import type { AgentRuntimeEvent, VaultConfig } from "@the-way-here/shared";
+import type { VaultConfig } from "@the-way-here/shared";
 import { CodexRuntimeAdapter } from "./codex-runtime-adapter.js";
 import type { StartAgentExecution } from "./types.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -72,42 +72,6 @@ describe("Codex per-turn permissions", () => {
         expect.objectContaining({ readOnly: false, workspaceWrite: false }),
       ]);
     } finally { adapter.close(); }
-  });
-});
-
-describe("MAS Codex request binding", () => {
-  it("routes only the active turn and disables queued tools on interruption", async () => {
-    vi.spyOn(CodexAppServer.prototype, "startThread").mockResolvedValue("mas-thread");
-    const start = vi.spyOn(CodexAppServer.prototype, "startTurn").mockResolvedValue("mas-turn");
-    vi.spyOn(CodexAppServer.prototype, "interrupt").mockResolvedValue(undefined);
-    const respond = vi.spyOn(CodexAppServer.prototype, "respondToServerRequest").mockImplementation(() => undefined);
-    const adapter = new CodexRuntimeAdapter("unused", {mas:true,masCwd:"/isolated-codex",allowTools:()=>true});
-    try {
-      const ref=await adapter.start({cwd:"/demo",prompt:"匿名读取",model:"demo",effort:"low",config,mode:"read"});
-      expect(start.mock.calls[0]?.[2]).toBe("/isolated-codex");
-      expect(start.mock.calls[0]?.[3]).toMatchObject({readOnly:true});
-      const server=(adapter as unknown as {codex:CodexAppServer}).codex;
-      server.emit("request",{id:1,method:"item/tool/call",params:{threadId:ref.sessionId,turnId:"wrong-turn",callId:"forged",tool:"list_files",arguments:{}}});
-      expect(respond).toHaveBeenLastCalledWith(1,expect.objectContaining({success:false}));
-      server.emit("request",{id:2,method:"item/tool/call",params:{threadId:ref.sessionId,turnId:ref.turnId,callId:"queued",tool:"list_files",arguments:{}}});
-      await adapter.interrupt(ref);
-      await vi.waitFor(()=>expect(respond).toHaveBeenCalledWith(2,expect.objectContaining({success:false})));
-    } finally {adapter.close();}
-  });
-
-  it("tells the run detail why a dynamic tool failed", async () => {
-    vi.spyOn(CodexAppServer.prototype,"startThread").mockResolvedValue("mas-thread");
-    vi.spyOn(CodexAppServer.prototype,"startTurn").mockResolvedValue("mas-turn");
-    vi.spyOn(CodexAppServer.prototype,"respondToServerRequest").mockImplementation(()=>undefined);
-    const adapter=new CodexRuntimeAdapter("unused",{mas:true,masCwd:"/isolated-codex",allowTools:()=>true});
-    try {
-      const ref=await adapter.start({cwd:"/demo",prompt:"匿名读取",model:"demo",effort:"low",config,mode:"read"});
-      const events: AgentRuntimeEvent[]=[];
-      adapter.subscribe(envelope=>events.push(envelope.event));
-      const server=(adapter as unknown as {codex:CodexAppServer}).codex;
-      server.emit("request",{id:3,method:"item/tool/call",params:{threadId:ref.sessionId,turnId:ref.turnId,callId:"missing",tool:"read_file",arguments:{path:"demo/wiki/absent.md"}}});
-      await vi.waitFor(()=>expect(events.some(event=>event.type==="tool.completed"&&!event.success&&event.summary?.includes("ENOENT"))).toBe(true));
-    } finally {adapter.close();}
   });
 });
 

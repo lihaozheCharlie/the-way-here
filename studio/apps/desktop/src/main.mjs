@@ -11,8 +11,6 @@ import { UpdateChecker } from './updates.mjs';
 import { createMacInstaller } from './update-installer.mjs';
 import { UpdateReadiness } from './update-readiness.mjs';
 import { app, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, shell, dialog, Notification, utilityProcess, session, systemPreferences, net, safeStorage, screen } from 'electron';
-import { ScopedAccess } from './scoped-access.mjs';
-import { prepareMasCodexHome } from './codex-home.mjs';
 import { attachSecretService } from './secret-service.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const studio = path.resolve(here, '../../..');
 const windows = new Set();
 let userPreferences;
-let origin, runtimeClient, workspace, worker, tray, speech, scopes, quitting = false, speechStarting = false;
-let serviceRestart = Promise.resolve();
+let origin, runtimeClient, workspace, worker, tray, speech, quitting = false, speechStarting = false;
 let distribution = {};
 let updates, updateTimer, updateInterval, installInterval, lastUpdateCheck = 0;
 const updateReadiness = new UpdateReadiness();
@@ -54,7 +51,6 @@ async function safeToInstallUpdate() {
     return true;
   } catch { updateReadiness.resume(windows); return false; }
 }
-let masCodex;
 const speechRecordings = new WeakMap();
 const photoLibraries = new Map();
 const photoWatchers = new WeakSet();
@@ -93,7 +89,7 @@ function openWindow(route, kind = 'reader') {
   route = localRoute(route);
   if (['settings', 'capture'].includes(kind)) { const existing = [...windows].find((win) => win.kind === kind); if (existing) { existing.show(); existing.focus(); return; } }
   const compact = kind === 'capture';
-  const win = new BrowserWindow({ title: 'The Way Here', width: compact ? 420 : kind === 'settings' ? 800 : 1380, height: compact ? 580 : 900, ...readWindowBounds(userPreferences, workspace, kind, screen.getAllDisplays().map(display => display.workArea)), minWidth: compact ? 380 : kind === 'settings' ? 700 : 900, minHeight:480, alwaysOnTop:compact, skipTaskbar:compact, show:false, titleBarStyle:'hiddenInset', trafficLightPosition:{x:14,y:12}, backgroundColor:'#f3f7fd', webPreferences:{ preload:path.join(here,'preload.cjs'), additionalArguments:process.mas ? ['--twh-mas'] : [], sandbox:true, contextIsolation:true, nodeIntegration:false, spellcheck:true, backgroundThrottling:kind !== 'main' } });
+  const win = new BrowserWindow({ title: 'The Way Here', width: compact ? 420 : kind === 'settings' ? 800 : 1380, height: compact ? 580 : 900, ...readWindowBounds(userPreferences, workspace, kind, screen.getAllDisplays().map(display => display.workArea)), minWidth: compact ? 380 : kind === 'settings' ? 700 : 900, minHeight:480, alwaysOnTop:compact, skipTaskbar:compact, show:false, titleBarStyle:'hiddenInset', trafficLightPosition:{x:14,y:12}, backgroundColor:'#f3f7fd', webPreferences:{ preload:path.join(here,'preload.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false, spellcheck:true, backgroundThrottling:kind !== 'main' } });
   win.kind = kind; windows.add(win);
   rememberWindowBounds(win, userPreferences, workspace, kind);
   win.webContents.setWindowOpenHandler(({url}) => { if (trustedSender(url, origin)) openWindow(new URL(url).pathname + new URL(url).search); else if (allowedExternal(url)) void shell.openExternal(url); return {action:'deny'}; });
@@ -113,7 +109,6 @@ async function startRuntime() {
   const entry = app.isPackaged ? path.join(process.resourcesPath,'server/dist/desktop.js') : path.join(studio,'apps/server/dist/desktop.js');
     worker = utilityProcess.fork(entry,[],{ env:{...process.env, ...bundledNodeEnvironment({packaged:app.isPackaged,resources:process.resourcesPath}), TWH_DESKTOP_SECURE_SETTINGS:'1', TWH_APP_VERSION:app.getVersion(),
       ...(app.isPackaged ? {TWH_BUNDLED_ENGINE:path.join(process.resourcesPath,'workspace-template/knowledge-engine'), TWH_BUNDLED_PYTHON:path.join(process.resourcesPath,'python/bin/python3'), TWH_KNOWLEDGE_RUNNER:path.join(process.resourcesPath,'native/run-knowledge-tool.py'), TWH_OPERATOR:distribution.operator || '', TWH_PRIVACY_URL:distribution.privacyUrl || '', TWH_SUPPORT_URL:distribution.supportUrl || ''} : {}),
-      ...(process.mas ? {TWH_MAS:'1', TWH_CODEX_COMMAND:path.join(process.resourcesPath,'codex/bin/codex'), CODEX_HOME:masCodex.home, TWH_CODEX_WORKDIR:masCodex.cwd} : {}),
       TWH_APP_CACHE_ROOT:path.join(app.getPath('userData'), 'cache'), THE_WAY_HERE_VAULT:workspace, PATH:[...(app.isPackaged ? [path.join(process.resourcesPath,'python/bin')] : []), path.join(app.getPath('home'),'.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH || '/usr/bin:/bin'].join(path.delimiter), THE_WAY_HERE_DEV:''}, stdio:'pipe', serviceName:'The Way Here knowledge runtime' });
   attachSecretService(worker, safeStorage);
   worker.stderr?.on('data', (data) => process.stderr.write(data));
@@ -122,31 +117,6 @@ async function startRuntime() {
   const started = worker;
   worker.once('exit', () => { if (!quitting && worker === started) dialog.showErrorBox('本机运行时已停止','请退出并重新打开应用。已保存的生活记录仍在知识空间中。'); });
   return runtimeClient;
-}
-
-async function restartForAccess() {
-  if (!process.mas) return;
-  serviceRestart = serviceRestart.catch(() => undefined).then(async () => {
-    if (quitting) throw new Error('应用正在退出');
-    const previous = worker; worker = undefined;
-    if (previous) await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('本机运行时未能停止，请退出并重新打开应用。')), 10_000);
-      previous.once('exit', () => { clearTimeout(timer); resolve(); }); previous.kill();
-    });
-    if (!quitting) runtimeClient = await startRuntime();
-  });
-  return serviceRestart;
-}
-
-async function connectCodex() {
-  const program = process.mas ? null : await dialog.showOpenDialog({title:t('选择已安装的 Codex CLI 程序'), properties:['openFile','showHiddenFiles']});
-  if (program?.canceled) return false;
-  const home = await dialog.showOpenDialog({title:t('选择 Codex 登录与配置目录'), message:t('选择已通过 ChatGPT 登录的 Codex 配置目录，通常名为 .codex。商店版只导入登录，不导入历史对话、插件或自定义模型配置。连接后会重启本机运行时并停止活动 AI 任务，请先完成当前工作。'), properties:['openDirectory','showHiddenFiles'], securityScopedBookmarks:!!process.mas});
-  if (home.canceled) return false;
-  if (program) await scopes.grant(program.filePaths[0], program.bookmarks?.[0], 'codex-bin');
-  await scopes.grant(home.filePaths[0], home.bookmarks?.[0], 'codex-home');
-  if (process.mas) masCodex = await prepareMasCodexHome(app.getPath('userData'), home.filePaths[0]);
-  await restartForAccess(); return true;
 }
 
 function registerIPC() {
@@ -171,7 +141,6 @@ function registerIPC() {
     installMenu();
   });
   handle('desktop:window', (route,kind) => { if (!['reader','focus','settings','capture',undefined].includes(kind)) throw new Error(t('无效的窗口类型')); openWindow(route,kind); });
-  handle('desktop:connect-codex', connectCodex);
   handle('desktop:privacy', async () => { openWindow('/privacy', 'reader'); });
   handle('desktop:photos-status', sender => photosFor(sender).status(), true);
   handle('desktop:photos-filters', sender => photosFor(sender).filters(), true);
@@ -188,18 +157,17 @@ function registerIPC() {
     if (result.response === 0) await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders');
   });
   handle('desktop:choose-source-directory', async () => {
-    const result = await dialog.showOpenDialog({ title: t('打开文件夹'), properties: ['openDirectory'], securityScopedBookmarks:!!process.mas });
+    const result = await dialog.showOpenDialog({ title: t('打开文件夹'), properties: ['openDirectory'] });
     if (result.canceled) return null;
     const selected = result.filePaths[0];
-    const consent = await dialog.showMessageBox({ type: 'question', title: t('允许 AI 修改文件夹'), message: t('允许 AI 修改此文件夹及子文件夹中的内容？'), detail: selected + (process.mas ? `\n${t('授权后会重启本机运行时并停止活动 AI 任务，请先完成当前工作。')}` : ''), buttons: [t('允许并打开'), t('取消')], defaultId: 0, cancelId: 1 });
+    const consent = await dialog.showMessageBox({ type: 'question', title: t('允许 AI 修改文件夹'), message: t('允许 AI 修改此文件夹及子文件夹中的内容？'), detail: selected, buttons: [t('允许并打开'), t('取消')], defaultId: 0, cancelId: 1 });
     if (consent.response !== 0) return null;
-    await scopes.grant(selected, result.bookmarks?.[0]);
     try { await access(selected, constants.R_OK | constants.W_OK); }
     catch {
       await dialog.showMessageBox({ type: 'warning', title: t('需要文件夹权限'), message: t('无法读写此文件夹，请允许 The Way Here 访问后重新选择。'), detail: selected, buttons: [t('打开系统设置'), t('取消')], cancelId: 1 }).then(async result => { if (result.response === 0) await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'); });
       return null;
     }
-    await restartForAccess(); return selected;
+    return selected;
   });
   handle('desktop:reveal', async () => { const error = await shell.openPath(workspace); if (error) throw new Error(error); });
   handle('desktop:reveal-path', async (targetPath) => {
@@ -208,14 +176,13 @@ function registerIPC() {
     if (error) throw new Error(error);
   });
   handle('desktop:storage-move', async () => {
-    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把原始文件、生成的 Wiki 与预测状态复制到你选择的新位置，并让应用改用新位置。任务快照、做梦产物、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + (process.mas ? '' : `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`), buttons: [t('选择位置'), t('取消')], cancelId: 1 });
+    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把原始文件、生成的 Wiki 与预测状态复制到你选择的新位置，并让应用改用新位置。任务快照、做梦产物、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`, buttons: [t('选择位置'), t('取消')], cancelId: 1 });
     if (confirmation.response !== 0) return false;
     if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
     try {
-      const selection = await dialog.showOpenDialog({ title: t('选择新的内容存储位置'), message: t('选择一个空的或专用文件夹，例如 iCloud Drive 中的 The Way Here。'), properties: ['openDirectory', 'createDirectory'], securityScopedBookmarks: !!process.mas, defaultPath: process.platform === 'darwin' ? path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'com~apple~CloudDocs') : undefined });
+      const selection = await dialog.showOpenDialog({ title: t('选择新的内容存储位置'), message: t('选择一个空的或专用文件夹，例如 iCloud Drive 中的 The Way Here。'), properties: ['openDirectory', 'createDirectory'], defaultPath: process.platform === 'darwin' ? path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'com~apple~CloudDocs') : undefined });
       if (selection.canceled) return false;
       const destination = selection.filePaths[0];
-      await scopes.grant(destination, selection.bookmarks?.[0], 'workspace');
       const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/migration-plan?destination=${encodeURIComponent(destination)}`));
       const plan = await planResponse.json();
       if (!planResponse.ok) throw new Error(plan.error || t('无法生成迁移计划'));
@@ -288,10 +255,9 @@ function registerIPC() {
   });
 }
 async function openExistingWorkspace() {
-  const selection = await dialog.showOpenDialog({title:t('打开已有知识空间'), message:t('选择之前使用的知识空间文件夹。日记与笔记请使用“打开文件夹”。'), properties:['openDirectory'], securityScopedBookmarks:!!process.mas});
+  const selection = await dialog.showOpenDialog({title:t('打开已有知识空间'), message:t('选择之前使用的知识空间文件夹。日记与笔记请使用“打开文件夹”。'), properties:['openDirectory']});
   if (selection.canceled) return;
   const root = selection.filePaths[0];
-  await scopes.grant(root, selection.bookmarks?.[0], 'workspace');
   try { await access(path.join(root,'the-way-here.config.yaml')); }
   catch { dialog.showErrorBox(t('这不是已有的知识空间'), t('请选之前由 The Way Here 创建的知识空间。普通文档文件夹可以在应用的“资料”中连接。')); return; }
   const target = await realpath(root); await saveWorkspace(app.getPath('userData'), target);
@@ -300,7 +266,7 @@ async function openExistingWorkspace() {
 function installMenu() {
   const action = (label,accelerator,value) => ({label:t(label),accelerator,click:() => command(value)});
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label:'The Way Here',submenu:[{role:'about'},...(!process.mas && app.isPackaged ? [{label:t('\u68c0\u67e5\u66f4\u65b0...'),click:() => void showUpdateCheck().catch(() => {})}] : []),action('偏好设置…','CmdOrCtrl+,','settings'),{label:t('隐私与数据使用'),click:() => openWindow('/privacy','reader')},...(process.mas ? [{label:t('连接 Codex CLI…'),click:() => void connectCodex().catch(error => dialog.showErrorBox(t('未能连接 Codex'),error.message))}] : []),{type:'separator'},{role:'services'},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
+    {label:'The Way Here',submenu:[{role:'about'},...(app.isPackaged ? [{label:t('\u68c0\u67e5\u66f4\u65b0...'),click:() => void showUpdateCheck().catch(() => {})}] : []),action('偏好设置…','CmdOrCtrl+,','settings'),{label:t('隐私与数据使用'),click:() => openWindow('/privacy','reader')},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
     {label:t('文件'),submenu:[{label:t('打开已有知识空间…'),click:() => void openExistingWorkspace()}, {type:'separator'},action('随手记','CmdOrCtrl+N','capture'),action('导入生活记录…','CmdOrCtrl+O','import'),action('在独立窗口打开','CmdOrCtrl+Return','detach'),action('深入聊聊','CmdOrCtrl+Shift+F','focus'),{type:'separator'},{role:'close'}]},
     {label:t('编辑'),submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}, {type:'separator'}, {role:'startSpeaking'},{role:'stopSpeaking'}]},
     {label:t('显示'),submenu:[action('搜索与命令','CmdOrCtrl+K','search'),action('AI 协作面板','CmdOrCtrl+Alt+I','inspector'),action('看见未来',undefined,'predict-self'),action('返回','CmdOrCtrl+[','back'),action('前进','CmdOrCtrl+]','forward'),{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'},...(!app.isPackaged ? [{role:'toggleDevTools'}] : [])]},
@@ -320,13 +286,9 @@ app.whenReady().then(async () => {
   setLocale(readPersistedLocale(path.join(app.getPath('userData'), 'locale.json')));
   if (app.isPackaged) {
     try { distribution = JSON.parse(await readFile(path.join(process.resourcesPath,'release-metadata.json'),'utf8')); }
-    catch (error) { if (process.mas || error.code !== 'ENOENT') throw error; }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   userPreferences = new UserPreferences(app.getPath('userData'));
-  scopes = new ScopedAccess(app, app.getPath('userData'), !!process.mas);
-  await scopes.restore();
-  if (scopes.unavailable.length && !app.commandLine.hasSwitch('diagnostics')) await dialog.showMessageBox({type:'warning',message:t('部分目录需要重新授权'),detail:t('请通过“打开文件夹”重新选择失效目录。原始资料不会被删除。'),buttons:[t('继续')]});
-  if (process.mas) masCodex = await prepareMasCodexHome(app.getPath('userData'));
   workspace = await chooseWorkspace(); if (!workspace) return app.quit();
   workspace = await realpath(workspace);
   runtimeClient = await startRuntime();
@@ -345,7 +307,7 @@ app.whenReady().then(async () => {
   app.dock?.setIcon(nativeImage.createFromPath(iconPath));
   app.setAboutPanelOptions({ applicationName: 'The Way Here', iconPath });
   const installer = createMacInstaller({ onError:() => updates?.installationFailed() });
-  updates = new UpdateChecker({ version:app.getVersion(), arch:process.arch, systemVersion:process.getSystemVersion(), enabled:app.isPackaged && !process.mas, installer, canInstall:safeToInstallUpdate, fetch:(url, options) => net.fetch(url, { ...options, bypassCustomProtocolHandlers:true }), onChange:state => {
+  updates = new UpdateChecker({ version:app.getVersion(), arch:process.arch, systemVersion:process.getSystemVersion(), enabled:app.isPackaged, installer, canInstall:safeToInstallUpdate, fetch:(url, options) => net.fetch(url, { ...options, bypassCustomProtocolHandlers:true }), onChange:state => {
     if (state.status === 'install-error') { quitting = false; updateReadiness.resume(windows); }
     if (state.status === 'installing') quitting = true;
     for (const win of windows) if (!win.isDestroyed()) win.webContents.send('desktop:update-state', state);
@@ -356,7 +318,7 @@ app.whenReady().then(async () => {
   registerIPC(); installMenu(); openWindow('/','main');
 }).catch(async (error) => { console.error('Desktop startup failed:',error); if (!app.commandLine.hasSwitch('diagnostics')) { const settingsFailure = error.message?.startsWith('AI 设置暂时无法读取'); const result = await dialog.showMessageBox({type:'error',message:t(settingsFailure ? 'AI 设置暂时无法读取' : '暂时无法打开知识空间'),detail:t(error.message),buttons:settingsFailure ? [t('退出')] : [t('退出'),t('打开已有知识空间…')],defaultId:0,cancelId:0}); if (!settingsFailure && result.response === 1) await openExistingWorkspace(); } app.quit(); });
 app.on('activate',showMain);
-app.on('before-quit', () => { quitting = true; clearTimeout(updateTimer); clearInterval(updateInterval); clearInterval(installInterval); updateReadiness.dispose(); updates?.dispose(); speech?.cancel(); for (const library of photoLibraries.values()) library.close(); photoLibraries.clear(); worker?.kill(); scopes?.close(); });
+app.on('before-quit', () => { quitting = true; clearTimeout(updateTimer); clearInterval(updateInterval); clearInterval(installInterval); updateReadiness.dispose(); updates?.dispose(); speech?.cancel(); for (const library of photoLibraries.values()) library.close(); photoLibraries.clear(); worker?.kill(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
 app.whenReady().then(() => { globalShortcut.register('CommandOrControl+Shift+N', () => { if (origin) openWindow('/capture', 'capture'); }); });

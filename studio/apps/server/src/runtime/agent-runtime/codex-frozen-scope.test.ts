@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CodexAppServer, codexSandboxPolicy } from "@the-way-here/codex-bridge";
+import type { AgentRuntimeEvent } from "@the-way-here/shared";
 import { CodexRuntimeAdapter } from "./codex-runtime-adapter.js";
 import { prepareCodexFrozenScope, verifyCodexRestrictedReads, codexFrozenPermissionProfile } from "./codex-frozen-scope.js";
 import type { StartAgentExecution } from "./types.js";
@@ -94,6 +95,24 @@ describe("frozen Codex boundary",()=>{
   await adapter.start({...f.input,sessionId:ref.sessionId});
   const resume=calls.find(call=>call.method==="thread/resume")!.params;expect(resume).toMatchObject({threadId:ref.sessionId,permissions:expect.stringMatching(/^twh-frozen-/),approvalPolicy:"never"});expect(resume).not.toHaveProperty("sandbox");expect(resume).not.toHaveProperty("dynamicTools");
   await expect(adapter.start({...f.input,sessionId:ref.sessionId,knowledgeEvidence:{...f.input.knowledgeEvidence!,inputHash:"2".repeat(64)}})).rejects.toThrow("冻结资料范围");
+ });
+ it("answers only the active turn's dynamic tool calls, and none once the turn is interrupted",async()=>{
+  const f=await fixture();protocol();const adapter=new CodexRuntimeAdapter("unused");adapters.push(adapter);
+  const respond=vi.spyOn(CodexAppServer.prototype,"respondToServerRequest").mockImplementation(()=>undefined);
+  const ref=await adapter.start(f.input);const server=[...(adapter as any).frozenServers][0] as CodexAppServer;
+  server.emit("request",{id:1,method:"item/tool/call",params:{threadId:ref.sessionId,turnId:"wrong-turn",callId:"forged",tool:"read_knowledge_evidence",arguments:{}}});
+  expect(respond).toHaveBeenLastCalledWith(1,expect.objectContaining({success:false}));
+  server.emit("request",{id:2,method:"item/tool/call",params:{threadId:ref.sessionId,turnId:ref.turnId,callId:"queued",tool:"read_knowledge_evidence",arguments:{action:"overview",purpose:"Anonymous overview"}}});
+  await adapter.interrupt(ref);
+  await vi.waitFor(()=>expect(respond).toHaveBeenCalledWith(2,expect.objectContaining({success:false})));
+ });
+ it("tells the run detail why a dynamic tool failed",async()=>{
+  const f=await fixture();protocol();const adapter=new CodexRuntimeAdapter("unused");adapters.push(adapter);
+  vi.spyOn(CodexAppServer.prototype,"respondToServerRequest").mockImplementation(()=>undefined);
+  const ref=await adapter.start(f.input);const events:AgentRuntimeEvent[]=[];adapter.subscribe(envelope=>events.push(envelope.event));
+  const server=[...(adapter as any).frozenServers][0] as CodexAppServer;
+  server.emit("request",{id:3,method:"item/tool/call",params:{threadId:ref.sessionId,turnId:ref.turnId,callId:"missing",tool:"read_knowledge_evidence",arguments:{action:"read",purpose:"Anonymous check",page:"absent"}}});
+  await vi.waitFor(()=>expect(events.some(event=>event.type==="tool.completed"&&!event.success&&event.summary?.includes("evidence_reader.py"))).toBe(true));
  });
  it("constructs restricted OS policies without changing ordinary read-only behavior",()=>{
   expect(codexSandboxPolicy({readOnly:true})).toEqual({type:"readOnly"});
