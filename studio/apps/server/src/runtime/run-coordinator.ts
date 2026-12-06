@@ -269,6 +269,9 @@ export class RunCoordinator {
         await this.runs.update(run.id, { recoveredFromLegacyWorkspace: true, changes: [] });
       }
     }
+    for (const run of persisted.filter((entry) => !isTerminalRunStatus(entry.status) && !(entry.runtimeId && entry.runtimeSessionId && entry.runtimeTurnId))) {
+      await this.runs.setStatus(run.id, "failed", "应用关闭时任务尚未完成，请重新发起");
+    }
     for (const run of persisted.filter((entry) => entry.runtimeId && entry.runtimeSessionId && entry.runtimeTurnId && !isTerminalRunStatus(entry.status))) {
       const ref = refOf(run);
       try {
@@ -279,9 +282,12 @@ export class RunCoordinator {
           await this.finish(run.id);
         } else if (recovered.status === "failed" || recovered.status === "interrupted") {
           await this.runs.setStatus(run.id, recovered.status, recovered.error);
+        } else {
+          await this.runs.setStatus(run.id, "failed", recovered.error || "上次 Agent 回合的记录已不存在，请重新发起");
         }
       } catch (error) {
-        this.logger.warn({ err: error, runId: run.id }, "无法恢复 Agent 任务状态，将保留原记录等待下次启动");
+        await this.runs.setStatus(run.id, "failed", `无法恢复 Agent 任务状态：${error instanceof Error ? error.message : String(error)}`);
+        this.logger.warn({ err: error, runId: run.id }, "Agent 任务状态恢复失败，已标记为失败");
       }
     }
   }
@@ -394,7 +400,7 @@ export class RunCoordinator {
 
   private async finish(runId: string): Promise<void> {
     const stored = await this.runs.get(runId);
-    if (!stored || ["validating", "completed", "failed", "interrupted"].includes(stored.status)) return;
+    if (!stored || isTerminalRunStatus(stored.status)) return;
     let run = await this.ensureContext(stored);
     if (run.outputTarget?.kind === "life-record" && !run.result?.outputSaveStartedAt) {
       run = await this.runs.update(runId, { result: { ...run.result, outputSaveStartedAt: new Date().toISOString() } });
@@ -419,31 +425,36 @@ export class RunCoordinator {
       return;
     }
     // Pre-upgrade automatic runs had no write capability or snapshot.
-    const automaticChanges = run.mode === "auto" && canWriteRun(run) && await this.runs.hasSnapshot(runId)
-      ? await this.runs.collectChanges(runId, run.configSnapshot) : [];
-    if (run.mode === "auto" && !automaticChanges.length) {
-      await this.runs.update(runId, { status: "completed", result: { ...run.result, completedAt: new Date().toISOString() } });
-      void this.startSuggestionCheck(run).catch((error) => this.logger.warn({ err: error, runId }, "Wiki 写入建议判断失败"));
-      return;
+    // A throw here would leave the run non-terminal and holding the library's write slot.
+    try {
+      const automaticChanges = run.mode === "auto" && canWriteRun(run) && await this.runs.hasSnapshot(runId)
+        ? await this.runs.collectChanges(runId, run.configSnapshot) : [];
+      if (run.mode === "auto" && !automaticChanges.length) {
+        await this.runs.update(runId, { status: "completed", result: { ...run.result, completedAt: new Date().toISOString() } });
+        void this.startSuggestionCheck(run).catch((error) => this.logger.warn({ err: error, runId }, "Wiki 写入建议判断失败"));
+        return;
+      }
+      await this.runs.setStatus(runId, "validating");
+      this.knowledge.events.broadcast("run", await this.runs.get(runId));
+      const valid = await this.validate(runId);
+      if (canWriteRun(run)) await this.runs.collectChanges(runId, run.configSnapshot);
+      await this.rotateWikiLog(runId, run);
+      await this.knowledge.rebuildIfActive(run.knowledgeBaseId);
+      if (valid && run.sourceContext?.operation === "build") {
+        const resolved = await this.knowledge.resolve(run.knowledgeBaseId);
+        const finished = await this.runs.get(runId);
+        const published = await this.outputs.publish(run, resolved.index, finished?.changes || []);
+        if (published.finalAnswer !== undefined && run.result) run.result.finalAnswer = published.finalAnswer;
+        if (published.diagnostic) await this.runs.addEvent(runId, { kind: "diagnostic", message: published.diagnostic });
+      }
+      await this.runs.update(runId, {
+        status: valid ? "completed" : "failed",
+        error: valid ? undefined : "知识质量检查未通过",
+        result: { ...run.result, completedAt: new Date().toISOString() },
+      });
+    } catch (error) {
+      await this.runs.update(runId, { status: "failed", error: error instanceof Error ? error.message : String(error), result: { ...run.result, completedAt: new Date().toISOString() } });
     }
-    await this.runs.setStatus(runId, "validating");
-    this.knowledge.events.broadcast("run", await this.runs.get(runId));
-    const valid = await this.validate(runId);
-    if (canWriteRun(run)) await this.runs.collectChanges(runId, run.configSnapshot);
-    await this.rotateWikiLog(runId, run);
-    await this.knowledge.rebuildIfActive(run.knowledgeBaseId);
-    if (valid && run.sourceContext?.operation === "build") {
-      const resolved = await this.knowledge.resolve(run.knowledgeBaseId);
-      const finished = await this.runs.get(runId);
-      const published = await this.outputs.publish(run, resolved.index, finished?.changes || []);
-      if (published.finalAnswer !== undefined && run.result) run.result.finalAnswer = published.finalAnswer;
-      if (published.diagnostic) await this.runs.addEvent(runId, { kind: "diagnostic", message: published.diagnostic });
-    }
-    await this.runs.update(runId, {
-      status: valid ? "completed" : "failed",
-      error: valid ? undefined : "知识质量检查未通过",
-      result: { ...run.result, completedAt: new Date().toISOString() },
-    });
   }
 
   private async startSuggestionCheck(run: WikiRun): Promise<void> {
