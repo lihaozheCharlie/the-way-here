@@ -94,10 +94,10 @@ class TagToolWithoutRules(unittest.TestCase):
         self.assertEqual((data["Start"], data["end"]), ("2020-01-01", None))
 
     def test_links_and_cities_add_nothing_personal(self):
-        # 南京 在旧版工具里写死在城市表和链接标签表里。
+        # 旧版工具自带城市表和链接标签表；现在没有规则文件，链接和城市都不推导。
         work = ToolWorkspace(self)
-        work.write("原始知识库/日记/2020-01-02 旧笔记.md", "# 旧笔记\n\n在 [[南京]] 见到 [[日记索引]] 里的人。\n")
-        work.write("wiki/01 个人主线/迁移.md", "# 迁移\n\n后来搬到 [[南京]]。\n")
+        work.write("原始知识库/日记/2020-01-02 旧笔记.md", "# 旧笔记\n\n在 [[庚市]] 见到 [[日记索引]] 里的人。\n")
+        work.write("wiki/01 个人主线/迁移.md", "# 迁移\n\n后来搬到 [[庚市]]。\n")
         result = work.run("update_obsidian_tags.py")
         self.assertEqual(result.returncode, 0, result.stderr)
         raw_tags = work.frontmatter("原始知识库/日记/2020-01-02 旧笔记.md")["tags"]
