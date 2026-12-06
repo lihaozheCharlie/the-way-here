@@ -133,10 +133,7 @@ def log_text(title: str, intro: list[str], archives: list[tuple[str, int, str, s
     text = "".join(FRONTMATTER) + f"\n{title}\n" + "".join(f"{line}\n" for line in intro if line.strip())
     if not archives:
         return text
-    text += (
-        "\n> 追加式日志，新条目写在末尾。超过阈值时旧条目自动归档到 "
-        f"[[{folder}|构建日志]]：\n"
-    )
+    text += "\n> 追加式日志，新条目写在末尾。超过阈值时旧条目自动归档到下面的归档页：\n"
     for name, count, first, last in archives:
         span = f"，{first} 至 {last}" if first and last else ""
         text += f"> - [[{folder}/{name}|{name}]]（{count} 条{span}）\n"

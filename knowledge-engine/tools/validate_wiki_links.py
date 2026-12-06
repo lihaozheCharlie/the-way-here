@@ -9,12 +9,14 @@ import yaml
 from collections import defaultdict
 from pathlib import Path
 
-from vault_context import KNOWLEDGE_BASE_ROOT, WORKSPACE_ROOT, SOURCES_ROOT, CONTENT_ROOT
+from vault_context import KNOWLEDGE_BASE_ROOT, WORKSPACE_ROOT, SOURCES_ROOT, CONTENT_ROOT, WIKI_ROOT
 from source_access import read_source, original_identity, SourceUnavailable
 
 
 ROOT = KNOWLEDGE_BASE_ROOT
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+TITLE_RE = re.compile(r"^#\s+(.+)$", re.MULTILINE)
+FRONTMATTER_CLOSE_RE = re.compile(r"\n---|\n\.\.\.(?=\n|\Z)")
 
 
 def md_files() -> list[Path]:
@@ -90,6 +92,21 @@ def aliases_for(path: Path) -> set[str]:
         return set()
 
 
+def title_for(path: Path) -> set[str]:
+    """wiki 页面的一级标题也是查找键，取法和界面索引的 extractTitle 一致。
+    来源页的标题在界面索引里是文件名，它的一级标题不另算。"""
+    if not path.is_relative_to(WIKI_ROOT):
+        return set()
+    text = content_for(path).lstrip("\ufeff")
+    body = text
+    if text.startswith("---\n"):
+        # frontmatter 以一行 --- 结束，或者以独占一行的 ... 结束；没有结束时界面索引把整篇都当作元数据。
+        closed = FRONTMATTER_CLOSE_RE.search(text)
+        body = text[closed.end() :] if closed else ""
+    match = TITLE_RE.search(body.strip())
+    return {match.group(1).strip()} if match else set()
+
+
 def strip_md_suffix(path: Path) -> str:
     rel = scoped_relative(path)
     if rel.suffix == ".md":
@@ -101,10 +118,8 @@ def main() -> int:
     files = md_files()
     by_key_sets: dict[str, set[Path]] = defaultdict(set)
     for path in files:
-        for key in candidates_for(path):
+        for key in candidates_for(path) | aliases_for(path) | title_for(path):
             by_key_sets[key.lower()].add(path)
-        for alias in aliases_for(path):
-            by_key_sets[alias.lower()].add(path)
     by_key = {key: sorted(paths) for key, paths in by_key_sets.items()}
 
     original_keys: dict[str, list[Path]] = defaultdict(list)
@@ -147,10 +162,6 @@ def main() -> int:
                     resolved = []
             elif "/" in target:
                 resolved = by_key.get(target.lower(), [])
-                dir_candidates = [ROOT / target if (ROOT / target).is_dir() else None,
-                                  CONTENT_ROOT / target if (CONTENT_ROOT / target).is_dir() else None,
-                                  WORKSPACE_ROOT / target if (WORKSPACE_ROOT / target).is_dir() else None]
-                resolved = [candidate for candidate in dir_candidates if candidate] or resolved
             else:
                 resolved = by_key.get(target.lower(), [])
             if not resolved:

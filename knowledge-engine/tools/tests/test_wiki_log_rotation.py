@@ -123,7 +123,8 @@ class WikiLogRotation(unittest.TestCase):
             self.assertIn(f"[[{FOLDER}/{path.stem}|{path.stem}]]", current)
         self.assertEqual(sum(int(count) for count in re.findall(r"（(\d+) 条", current)), 4)
         self.assertIn("2026-10-01 至 2026-11-24", current)
-        self.assertIn(f"[[{FOLDER}|构建日志]]", current)
+        self.assertIn("自动归档到下面的归档页", current)
+        self.assertNotIn(f"[[{FOLDER}|", current)
         self.assertNotIn(".md|", current)
         self.assertTrue(current.endswith("）\n\n"), current[-40:])
 
