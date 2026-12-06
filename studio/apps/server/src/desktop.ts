@@ -25,7 +25,7 @@ port.on("message", ({ data: request }) => {
     try {
       if (typeof id !== "string" || typeof url !== "string" || !url.startsWith("/api/") || url.startsWith("//") || /[\r\n\\]/.test(url)
         || !["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(method)
-        || (body && (!(body instanceof Uint8Array) || body.byteLength > 2 * 1024 * 1024))) throw new Error("Invalid desktop request");
+        || (body && (!(body instanceof Uint8Array) || body.byteLength > (url.startsWith("/api/imports/") ? 145 : 2) * 1024 * 1024))) throw new Error("Invalid desktop request");
       const result = await runtime.app.inject({ method, url, headers, payload: body ? Buffer.from(body) : undefined });
       if (result.rawPayload.byteLength > 64 * 1024 * 1024) throw new Error("Desktop response is too large");
       port.postMessage({ type: "runtime-response", id, status: result.statusCode, headers: result.headers, body: new Uint8Array(result.rawPayload) });

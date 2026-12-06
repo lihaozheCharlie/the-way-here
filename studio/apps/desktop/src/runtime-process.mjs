@@ -93,12 +93,13 @@ export class DesktopRuntime {
 
 async function readRequestBody(request) {
   if (!request.body || ['GET','HEAD'].includes(request.method)) return undefined;
+  const limit=(new URL(request.url).pathname.startsWith('/api/imports/')?145:2)*1024*1024;
   const reader = request.body.getReader(); const chunks=[]; let size=0;
   try {
     while (true) {
       const {done,value}=await reader.read(); if (done) break;
       size+=value.byteLength;
-      if (size>2*1024*1024) { await reader.cancel(); throw new Error('请求内容过大'); }
+      if (size>limit) { await reader.cancel(); throw new Error('请求内容过大'); }
       chunks.push(Buffer.from(value));
     }
   } finally { reader.releaseLock(); }

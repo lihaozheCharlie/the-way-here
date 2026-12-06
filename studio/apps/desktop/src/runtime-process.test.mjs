@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DesktopRuntime } from './runtime-process.mjs';
 
 function fixture(options) {
@@ -50,6 +51,41 @@ test('oversized bodies never enter the runtime and aborted calls release correla
     const abort=new AbortController();const pending=runtime.request(new Request('https://workspace-test.localhost/api/example',{signal:abort.signal}));
     await new Promise(resolve=>setImmediate(resolve));abort.abort();await assert.rejects(pending);assert.equal(runtime.pending.size,0);
   } finally {runtime.close();}
+});
+
+test('import bodies above the default ceiling reach the runtime whole, while other routes keep that ceiling',async()=>{
+  const {worker,runtime}=fixture();
+  try {
+    const body='x'.repeat(2*1024*1024)+'end';
+    const pending=runtime.request(new Request('https://workspace-test.localhost/api/imports/files',{method:'POST',body}));
+    await new Promise(resolve=>setImmediate(resolve));
+    const sent=worker.messages[0];
+    assert.equal(Buffer.from(sent.body).toString(),body);
+    worker.emit('message',{type:'runtime-response',id:sent.id,status:201,headers:{},body:new Uint8Array()});
+    assert.equal((await pending).status,201);
+    await assert.rejects(runtime.request(new Request('https://workspace-test.localhost/api/example',{method:'POST',body})),/过大/);
+    assert.equal(worker.messages.length,1);
+  } finally {runtime.close();}
+});
+test('import bodies above their own ceiling never reach the runtime',async()=>{
+  const {worker,runtime}=fixture();
+  try {
+    let remaining=145*1024*1024+1;
+    const body=new ReadableStream({pull:controller=>{const chunk=new Uint8Array(Math.min(remaining,1024*1024));controller.enqueue(chunk);remaining-=chunk.byteLength;if(!remaining)controller.close();}});
+    await assert.rejects(runtime.request(new Request('https://workspace-test.localhost/api/imports/files',{method:'POST',body,duplex:'half'})),/过大/);
+    assert.equal(worker.messages.length,0);
+  } finally {runtime.close();}
+});
+test('the server gate and the import routes keep the body ceilings this bridge enforces',()=>{
+  const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
+  const gate=source=>{const pair=source.match(/\/api\/imports\/["']\)\s*\?\s*(\d+)\s*:\s*(\d+)\s*\)\s*\*\s*1024\s*\*\s*1024/);assert.ok(pair,'body ceiling is not written as (imports ? N : M) * 1024 * 1024');return pair.slice(1).map(Number);};
+  const ceilings=source=>[...source.matchAll(/bodyLimit:\s*(\d+)\s*\*\s*1024\s*\*\s*1024/g)].map(match=>Number(match[1]));
+  const [imports,others]=gate(read('./runtime-process.mjs'));
+  assert.deepEqual(gate(read('../../server/src/desktop.ts')),[imports,others],'desktop.ts disagrees with runtime-process.mjs');
+  assert.deepEqual(ceilings(read('../../server/src/studio-application.ts')),[others],'the server default disagrees with the bridge');
+  const routes='../../server/src/routes/';
+  const routeCeilings=readdirSync(new URL(routes,import.meta.url)).filter(file=>file.endsWith('.ts')&&!file.endsWith('.test.ts')).flatMap(file=>ceilings(read(routes+file)));
+  assert.deepEqual(routeCeilings,[imports,imports],'an import route disagrees with the bridge');
 });
 
 test('startup diagnostics reach the caller before a generic worker-exit error',async()=>{
