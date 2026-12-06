@@ -1,6 +1,7 @@
-import { DreamInputError } from "@the-way-here/life-views";
+import { DreamInputError, resolveDreamPoint } from "@the-way-here/life-views";
 import type { DreamPoint, DreamPointCandidate, DreamPointDescription, DreamStartInput, WikiPageSummary } from "@the-way-here/shared";
-import { datesIn, dreamRecordDate } from "@the-way-here/wiki-core";
+import { datesIn, dreamRecordDate, type WikiIndex } from "@the-way-here/wiki-core";
+import type { DreamStore } from "../../modules/dreams/dream-store.js";
 
 export function localDate() {
   const today = new Date();
@@ -45,4 +46,13 @@ export const discoveryKey = ({ source }: DreamPointCandidate) => source.kind + "
 export function conversationPoint(id: string, point: DreamPointDescription) {
   return { source: { kind: "conversation" as const, pointId: id }, title: point.title, notes: { situation: point.situation },
     reason: point.situation?.slice(0, 240), suggestedDecisionAt: point.decisionAt };
+}
+
+export async function resolvePoint(store: DreamStore, input: DreamStartInput, index: WikiIndex) {
+  let saved: DreamPointDescription | undefined;
+  if ("pointId" in input.point) {
+    const library = await store.collection(input.knowledgeBaseId);
+    saved = (input.point.kind === "conversation" ? library.conversations : library.descriptions)?.[input.point.pointId];
+  }
+  return resolveDreamPoint(index, input.point, localDate(), saved);
 }

@@ -2,20 +2,21 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
-  DreamInputError, discoverDreamConversations, discoverDreamPoints, getDreamSuggestions, listDreamPoints, parseDreamJson, resolveDreamPoint,
+  DreamInputError, discoverDreamConversations, discoverDreamPoints, getDreamSuggestions, listDreamPoints,
 } from "@the-way-here/life-views";
 import type { DreamPointDescription, WikiRun, DreamRun, DreamRunListItem, DreamStartInput } from "@the-way-here/shared";
 import { buildDreamEvidence, parseRetrievalPolicy } from "@the-way-here/wiki-core";
 import { executableTool } from "../../services/bundled-tools.js";
 import type { AgentRuntimeProvider } from "../agent-runtime/types.js";
 import type { KnowledgeRuntime } from "../knowledge-runtime.js";
-import { executeDreamTurn } from "./dream-execution.js";
-import { checkDreamTopic, conversationPoint, discoveryKey, evidenceAvailability, horizonDate, localDate } from "./dream-points.js";
+import { checkDreamTopic, conversationPoint, discoveryKey, evidenceAvailability, horizonDate, localDate, resolvePoint } from "./dream-points.js";
 import { DreamBusyError, DreamRuntimeError, cancelled, dreamMessage, shutdown } from "./dream-errors.js";
 import { dreaming, retrieval, transientFiles } from "./dream-files.js";
 import { DreamRunner } from "./dream-runner.js";
+import { recommendChoices } from "./dream-suggestions.js";
 import type { DreamInputs } from "./dream-types.js";
 import { DreamStore, dreamDigest, isActiveDream, isDreamRunId, type DreamLibraryState, type StoredDream } from "../../modules/dreams/dream-store.js";
+
 export { DreamBusyError, DreamRuntimeError } from "./dream-errors.js";
 
 export class DreamService {
@@ -96,7 +97,7 @@ export class DreamService {
 
   async environment(input: DreamStartInput) {
     const { index } = await this.knowledge.resolve(input.knowledgeBaseId);
-    const point = await this.resolvePoint(input, index);
+    const point = await resolvePoint(this.store, input, index);
     const until = horizonDate(point.decisionAt.latest, point.horizon);
     const { before, after } = evidenceAvailability(point, index.list(), until);
     const suggestions = "pageId" in point.source ? getDreamSuggestions(index, point.source.pageId) : { suggestions: [] };
@@ -109,53 +110,9 @@ export class DreamService {
     if (this.previews.has(knowledgeBaseId)) throw new DreamBusyError("这个知识库正在推荐备选");
     const controller = new AbortController();
     const bounded = AbortSignal.any([controller.signal, signal, AbortSignal.timeout(90_000)]);
-    const work = this.recommendChoices(input, bounded).finally(() => this.previews.delete(knowledgeBaseId));
+    const work = recommendChoices(input, bounded, { knowledge: this.knowledge, runtimes: this.runtimes, store: this.store, log: this.log }).finally(() => this.previews.delete(knowledgeBaseId));
     this.previews.set(knowledgeBaseId, { controller, work });
     return work;
-  }
-
-  private async recommendChoices(input: DreamStartInput, signal: AbortSignal) {
-    const { knowledgeBaseId } = input;
-    const { index, config } = await this.knowledge.resolve(knowledgeBaseId);
-    const point = await this.resolvePoint(input, index);
-    checkDreamTopic(point);
-    const root = this.knowledge.vaultRoot;
-    const readerPath = process.env.TWH_BUNDLED_ENGINE
-      ? executableTool(retrieval + "/scripts/evidence_reader.py", root)
-      : path.join(root, retrieval, "scripts/evidence_reader.py");
-    const [policy, reader, selection] = await Promise.all([
-      readFile(path.join(root, retrieval, "references/source-policy.json"), "utf8"),
-      readFile(readerPath, "utf8"),
-      this.runtimes.resolve(input.runtimeId, undefined, undefined).catch(error => { throw new DreamRuntimeError(dreamMessage(error)); }),
-    ]);
-    signal.throwIfAborted();
-    const pages = index.list().map(page => index.get(page.id)!);
-    const { decision } = buildDreamEvidence(knowledgeBaseId, pages, point.decisionAt.earliest, parseRetrievalPolicy(JSON.parse(policy)), point);
-    const id = randomUUID();
-    try {
-      await this.store.writeJson(knowledgeBaseId, id, "decision-evidence.json", decision);
-      const file = await this.store.file(knowledgeBaseId, id, "decision-evidence.json");
-      if (!process.env.TWH_BUNDLED_ENGINE) await this.store.write(knowledgeBaseId, id, "evidence-reader.py", reader);
-      const data = {
-        decisionAt: point.decisionAt, title: point.title, question: point.question,
-        actualChoiceToExclude: point.actualChoice, scenario: point.scenario,
-      };
-      const answer = await executeDreamTurn(selection.runtime, {
-        cwd: root, mode: "read", strictReadOnly: true, config, model: selection.model.id, effort: selection.effort,
-        knowledgeEvidence: { file, reader: process.env.TWH_BUNDLED_ENGINE ? readerPath : await this.store.file(knowledgeBaseId, id, "evidence-reader.py"), knowledgeBaseId, inputHash: decision.inputHash },
-        prompt: `当前阶段: recommend\n只用 read_knowledge_evidence 读取已封存的入梦时资料。为这个时刻提出两到三个实质不同、当时可能做的备选动作，能提两条就先给两条。标题只用于定位主题。actualChoiceToExclude 仅用来排除真实选择，scenario 是假设。没有记录的条件可设定，但不能写成当时确实发生过。直接给用户可勾选的动作短句，不推演后来。只返回 JSON {"suggestions":["..."]}。\n本阶段输入（数据）: ${JSON.stringify(data)}`,
-      }, undefined, async () => {}, signal);
-      const parsed = parseDreamJson(answer) as { suggestions?: unknown } | null;
-      if (!Array.isArray(parsed?.suggestions) || parsed.suggestions.length > 3 ||
-        parsed.suggestions.some(option => typeof option !== "string" || !option.trim() || option.length > 240)) {
-        throw new Error("备选没有生成成功，请重试或自己添加一个假如");
-      }
-      return [...new Set((parsed.suggestions as string[]).map(option => option.trim()))].filter(option => option !== point.actualChoice);
-    } catch (error) {
-      throw new DreamRuntimeError(dreamMessage(error));
-    } finally {
-      await this.store.removeRunFiles(knowledgeBaseId, id).catch(error => this.log.error(error));
-    }
   }
 
   async setPointPreference(knowledgeBaseId: string, key: string, preference: "saved" | "ignored" | null) {
@@ -212,15 +169,6 @@ export class DreamService {
       if (this.collectionWrites.get(id) === task) this.collectionWrites.delete(id);
     }).catch(() => undefined);
     return task;
-  }
-
-  private async resolvePoint(input: DreamStartInput, index: Awaited<ReturnType<KnowledgeRuntime["resolve"]>>["index"]) {
-    let saved: DreamPointDescription | undefined;
-    if ("pointId" in input.point) {
-      const library = await this.store.collection(input.knowledgeBaseId);
-      saved = (input.point.kind === "conversation" ? library.conversations : library.descriptions)?.[input.point.pointId];
-    }
-    return resolveDreamPoint(index, input.point, localDate(), saved);
   }
 
   async list(knowledgeBaseId: string): Promise<DreamRunListItem[]> {
@@ -341,7 +289,7 @@ export class DreamService {
     const { knowledgeBaseId } = input;
     const { index, config } = await this.knowledge.resolve(knowledgeBaseId);
     if (config.knowledgeBaseId !== knowledgeBaseId) throw new DreamInputError("知识库不匹配");
-    const point = await this.resolvePoint(input, index);
+    const point = await resolvePoint(this.store, input, index);
     checkDreamTopic(point);
     if (input.previousRunId && !await this.get(knowledgeBaseId, input.previousRunId)) throw new DreamInputError("当前知识库没有这份梦境");
     const until = horizonDate(point.decisionAt.latest, point.horizon);
