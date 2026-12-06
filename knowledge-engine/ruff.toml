@@ -30,22 +30,19 @@ select = ["E", "F", "I", "B", "UP006", "UP007", "UP008", "UP035", "UP045"]
 lines-after-imports = 2
 
 [lint.per-file-ignores]
-# 以下 12 个文件在本规则集引入之前就已存在（首次提交于 2026-08 至 2026-09）。
+# 以下 11 个文件在本规则集引入之前就已存在（首次提交于 2026-08 至 2026-09）。
 # 例外只收窄到具体规则；新文件不得加入这张表，新代码按完整规则集检查。
 #
 # E501  历史行宽不统一（最长 1206 列），不逐行改写存量文件。
 # I001  导入顺序或空行不合 isort。
 # B007  循环变量在循环体内未使用。
 # UP035 从 typing 导入 Iterable。
-# F401  导入了未使用的名字。
-# F541  f-string 里没有占位符。
 
 "skills/build/people/scripts/collect_person_evidence.py" = ["E501", "I001", "UP035"]
 "skills/build/people/scripts/rebuild_known_people.py" = ["E501", "I001"]
 "skills/common/retrieval/scripts/evidence_reader.py" = ["E501"]
 "tools/diary_entity_audit.py" = ["E501", "I001", "B007"]
 "tools/diary_entity_deep_audit.py" = ["E501", "I001", "B007"]
-"tools/normalize_wikilinks.py" = ["F401"]
 "tools/source_access.py" = ["E501", "I001"]
 "tools/tests/test_linked_sources.py" = ["E501", "I001"]
 "tools/update_obsidian_tags.py" = ["E501", "I001", "UP035"]
