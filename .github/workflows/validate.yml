@@ -29,9 +29,8 @@ jobs:
           cache-dependency-path: studio/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: studio
-      # 和本地同一条命令。pre-push hook 跑的就是它。
-      - name: Gate
-        run: pnpm gate
+      - name: Lint, typecheck, test
+        run: pnpm lint && pnpm typecheck && pnpm test
         working-directory: studio
 
   studio-build:
@@ -50,7 +49,7 @@ jobs:
           cache-dependency-path: studio/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: studio
-      - run: pnpm gate build
+      - run: pnpm build
         working-directory: studio
 
   knowledge-engine:

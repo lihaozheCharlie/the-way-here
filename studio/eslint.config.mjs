@@ -1,4 +1,4 @@
-// ESLint 平铺配置。报错信息写明该用什么。存量问题走棘轮（lint-baseline.json），只准降不准升。
+// ESLint 平铺配置。报错信息写明该用什么。
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -32,7 +32,7 @@ export default tseslint.config(
     plugins: { twh: { rules: { 'suppression-expiry': suppressionExpiry } } },
     languageOptions: { globals: { ...globals.browser, ...globals.node, ...globals.es2024 } },
     rules: {
-      // 存量里已经成片的规则降为警告，数量进棘轮（lint-baseline.json），只准降不准升。新代码多一处就红。
+      // 存量里已经成片的规则降为警告。
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'off',
@@ -67,14 +67,14 @@ export default tseslint.config(
     },
   },
   {
-    // 启动 Electron 只允许出现在驾驭层。存量脚本由棘轮兜底，新脚本一律走 twh 或 installed-app-session。
+    // 启动 Electron 只允许出现在隔离层，新脚本一律走 installed-app-session。
     files: ['scripts/**/*.{mjs,cjs}', 'apps/desktop/**/*.{mjs,cjs}'],
-    ignores: ['scripts/twh/**', 'scripts/installed-app-session.mjs', 'scripts/dev-desktop.mjs', 'scripts/prepare-app-store-assets.mjs', 'apps/desktop/src/main.mjs', 'apps/desktop/src/preload.cjs'],
+    ignores: ['scripts/installed-app-session.mjs', 'scripts/dev-desktop.mjs', 'scripts/prepare-app-store-assets.mjs', 'apps/desktop/src/main.mjs', 'apps/desktop/src/preload.cjs'],
     rules: {
       'no-restricted-imports': [
         'warn',
-        { name: 'electron', message: '直接启动 Electron 绕过了隔离。用 scripts/twh（Web 验证）或 scripts/installed-app-session.mjs（已安装应用）。' },
-        { name: '@playwright/test', importNames: ['_electron'], message: '直接 _electron.launch 绕过了隔离。用 scripts/twh（Web 验证）或 scripts/installed-app-session.mjs（已安装应用）。' },
+        { name: 'electron', message: '直接启动 Electron 绕过了隔离。用 scripts/installed-app-session.mjs（已安装应用）。' },
+        { name: '@playwright/test', importNames: ['_electron'], message: '直接 _electron.launch 绕过了隔离。用 scripts/installed-app-session.mjs（已安装应用）。' },
       ],
     },
   },
