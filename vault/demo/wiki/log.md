@@ -6,8 +6,8 @@ tags:
   - "类型/wiki"
   - "类型/日志"
 status: "active"
-Start: 2013-06-02
-end: 2026-05-04
+Start:
+end:
 location: []
 source:
   - "wiki/log.md"

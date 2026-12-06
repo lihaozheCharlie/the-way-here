@@ -27,7 +27,10 @@ class LinkedSourceCompatibility(unittest.TestCase):
         self.original.mkdir()
         self.ref_dir = self.sources / "外部来源" / "library-one"
         self.ref_dir.mkdir(parents=True)
+        rules = self.base / "knowledge-engine.rules.json"
+        rules.write_text(json.dumps({"diary_deep_audit": {"city_terms": ["北京"]}}))
         config = {"version": 3, "defaultKnowledgeBase": self.kb, "knowledgeBases": {self.kb: {"paths": {"wiki": str(self.wiki.relative_to(self.root)), "sources": str(self.sources.relative_to(self.root))}, "sourceConnections": [{"id": "library-one", "name": "Original", "path": str(self.original.resolve()), "autoBuild": False}]}}}
+        config["knowledgeBases"][self.kb]["paths"]["rules"] = rules.relative_to(self.root).as_posix()
         (self.root / "the-way-here.config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True))
         self.a = self.source("日记/A.md", "---\ntype: diary\n---\n# A\n我和林青在北京散步。\n[[./B|下一篇]]")
         self.b = self.source("日记/B.md", '# B\n[[./A|上一篇]]')

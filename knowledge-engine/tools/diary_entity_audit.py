@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from vault_context import KNOWLEDGE_BASE_ROOT, SOURCES_ROOT
+from kb_rules import RULES
 from source_access import diary_files, read_source
 
 
@@ -21,20 +22,6 @@ WIKI_PERSON_ROOT = WIKI_ENTITY_ROOT / "人物"
 OUT = ROOT / "wiki" / "08 来源索引" / "日记实体抽取索引.md"
 
 
-CITY_TERMS = [
-    "庞口", "高阳", "高阳县", "保定", "保定市", "哈尔滨", "南京", "杭州", "北京",
-    "上海", "深圳", "日本", "瑞典", "云南", "西湖", "河北", "广州", "成都", "武汉",
-    "西安", "苏州", "无锡", "天津", "香港", "澳门", "重庆", "厦门", "青岛", "宁波",
-    "长沙", "郑州", "海南", "东京", "大阪", "京都", "名古屋",
-]
-
-ORG_PROJECT_TERMS = [
-    "科协", "华为", "字节", "阿里", "阿里云", "腾讯", "百度", "中兴", "海思",
-    "DataTalks", "Databot", "Sophon", "sophon", "deerflow", "Claude", "claude",
-    "ChatGPT", "U2000", "IPMaster", "MDE", "TRIZ", "飞书", "数据平台", "知识中心",
-    "大模型", "多维表格", "云启", "活水",
-]
-
 PERSON_CONTEXT_RE = re.compile(
     r"(?P<name>[一-龥A-Za-z]{1,3}|[A-Za-z]{2,4})(?P<title>老师|学长|学姐|师兄|师姐|同学|书记|主管|leader|总)"
 )
@@ -44,13 +31,6 @@ ASCII_ENTITY_RE = re.compile(r"(?<![A-Za-z0-9]){term}(?![A-Za-z0-9])")
 DATE_PREFIX_RE = re.compile(r"^(?P<year>20\d{2})[.\-](?P<month>\d{1,2})[.\-](?P<day>\d{1,2})")
 
 SURNAMES = set("赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵汪祁毛禹狄米贝明臧计伏成戴宋庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄江童颜郭梅盛林刁钟徐邱骆高夏蔡田胡凌霍虞万支柯昝管卢莫经房裘缪干解应宗丁宣邓郁单杭洪包诸左石崔吉龚程嵇邢裴陆荣翁荀羊於惠甄曲家封芮羿储靳汲邴糜松井段富巫乌焦巴弓牧隗山谷车侯宓蓬全郗班仰秋仲伊宫宁仇栾暴甘斜厉戎祖武符刘景詹束龙叶幸司韶郜黎蓟薄印宿白怀蒲邰从鄂索咸籍赖卓蔺屠蒙池乔阴胥能苍双闻莘党翟谭贡劳逄姬申扶堵冉宰郦雍璩桑桂濮牛寿通边扈燕冀郏浦尚农温别庄晏柴瞿阎充慕连茹习宦艾鱼容向古易慎戈廖庾终暨居衡步都耿满弘匡国文寇广禄阙东欧殳沃利蔚越夔隆师巩厍聂晁勾敖融冷訾辛阚那简饶空曾毋沙乜养鞠须丰巢关蒯相查後荆红游竺权逯盖益桓公")
-
-STOP_NAMES = {
-    "自己", "别人", "大家", "有人", "一个人", "这个人", "普通人", "年轻人", "成年人",
-    "女朋友", "男朋友", "父母", "家人", "同事", "领导", "主管", "老师", "学长", "同学",
-    "孩子", "宝宝", "女儿", "老婆", "母亲", "父亲", "奶奶", "姥姥", "姥爷",
-}
-
 
 def strip_frontmatter(text: str) -> str:
     if text.startswith("---\n"):
@@ -87,7 +67,7 @@ def load_existing_people() -> set[str]:
 
 
 def add_hit(bucket, entity: str, path: Path, line_no: int, line: str) -> None:
-    if entity in STOP_NAMES:
+    if entity in RULES["diary_audit"]["stop_names"]:
         return
     bucket[entity].append((path, line_no, line.strip()))
 
@@ -107,13 +87,14 @@ def clean_person_candidate(name: str, title: str) -> str | None:
     if not name:
         return None
     candidate = name + title
-    if candidate in STOP_NAMES:
+    if candidate in RULES["diary_audit"]["stop_names"]:
         return None
     return candidate
 
 
 def scan_diary(path: Path, existing_people: set[str]):
     text = strip_frontmatter(read_source(path))
+    rules = RULES["diary_audit"]
     buckets = {
         "known_people": collections.defaultdict(list),
         "candidate_people": collections.defaultdict(list),
@@ -133,11 +114,11 @@ def scan_diary(path: Path, existing_people: set[str]):
             if len(name) >= 2 and name in line:
                 add_hit(buckets["known_people"], name, path, line_no, line)
 
-        for city in CITY_TERMS:
+        for city in rules["city_terms"]:
             if city in line:
                 add_hit(buckets["cities"], city, path, line_no, line)
 
-        for term in ORG_PROJECT_TERMS:
+        for term in rules["org_project_terms"]:
             if term_in_line(term, line):
                 add_hit(buckets["org_projects"], term, path, line_no, line)
 
@@ -148,7 +129,7 @@ def scan_diary(path: Path, existing_people: set[str]):
 
         for m in LOWER_ALIAS_RE.finditer(line):
             alias = m.group(1)
-            if alias in {"xm", "yl", "zz"}:
+            if alias in rules["lowercase_aliases"]:
                 add_hit(buckets["candidate_people"], alias, path, line_no, line)
 
     return buckets
@@ -211,7 +192,8 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def coverage_end(diaries: list[Path]) -> str:
+def coverage_range(diaries: list[Path]) -> tuple[str, str]:
+    """索引覆盖的日期范围，取自日记文件名；没有带日期的日记时留空。"""
     dates = []
     for path in diaries:
         match = DATE_PREFIX_RE.match(path.stem)
@@ -227,7 +209,9 @@ def coverage_end(diaries: list[Path]) -> str:
             )
         except ValueError:
             continue
-    return max(dates).isoformat() if dates else "2013-06-02"
+    if not dates:
+        return "", ""
+    return min(dates).isoformat(), max(dates).isoformat()
 
 
 def split_document(text: str) -> tuple[str, str]:
@@ -292,7 +276,7 @@ def main() -> int:
         if entity not in existing_person_names:
             candidate_rows.append(row)
 
-    end_date = coverage_end(diaries)
+    start_date, end_date = coverage_range(diaries)
     lines = [
         "---",
         'type: "source_index"',
@@ -304,8 +288,8 @@ def main() -> int:
         '  - "类型/wiki"',
         '  - "索引/日记"',
         'status: "active"',
-        f"Start: 2013-06-02",
-        f"end: {end_date}",
+        f"Start: {start_date}".rstrip(),
+        f"end: {end_date}".rstrip(),
         "location: []",
         "source:",
         f'  - "{SOURCES_ROOT.relative_to(ROOT).as_posix()}"',
