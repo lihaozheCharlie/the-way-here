@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from vault_context import CONFIG, KNOWLEDGE_BASE_ID, KNOWLEDGE_BASE_ROOT, WORKSPACE_ROOT
+from vault_context import KNOWLEDGE_BASE_ROOT, WORKSPACE_ROOT
 
 
 ROOT = WORKSPACE_ROOT
@@ -130,13 +130,6 @@ REASONING_LENS_CONSUMERS = (
     "knowledge-engine/skills/build/companion-reflection/SKILL.md",
     "knowledge-engine/skills/common/quality-gate/SKILL.md",
 )
-
-
-def knowledge_base_validation_enabled() -> bool:
-    bases = CONFIG.get("knowledgeBases") or {}
-    selected = bases.get(KNOWLEDGE_BASE_ID, {}) if isinstance(bases, dict) else {}
-    validation = selected.get("validation") if isinstance(selected, dict) else None
-    return not (isinstance(validation, dict) and validation.get("commands") == [])
 
 
 def canonical_skill_files() -> list[Path]:
@@ -575,14 +568,13 @@ def check_audit_cli(errors: list[str], check_generated_outputs: bool) -> None:
 
 def main() -> int:
     errors: list[str] = []
-    check_knowledge_base = knowledge_base_validation_enabled()
+    # 库级检查只看这个库里有没有对应的东西，和 validation.commands 是否为空无关：
+    # commands 为空只表示这个库不跑服务端校验命令。
     structure_declared = (
         KNOWLEDGE_BASE_ROOT / "wiki/99 维护规则/Wiki 结构与约定.md"
     ).exists()
-    check_knowledge_base_references = check_knowledge_base and structure_declared
-    check_generated_outputs = check_knowledge_base and any(
-        path.exists() for path in GENERATED_OUTPUTS
-    )
+    check_knowledge_base_references = structure_declared
+    check_generated_outputs = any(path.exists() for path in GENERATED_OUTPUTS)
     skills = canonical_skill_files()
     if not skills:
         errors.append("no canonical skills found")
