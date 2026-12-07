@@ -100,7 +100,9 @@ describe("Studio dependency boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("has no runtime import cycles", () => {
+  // Transpiling every source file is the slowest check here; a loaded CI runner needs
+  // more than the default budget. The assertion itself stays strict: any cycle fails.
+  it("has no runtime import cycles", { timeout: 30_000 }, () => {
     const graph = new Map(files.map((file) => [file, dependencies(file, true).flatMap((specifier) => {
       const target = resolve(file, specifier);
       return target && files.includes(target) ? [target] : [];
