@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  CONTENT_MANIFEST_NAME, buildContentManifest, readContentManifest, refreshContentManifests, removeContentManifest, writeContentManifest,
+  CONTENT_MANIFEST_NAME, buildContentManifest, readContentManifest, refreshContentManifests, writeContentManifest,
 } from "./content-manifest.js";
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -91,9 +91,40 @@ knowledgeBases:
     await expect(writeContentManifest(workspace, content)).resolves.toBe(false);
     await expect(buildContentManifest(workspace, content)).resolves.toMatchObject({ open: false });
     expect(await readFile(path.join(content, CONTENT_MANIFEST_NAME), "utf8")).toBe(before);
-    await expect(removeContentManifest(content)).resolves.toBe(true);
-    await expect(stat(path.join(content, CONTENT_MANIFEST_NAME))).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(removeContentManifest(content)).resolves.toBe(false);
+  });
+
+  it("keeps entries only another device knows", async () => {
+    const { workspace, content } = await fixture();
+    await writeContentManifest(workspace, content);
+    // A second Mac added a library this registry never heard of.
+    const manifest = JSON.parse(await readFile(path.join(content, CONTENT_MANIFEST_NAME), "utf8"));
+    manifest.knowledgeBases["shared-only"] = { name: "Only there", paths: { wiki: "app/shared-only/wiki", sources: "app/shared-only/sources" } };
+    await writeFile(path.join(content, CONTENT_MANIFEST_NAME), JSON.stringify(manifest));
+
+    // This Mac moves `personal` elsewhere: only that entry goes away.
+    const elsewhere = await temporary("twh-content-manifest-elsewhere-");
+    const config = await readFile(path.join(workspace, "the-way-here.config.yaml"), "utf8");
+    await writeFile(path.join(workspace, "the-way-here.config.yaml"), config.replace(
+      "    storage:\n      contentRoot: " + content,
+      "    storage:\n      contentRoot: " + elsewhere,
+    ));
+    await expect(writeContentManifest(workspace, content)).resolves.toBe(true);
+    expect(Object.keys((await readContentManifest(content)).knowledgeBases).sort()).toEqual(["personal-2", "shared-only"]);
+
+    // A Mac that never heard of `shared-only` keeps it too.
+    const second = await temporary("twh-content-manifest-second-");
+    await writeFile(path.join(second, "the-way-here.config.yaml"), `version: 3
+knowledgeBases:
+  personal-2:
+    name: Second
+    storage:
+      contentRoot: ${content}
+    paths:
+      wiki: app/personal-2/wiki
+      sources: app/personal-2/sources
+`);
+    await writeContentManifest(second, content);
+    expect(Object.keys((await readContentManifest(content)).knowledgeBases).sort()).toEqual(["personal-2", "shared-only"]);
   });
 
   it("follows the global content root for knowledge bases without their own declaration", async () => {
@@ -128,7 +159,6 @@ knowledgeBases:
     await writeFile(path.join(content, CONTENT_MANIFEST_NAME), newer);
     await expect(writeContentManifest(workspace, content)).resolves.toBe(false);
     expect(await readFile(path.join(content, CONTENT_MANIFEST_NAME), "utf8")).toBe(newer);
-    await expect(removeContentManifest(content)).resolves.toBe(false);
     await expect(readContentManifest(content)).rejects.toMatchObject({ statusCode: 409, message: "这个知识库由更新版本的 The Way Here 放入，请先更新应用" });
   });
 

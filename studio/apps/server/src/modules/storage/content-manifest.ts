@@ -157,42 +157,41 @@ function writtenByNewerApp(text: string): boolean {
 
 const stable = (manifest: ContentManifest) => JSON.stringify([manifest.formatVersion, manifest.defaultKnowledgeBase ?? null, manifest.knowledgeBases]);
 
-/** True when at least one registered knowledge base lives in `contentRoot`. */
-export async function hasRegisteredKnowledgeBase(vaultRoot: string, contentRoot: string): Promise<boolean> {
-  return (await buildContentManifest(vaultRoot, contentRoot)).open;
-}
-
-/** Take the manifest away after the last knowledge base moved out, so nobody opens the
- * recovery copy left behind. A newer app's manifest stays. */
-export async function removeContentManifest(contentRoot: string): Promise<boolean> {
-  const file = manifestFile(contentRoot);
-  const existing = await readFile(file, "utf8").catch((error: any) => { if (error?.code === "ENOENT") return undefined; throw error; });
-  if (existing === undefined) return false;
-  if (writtenByNewerApp(existing)) return false;
-  await rm(file, { force: true });
-  return true;
-}
-
-/** Bring the manifest of `contentRoot` in line with the registry. A location without a
- * registered knowledge base is left untouched: another device may still use it, and
- * only a move away (`removeContentManifest`) may take its manifest.
- * Returns true when the file changed. A manifest written by a newer app is left alone. */
+/** Bring the manifest of `contentRoot` in line with this device's registry while keeping
+ * the entries only another device knows about. The manifest is shared state: a device
+ * that never registered a library in the folder must not drop it. Entries this device
+ * no longer keeps there are removed, and an empty manifest takes the file away so nobody
+ * opens a recovery copy left behind. Returns true when the file changed. A manifest
+ * written by a newer app is left alone. */
 export async function writeContentManifest(vaultRoot: string, contentRoot: string): Promise<boolean> {
   const file = manifestFile(contentRoot);
-  const { manifest, open } = await buildContentManifest(vaultRoot, contentRoot);
-  if (!open) return false;
-  let existing: string | undefined;
-  try { existing = await readFile(file, "utf8"); }
-  catch (error: any) { if (error?.code !== "ENOENT") throw error; }
-  // A damaged file is rebuilt; one only a newer app can read is left alone.
-  if (existing !== undefined && writtenByNewerApp(existing)) return false;
-  if (existing !== undefined) {
-    try {
-      if (stable(await readContentManifest(contentRoot)) === stable(manifest)) return false;
-    } catch { /* Unreadable or outdated content is rewritten below. */ }
+  const { manifest } = await buildContentManifest(vaultRoot, contentRoot);
+  const ids = Object.keys((await readRegistry(vaultRoot)).knowledgeBases);
+  let existing: ContentManifest | undefined;
+  try {
+    const text = await readFile(file, "utf8");
+    if (writtenByNewerApp(text)) return false;
+    try { existing = await readContentManifest(contentRoot); } catch { /* Damaged content is rebuilt below. */ }
+  } catch (error: any) { if (error?.code !== "ENOENT") throw error; }
+
+  const merged: ContentManifest["knowledgeBases"] = { ...(existing?.knowledgeBases ?? {}) };
+  // Ids this device knows follow its registry: either they live here or they left.
+  for (const id of ids) {
+    if (manifest.knowledgeBases[id]) merged[id] = manifest.knowledgeBases[id]!;
+    else delete merged[id];
   }
+  if (!Object.keys(merged).length) {
+    if (existing === undefined) return false;
+    // Nobody claims this folder any more; take the manifest away with the last library.
+    await rm(file, { force: true });
+    return true;
+  }
+  const defaultKnowledgeBase = [manifest.defaultKnowledgeBase, existing?.defaultKnowledgeBase, Object.keys(merged)[0]]
+    .find(id => typeof id === "string" && merged[id])!;
+  const next: ContentManifest = { formatVersion: CONTENT_MANIFEST_VERSION, updatedAt: new Date().toISOString(), defaultKnowledgeBase, knowledgeBases: merged };
+  if (existing && stable(existing) === stable(next)) return false;
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(manifest, null, 2)}\n`, { encoding: "utf8", flag: "wx", mode: 0o600 });
+  await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, { encoding: "utf8", flag: "wx", mode: 0o600 });
   try { await rename(temporary, file); }
   catch (error) { await rm(temporary, { force: true }); throw error; }
   return true;

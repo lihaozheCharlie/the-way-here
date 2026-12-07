@@ -3,7 +3,7 @@ import { access, cp, readdir, readFile, rename, rm, stat, writeFile } from "node
 import YAML from "yaml";
 import { contentBase, expandHomePath, loadVaultConfig } from "@the-way-here/wiki-core";
 import type { VaultConfig } from "@the-way-here/shared";
-import { hasRegisteredKnowledgeBase, overlaps, refreshContentManifests, removeContentManifest } from "./content-manifest.js";
+import { overlaps, refreshContentManifests, writeContentManifest } from "./content-manifest.js";
 
 export class MigrationRequestError extends Error {
   constructor(readonly statusCode: number, message: string) {
@@ -176,9 +176,8 @@ export async function applyContentMigration(
   // undo the move; startup repairs the manifest.
   let manifestFailed = false;
   await refreshContentManifests(vaultRoot, () => { manifestFailed = true; });
-  if (!overlaps(vaultRoot, previousBase) && !await hasRegisteredKnowledgeBase(vaultRoot, previousBase)) {
-    await removeContentManifest(previousBase).catch(() => { manifestFailed = true; });
-  }
+  // The old location loses this library but keeps the entries other devices still open.
+  if (!overlaps(vaultRoot, previousBase)) await writeContentManifest(vaultRoot, previousBase).catch(() => { manifestFailed = true; });
   const warnings = [...plan.warnings];
   if (manifestFailed) warnings.push("内容位置已切换，但知识库清单没有写入；下次启动时会自动补写。");
   return { destination, moved: plan.entries, warnings };

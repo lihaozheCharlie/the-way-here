@@ -124,7 +124,7 @@ describe("content migration", () => {
 
     await applyContentMigration(root, second, idle, "personal");
     await expect(stat(path.join(first, CONTENT_MANIFEST_NAME))).rejects.toMatchObject({ code: "ENOENT" });
-    expect(Object.keys((await readContentManifest(second)).knowledgeBases)).toEqual(["personal", "personal-2"]);
+    expect(Object.keys((await readContentManifest(second)).knowledgeBases).sort()).toEqual(["personal", "personal-2"]);
   });
 
   it("refuses to run while the knowledge base is busy", async () => {
