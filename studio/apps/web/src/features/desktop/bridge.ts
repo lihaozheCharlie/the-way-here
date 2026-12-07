@@ -1,5 +1,7 @@
-export type DesktopCommand = "search" | "inspector" | "capture" | "settings" | "detach" | "focus" | "import" | "back" | "forward" | "predict-self" | `knowledge-base:${number}`;
+export type DesktopCommand = "search" | "inspector" | "capture" | "settings" | "detach" | "focus" | "import" | "back" | "forward" | "predict-self" | "open-knowledge-base" | `knowledge-base:${number}`;
 import type { PhotoLibraryAuthorization, PhotoLibraryFilters, PhotoLibraryImage, PhotoLibrarySearchInput, PhotoLibrarySearchResult } from "@the-way-here/shared";
+/** What opening a folder another Mac put a library into did. Null means the person cancelled. */
+export interface OpenedStorage { opened: Array<{ id: string; name: string }>; knowledgeBaseId: string }
 export interface DesktopUpdateState {
   version: string;
   status: 'idle' | 'disabled' | 'checking' | 'available' | 'current' | 'unsupported' | 'incompatible' | 'error' | 'downloading' | 'ready' | 'installing' | 'download-error' | 'install-error';
@@ -53,6 +55,7 @@ export interface DesktopBridge {
   revealWorkspace: () => Promise<void>;
   revealPath?: (targetPath: string) => Promise<void>;
   moveStorage?: () => Promise<boolean>;
+  openStorage?: () => Promise<OpenedStorage | null>;
 }
 declare global { interface Window { desktop?: DesktopBridge } }
 export function openDesktopWindow(route: string, kind: "reader" | "focus" | "settings" | "capture" = "reader") {

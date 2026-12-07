@@ -54,7 +54,7 @@ function readRememberedLibraryLabel() {
   try { return sessionStorage.getItem(libraryLabelKey) || ""; } catch { return ""; }
 }
 
-function GlobalKnowledgeBaseSwitcher({ vault, disabled, onChange, onCreate, onDelete }: { vault: VaultInfo; disabled: boolean; onChange: (knowledgeBaseId: string) => void; onCreate: () => void; onDelete: (knowledgeBase: KnowledgeBaseSummary) => void }) {
+function GlobalKnowledgeBaseSwitcher({ vault, disabled, onChange, onCreate, onOpenExisting, onDelete }: { vault: VaultInfo; disabled: boolean; onChange: (knowledgeBaseId: string) => void; onCreate: () => void; onOpenExisting?: () => void; onDelete: (knowledgeBase: KnowledgeBaseSummary) => void }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -89,17 +89,20 @@ function GlobalKnowledgeBaseSwitcher({ vault, disabled, onChange, onCreate, onDe
         {vault.knowledgeBases.map((knowledgeBase) => {
           const selected = knowledgeBase.id === vault.knowledgeBaseId;
           const demo = knowledgeBase.id.toLowerCase() === "demo";
+          // A library in a folder outside the workspace is only forgotten here, never deleted.
+          const external = vault.externalKnowledgeBases?.includes(knowledgeBase.id) ?? false;
           const libraryName = demoLibraryLabel(knowledgeBase.id, locale, knowledgeBase.name);
           return <div className="global-kb-option-row" key={knowledgeBase.id}>
             <button className="global-kb-option-main" type="button" role="menuitemradio" aria-checked={selected} onClick={() => chooseKnowledgeBase(knowledgeBase.id)}>
               <span className="global-kb-check">{selected ? <Icon name="check" size={15} /> : null}</span>
               <span className="global-kb-option-copy"><span>{demoLibraryLabel(knowledgeBase.id, locale, knowledgeBase.name)}{demo ? <small>{t("演示")}</small> : null}</span><small>{demo ? t("预置的示例记忆，可以先感受被记住的体验") : t("来自「${knowledgeBase.name}」的生活记录与已有理解", { "knowledgeBase.name": knowledgeBase.name })}</small></span>
             </button>
-            {!demo && vault.knowledgeBases.length > 1 ? <button className="global-kb-delete" type="button" role="menuitem" onClick={() => { setOpen(false); onDelete(knowledgeBase); }} aria-label={t("删除知识库「${name}」", { name: libraryName })} title={t("删除知识库")}><Icon name="trash" size={15} /></button> : null}
+            {!demo && vault.knowledgeBases.length > 1 ? <button className="global-kb-delete" type="button" role="menuitem" onClick={() => { setOpen(false); onDelete(knowledgeBase); }} aria-label={external ? t("从这台 Mac 移除「${name}」", { name: libraryName }) : t("删除知识库「${name}」", { name: libraryName })} title={external ? t("从这台 Mac 移除") : t("删除知识库")}><Icon name="trash" size={15} /></button> : null}
           </div>;
         })}
       </div>
       <button className="global-kb-create" type="button" role="menuitem" onClick={() => { setOpen(false); onCreate(); }}>{t("新建一个知识库")} <Icon name="arrow" size={14} /></button>
+      {onOpenExisting ? <button className="global-kb-create" type="button" role="menuitem" onClick={() => { setOpen(false); onOpenExisting(); }}>{t("打开已有知识库")} <Icon name="arrow" size={14} /></button> : null}
     </div> : null}
   </div>;
 }
@@ -143,6 +146,8 @@ export function AppShell({ revision }: { revision: number }) {
   const [switchingKnowledgeBaseName, setSwitchingKnowledgeBaseName] = useState("");
   const [knowledgeBaseError, setKnowledgeBaseError] = useState("");
   const [createKnowledgeBaseOpen, setCreateKnowledgeBaseOpen] = useState(false);
+  // Only the desktop app can pick a folder; the browser build has no native picker.
+  const canOpenExisting = Boolean(window.desktop?.openStorage);
   const [deleteKnowledgeBaseTarget, setDeleteKnowledgeBaseTarget] = useState<KnowledgeBaseSummary>();
 
   function mainItemActive(item: (typeof navigation)[number]): boolean {
@@ -225,6 +230,21 @@ export function AppShell({ revision }: { revision: number }) {
     }
   }
 
+  /** The main process picks the folder and confirms; the page reloads into the library that is active now. */
+  async function openExistingKnowledgeBase() {
+    if (!window.desktop?.openStorage || knowledgeBaseSwitching) return;
+    setKnowledgeBaseError("");
+    try {
+      // Null means the folder picker or the confirmation was cancelled.
+      if (!await window.desktop.openStorage()) return;
+      explicitKnowledgeBaseNavigation.current = true;
+      window.location.assign("/");
+    } catch (reason: any) {
+      explicitKnowledgeBaseNavigation.current = false;
+      setKnowledgeBaseError(reason.message || t("知识库未能打开"));
+    }
+  }
+
   async function deleteKnowledgeBase() {
     if (!deleteKnowledgeBaseTarget) return;
     explicitKnowledgeBaseNavigation.current = true;
@@ -263,6 +283,8 @@ export function AppShell({ revision }: { revision: number }) {
       else if (value === "detach") {
         const params = new URLSearchParams(location.search); params.set("detached", "true");
         void openDesktopWindow(`${location.pathname}?${params}`, "reader");
+      } else if (value === "open-knowledge-base") {
+        void openExistingKnowledgeBase();
       } else if (value.startsWith("knowledge-base:")) {
         const item = vault?.knowledgeBases[Number(value.split(":")[1]) - 1];
         if (item) void switchKnowledgeBase(item.id);
@@ -324,7 +346,7 @@ export function AppShell({ revision }: { revision: number }) {
       </header>
       <aside className="desktop-sidebar" aria-label={t("侧边栏")}>
         <div className="desktop-identity"><img className="desktop-app-mark" src="/brand/app-icon.svg?v=app-icon-5" width={28} height={28} alt="" aria-hidden="true" /><b>The Way Here</b></div>
-        {vault ? <GlobalKnowledgeBaseSwitcher vault={vault} disabled={knowledgeBaseSwitching} onChange={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget} /> : null}
+        {vault ? <GlobalKnowledgeBaseSwitcher vault={vault} disabled={knowledgeBaseSwitching} onChange={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} onDelete={setDeleteKnowledgeBaseTarget} /> : null}
         <nav id="main-navigation" className="desktop-navigation" aria-label={t("主要导航")} onClickCapture={event => { if ((event.target as Element).closest("a")) { setSuspendedInspectorMenu(activeMenu); window.dispatchEvent(new Event("suspend-floating-windows")); } }}>
           {navigation.map((item) => <React.Fragment key={item.to}>
             <div className="desktop-nav-row"><NavLink to={item.to} end={item.to === "/"} className={mainItemActive(item) ? "active" : ""}><Icon name={item.icon} size={16} /><span>{t(item.label)}</span></NavLink>{item.to === "/knowledge" ? <button aria-label={knowledgeExpanded ? t("收起已有理解") : t("展开已有理解")} aria-expanded={knowledgeExpanded} onClick={() => setKnowledgeExpanded((value) => !value)}><Icon name="down" size={12} /></button> : null}</div>
@@ -336,6 +358,12 @@ export function AppShell({ revision }: { revision: number }) {
       <main className="main-area" id="main-content" tabIndex={-1}>
         {knowledgeBaseSwitching ? <div className="knowledge-base-transition" role="status" aria-live="polite"><span />{t("正在打开「${name}」…", { name: switchingKnowledgeBaseName })}</div> : null}
         {knowledgeBaseError ? <div className="knowledge-base-error" role="alert">{tr(knowledgeBaseError)}</div> : null}
+        {vault?.unavailableFiles ? <div className="content-pending-notice" role="status">
+          {t("有 ${count} 个文件还没有下载到这台 Mac（可能正在从 iCloud 同步）。可以先阅读已有内容，等下载完成后再构建。", { count: vault.unavailableFiles })}
+        </div> : null}
+        {vault?.syncConflicts ? <div className="content-pending-notice" role="status">
+          {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储位置中可以看到它们所在的目录。", { count: vault.syncConflicts })}
+        </div> : null}
         <div className="page-frame">
           {!utilityWindow && !detached ? <ModelOnboarding revision={revision} initialOpen={location.pathname === "/"} onOpenPreferences={openPreferences} /> : null}
           {!utilityWindow && vault?.knowledgeBaseId.toLowerCase() === "demo" ? <DemoKnowledgeBaseNotice
@@ -393,16 +421,23 @@ export function AppShell({ revision }: { revision: number }) {
       </aside>}
       {!utilityWindow && !detached && !localConversation ? <FloatingAgentPanel open={inspectorOpen} triggerRef={agentToggleRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
       {searchWindow.open ? <CommandPalette routes={navigation.flatMap(item => [{ title: item.label, to: item.to }, ...item.children.map(child => ({ title: child.label, to: child.to }))])} onClose={searchWindow.hide} onCapture={openCapture} onSettings={openPreferences} /> : null}
-      {createKnowledgeBaseOpen ? <CreateKnowledgeBaseDialog onClose={() => setCreateKnowledgeBaseOpen(false)} onSubmit={createKnowledgeBase} /> : null}
-      {deleteKnowledgeBaseTarget ? <ConfirmDeleteDialog
-        title={t("删除这个知识库？")}
-        description={t("其中的生活记录和已有理解会从本机永久删除。")}
-        itemName={demoLibraryLabel(deleteKnowledgeBaseTarget.id, locale, deleteKnowledgeBaseTarget.name)}
-        impact={deleteKnowledgeBaseTarget.id === vault?.knowledgeBaseId ? t("这是当前打开的知识库。删除后会自动打开另一个保留的空间；此操作不能撤销。") : t("这个知识库的日记、导入材料和构建出的理解都会一起删除；此操作不能撤销。")}
-        confirmLabel={t("删除知识库")}
-        onClose={closeDeleteKnowledgeBaseDialog}
-        onConfirm={deleteKnowledgeBase}
-      /> : null}
+      {createKnowledgeBaseOpen ? <CreateKnowledgeBaseDialog onClose={() => setCreateKnowledgeBaseOpen(false)} onSubmit={createKnowledgeBase} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} /> : null}
+      {deleteKnowledgeBaseTarget ? (() => {
+        // Its content lives in a folder other devices may use: only this Mac forgets it.
+        const external = vault?.externalKnowledgeBases?.includes(deleteKnowledgeBaseTarget.id) ?? false;
+        const active = deleteKnowledgeBaseTarget.id === vault?.knowledgeBaseId;
+        return <ConfirmDeleteDialog
+          title={external ? t("从这台 Mac 移除这个知识库？") : t("删除这个知识库？")}
+          description={external ? t("它的内容保存在工作区之外的文件夹里，文件不会被删除，其他 Mac 仍可继续使用。") : t("其中的生活记录和已有理解会从本机永久删除。")}
+          itemName={demoLibraryLabel(deleteKnowledgeBaseTarget.id, locale, deleteKnowledgeBaseTarget.name)}
+          impact={external
+            ? (active ? t("这是当前打开的知识库。移除后会自动打开另一个保留的空间。") : t("之后仍可以从同一个文件夹重新打开它。"))
+            : (active ? t("这是当前打开的知识库。删除后会自动打开另一个保留的空间；此操作不能撤销。") : t("这个知识库的日记、导入材料和构建出的理解都会一起删除；此操作不能撤销。"))}
+          confirmLabel={external ? t("从这台 Mac 移除") : t("删除知识库")}
+          onClose={closeDeleteKnowledgeBaseDialog}
+          onConfirm={deleteKnowledgeBase}
+        />;
+      })() : null}
       <TruncatedTextTooltip />
     </div></ActiveLibraryProvider></ReaderLocationProvider>
   );

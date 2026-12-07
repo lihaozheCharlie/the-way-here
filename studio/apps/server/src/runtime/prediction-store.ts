@@ -1,11 +1,24 @@
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, copyFile, lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadVaultConfig, contentBase, resolveContentPath } from "@the-way-here/wiki-core";
 import { stateRootForVault } from "@the-way-here/run-manager";
 
-// Only portable results belong in the shareable file. Execution details stay local.
+// Only portable results belong to the shareable file. Execution details stay local.
 const portableFields = ["knowledgeBaseId", "status", "inputHash", "reportHash", "generatedAt", "error", "report", "thoughts", "thoughtKind", "inputCleared", "job", "assessment", "assessmentHash", "assessedAt", "scanError", "scanFailed"];
+// Fields that describe a job in progress. They never stand in for a settled result.
+const runningFields = ["job", "error", "inputHash", "scanError", "scanFailed"];
+// What the person typed for the run in progress. It is kept before the run settles.
+const inputFields = ["thoughts", "thoughtKind", "inputCleared"];
+
+/** Execution state of a library's predictions on this device. It never lives in the
+ * content: another device cannot use it, and startup would try to resume the job. */
+export const predictionRuntimeDirectory = (vaultRoot: string, id: string) =>
+  path.join(stateRootForVault(vaultRoot), "prediction-runtime", createHash("sha256").update(id).digest("hex"));
+
+const pick = (fields: string[], state: Record<string, any>) => Object.fromEntries(fields.filter(key => state[key] !== undefined).map(key => [key, state[key]]));
+const omit = (fields: string[], state: Record<string, any>) => Object.fromEntries(Object.entries(state).filter(([key]) => !fields.includes(key)));
+
 export class PredictionStore {
   constructor(private root: string) {}
   private loads = new Map<string, Promise<any>>();
@@ -31,12 +44,27 @@ export class PredictionStore {
     return file;
   }
   async runtimeDirectory(id: string) {
-    const dir = await this.runtimeLocation(id);
+    const dir = predictionRuntimeDirectory(this.root, id);
     await mkdir(dir, {recursive:true});
     return dir;
   }
-  private async runtimeLocation(id: string) {
-    return this.safeFile(await this.directory(id), ".runtime");
+  /** An older version kept execution state in `predictions/.runtime` inside the content.
+   * Move it here once so it stops travelling with the knowledge base. */
+  async relocateRuntime(id: string) {
+    const legacy = await this.safeFile(await this.directory(id), ".runtime");
+    try { if (!(await lstat(legacy)).isDirectory()) return; }
+    catch (error: any) { if (error.code === "ENOENT") return; throw error; }
+    const target = await this.runtimeDirectory(id);
+    for (const entry of await readdir(legacy, { withFileTypes: true })) {
+      const source = path.join(legacy, entry.name), destination = path.join(target, entry.name);
+      try { await lstat(destination); continue; }
+      catch (error: any) { if (error.code !== "ENOENT") throw error; }
+      // This device keeps what it can still resume; whatever another device synced here
+      // simply leaves the content again.
+      try { await rename(source, destination); }
+      catch (error: any) { if (error.code !== "EXDEV") throw error; await cp(source, destination, { recursive: true }); await rm(source, { recursive: true, force: true }); }
+    }
+    await rm(legacy, { recursive: true, force: true });
   }
   private async read(file: string) {
     try { return JSON.parse(await readFile(file, "utf8")); }
@@ -71,8 +99,7 @@ export class PredictionStore {
       await this.save(state);
     }
     if (state.knowledgeBaseId !== id) throw new Error("预测数据与知识库不匹配");
-    const runtimeDir = await this.runtimeLocation(id);
-    const runtime = await this.read(await this.safeFile(runtimeDir,"state.json"));
+    const runtime = await this.read(await this.safeFile(predictionRuntimeDirectory(this.root, id), "state.json"));
     return runtime && runtime.revision === state.revision ? {...state,...runtime.state} : state;
   }
   async saveStage(id:string,inputHash:string,name:string,payload:unknown) {
@@ -91,14 +118,29 @@ export class PredictionStore {
     catch(error:any) { if(error.code !== "ENOENT") throw error; await this.resetRetrievalTrace(id,inputHash); }
     await appendFile(file, JSON.stringify({inputHash,event}) + "\n");
   }
+  /** The settled result a job in progress must not disturb: the previous settled file,
+   * or what the job itself still holds from before it started. */
+  private settledView(state: Record<string, any>, previous: any, revision: string) {
+    const settled = previous && previous.status !== "running";
+    const kept = settled ? pick(portableFields, previous) : omit(runningFields, pick(portableFields, state));
+    return { knowledgeBaseId: state.knowledgeBaseId, ...kept, ...pick(inputFields, state), ...(settled ? {} : { status: kept.report ? "ready" : "idle" }), revision };
+  }
   async save(state: any) {
     const dir = await this.directory(state.knowledgeBaseId);
     const revision = randomUUID();
-    const portable = Object.fromEntries(portableFields.filter(k=>state[k]!==undefined).map(k=>[k,state[k]]));
-    const execution = Object.fromEntries(Object.entries(state).filter(([k])=>!portableFields.includes(k) && k!=="revision"));
+    const values = omit(["revision"], state);
+    // While a job runs, the shareable file keeps showing the last settled result. A device
+    // that only receives that file must not see a job it cannot reach, or fail it at startup.
+    const running = state.status === "running";
+    const portable = running
+      ? await this.settledView(state, await this.read(await this.safeFile(dir, "state.json")), revision)
+      : { ...pick(portableFields, state), revision };
+    // The whole running state is execution state: this device overlays it on the settled
+    // view because both files carry the same revision.
+    const execution = running ? values : omit(portableFields, values);
     const runtime = await this.runtimeDirectory(state.knowledgeBaseId);
     // Commit portable state last; a mismatched interrupted runtime write is ignored.
     await this.atomic(await this.safeFile(runtime,"state.json"), {revision,state:execution});
-    await this.atomic(await this.safeFile(dir,"state.json"), {...portable,revision});
+    await this.atomic(await this.safeFile(dir,"state.json"), portable);
   }
 }

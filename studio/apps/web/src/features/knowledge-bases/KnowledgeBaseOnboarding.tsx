@@ -24,9 +24,11 @@ export function DemoKnowledgeBaseNotice({ hasPersonalKnowledgeBase, onCreate, on
   </section>;
 }
 
-export function CreateKnowledgeBaseDialog({ onClose, onSubmit }: {
+export function CreateKnowledgeBaseDialog({ onClose, onSubmit, onOpenExisting }: {
   onClose: () => void;
   onSubmit: (name: string) => Promise<void>;
+  /** Opens a folder another Mac put a library into; absent where no native picker exists. */
+  onOpenExisting?: () => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState(tr("我的 The Way Here"));
@@ -77,6 +79,10 @@ export function CreateKnowledgeBaseDialog({ onClose, onSubmit }: {
           <TextInput ref={inputRef} id="knowledge-base-name" value={name} maxLength={40} disabled={saving} aria-invalid={Boolean(error)} aria-describedby={error ? "knowledge-base-name-error" : undefined} onFocus={(event) => event.currentTarget.select()} onChange={(event) => { setName(event.target.value); setError(""); }} />
           <p>{t("创建后会打开一个空白空间。演示内容不会被复制，你可以从第一句话慢慢开始。")}</p>
           {error ? <div id="knowledge-base-name-error" className="kb-dialog-error" role="alert">{tr(error)}</div> : null}
+          {onOpenExisting ? <div className="kb-dialog-existing">
+            <p>{t("在另一台 Mac 上已经有知识库？")}</p>
+            <button type="button" className="secondary-action" disabled={saving} onClick={onOpenExisting}>{t("打开已有知识库")}</button>
+          </div> : null}
         </div>
         <footer>
           <button type="button" className="secondary-action" onClick={onClose} disabled={saving}>{t("取消")}</button>

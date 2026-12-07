@@ -7,6 +7,7 @@ import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stateRootForVault } from "@the-way-here/run-manager";
 import { KnowledgeRuntime } from "./knowledge-runtime.js";
+import { predictionRuntimeDirectory } from "./prediction-store.js";
 import { RunCoordinator } from "./run-coordinator.js";
 import { registerPredictionRoutes } from "../routes/prediction-routes.js";
 import type { AgentRuntimeEnvelope, AgentRuntimeProvider } from "./agent-runtime/types.js";
@@ -85,7 +86,7 @@ describe("prediction lifecycle", () => {
     const scanPrompt=(start.mock.calls as unknown as Array<[{prompt:string}]>)[0]![0].prompt;
     expect(scanPrompt).toContain("SCAN_ONLY_SENTINEL");
     expect(scanPrompt).not.toContain("PREDICTION_ONLY_SENTINEL");
-    const file=path.join(root, "demo/predictions/.runtime/evidence.json");
+    const file=path.join(predictionRuntimeDirectory(root, "demo"), "evidence.json");
     const frozen=JSON.parse(await readFile(file,"utf8"));
     expect(frozen.lifeSearch).toBeUndefined();
     const wiki=frozen.catalogue.find((p:any)=>!p.isSource);
@@ -125,7 +126,7 @@ describe("prediction lifecycle", () => {
     await service.request("demo");
     const input = (start.mock.calls as unknown as Array<[{prompt:string}]>)[0]![0];
     expect(input.prompt).not.toContain(quote);
-    const file = path.join(root, "demo/predictions/.runtime/evidence.json");
+    const file = path.join(predictionRuntimeDirectory(root, "demo"), "evidence.json");
     expect(input.prompt).toContain(JSON.stringify(file));
     const frozen = JSON.parse(await readFile(file, "utf8"));
     expect(frozen.knowledgeBaseId).toBe("demo");
@@ -136,7 +137,7 @@ describe("prediction lifecycle", () => {
     expect(frozen.lifeSearch.retrievalVersion).toBe(2);
     expect(frozen.retrieval.profiles.some((p: any) => p.links.length > 0)).toBe(true);
     expect(frozen.retrieval.profiles.some((p: any) => p.backlinks.length > 0)).toBe(true);
-    expect(await readFile(path.join(root,"demo/predictions/.runtime/evidence_reader.py"),"utf8")).toContain("identity/version mismatch");
+    expect(await readFile(path.join(predictionRuntimeDirectory(root,"demo"),"evidence_reader.py"),"utf8")).toContain("identity/version mismatch");
     expect(input.prompt).toContain("--action overview");
     expect(frozen.lifeSearch.scanned.sources).toBeGreaterThan(0);
     expect(frozen.lifeSearch.scanned.wiki).toBeGreaterThan(0);
@@ -154,7 +155,7 @@ describe("prediction lifecycle", () => {
       finish(i+2,JSON.stringify(detailOf(result.scenarios[i])));
     }
     await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
-    const stage=JSON.parse(await readFile(path.join(root,"demo/predictions/.runtime/outline.json"),"utf8"));
+    const stage=JSON.parse(await readFile(path.join(predictionRuntimeDirectory(root,"demo"),"outline.json"),"utf8"));
     expect(stage.knowledgeBaseId).toBe("demo");
     expect(stage.payload.scenarios[0]).not.toHaveProperty("week");
 
@@ -206,7 +207,7 @@ describe("prediction lifecycle", () => {
     await service.request("demo","","update");
     const input=(start.mock.calls as unknown as Array<[{prompt:string}]>)[1]![0];
     expect(input.prompt).not.toContain(thoughts);
-    const file=path.join(root, "demo/predictions/.runtime/evidence.json");
+    const file=path.join(predictionRuntimeDirectory(root, "demo"), "evidence.json");
     expect(await readFile(file,"utf8")).not.toContain(thoughts);
     finish(2);
     await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
@@ -394,7 +395,7 @@ it("resumes a completed detail after restart without rerunning evidence or chang
   }
   await vi.waitFor(async()=>expect((await restarted.view("demo")).status).toBe("ready"));
   expect((await restarted.view("demo")).report).toEqual(full);
-  expect(JSON.parse(await readFile(path.join(root,"demo/predictions/.runtime/scenario-1.json"),"utf8")).payload.probability).toBe(full.scenarios[0].probability);
+  expect(JSON.parse(await readFile(path.join(predictionRuntimeDirectory(root,"demo"),"scenario-1.json"),"utf8")).payload.probability).toBe(full.scenarios[0].probability);
 });
 it("stops a staged run when the frozen corpus changes between details",async()=>{
   const {root,service,start,finish,full}=await stagedFixture();

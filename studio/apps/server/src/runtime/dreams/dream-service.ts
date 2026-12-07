@@ -8,7 +8,7 @@ import type { DreamPointDescription, WikiRun, DreamRun, DreamRunListItem, DreamS
 import { buildDreamEvidence, parseRetrievalPolicy } from "@the-way-here/wiki-core";
 import { executableTool } from "../../services/bundled-tools.js";
 import type { AgentRuntimeProvider } from "../agent-runtime/types.js";
-import type { KnowledgeRuntime } from "../knowledge-runtime.js";
+import { ContentNotReadyError, type KnowledgeRuntime } from "../knowledge-runtime.js";
 import { checkDreamTopic, conversationPoint, discoveryKey, evidenceAvailability, horizonDate, localDate, resolvePoint } from "./dream-points.js";
 import { DreamBusyError, DreamRuntimeError, cancelled, dreamMessage, shutdown } from "./dream-errors.js";
 import { dreaming, retrieval, transientFiles } from "./dream-files.js";
@@ -229,6 +229,9 @@ export class DreamService {
     if (finishing?.id === id && !isActiveDream(state.run)) await finishing.work;
     if (this.closed || this.active.has(knowledgeBaseId)) throw new DreamBusyError("这个知识库已有梦境正在生成");
     if ((await this.store.list(knowledgeBaseId)).some(item => isActiveDream(item.run))) throw new DreamBusyError("这个知识库已有梦境正在生成");
+    // Continuing needs the frozen evidence and the runtime session, which only the
+    // device that started the run holds. Elsewhere the dream stays readable.
+    if (!await this.store.hasWork(knowledgeBaseId, id)) throw new DreamInputError("这份梦境是在另一台设备上生成的，请回到那台设备续跑");
     state.retrying = true;
     state.run = { ...state.run, status: "queued", error: undefined, finishedAt: undefined, resumable: undefined };
     // Persist the queued state before launching: a concurrent resume reads disk and
@@ -260,12 +263,11 @@ export class DreamService {
   }
 
   async reconcile() {
-    const libraries = this.knowledge.index.config.knowledgeBases;
-    await Promise.all(libraries.map(async ({ id }) => {
+    await Promise.all(this.knowledge.index.config.knowledgeBases.map(async ({ id }) => {
       try {
-        const { deletedRuns = [] } = await this.store.collection(id);
-        await Promise.all(deletedRuns.filter(isDreamRunId).map(runId =>
-          this.store.removeRunFiles(id, runId).catch(error => this.log.error(error))));
+        // An older version kept finished dreams in app state; bring them into the content once.
+        await this.store.migrateLibrary(id);
+        await this.honourDeletions(id);
         const active = (await this.store.list(id)).filter(({ run }) => isActiveDream(run));
         const [current, ...superseded] = active;
         for (const stale of superseded) await this.runner.finish(stale, "failed", "此知识库已有更新的梦境任务");
@@ -274,6 +276,17 @@ export class DreamService {
         this.log.error(error);
       }
     }));
+  }
+
+  /** Another device may have deleted a dream: the shared collection records it as a
+   * tombstone, and the files here are dropped to match. */
+  async honourDeletions(knowledgeBaseId: string) {
+    try {
+      const { deletedRuns = [] } = await this.store.collection(knowledgeBaseId);
+      await Promise.all(deletedRuns.filter(isDreamRunId).map(runId => this.store.removeRunFiles(knowledgeBaseId, runId).catch(error => this.log.error(error))));
+    } catch (error) {
+      this.log.error(error);
+    }
   }
 
   async close() {
@@ -289,6 +302,9 @@ export class DreamService {
     const { knowledgeBaseId } = input;
     const { index, config } = await this.knowledge.resolve(knowledgeBaseId);
     if (config.knowledgeBaseId !== knowledgeBaseId) throw new DreamInputError("知识库不匹配");
+    // A dream freezes the whole library as evidence; it must all be on this device.
+    try { await this.knowledge.assertContentReady(knowledgeBaseId); }
+    catch (error) { if (error instanceof ContentNotReadyError) throw new DreamBusyError(error.message); throw error; }
     const point = await resolvePoint(this.store, input, index);
     checkDreamTopic(point);
     if (input.previousRunId && !await this.get(knowledgeBaseId, input.previousRunId)) throw new DreamInputError("当前知识库没有这份梦境");

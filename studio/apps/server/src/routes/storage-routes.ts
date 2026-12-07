@@ -6,6 +6,7 @@ import { cacheRootForVault, stateRootForVault } from "@the-way-here/run-manager"
 import type { FastifyInstance } from "fastify";
 import type { KnowledgeRuntime } from "../runtime/knowledge-runtime.js";
 import { MigrationRequestError, applyContentMigration, planContentMigration } from "../modules/storage/content-migration.js";
+import { contentIssues } from "../services/content-issues.js";
 
 export interface StorageGuards {
   hasAnyActiveRuns: () => Promise<boolean>;
@@ -59,31 +60,6 @@ async function cachedSize(root: string): Promise<SizeSummary> {
   return value;
 }
 
-export interface ContentIssues { conflictFiles: number; iCloudPlaceholders: number; }
-const issuesCache = new Map<string, { at: number; value: ContentIssues }>();
-
-/** Sync artifacts the user should know about: iCloud evicted placeholders and
- * provider conflict copies. Names only; never reads file content. */
-async function contentIssues(root: string): Promise<ContentIssues> {
-  const cached = issuesCache.get(root);
-  if (cached && Date.now() - cached.at < SIZE_CACHE_TTL_MS) return cached.value;
-  const issues: ContentIssues = { conflictFiles: 0, iCloudPlaceholders: 0 };
-  const queue = [root];
-  while (queue.length) {
-    const current = queue.pop()!;
-    let entries;
-    try { entries = await readdir(current, { withFileTypes: true }); }
-    catch (error: any) { if (error?.code === "ENOENT") continue; throw error; }
-    for (const entry of entries) {
-      if (entry.name.startsWith(".") && entry.name.endsWith(".icloud")) { issues.iCloudPlaceholders += 1; continue; }
-      if (entry.isFile() && /(的副本|conflicted copy)/i.test(entry.name)) { issues.conflictFiles += 1; continue; }
-      if (entry.isDirectory() && !entry.isSymbolicLink()) queue.push(path.join(current, entry.name));
-    }
-  }
-  issuesCache.set(root, { at: Date.now(), value: issues });
-  return issues;
-}
-
 /** macOS-style display path: the user's home folder reads as `~`. The full path stays available to clients. */
 function displayPath(target: string): string {
   const home = os.homedir();
@@ -133,7 +109,8 @@ export function registerStorageRoutes(app: FastifyInstance, knowledge: Knowledge
 
   app.get<{ Querystring: { destination?: string } }>("/api/storage/migration-plan", async (request, reply) => {
     try {
-      return await planContentMigration(knowledge.vaultRoot, request.query.destination);
+      // Only the library the settings page shows moves; its id is the active one.
+      return await planContentMigration(knowledge.vaultRoot, request.query.destination, knowledge.index.config.knowledgeBaseId);
     } catch (error) {
       if (error instanceof MigrationRequestError) return reply.code(error.statusCode).send({ error: error.message });
       throw error;
@@ -146,7 +123,7 @@ export function registerStorageRoutes(app: FastifyInstance, knowledge: Knowledge
     try {
       const result = await applyContentMigration(knowledge.vaultRoot, request.body?.destination, async (knowledgeBaseId) => {
         return (await guards?.hasActiveKnowledgeBase(knowledgeBaseId)) ?? false;
-      });
+      }, knowledge.index.config.knowledgeBaseId);
       return result;
     } catch (error) {
       if (error instanceof MigrationRequestError) return reply.code(error.statusCode).send({ error: error.message });

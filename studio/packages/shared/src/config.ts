@@ -45,6 +45,15 @@ export interface VaultConfig {
 export interface VaultInfo {
   /** First known AI interaction, persisted per personal space. */
   companionshipStartedAt?: string;
+  /** Ids of knowledge bases whose content lives outside the workspace, for example in
+   * a synced folder that other devices open too. Their files are never deleted from here. */
+  externalKnowledgeBases?: string[];
+  /** Files of the open library that are not readable on this device yet, for example
+   * because a synced folder is still downloading them. */
+  unavailableFiles?: number;
+  /** Copies a sync service left beside a file two devices changed. Reading is fine;
+   * the person has to decide which copy to keep. */
+  syncConflicts?: number;
   name: string;
   root: string;
   knowledgeBaseId: string;

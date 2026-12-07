@@ -177,6 +177,11 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
       update();
     } catch {} };
     events.addEventListener("dream", dream);
+    // A dream another device finished or deleted arrives as a change in the content.
+    events.addEventListener("library", event => { try {
+      const payload = JSON.parse((event as MessageEvent).data) as { knowledgeBaseId?: string; part?: string };
+      if (payload.knowledgeBaseId === knowledgeBaseId && payload.part === "dreams") update();
+    } catch {} });
     events.addEventListener("open", update);
     events.addEventListener("index", update);
     return () => events.close();

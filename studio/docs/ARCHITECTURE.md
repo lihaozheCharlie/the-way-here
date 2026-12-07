@@ -121,9 +121,28 @@ Studio 不把知识构建规则重新写进 TypeScript。它提供编排、展�
 - 解析入口：`wiki-core/src/content-base.ts` 的 `contentBase` / `resolveContentPath` / `isInsideContentBase`；加载器在 `wiki-core/src/config.ts` 校验内容根存在、可写、不与工作区互相嵌套。
 - 安全边界：写入模块的目录校验从“必须在工作区内”改为“必须在已注册的内容根内”（page-writer、source-access、import-store、photo-memory-store、capture-record-store、source-mover、prediction-store、pi-tools 的 WorkspaceAccess、run-manager 快照等）；外部来源连接仍要求在工作区与内容根之外。
 - 质量门：`validation-runner` 向 Python 工具注入 `THE_WAY_HERE_CONTENT_ROOT`；`knowledge-engine/tools/vault_context.py` 按同一规则解析内容根，配置未声明时才接受环境变量。命令行用法与输出不变。
-- 总览：`GET /api/storage/overview` 只返回当前知识库的内容目录、应用状态目录与缓存目录，不枚举同级知识库；展示路径把家目录缩写为 `~`，完整路径随响应返回。
-- 迁移：`GET /api/storage/migration-plan` 与 `POST /api/storage/migrate`（确认标志 + 忙碌检查）。流程：复制（`errorOnExist`，复制后按项数校验）→ 原子改写配置 → 重启运行时。原目录保留为恢复副本；演示库不迁移并写回 `workspace` 锚点；复制中途失败则删除已复制副本且不改配置。桌面入口在设置 → 「存储位置」→「移动内容位置…」（`desktop:storage-move`）。
+- 总览：`GET /api/storage/overview` 只返回当前知识库的内容目录、应用状态目录与缓存目录，不枚举同级知识库；展示路径把家目录缩写为 `~`，完整路径随响应返回。冲突副本按结构识别：同一目录里存在 `名称 2.md` 而 `名称.md` 也在，或文件名带 `的副本`、`conflicted copy`；未下载占位文件（`.x.icloud`）单独计数。
+- 迁移：`GET /api/storage/migration-plan` 与 `POST /api/storage/migrate`（确认标志 + 忙碌检查）。只移动设置页显示的当前知识库：复制（`errorOnExist`，复制后按项数校验，跳过 `predictions/.runtime/`）→ 原子写入该库的 `knowledgeBases.<id>.storage.contentRoot` → 重启运行时。原目录保留为恢复副本；演示库不迁移；复制中途失败则删除已复制副本且不改配置。桌面入口在设置 → 「存储位置」→「移动内容位置…」（`desktop:storage-move`）。
+- 内容位置清单：内容根里的隐藏文件 `.the-way-here.json` 记录放进该文件夹的知识库（ID、名称、目录，以及校验命令等不依赖本机路径的配置；不含内容位置和外部目录连接）。移动、新建、重命名、删除知识库后以及启动时补齐清单；没有清单的旧文件夹在升级后第一次启动即补写。另一台 Mac 通过「新建知识库 → 打开已有知识库」读清单，按相同 ID 与路径登记并切换（`GET /api/storage/open-plan`、`POST /api/vault/open`、`desktop:storage-open`）。本机已有同 ID 的空库时替换它，有内容时拒绝；清单由更新版本的应用写入时拒绝打开。
+- 清单之上没有跨机器锁：按“同一时间一台 Mac 构建”使用。写锁仍只是进程内按知识库隔离的表。
+- 删除语义：内容在工作区之外的知识库，「删除」只从这台 Mac 的注册表移除并清掉本机梦境工作副本，不删除文件夹里的文件；其他 Mac 仍可使用，之后也能重新打开同一文件夹。
 - 语音归档：录音成功结束后，主进程调用 `POST /api/capture/archive-recording`，把原始音频与转写稿写入当前知识库 sources 的 `语音原件/<日期>-<会话哈希>/`；userData 下的录音缓存只保留转写过程中的临时角色。
+
+### 随内容一起同步的状态
+
+除 Wiki 与来源外，以下状态放在知识库目录里，随内容根被其他设备看到：
+
+- `dreams/`：梦境收藏与已完成的梦境档案（`collection.json`、`<runId>/state.json` 与保留的阶段结果）。进行中、失败或可续跑的梦境留在本机状态目录 `dreams/<库哈希>/`，其中冻结证据和运行会话不进入内容层，续跑只在产生它的设备上可用。删除以 `collection.json` 的 `deletedRuns` 为墓碑，其他设备启动或收到内容变化后清理本地文件。旧版本把收藏和已完成梦境放在状态目录，升级后第一次启动复制进内容层，旧文件保留。
+- `predictions/state.json`：可移植的预测结果。进行中的任务不写进这个文件；运行状态留在本机 `<状态目录>/prediction-runtime/<库哈希>/`（`state.json`、`evidence.json`、阶段文件、检索记录）。旧版本的 `predictions/.runtime/` 在启动时搬回本机目录。另一台设备只看到上一次已定稿的结果，不会把本机没有的进行中任务判为失败。
+- `.the-way-here/companionship.json`：陪伴起点。旧版本在状态目录的 `companionship/<库哈希>.json` 首次读取时迁移过来。
+
+内容根里的 `dreams/` 与 `predictions/` 不参与 Wiki 索引。文件监听除 wiki 与 sources 外也监听这两个目录（忽略隐藏占位文件），变化时广播 `library` 事件并让梦境服务执行墓碑清理；梦境页与预测页据此刷新，显示另一台设备写入的结果。
+
+### 内容不完整时
+
+同步目录里的文件可能还没下载到本机。`WikiIndex` 逐文件容错：读不了的文件记入 `unavailable`，保留上次索引到的内容，不因单个文件失败整次重建；文件在列举与读取之间消失按已删除处理。`GET /api/vault` 返回 `unavailableFiles` 数量，界面提示还有文件未下载。
+
+写入类任务开始前检查内容完整：`RunCoordinator` 的写入与可写自动回合、预测的扫描与生成、梦境的准备都会调用 `assertContentReady`，有未下载文件时以 409 拒绝并提示等下载完成——否则 Agent 会把还没下载的页面当成不存在。只读对话与阅读不受影响。
 
 ## 一键启动与本地缓存
 
@@ -307,7 +326,7 @@ flowchart LR
 
 ## 当前非目标
 
-- 多用户、云同步和公网托管。
+- 多用户协作、跨设备文件锁与自动合并冲突、公网托管。多台 Mac 可以通过同一个内容文件夹共享一个知识库，按“同一时间一台构建”使用。
 - 替代 Obsidian/IDE 的完整 Markdown 编辑体验。
 - 在 UI 中重写个人知识抽取规则。
 - 自动发布或提交 Git。
@@ -413,7 +432,7 @@ Agent 对话与模型设置使用独立的 `agent-conversation.css` 表面样式
 
 看见未来通过共享 navigation 同时进入侧边栏与命令搜索，页面只发布 PageAgentContext，由桌面 Inspector 承载唯一对话。AgentDock 保留桌面草稿、语音和独立窗口，统一使用 main 的话题恢复、续聊模型选择和 AgentAnswer 更新卡片。生活记录保留连接目录、可收起栏目和编辑器，同时采用记录日期排序、新建文件夹及重命名后的导入关联同步；重命名回调绑定请求开始时的知识库索引。
 
-桌面包分发匿名预测 state.json，排除 predictions/.runtime；托管空间升级仅补齐默认演示路径中缺失的预测结果，不覆盖现有结果或自定义 demo 路径。
+桌面包分发匿名预测 state.json；执行状态 `predictions/.runtime/` 本就留在本机状态目录，不随包分发。托管空间升级仅补齐默认演示路径中缺失的预测结果，不覆盖现有结果或自定义 demo 路径。
 
 
 ### 此刻：整理为当天日记
@@ -436,7 +455,7 @@ Agent 对话与模型设置使用独立的 `agent-conversation.css` 表面样式
 
 ### 陪伴起点
 
-`GET /api/vault` 返回按当前 knowledgeBaseId 绑定的 `companionshipStartedAt`。CompanionshipStore 在应用状态目录下以知识库 ID 的 SHA-256 分文件持久化；首次迁移取该库最早 AI Run 的 createdAt，无历史则使用首次访问时间，不从导入日记的年代推算。持久化后删除对话不重置起点；并发初始化使用排他创建。前端按本地自然日包含首日计数，每分钟更新，跨库随 VaultInfo 切换。该状态不写入 Vault 内容。
+`GET /api/vault` 返回按当前 knowledgeBaseId 绑定的 `companionshipStartedAt`。CompanionshipStore 把它存在知识库内容目录的 `.the-way-here/companionship.json`，因此打开同一文件夹的每台 Mac 从同一天开始计数；未注册的知识库仍回落到应用状态目录。首次确定取该库最早 AI Run 的 createdAt，无历史则使用首次访问时间，不从导入日记的年代推算；旧版状态目录里的日期在首次读取时迁移过来。持久化后删除对话不重置起点；并发初始化以原子改名写入，磁盘上的值优先。前端按本地自然日包含首日计数，每分钟更新，跨库随 VaultInfo 切换。该文件不进入 Wiki 索引。
 
 ### 生活记录新版交互（2026-10-10）
 
@@ -605,6 +624,6 @@ iPhone 端是独立的原生客户端（iOS 17+），当前范围以 [apps/ios/R
 - 服务端在指定日期范围内检查后续记录。没有后续来源或用户提供的实际经历时，仍交付推演时间线，所有核对结论为未知。已核对报告可保留反证、修正说法及对应的对比节点。证据的记录日期来自冻结的来源索引。
 - Lead 输出一个第一人称的备选动作。服务端加上已确认的入梦年月，组成 `DreamRun.title` 并持久化。历史卡片、进度页和详情共用标题。梦境总结呈现备选结局。没有事后记录时，可用各分支推演的 `outcome` 组成总结。界面将逐条核对和引文放在可展开的详情里。
 - 按知识库在 `collection.json` 保存入梦点、收藏和已确认洞察。洞察在「已有理解」中标为梦境启示并链接回原报告。
-- 删除梦境与启动、停止和续跑按库串行。删除标记与收藏更新一起提交，随后清理本地档案。已确认洞察保留文字并标记来源已删除。
-- 两种运行时沿用 `AgentRuntime` 和现有数据许可。各步骤只拿到本阶段快照、输入和 `read_knowledge_evidence`。每个模型回合单独限时 20 分钟，不再共用整场倒计时；超时会中断该回合，保留已校验步骤供续跑。运行中持久化绑定的知识库配置、模型和步骤产物。重启后先检查原回合，已校验步骤直接复用，中断步骤用原资料重跑。任务状态更新通过 `dream` 事件发送。档案和阶段产物保存在本机工作区状态目录的 `dreams/` 下，按库和任务隔离，完成后清理临时语料。档案供产品 API 展示，不写入知识索引。
+- 删除梦境与启动、停止和续跑按库串行。删除标记与收藏更新一起提交，随后清理本机与内容层里的档案；其他设备按墓碑清理。已确认洞察保留文字并标记来源已删除。
+- 两种运行时沿用 `AgentRuntime` 和现有数据许可。各步骤只拿到本阶段快照、输入和 `read_knowledge_evidence`。每个模型回合单独限时 20 分钟，不再共用整场倒计时；超时会中断该回合，保留已校验步骤供续跑。运行中持久化绑定的知识库配置、模型和步骤产物。重启后先检查原回合，已校验步骤直接复用，中断步骤用原资料重跑。任务状态更新通过 `dream` 事件发送。已完成的档案与保留的阶段结果写入知识库目录的 `dreams/`，进行中的工作、冻结证据与可续跑任务留在本机状态目录的 `dreams/` 下，按库和任务隔离，完成后清理临时语料。档案供产品 API 展示，不写入知识索引。
 - Codex 冻结任务使用独立进程。若读到全局配置继承的 MCP 服务，只在该进程的启动参数中逐个禁用。创建会话前检查最终配置，并用匿名文件核对冻结目录内外的读取权限。

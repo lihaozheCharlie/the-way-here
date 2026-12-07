@@ -15,7 +15,7 @@ import type {
 import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, parseAgentRuntimePreference, parseReasoningEffort, parseRunMode } from "../services/run-policy.js";
 import { runValidationCommands } from "../services/validation-runner.js";
 import type { AgentExecutionRef, AgentRuntimeEnvelope, AgentRuntimeProvider, ResolvedAgentSelection } from "./agent-runtime/types.js";
-import type { KnowledgeRuntime } from "./knowledge-runtime.js";
+import { ContentNotReadyError, type KnowledgeRuntime } from "./knowledge-runtime.js";
 
 const LOG_ROTATION_COMMAND = ["python3", "knowledge-engine/tools/rotate_wiki_log.py"];
 
@@ -108,6 +108,15 @@ export class RunCoordinator {
     if (contextPageId && !resolvedKnowledge.index.get(contextPageId)) throw new RunRequestError(404, "绑定的上下文文件不存在");
     const outputTarget = input.outputTarget === undefined ? undefined : parseAgentOutputTarget(input.outputTarget);
     if (input.outputTarget !== undefined && !outputTarget) throw new RunRequestError(400, "结果保存目标无效");
+    if (canWriteRun({ mode, outputTarget })) {
+      // An agent that rewrites the library must see all of it. In a folder shared with
+      // other devices some files may not have arrived yet; it would treat them as deleted.
+      try { await this.knowledge.assertContentReady(taskConfig.knowledgeBaseId); }
+      catch (error) {
+        if (error instanceof ContentNotReadyError) throw new RunRequestError(409, error.message);
+        throw error;
+      }
+    }
     await this.outputs.assertTarget(taskConfig, resolvedKnowledge.index, mode, outputTarget);
     const sourceModule = input.sourceModule?.trim() || undefined;
     if (sourceModule && sourceModule.length > 100) throw new RunRequestError(400, "来源模块名称过长");

@@ -3,16 +3,19 @@ import type { KnowledgeRuntime } from "../runtime/knowledge-runtime.js";
 import type { AgentRuntimeDescriptor } from "@the-way-here/shared";
 import { storagePolicy } from "../services/storage-policy.js";
 import { CompanionshipStore } from "../runtime/companionship-store.js";
-import { KnowledgeBaseRequestError } from "../modules/knowledge-bases/knowledge-base-manager.js";
+import { KnowledgeBaseRequestError, externalKnowledgeBaseIds, planExistingKnowledgeBase } from "../modules/knowledge-bases/knowledge-base-manager.js";
 
 export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime, runtimeCatalog: () => Promise<AgentRuntimeDescriptor[]>, hasActiveKnowledgeBaseRun: (knowledgeBaseId: string) => Promise<boolean>): void {
   app.get("/api/storage/policy", async () => storagePolicy(knowledge.vaultRoot, knowledge.index.config));
   app.get("/api/health", async () => ({ ok: true, vaultRoot: knowledge.vaultRoot, indexedAt: knowledge.index.lastIndexedAt }));
   const companionship = new CompanionshipStore(knowledge.vaultRoot);
   app.get("/api/vault", async () => {
-    const vault = knowledge.vaultInfo();
-    const [runtimes, companionshipStartedAt] = await Promise.all([runtimeCatalog(), companionship.startedAt(vault.knowledgeBaseId)]);
-    return { ...vault, runtimes, agentAvailable: runtimes.some(runtime => runtime.available), companionshipStartedAt };
+    const vault = await knowledge.vaultInfo();
+    const [runtimes, companionshipStartedAt, externalKnowledgeBases] = await Promise.all([
+      runtimeCatalog(), companionship.startedAt(vault.knowledgeBaseId), externalKnowledgeBaseIds(knowledge.vaultRoot),
+    ]);
+    // Libraries outside the workspace live in a folder other devices may share.
+    return { ...vault, externalKnowledgeBases, runtimes, agentAvailable: runtimes.some(runtime => runtime.available), companionshipStartedAt };
   });
   app.post<{ Body: { name?: string } }>("/api/vault", async (request, reply) => {
     try {
@@ -22,6 +25,19 @@ export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: Kno
       if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message });
       throw error;
     }
+  });
+  app.get<{ Querystring: { destination?: string } }>("/api/storage/open-plan", async (request, reply) => {
+    try { return await planExistingKnowledgeBase(knowledge.vaultRoot, request.query.destination); }
+    catch (error) { if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message }); throw error; }
+  });
+  app.post<{ Body: { destination?: unknown; confirmed?: unknown } }>("/api/vault/open", async (request, reply) => {
+    if (request.body?.confirmed !== true) return reply.code(400).send({ error: "请确认打开这个知识库后重试" });
+    // Runs stay bound to the library they started with; opening still waits for a quiet app.
+    for (const { id } of knowledge.index.config.knowledgeBases) {
+      if (await hasActiveKnowledgeBaseRun(id)) return reply.code(409).send({ error: "仍有任务正在进行，请先完成或取消再打开其他知识库" });
+    }
+    try { return await knowledge.openExistingKnowledgeBase(request.body?.destination); }
+    catch (error) { if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message }); throw error; }
   });
   app.patch<{ Params: { knowledgeBaseId: string }; Body: { name?: unknown } }>("/api/vault/:knowledgeBaseId", async (request, reply) => {
     try { return await knowledge.renameKnowledgeBase(request.params.knowledgeBaseId, request.body?.name); }

@@ -3,6 +3,7 @@ import { access, cp, readdir, readFile, rename, rm, stat, writeFile } from "node
 import YAML from "yaml";
 import { contentBase, expandHomePath, loadVaultConfig } from "@the-way-here/wiki-core";
 import type { VaultConfig } from "@the-way-here/shared";
+import { hasRegisteredKnowledgeBase, overlaps, refreshContentManifests, removeContentManifest } from "./content-manifest.js";
 
 export class MigrationRequestError extends Error {
   constructor(readonly statusCode: number, message: string) {
@@ -22,48 +23,51 @@ export interface MigrationEntry {
 
 export interface MigrationPlan {
   destination: string;
+  knowledgeBaseId: string;
   entries: MigrationEntry[];
-  /** Knowledge bases that stay anchored to the workspace (bundled demo). */
+  /** The bundled demo stays anchored to the workspace. */
   stays: Array<{ knowledgeBaseId: string; name: string }>;
   warnings: string[];
 }
 
 type BusyChecker = (knowledgeBaseId: string) => Promise<boolean>;
 
-async function countFiles(root: string): Promise<number> {
+/** Content that belongs to the device that produced it. It is never copied into a
+ * location that other devices open. */
+export function isDeviceLocalContent(relativePath: string): boolean {
+  return /(^|\/)predictions\/\.runtime($|\/)/.test(relativePath.split(path.sep).join("/"));
+}
+
+async function countFiles(root: string, skip: (relativePath: string) => boolean = () => false): Promise<number> {
   let count = 0;
-  const queue = [root];
+  const queue = [{ directory: root, relative: "" }];
   while (queue.length) {
-    const current = queue.pop()!;
+    const { directory, relative } = queue.pop()!;
     let entries;
-    try { entries = await readdir(current, { withFileTypes: true }); }
+    try { entries = await readdir(directory, { withFileTypes: true }); }
     catch (error: any) { if (error?.code === "ENOENT") continue; throw error; }
     for (const entry of entries) {
+      const child = relative ? `${relative}/${entry.name}` : entry.name;
+      if (skip(child)) continue;
       count += 1;
-      if (entry.isDirectory() && !entry.isSymbolicLink()) queue.push(path.join(current, entry.name));
+      if (entry.isDirectory() && !entry.isSymbolicLink()) queue.push({ directory: path.join(directory, entry.name), relative: child });
     }
   }
   return count;
 }
 
-/** Validate the destination: absolute, outside workspace and current content base, existing and writable. */
-export async function normalizeMigrationDestination(vaultRoot: string, config: VaultConfig, requested: unknown): Promise<string> {
+/** Validate a folder the user chose for knowledge base content: absolute, outside the
+ * workspace, existing and writable. */
+export async function normalizeStorageLocation(vaultRoot: string, requested: unknown): Promise<string> {
   if (typeof requested !== "string" || !requested.trim()) throw new MigrationRequestError(400, "请选择新的内容存储位置");
   const raw = expandHomePath(requested.trim());
   if (!path.isAbsolute(raw)) throw new MigrationRequestError(400, "存储位置必须是绝对路径（支持 ~ 前缀）");
   const destination = path.resolve(raw);
-  const workspace = path.resolve(vaultRoot);
-  const current = contentBase(workspace, config);
-  if (destination === workspace || destination.startsWith(`${workspace}${path.sep}`) || workspace.startsWith(`${destination}${path.sep}`)) {
-    throw new MigrationRequestError(400, "存储位置不能位于工作区内或包含工作区");
-  }
-  if (destination === current || destination.startsWith(`${current}${path.sep}`) || current.startsWith(`${destination}${path.sep}`)) {
-    throw new MigrationRequestError(400, "存储位置与当前内容位置相同或互相嵌套");
-  }
+  if (overlaps(vaultRoot, destination)) throw new MigrationRequestError(400, "存储位置不能位于工作区内或包含工作区");
   let info;
   try { info = await stat(destination); }
   catch (error: any) { if (error?.code === "ENOENT") throw new MigrationRequestError(400, `存储位置不存在：${destination}`); throw error; }
-  if (!info.isDirectory()) throw new MigrationRequestError(400, `存储位置必须是目录：${destination}`);
+  if (!info.isDirectory()) throw new MigrationRequestError(400, "存储位置必须是目录");
   const probe = path.join(destination, `.twh-write-probe-${process.pid}-${Date.now()}`);
   try {
     await writeFile(probe, "probe", { flag: "wx" });
@@ -74,59 +78,57 @@ export async function normalizeMigrationDestination(vaultRoot: string, config: V
   return destination;
 }
 
-async function migrationEntries(vaultRoot: string, destination: string): Promise<{ plan: MigrationPlan; config: VaultConfig; currentBase: string }> {
-  const config = await loadVaultConfig(vaultRoot);
-  const currentBase = contentBase(vaultRoot, config);
-  const workspaceRoot = path.resolve(vaultRoot);
-  const entries: MigrationEntry[] = [];
-  const stays: MigrationPlan["stays"] = [];
-  const warnings: string[] = [];
-  for (const base of config.knowledgeBases) {
-    const kbConfig = await loadVaultConfig(vaultRoot, base.id);
-    const kbBase = contentBase(vaultRoot, kbConfig);
-    // The bundled demo never follows the synced content root.
-    const isBundledDemo = base.id.toLowerCase() === "demo";
-    if (kbBase !== currentBase || (isBundledDemo && kbBase === workspaceRoot)) {
-      stays.push({ knowledgeBaseId: base.id, name: base.name });
-      continue;
-    }
-    const kbDir = path.posix.dirname(kbConfig.paths.wiki.replace(/\\/g, "/"));
-    const relativePath = kbDir === "." || kbDir === "/" ? "" : kbDir.replace(/^\.\//, "").replace(/\/$/, "");
-    if (!relativePath) {
-      stays.push({ knowledgeBaseId: base.id, name: base.name });
-      warnings.push(`知识库 ${base.name} 的内容目录直接位于内容根，跳过移动`);
-      continue;
-    }
-    const entry: MigrationEntry = {
-      knowledgeBaseId: base.id,
-      name: base.name,
-      relativePath,
-      fromPath: path.join(currentBase, relativePath),
-      toPath: path.join(destination, relativePath),
-      fileCount: 0,
-    };
-    try { entry.fileCount = await countFiles(entry.fromPath); }
-    catch (error: any) { if (error?.code === "ENOENT") warnings.push(`知识库 ${base.name} 的内容目录尚不存在，将只登记配置`); else throw error; }
-    entries.push(entry);
-  }
-  return { plan: { destination, entries, stays, warnings }, config, currentBase };
+/** The move destination must also stay clear of the library's current location. */
+export async function normalizeMigrationDestination(vaultRoot: string, config: VaultConfig, requested: unknown): Promise<string> {
+  const destination = await normalizeStorageLocation(vaultRoot, requested);
+  const current = contentBase(path.resolve(vaultRoot), config);
+  if (overlaps(current, destination)) throw new MigrationRequestError(400, "存储位置与当前内容位置相同或互相嵌套");
+  return destination;
 }
 
-export async function planContentMigration(vaultRoot: string, requested: unknown): Promise<MigrationPlan> {
-  const config = await loadVaultConfig(vaultRoot);
-  const destination = await normalizeMigrationDestination(vaultRoot, config, requested);
-  const { plan } = await migrationEntries(vaultRoot, destination);
+/** One knowledge base moves per migration: the one the settings page shows. */
+async function planFor(vaultRoot: string, destination: string, knowledgeBaseId: string): Promise<MigrationPlan> {
+  const config = await loadVaultConfig(vaultRoot, knowledgeBaseId);
+  const plan: MigrationPlan = { destination, knowledgeBaseId, entries: [], stays: [], warnings: [] };
+  if (knowledgeBaseId.toLowerCase() === "demo" && contentBase(vaultRoot, config) === path.resolve(vaultRoot)) {
+    plan.stays.push({ knowledgeBaseId, name: config.name });
+    return plan;
+  }
+  const kbDir = path.posix.dirname(config.paths.wiki.replace(/\\/g, "/"));
+  const relativePath = kbDir === "." || kbDir === "/" ? "" : kbDir.replace(/^\.\//, "").replace(/\/$/, "");
+  if (!relativePath) {
+    plan.stays.push({ knowledgeBaseId, name: config.name });
+    plan.warnings.push(`知识库 ${config.name} 的内容目录直接位于内容根，跳过移动`);
+    return plan;
+  }
+  const entry: MigrationEntry = {
+    knowledgeBaseId,
+    name: config.name,
+    relativePath,
+    fromPath: path.join(contentBase(vaultRoot, config), relativePath),
+    toPath: path.join(destination, relativePath),
+    fileCount: 0,
+  };
+  try { entry.fileCount = await countFiles(entry.fromPath, isDeviceLocalContent); }
+  catch (error: any) { if (error?.code === "ENOENT") plan.warnings.push(`知识库 ${config.name} 的内容目录尚不存在，将只登记配置`); else throw error; }
+  plan.entries.push(entry);
   return plan;
+}
+
+export async function planContentMigration(vaultRoot: string, requested: unknown, knowledgeBaseId: string): Promise<MigrationPlan> {
+  const config = await loadVaultConfig(vaultRoot, knowledgeBaseId);
+  const destination = await normalizeMigrationDestination(vaultRoot, config, requested);
+  return planFor(vaultRoot, destination, knowledgeBaseId);
 }
 
 export async function applyContentMigration(
   vaultRoot: string,
   requested: unknown,
   isBusy: BusyChecker,
-): Promise<{ destination: string; moved: MigrationEntry[] }> {
-  const config = await loadVaultConfig(vaultRoot);
-  const destination = await normalizeMigrationDestination(vaultRoot, config, requested);
-  const { plan } = await migrationEntries(vaultRoot, destination);
+  knowledgeBaseId: string,
+): Promise<{ destination: string; moved: MigrationEntry[]; warnings: string[] }> {
+  const plan = await planContentMigration(vaultRoot, requested, knowledgeBaseId);
+  if (!plan.entries.length) return { destination: plan.destination, moved: [], warnings: plan.warnings };
   for (const entry of plan.entries) {
     if (await isBusy(entry.knowledgeBaseId)) {
       throw new MigrationRequestError(409, `知识库 ${entry.name} 仍有任务进行中，请先完成或取消再迁移`);
@@ -137,9 +139,12 @@ export async function applyContentMigration(
     for (const entry of plan.entries) {
       try { await access(entry.fromPath); } catch (error: any) { if (error?.code === "ENOENT") continue; throw error; }
       // Exclusive copy: an occupied destination aborts before the config flips.
-      await cp(entry.fromPath, entry.toPath, { recursive: true, force: false, errorOnExist: true });
+      await cp(entry.fromPath, entry.toPath, {
+        recursive: true, force: false, errorOnExist: true,
+        filter: (source) => !isDeviceLocalContent(path.relative(entry.fromPath, source)),
+      });
       copied.push({ toPath: entry.toPath });
-      const before = await countFiles(entry.fromPath);
+      const before = await countFiles(entry.fromPath, isDeviceLocalContent);
       const after = await countFiles(entry.toPath);
       if (after !== before) throw new MigrationRequestError(500, `复制校验失败（源 ${before} 项，目标 ${after} 项），已保留原目录`);
     }
@@ -149,16 +154,13 @@ export async function applyContentMigration(
   }
 
   // Atomic config flip. The original directories stay untouched as recovery copies.
+  const previousBase = contentBase(vaultRoot, await loadVaultConfig(vaultRoot, knowledgeBaseId));
   const configPath = path.join(vaultRoot, "the-way-here.config.yaml");
   const source = await readFile(configPath, "utf8");
   const document = YAML.parseDocument(source);
   if (document.errors.length) throw new MigrationRequestError(409, "知识空间配置无法读取，已保留原目录，请修复配置后重试");
-  document.setIn(["storage", "contentRoot"], destination);
-  for (const stay of plan.stays) {
-    if (!document.hasIn(["knowledgeBases", stay.knowledgeBaseId, "storage", "contentRoot"])) {
-      document.setIn(["knowledgeBases", stay.knowledgeBaseId, "storage", "contentRoot"], "workspace");
-    }
-  }
+  const { destination } = plan;
+  for (const entry of plan.entries) document.setIn(["knowledgeBases", entry.knowledgeBaseId, "storage", "contentRoot"], destination);
   const temporary = path.join(vaultRoot, `.the-way-here.config.${process.pid}.${Date.now()}.tmp`);
   await writeFile(temporary, document.toString(), { encoding: "utf8", flag: "wx" });
   try {
@@ -168,5 +170,16 @@ export async function applyContentMigration(
     await rm(temporary, { force: true });
     throw error;
   }
-  return { destination, moved: plan.entries };
+
+  // The new location gets its manifest. The old one keeps its recovery copy, but must
+  // stop listing it as soon as no other library lives there. A failure here does not
+  // undo the move; startup repairs the manifest.
+  let manifestFailed = false;
+  await refreshContentManifests(vaultRoot, () => { manifestFailed = true; });
+  if (!overlaps(vaultRoot, previousBase) && !await hasRegisteredKnowledgeBase(vaultRoot, previousBase)) {
+    await removeContentManifest(previousBase).catch(() => { manifestFailed = true; });
+  }
+  const warnings = [...plan.warnings];
+  if (manifestFailed) warnings.push("内容位置已切换，但知识库清单没有写入；下次启动时会自动补写。");
+  return { destination, moved: plan.entries, warnings };
 }

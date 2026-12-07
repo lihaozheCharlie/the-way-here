@@ -317,6 +317,8 @@ export class PredictionService {
   }
   async reconcile() {
     for (const kb of this.knowledge.index.config.knowledgeBases) {
+      // Older versions kept execution state inside the content; take it back before resuming.
+      await this.store.relocateRuntime(kb.id).catch(error => this.log.error(error));
       const state = await this.load(kb.id);
       if (state.status !== "running") continue;
       if (!state.ref && state.pipeline?.stage === "detail" && state.pipeline.outline) {

@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('desktop', {
   revealWorkspace: () => ipcRenderer.invoke('desktop:reveal'),
   revealPath: (targetPath) => ipcRenderer.invoke('desktop:reveal-path', targetPath),
   moveStorage: () => ipcRenderer.invoke('desktop:storage-move'),
+  openStorage: () => ipcRenderer.invoke('desktop:storage-open'),
   pauseSpeech: (paused) => ipcRenderer.invoke('desktop:speech-pause', paused),
   startSpeech: () => ipcRenderer.invoke('desktop:speech-start'),
   revealSpeechRecording: () => ipcRenderer.invoke('desktop:speech-reveal'),

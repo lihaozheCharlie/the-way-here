@@ -176,7 +176,7 @@ function registerIPC() {
     if (error) throw new Error(error);
   });
   handle('desktop:storage-move', async () => {
-    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把原始文件、生成的 Wiki 与预测状态复制到你选择的新位置，并让应用改用新位置。任务快照、做梦产物、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`, buttons: [t('选择位置'), t('取消')], cancelId: 1 });
+    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把当前知识库的原始文件、生成的 Wiki、梦境档案与预测结果复制到你选择的新位置，并让这台 Mac 改用新位置。对话历史、任务快照、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`, buttons: [t('选择位置'), t('取消')], cancelId: 1 });
     if (confirmation.response !== 0) return false;
     if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
     try {
@@ -188,14 +188,34 @@ function registerIPC() {
       if (!planResponse.ok) throw new Error(plan.error || t('无法生成迁移计划'));
       if (!plan.entries?.length) throw new Error(t('没有需要移动的知识库内容'));
       const summary = plan.entries.map(entry => `${entry.name} · ${entry.fileCount} 项`).join('\n');
-      const proceed = await dialog.showMessageBox({ type: 'question', message: t('确认移动内容'), detail: t('目标位置：${destination}\n\n将移动：\n${summary}\n\n保持不动：演示知识库、任务快照、做梦产物、录音缓存与 AI 配置。', { destination, summary }) + '\n\n' + t('迁移期间请保持电脑联网与供电，不要关闭应用。'), buttons: [t('开始迁移'), t('取消')], cancelId: 1 });
+      const proceed = await dialog.showMessageBox({ type: 'question', message: t('确认移动内容'), detail: t('目标位置：${destination}\n\n将移动：\n${summary}\n\n保持不动：其他知识库、演示知识库、对话历史、任务快照、录音缓存与 AI 配置。', { destination, summary }) + '\n\n' + t('迁移期间请保持电脑联网与供电，不要关闭应用。'), buttons: [t('开始迁移'), t('取消')], cancelId: 1 });
       if (proceed.response !== 0) return false;
       const migrateResponse = await runtimeClient.request(new Request(origin + '/api/storage/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
       const result = await migrateResponse.json();
       if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
-      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。', { destination }) });
+      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination }) });
       await saveWorkspace(app.getPath('userData'), workspace);
       app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
+    } finally { updateReadiness.resume(windows); }
+  });
+  // Open a folder another Mac put a library into. The main process owns the picker and
+  // the confirmation; the page only learns the outcome.
+  handle('desktop:storage-open', async () => {
+    if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
+    try {
+      const selection = await dialog.showOpenDialog({ title: t('打开已有知识库'), message: t('选择另一台 Mac 放入知识库的文件夹，例如 iCloud Drive 里的那一个。'), properties: ['openDirectory'], defaultPath: process.platform === 'darwin' ? path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'com~apple~CloudDocs') : undefined });
+      if (selection.canceled) return null;
+      const destination = selection.filePaths[0];
+      const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/open-plan?destination=${encodeURIComponent(destination)}`));
+      const plan = await planResponse.json();
+      if (!planResponse.ok) throw new Error(plan.error || t('无法读取这个文件夹'));
+      const summary = plan.knowledgeBases.map(entry => entry.action === 'already-open' ? `${entry.name}（${t('已在这台 Mac 上打开')}）` : entry.name).join('\n');
+      const proceed = await dialog.showMessageBox({ type: 'question', message: t('打开这个知识库'), detail: t('位置：${destination}\n\n将打开：\n${summary}\n\n对话历史、任务记录和偏好设置在每台 Mac 上各自独立，不随文件夹移动。', { destination, summary }), buttons: [t('打开'), t('取消')], defaultId: 0, cancelId: 1 });
+      if (proceed.response !== 0) return null;
+      const response = await runtimeClient.request(new Request(origin + '/api/vault/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || t('知识库未能打开'));
+      return result;
     } finally { updateReadiness.resume(windows); }
   });
   handle('desktop:speech-start', async (sender) => {
@@ -267,7 +287,7 @@ function installMenu() {
   const action = (label,accelerator,value) => ({label:t(label),accelerator,click:() => command(value)});
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {label:'The Way Here',submenu:[{role:'about'},...(app.isPackaged ? [{label:t('\u68c0\u67e5\u66f4\u65b0...'),click:() => void showUpdateCheck().catch(() => {})}] : []),action('偏好设置…','CmdOrCtrl+,','settings'),{label:t('隐私与数据使用'),click:() => openWindow('/privacy','reader')},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
-    {label:t('文件'),submenu:[{label:t('打开已有知识空间…'),click:() => void openExistingWorkspace()}, {type:'separator'},action('随手记','CmdOrCtrl+N','capture'),action('导入生活记录…','CmdOrCtrl+O','import'),action('在独立窗口打开','CmdOrCtrl+Return','detach'),action('深入聊聊','CmdOrCtrl+Shift+F','focus'),{type:'separator'},{role:'close'}]},
+    {label:t('文件'),submenu:[{label:t('打开已有知识空间…'),click:() => void openExistingWorkspace()},{label:t('打开已有知识库文件夹…'),click:() => command('open-knowledge-base')}, {type:'separator'},action('随手记','CmdOrCtrl+N','capture'),action('导入生活记录…','CmdOrCtrl+O','import'),action('在独立窗口打开','CmdOrCtrl+Return','detach'),action('深入聊聊','CmdOrCtrl+Shift+F','focus'),{type:'separator'},{role:'close'}]},
     {label:t('编辑'),submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}, {type:'separator'}, {role:'startSpeaking'},{role:'stopSpeaking'}]},
     {label:t('显示'),submenu:[action('搜索与命令','CmdOrCtrl+K','search'),action('AI 协作面板','CmdOrCtrl+Alt+I','inspector'),action('看见未来',undefined,'predict-self'),action('返回','CmdOrCtrl+[','back'),action('前进','CmdOrCtrl+]','forward'),{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'},...(!app.isPackaged ? [{role:'toggleDevTools'}] : [])]},
     {label:t('知识库'),submenu:Array.from({length:9},(_,i) => ({label:t('打开知识库 ${n}', { n: i + 1 }),accelerator:`CmdOrCtrl+${i+1}`,click:() => command(`knowledge-base:${i+1}`)}))},

@@ -17,6 +17,10 @@ type InternalPage = WikiPageSummary & {
   outgoingLinks: WikiLink[];
 };
 
+/** A file the index found in the folder but could not read, typically because a synced
+ * folder has not downloaded it to this device yet. */
+export interface UnavailableFile { path: string; code: string }
+
 export class WikiIndex {
   readonly vaultRoot: string;
   readonly knowledgeBaseId?: string;
@@ -27,11 +31,16 @@ export class WikiIndex {
   private lookup = new Map<string, string[]>();
   private originalLookup = new Map<string, string[]>();
   private incoming = new Map<string, Set<string>>();
+  private missing = new Map<string, UnavailableFile>();
 
   constructor(vaultRoot: string, knowledgeBaseId?: string) {
     this.vaultRoot = path.resolve(vaultRoot);
     this.knowledgeBaseId = knowledgeBaseId;
   }
+
+  /** Files found in the folder but not readable on this device right now, keyed by path.
+   * Their last indexed content is kept, so the index stays usable while incomplete. */
+  get unavailable(): readonly UnavailableFile[] { return [...this.missing.values()]; }
 
   rebuild(): Promise<void> {
     const next = this.rebuildQueue.then(() => this.rebuildNow());
@@ -54,11 +63,24 @@ export class WikiIndex {
     });
 
     const pages = new Map<string, InternalPage>();
+    const missing = new Map<string, UnavailableFile>();
     for (const relativeFile of files.sort()) {
       const relativePath = toPosix(relativeFile);
       const absolutePath = path.resolve(base, relativePath);
       if (!absolutePath.startsWith(`${base}${path.sep}`)) continue;
-      const [referenceContent, fileStat] = await Promise.all([readFile(absolutePath, "utf8"), stat(absolutePath)]);
+      let referenceContent: string, fileStat: Awaited<ReturnType<typeof stat>>;
+      try {
+        [referenceContent, fileStat] = await Promise.all([readFile(absolutePath, "utf8"), stat(absolutePath)]);
+      } catch (error: any) {
+        // Gone between listing and reading: it was moved or deleted, which the next change event handles.
+        if (error?.code === "ENOENT") continue;
+        // Present but unreadable, most often not downloaded from a synced folder yet.
+        // Keep the page as last indexed instead of dropping it or failing the whole index.
+        const previous = this.pages.get(pageIdForPath(relativePath, this.config));
+        if (previous) pages.set(previous.id, previous);
+        missing.set(relativePath, { path: relativePath, code: String(error?.code ?? "ERROR") });
+        continue;
+      }
       const external = await readExternalSource(this.vaultRoot, this.config, relativePath, referenceContent);
       const content = external?.content ?? referenceContent;
       const contentStat = external?.externalSource.status === "available" ? await stat(external.externalSource.originalPath) : fileStat;
@@ -103,6 +125,7 @@ export class WikiIndex {
     }
 
     this.pages = pages;
+    this.missing = missing;
     this.rebuildLookups();
     this.lastIndexedAt = new Date().toISOString();
   }

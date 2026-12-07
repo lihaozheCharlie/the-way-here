@@ -45,6 +45,8 @@ export class StudioApplication {
     registerPredictionRoutes(app, knowledge, predictions);
     const dreams = new DreamService(knowledge, runtimes, app.log, undefined, id => runs.list(id));
     registerDreamRoutes(app, knowledge, dreams);
+    // A deletion another device made arrives as a change in the content.
+    knowledge.onLibraryChanged = (id) => { void dreams.honourDeletions(id); };
     const imports = new ImportStore(knowledge);
     registerContentRoutes(app, knowledge, {
       runtimeCatalog: () => runtimes.catalog(),
@@ -61,6 +63,8 @@ export class StudioApplication {
     });
     registerPhotoMemoryRoutes(app, knowledge, runs);
 
+    // A folder another device opens must describe its libraries even after an upgrade.
+    await knowledge.refreshManifests();
     await predictions.reconcile();
     await dreams.reconcile();
     await runs.reconcile();

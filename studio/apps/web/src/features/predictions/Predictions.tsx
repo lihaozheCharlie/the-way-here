@@ -85,7 +85,8 @@ export function Predictions({ knowledgeBaseId }: { knowledgeBaseId: string }) {
     const events = new EventSource("/api/events");
     let timer: ReturnType<typeof setTimeout>;
     const refreshView = () => { clearTimeout(timer); timer = setTimeout(() => setLocalRevision(value => value + 1), 300); };
-    for (const event of ["open", "prediction", "index", "file"]) events.addEventListener(event, refreshView);
+    // "library": a result another device produced arrived with the content.
+    for (const event of ["open", "prediction", "index", "file", "library"]) events.addEventListener(event, refreshView);
     return () => { clearTimeout(timer); events.close(); };
   }, []);
   useEffect(() => {

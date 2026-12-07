@@ -73,14 +73,14 @@ export function StoragePreferences() {
       : !data ? <p className="storage-notice" role="status">{t('正在读取存储信息…')}</p>
       : <>
         <ul className="storage-list" aria-label={t('知识库内容')}>
-          <StorageRow title={data.knowledgeBase.name} description={t('原始文件、生成的 Wiki、预测状态和语音原件')} place={data.knowledgeBase} issues={data.knowledgeBase.issues} reveal={reveal} onReveal={showInFinder} t={t} />
+          <StorageRow title={data.knowledgeBase.name} description={t('原始文件、生成的 Wiki、梦境档案、预测状态和语音原件')} place={data.knowledgeBase} issues={data.knowledgeBase.issues} reveal={reveal} onReveal={showInFinder} t={t} />
         </ul>
         {window.desktop?.moveStorage && <div className="storage-move">
-          <div><p>{t('知识库内容可以整体移到其他文件夹，例如 iCloud Drive。')}</p><p>{t('应用状态和缓存始终留在本机。')}</p></div>
+          <div><p>{t('知识库内容可以移到其他文件夹，例如 iCloud Drive。')}</p><p>{t('在另一台 Mac 上打开同一个文件夹，就能一起维护它；应用状态和缓存始终留在本机。')}</p></div>
           <button type="button" className="storage-action" disabled={moving} onClick={() => void moveContent()}>{t('移动内容位置…')}</button>
         </div>}
         <ul className="storage-list" aria-label={t('应用数据')}>
-          <StorageRow title={t('应用状态')} description={t('任务快照、做梦产物、随手记草稿和 AI 配置')} place={data.state} reveal={reveal} onReveal={showInFinder} t={t} />
+          <StorageRow title={t('应用状态')} description={t('任务快照、进行中的做梦与预测、随手记草稿和 AI 配置')} place={data.state} reveal={reveal} onReveal={showInFinder} t={t} />
           <StorageRow title={t('缓存')} description={t('录音转写的中间文件和随手记输入备份')} place={data.cache} reveal={reveal} onReveal={showInFinder} t={t} />
         </ul>
         {feedback && <p className="storage-feedback" role="alert">{feedback}</p>}

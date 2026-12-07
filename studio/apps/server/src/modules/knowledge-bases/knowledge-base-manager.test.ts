@@ -3,8 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import YAML from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
-import { createPersonalKnowledgeBase, deletePersonalKnowledgeBase, renamePersonalKnowledgeBase } from "./knowledge-base-manager.js";
+import { createPersonalKnowledgeBase, deletePersonalKnowledgeBase, externalKnowledgeBaseIds, openExistingKnowledgeBase, planExistingKnowledgeBase, renamePersonalKnowledgeBase } from "./knowledge-base-manager.js";
 import { DreamStore } from "../dreams/dream-store.js";
+import { loadVaultConfig } from "@the-way-here/wiki-core";
+import { CONTENT_MANIFEST_NAME, writeContentManifest } from "../storage/content-manifest.js";
 
 const temporaryRoots: string[] = [];
 
@@ -155,5 +157,168 @@ describe("knowledge base renaming", () => {
     const saved = await readFile(configPath,"utf8");
     for(const [id,name] of [["personal"," "],["../demo","Unsafe"],["missing","Absent"],["personal","x".repeat(41)]]) await expect(renamePersonalKnowledgeBase(root,id,name)).rejects.toThrow();
     expect(await readFile(configPath,"utf8")).toBe(saved);
+  });
+});
+
+describe("opening a folder another Mac put a library into", () => {
+  /** The other Mac moved both personal libraries into `destination`; this Mac only has the demo. */
+  async function sharedFolder() {
+    const mac1 = await mkdtemp(path.join(os.tmpdir(), "the-way-here-mac1-")); temporaryRoots.push(mac1);
+    const destination = await mkdtemp(path.join(os.tmpdir(), "the-way-here-shared-")); temporaryRoots.push(destination);
+    await writeFile(path.join(mac1, "the-way-here.config.yaml"), `version: 3
+defaultKnowledgeBase: personal
+validation:
+  commands:
+    - [python3, knowledge-engine/tools/validate_wiki_links.py]
+knowledgeBases:
+  personal:
+    name: 我的生活
+    storage:
+      contentRoot: ${destination}
+    paths:
+      wiki: app/personal/wiki
+      sources: app/personal/sources
+    validation:
+      commands: []
+    sourceConnections:
+      - id: c1
+        path: /Users/someone/Documents/notes
+        autoBuild: false
+        aiWritable: false
+  personal-2:
+    name: 第二个
+    storage:
+      contentRoot: ${destination}
+    paths:
+      wiki: app/personal-2/wiki
+      sources: app/personal-2/sources
+`);
+    for (const directory of ["app/personal/wiki", "app/personal/sources", "app/personal-2/wiki", "app/personal-2/sources"]) {
+      await mkdir(path.join(destination, directory), { recursive: true });
+    }
+    await writeFile(path.join(destination, "app/personal/wiki/00.md"), "# 入口\n");
+    await writeFile(path.join(destination, "app/personal-2/wiki/second.md"), "# 第二个\n");
+    await writeContentManifest(mac1, destination);
+    const mac2 = await mkdtemp(path.join(os.tmpdir(), "the-way-here-mac2-")); temporaryRoots.push(mac2);
+    await writeFile(path.join(mac2, "the-way-here.config.yaml"), `version: 3
+defaultKnowledgeBase: demo
+knowledgeBases:
+  demo:
+    name: Anonymous Demo
+    paths:
+      wiki: app/demo/wiki
+      sources: app/demo/sources
+`, "utf8");
+    return { mac2, destination, configPath: path.join(mac2, "the-way-here.config.yaml") };
+  }
+
+  it("registers the folder's libraries under their own ids, paths and settings", async () => {
+    const { mac2, destination, configPath } = await sharedFolder();
+    const plan = await planExistingKnowledgeBase(mac2, destination);
+    expect(plan.defaultKnowledgeBase).toBe("personal");
+    expect(plan.knowledgeBases.map(({ id, name, action }) => [id, name, action])).toEqual([["personal", "我的生活", "open"], ["personal-2", "第二个", "open"]]);
+
+    await expect(openExistingKnowledgeBase(mac2, destination)).resolves.toEqual({
+      opened: [{ id: "personal", name: "我的生活" }, { id: "personal-2", name: "第二个" }],
+      knowledgeBaseId: "personal",
+    });
+    const config = YAML.parse(await readFile(configPath, "utf8"));
+    expect(config.defaultKnowledgeBase).toBe("personal");
+    expect(config.knowledgeBases.personal).toEqual({
+      name: "我的生活",
+      paths: { wiki: "app/personal/wiki", sources: "app/personal/sources" },
+      validation: { commands: [] },
+      storage: { contentRoot: destination },
+    });
+    // What the folder carried decides how the library is maintained here; the other
+    // Mac's folder connections and the workspace defaults do not leak in.
+    const loaded = await loadVaultConfig(mac2, "personal");
+    expect(loaded.storage?.contentRoot).toBe(path.resolve(destination));
+    expect(loaded.validation.commands).toEqual([]);
+    expect(loaded.sourceConnections).toEqual([]);
+    expect((await externalKnowledgeBaseIds(mac2)).sort()).toEqual(["personal", "personal-2"]);
+
+    // Opening the same folder again changes nothing.
+    const opened = await readFile(configPath, "utf8");
+    await expect(openExistingKnowledgeBase(mac2, destination)).resolves.toEqual({ opened: [], knowledgeBaseId: "personal" });
+    expect(await readFile(configPath, "utf8")).toBe(opened);
+  });
+
+  it("replaces a never-used local library that owns the same id and refuses one with content", async () => {
+    const { mac2, destination, configPath } = await sharedFolder();
+    await writeFile(configPath, `version: 3
+defaultKnowledgeBase: personal
+knowledgeBases:
+  demo:
+    name: Anonymous Demo
+    paths:
+      wiki: app/demo/wiki
+      sources: app/demo/sources
+  personal:
+    name: 我的 The Way Here
+    paths:
+      wiki: app/personal/wiki
+      sources: app/personal/sources
+`);
+    await mkdir(path.join(mac2, "app/personal/wiki"), { recursive: true });
+    await mkdir(path.join(mac2, "app/personal/sources"), { recursive: true });
+    await writeFile(path.join(mac2, "app/personal/.DS_Store"), "finder");
+    const plan = await planExistingKnowledgeBase(mac2, destination);
+    expect(plan.knowledgeBases.map(({ id, action }) => [id, action])).toEqual([["personal", "replaces-empty"], ["personal-2", "open"]]);
+    await openExistingKnowledgeBase(mac2, destination);
+    expect((await loadVaultConfig(mac2, "personal")).name).toBe("我的生活");
+    // The empty folders are left alone; nothing in the shared folder is written.
+    await expect(access(path.join(mac2, "app/personal/.DS_Store"))).resolves.toBeUndefined();
+
+    const other = await sharedFolder();
+    await writeFile(path.join(other.mac2, "the-way-here.config.yaml"), `version: 3
+defaultKnowledgeBase: personal
+knowledgeBases:
+  personal:
+    name: 我的 The Way Here
+    paths:
+      wiki: app/personal/wiki
+      sources: app/personal/sources
+`);
+    await mkdir(path.join(other.mac2, "app/personal/wiki"), { recursive: true });
+    await writeFile(path.join(other.mac2, "app/personal/wiki/draft.md"), "# 草稿\n");
+    const before = await readFile(other.configPath, "utf8");
+    await expect(openExistingKnowledgeBase(other.mac2, other.destination)).rejects.toMatchObject({
+      statusCode: 409, message: "这台 Mac 上已经有一个使用相同标识的知识库「我的 The Way Here」。请先删除它，再打开这个文件夹。",
+    });
+    expect(await readFile(other.configPath, "utf8")).toBe(before);
+  });
+
+  it("refuses plain folders, folders inside the workspace and content that is not synced yet", async () => {
+    const { mac2, destination } = await sharedFolder();
+    const plain = await mkdtemp(path.join(os.tmpdir(), "the-way-here-plain-")); temporaryRoots.push(plain);
+    await expect(planExistingKnowledgeBase(mac2, plain)).rejects.toMatchObject({ statusCode: 400, message: "这个文件夹不是 The Way Here 放入的知识库位置" });
+    await expect(planExistingKnowledgeBase(mac2, path.join(mac2, "inside"))).rejects.toMatchObject({ statusCode: 400, message: "存储位置不能位于工作区内或包含工作区" });
+    await rm(path.join(destination, "app/personal/sources"), { recursive: true });
+    await expect(planExistingKnowledgeBase(mac2, destination)).rejects.toMatchObject({ statusCode: 409, message: "知识库「我的生活」的内容还没有同步到这台 Mac，请等同步完成后重试" });
+  });
+
+  it("puts the registry back when the carried settings cannot be used here", async () => {
+    const { mac2, destination, configPath } = await sharedFolder();
+    const before = await readFile(configPath, "utf8");
+    const file = path.join(destination, CONTENT_MANIFEST_NAME);
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    manifest.knowledgeBases.personal.validation = { commands: "not-a-list" };
+    await writeFile(file, JSON.stringify(manifest));
+    await expect(openExistingKnowledgeBase(mac2, destination)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining("文件夹里的知识库配置在这台 Mac 上无法使用") });
+    expect(await readFile(configPath, "utf8")).toBe(before);
+  });
+
+  it("only forgets a library stored outside the workspace and keeps its files", async () => {
+    const { mac2, destination } = await sharedFolder();
+    await openExistingKnowledgeBase(mac2, destination);
+    const entry = path.join(destination, "app/personal/wiki/00.md");
+    await expect(deletePersonalKnowledgeBase(mac2, "personal")).resolves.toEqual({ id: "personal", name: "我的生活", fallbackId: "personal-2", filesKept: true });
+    const config = YAML.parse(await readFile(path.join(mac2, "the-way-here.config.yaml"), "utf8"));
+    expect(config.knowledgeBases.personal).toBeUndefined();
+    expect(config.defaultKnowledgeBase).toBe("personal-2");
+    // The folder still holds the library and the manifest the other Mac relies on.
+    expect(await readFile(entry, "utf8")).toBe("# 入口\n");
+    await expect(access(path.join(destination, CONTENT_MANIFEST_NAME))).resolves.toBeUndefined();
   });
 });

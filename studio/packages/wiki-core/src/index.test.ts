@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -89,6 +89,41 @@ describe("wiki parser", () => {
     await index.rebuild();
 
     expect(index.list({ sources: true })[0]).toMatchObject({ title: "2026.09.03" });
+  });
+
+  test("keeps the index usable when a file in the folder cannot be read on this device", async () => {
+    if (process.getuid?.() === 0) return; // Root reads anything, so the unreadable state cannot be arranged.
+    const root = await mkdtemp(path.join(os.tmpdir(), "the-way-here-index-"));
+    temporaryRoots.push(root);
+    await mkdir(path.join(root, "sources"), { recursive: true });
+    const later = path.join(root, "sources", "later.md");
+    await writeFile(path.join(root, "sources", "readable.md"), "正文一\n", "utf8");
+    await writeFile(later, "正文二\n", "utf8");
+    const index = new WikiIndex(root);
+    await index.rebuild();
+    expect(index.list({ sources: true }).map((page) => page.title)).toEqual(["later", "readable"]);
+
+    // Not downloaded from the synced folder yet: the page keeps its last indexed content and is reported.
+    await chmod(later, 0o000);
+    const fresh = new WikiIndex(root);
+    try {
+      await expect(index.rebuild()).resolves.toBeUndefined();
+      expect(index.unavailable).toEqual([{ path: "sources/later.md", code: "EACCES" }]);
+      expect(index.get("sources/later")?.markdown).toContain("正文二");
+      // A device that never read it simply lacks the page until it arrives.
+      await expect(fresh.rebuild()).resolves.toBeUndefined();
+      expect(fresh.list({ sources: true }).map((page) => page.title)).toEqual(["readable"]);
+      expect(fresh.unavailable).toEqual([{ path: "sources/later.md", code: "EACCES" }]);
+    } finally { await chmod(later, 0o644); }
+    await fresh.rebuild();
+    expect(fresh.unavailable).toEqual([]);
+    expect(fresh.get("sources/later")?.markdown).toContain("正文二");
+
+    // A file removed in between is gone, not unavailable.
+    await rm(later);
+    await fresh.rebuild();
+    expect(fresh.unavailable).toEqual([]);
+    expect(fresh.get("sources/later")).toBeUndefined();
   });
 
   test("resolves one knowledge base from the workspace registry", async () => {

@@ -52,6 +52,9 @@ body { color: var(--ink); background: var(--canvas); font-family: var(--font-ui)
 .kb-dialog-body input { width: 100%; min-height: 46px; box-sizing: border-box; padding: 10px 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: inherit; font-size: 16px; outline: 0; }
 .kb-dialog-body > p { margin: 10px 0 0; color:var(--ink-soft); font-size:14px; line-height: 1.6;  font-weight:450; }
 .kb-dialog-error { margin-top: 14px; padding: 10px 12px; color: var(--danger); background: var(--danger-soft); border-radius: var(--radius-control); font-size: 12px; }
+.kb-dialog-existing { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.kb-dialog-existing p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.kb-dialog-existing .secondary-action { flex: none; min-height: 36px; padding: 6px 14px; font-size: 13px; }
 .kb-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px; background: var(--surface-subtle); border-top: 1px solid var(--line); }
 .kb-dialog .secondary-action { min-height: 42px; padding: 9px 17px; color: var(--ink); background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
 .kb-dialog button:disabled, .kb-dialog input:disabled { cursor: wait; opacity: .58; }
