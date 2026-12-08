@@ -95,7 +95,7 @@ export HTTPS_PROXY=http://127.0.0.1:$(scutil --proxy | awk '/HTTPSPort/ {print $
 
 公网回验默认直连，需要时再加 `NODE_USE_ENV_PROXY=1`。结果记录在 `.runtime/direct-site/publish.json`。
 
-原 ChatGPT Sites 地址（`the-way-here-support.finedeer64.chatgpt.site` 与跳转到它的 `the-way-here-support.charlielii.chatgpt.site`）的 `/download/` 三页已于 2026-12-08 改为跳转到本站对应页面，站内其他文件未动。0.1.12 及更早客户端内置的隐私与支持链接因此仍能到达当前内容；0.1.13 起的客户端直接使用本站地址。
+原 ChatGPT Sites 地址（`the-way-here-support.charlielii.chatgpt.site` 与跳转到它的 `the-way-here-support.finedeer64.chatgpt.site`）的 `/download/` 三页已于 2026-12-08 改为跳转到本站对应页面，站内其他文件未动。0.1.12 及更早客户端内置的隐私与支持链接因此仍能到达当前内容；0.1.13 起的客户端直接使用本站地址。
 
 官网版隐私与支持说明位于 `docs/direct-download/site/`：外部 Codex 使用用户自己的程序和配置，可能影响接收方；官网版用户数据位于 Electron 的应用支持目录；更新由用户回官网下载安装。发布时将这三页一同部署。正式构建的 `TWH_PRIVACY_URL` 与 `TWH_SUPPORT_URL` 必须指向最终官网版页面；默认地址取自 `scripts/site-address.mjs`，iPhone 设置页的链接与之保持一致。
 
