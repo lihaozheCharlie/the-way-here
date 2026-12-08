@@ -42,7 +42,7 @@ Sites 第 13 版已部署成功，源码提交 `1bbb9cbe4add4b1193d4517e39e9c36f
 
 用户在 2026-10-27 明确允许当前 0.1.6 构建包提交 Apple 公证，并授权今后频繁要求推送本软件更新时自动执行完整常规发布流程。收到更新发布请求后，沿用 `studio/AGENTS.md` 的授权范围，无需反复询问 Apple 公证或 GitHub 发布许可；不自动发起无用户请求的发布，不更改平台审批设置。
 
-常规顺序：检查当前公开版本 → 递增 `apps/desktop/package.json` 版本号 → 准备中英文说明 → `pnpm typecheck`、`pnpm test`、`pnpm build` → 使用现有 `twh-direct` 钥匙串 profile 执行下文 `desktop:ship` → 核验最新公开 feed、版本、下载大小及 SHA-256。签名、公证和最终 DMG 隔离安装验收由发布脚本串联；GitHub 上传只包含签名安装包、校验和及更新 feed。每次发布必须同步官网的版本、下载按钮及相关帮助说明，完成下文 Sites 源码同步与部署，并记录成功结果；客户端 feed 切换和官网部署都完成才结束发布。所有测试进程和临时挂载必须清理，不替用户重启或覆盖正在使用的应用。
+常规顺序：检查当前公开版本 → 递增 `apps/desktop/package.json` 版本号 → 准备中英文说明 → `pnpm typecheck`、`pnpm test`、`pnpm build` → 使用现有 `twh-direct` 钥匙串 profile 执行下文 `desktop:ship` → 核验最新公开 feed、版本、下载大小及 SHA-256。签名、公证和最终 DMG 隔离安装验收由发布脚本串联；GitHub 上传只包含签名安装包、校验和及更新 feed。每次发布必须同步官网的版本、下载按钮及相关帮助说明，完成下文 `desktop:site` 官网发布，并记录成功结果；客户端 feed 切换和官网部署都完成才结束发布。所有测试进程和临时挂载必须清理，不替用户重启或覆盖正在使用的应用。
 
 ## 当前准备
 
@@ -66,6 +66,8 @@ APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release
 
 正式配置强制 Developer ID 签名、Hardened Runtime 与苹果公证。electron-builder 先公证并附票据到应用，再生成 DMG；脚本核验应用签名、票据及 Gatekeeper，再单独公证 DMG、附票据、核验 Gatekeeper，最后生成 `release.json` 与 `SHA256SUMS.txt`。所有产物位于忽略提交的 `.runtime/direct/`。仅生成配置不代表公证成功；以苹果 Accepted 回执、票据及 Gatekeeper 实测为准。
 
+electron-builder 固定依赖的 `@electron/osx-sign` 1.3.3 在签名前遍历应用包时用 `stat`，会跟进目录符号链接。服务端依赖按「内容目录加链接」打包，依赖关系一密，同一目录就沿不同路径被重复遍历几十万次，签名阶段必然以 `EMFILE` 中断（0.1.13 首次构建即如此，与句柄上限无关）。上游 2.7.2 已改为 `lstat`，但 electron-builder 不使用 2.x，所以仓库用 `patches/@electron__osx-sign@1.3.3.patch` 带回这一行修正（`pnpm-workspace.yaml` 的 `patchedDependencies`），应用包内的布局不变。修正后遍历只经过真实文件，一秒多完成；它仍会并发打开包内全部文件，shell 的句柄软限制需高于包内文件数（`ulimit -n 65536` 足够）。
+
 首次发布还需从浏览器下载到一台没有开发环境的 Mac 验证安装、启动、麦克风、照片授权、AI 连接、退出清理与资料备份。当前产物仅面向构建机架构；不能把 Apple Silicon 包称为 Intel 或通用版。系统要求须以最终包 Info.plist 与所含原生组件的实际要求为准。
 
 ## 网页与文件托管
@@ -74,9 +76,28 @@ APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release
 
 将最终 DMG 原样上传到公开 HTTPS 文件托管。确认托管支持安装包大小和中国大陆访问；GitHub Release 可作为候选，但本地仓库及其中的私人资料不能因此公开。
 
-设置 `TWH_DOWNLOAD_URL` 为安装包 HTTPS 地址，再运行 `node scripts/prepare-direct-site.mjs`：它核对本地哈希、公证票据和 Gatekeeper，并下载线上文件核验相同哈希后才生成下载按钮。不要把 DMG 放进 Sites 源码仓库。发布网页时沿用现有 Sites 项目与受支持的源码同步流程，不覆盖线上已有支持/隐私内容。
+设置 `TWH_DOWNLOAD_URL` 为安装包 HTTPS 地址，再运行 `node scripts/prepare-direct-site.mjs`：它核对本地哈希、公证票据和 Gatekeeper，并下载线上文件核验相同哈希、真实安装启动后才生成下载按钮。不要把 DMG 放进官网分支。
 
-官网版隐私与支持说明位于 `docs/direct-download/site/`：外部 Codex 使用用户自己的程序和配置，可能影响接收方；官网版用户数据位于 Electron 的应用支持目录；更新由用户回官网下载安装。发布时将这三页一同部署。正式构建的 `TWH_PRIVACY_URL` 与 `TWH_SUPPORT_URL` 必须指向最终官网版页面；默认地址已指向上线的官网版 `/download/` 页面。
+### 官网发布（`desktop:site`，0.1.13 起）
+
+官网托管在本仓库的 GitHub Pages，地址 `https://lihaozhecharlie.github.io/the-way-here/download/`，来源是 `gh-pages` 分支。分支里只有生成的三个页面、根目录的跳转页和 `.nojekyll`，用的是发布本身的 GitHub 登录，不依赖其他应用的站点工具。`pnpm desktop:publish` 之后运行 `pnpm desktop:site`（`desktop:ship` 已包含），脚本依次：
+
+1. 从 `release.json` 拼出当前版本 DMG 的固定地址，用它运行 `prepare-direct-site.mjs`，重新下载线上安装包校验并真实安装启动，生成页面。
+2. 在临时目录续写 `gh-pages` 的既有历史，推送保持快进、不强推；提交前核对生成页面与 `docs/direct-download/site/` 的文件清单一致、下载页写的是当前版本。
+3. 仓库尚未开启 Pages 时，用同一次 GitHub 登录把来源设为 `gh-pages` 分支；已开启但来源分支或地址与预期不符则报错。
+4. 等 GitHub 报告本次提交构建成功，再逐个下载公开地址上的文件与本地比对摘要；不一致就等待重试，超时即失败。
+
+本机下载 GitHub Release 资产直连只有约 20 KB/s，走系统代理约 2.5 MB/s，所以 `desktop:publish` 的上传和 `desktop:site` 的线上安装包校验都要带代理环境变量。端口不要写死，代理应用重启后会变（同一天见过 33100 和 33101），运行前取当前值：
+
+```bash
+export HTTPS_PROXY=http://127.0.0.1:$(scutil --proxy | awk '/HTTPSPort/ {print $3}')
+```
+
+公网回验默认直连，需要时再加 `NODE_USE_ENV_PROXY=1`。结果记录在 `.runtime/direct-site/publish.json`。
+
+原 ChatGPT Sites 地址（`the-way-here-support.finedeer64.chatgpt.site` 与跳转到它的 `the-way-here-support.charlielii.chatgpt.site`）的 `/download/` 三页已于 2026-12-08 改为跳转到本站对应页面，站内其他文件未动。0.1.12 及更早客户端内置的隐私与支持链接因此仍能到达当前内容；0.1.13 起的客户端直接使用本站地址。
+
+官网版隐私与支持说明位于 `docs/direct-download/site/`：外部 Codex 使用用户自己的程序和配置，可能影响接收方；官网版用户数据位于 Electron 的应用支持目录；更新由用户回官网下载安装。发布时将这三页一同部署。正式构建的 `TWH_PRIVACY_URL` 与 `TWH_SUPPORT_URL` 必须指向最终官网版页面；默认地址取自 `scripts/site-address.mjs`，iPhone 设置页的链接与之保持一致。
 
 ## 已发布版本：2026-10-27
 
@@ -118,9 +139,9 @@ TWH_RELEASE_NOTES_EN=.runtime/release-notes-en.txt \
 pnpm desktop:ship
 ```
 
-`desktop:ship` 依次构建签名公证、生成更新信息、上传 GitHub 草稿、核对托管大小及 SHA-256，最后公开并更新 latest。安装包已准备时可单独运行 `pnpm desktop:publish`；需保持同样的说明文件环境变量。只构建而不发布仍使用 `pnpm desktop:release`。仓库和钥匙串需提前登录，脚本不保存密码。网络或权限错误会停止；已公开版本拒绝覆盖，先增版再发布。
+`desktop:ship` 依次构建签名公证、生成更新信息、上传 GitHub 草稿、核对托管大小及 SHA-256，公开并更新 latest，最后运行 `desktop:site` 发布官网。安装包已准备时可单独运行 `pnpm desktop:publish`，只差官网时可单独运行 `pnpm desktop:site`；需保持同样的说明文件环境变量。仓库和钥匙串需提前登录，脚本不保存密码。网络或权限错误会停止；已公开版本拒绝覆盖，先增版再发布。
 
-更新信息只对当前已构建的架构提供下载，目前是 Apple Silicon。主进程校验稳定版号、架构、macOS 要求与仓库地址；网络失败不打断应用，在设置里重试。官网下载页的版本显示和固定版本按钮仍通过 `prepare-direct-site.mjs` 及 Sites 发布流程更新；可随时从 GitHub latest 查看最新发布。客户端检查更新不依赖官网页面是否刷新。
+更新信息只对当前已构建的架构提供下载，目前是 Apple Silicon。主进程校验稳定版号、架构、macOS 要求与仓库地址；网络失败不打断应用，在设置里重试。官网下载页的版本显示和固定版本按钮由 `desktop:site` 更新；可随时从 GitHub latest 查看最新发布。客户端检查更新不依赖官网页面是否刷新。
 
 ### 0.1.4 发布验证（2026-10-27）
 
@@ -203,3 +224,17 @@ GitHub 草稿的五个资产摘要全部匹配后公开并切换 latest。公开
 GitHub 发布 mac-v0.1.12 公开五个资产，托管 DMG 与 ZIP 已完整下载，大小与摘要均与本地一致；固定 update.json 与 latest-mac.yml 已切换 0.1.12 并核对摘要。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.12)
 
 官网通过 Sites 第 16 版部署成功，站点源码提交 `bfd97a48d1f1d82dd3b446a32c3e7882bdde72b5`，版本 ID `appgprj_6acc91bdf8c88191b284de4be166ba5e~appgver_bb332c29e32c81918079939ac4045c18`，部署 ID `appgdep_6b0163c30e4c8191adcf1d54251359b1`，状态 succeeded。公开地址实测：下载页 200 并显示 0.1.12、268 MB、系统要求、更新说明与已核验的固定链接；旧域名跳转、帮助及隐私页均返回 200。`prepare-direct-site.mjs` 先核对本地哈希、票据与 Gatekeeper，再完整下载线上 DMG 核验并真实安装启动后才启用下载按钮。Sites 部署经站点源码 Git 仓库完成：推送同一提交后以 `sites_save_site_version` 保存版本、`sites_deploy_site_version` 部署；写凭据仅存内存，临时目录已删除，隔离测试应用、进程与挂载均已清理。[官网下载](https://the-way-here-support.charlielii.chatgpt.site/download/)
+
+## 0.1.13 发布验收（2026-12-08）
+
+本版支持多台 Mac 共同维护同一个知识库。Mac1 把知识库内容放进 iCloud Drive 等同步文件夹，另一台 Mac 在「新建知识库」里选「打开已有知识库」并选中同一文件夹即可继续维护，「文件」菜单和知识库菜单有同一入口。原始文件、Wiki、梦境档案、预测结果与「陪伴第几天」随文件夹同步，进行中的任务、对话历史和偏好留在各自的 Mac。内容清单按设备合并；文件尚未从 iCloud 下载或出现同步冲突副本时界面明确提示；「移动内容位置…」只移动当前知识库，内容在工作区之外的知识库删除时只从本机移除。另含 Pi 助手的沙箱命令执行与构建质量检查、任务快照按库保留最近 10 次，以及对话构建、导入上限、临时文件名、链接校验与标签工具的修复。功能提交 `e0e5e81`、`9f0be46`、`1bab606`，版本提交 `3160d76` 已推送 main。
+
+类型检查、1000 项测试、lint（0 错误）与构建通过。首次构建在签名阶段以 `EMFILE` 中断，根因是签名库跟进目录符号链接（见「构建与验证」里的补丁说明），与应用代码无关；带上补丁后同一份源码重新构建。Developer ID 与 `twh-direct` 预检通过。应用公证 `f69efd9d-4f6e-407d-823a-16a9e99efc90`、DMG 公证 `d4e8591f-a3c8-4f77-a54e-1fec959940d5` 均为 Accepted，票据与 Gatekeeper 通过。DMG 面向 Apple Silicon，要求 macOS 13.0 或更新版本，大小 265344632 字节，SHA-256 `c0273309d2634d8f8a9f0d48e708a7a0cbe9aefb70b9e3fc158ae53ffa8db73f`；ZIP 为 270744481 字节。正式 `release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、本地 API、中英文界面、偏好保留，以及真实自动更新替换、自动重启和草稿保留均通过。
+
+GitHub 发布 mac-v0.1.13 公开五个资产，托管摘要与本地一致后才公开并切换 latest。首次上传因本机代理端口中途变化而中断，留下未公开的草稿；重跑 `desktop:publish` 续传完成，这期间公开版本一直是 0.1.12。固定 `update.json`、`latest-mac.yml` 与 `SHA256SUMS.txt` 已从公开地址取回并与本地逐字节一致：0.1.12 客户端检查为 available，0.1.13 为 current，并指向同版本固定文件。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.13)
+
+官网首次由 `desktop:site` 发布到 GitHub Pages：脚本从固定地址完整下载公开的 DMG，核对大小与 SHA-256 并真实安装启动后生成页面；`gh-pages` 提交 `711bba6380c77554103888c8394f8f1d67358397` 构建成功，根目录、`/download/`、隐私与支持四页均返回 200 且与本地逐字节一致，下载页显示 0.1.13、266 MB、系统要求、更新说明与已核验的固定链接。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/)。本机直连 `github.io` 可达，`chatgpt.site` 必须走代理。
+
+旧 ChatGPT Sites 站点（标题「The Way Here 支持与隐私」，slug `the-way-here-support`）的 `/download/` 三页当天最后一次经 Codex 换成跳转页：源码提交由 `bfd97a48d1f1d82dd3b446a32c3e7882bdde72b5` 变为 `e0fb70d284e8cb313111f2898365e58ac2c495a3`，只改了 `dist/download/` 下的三个 HTML，其余 7 个已跟踪文件摘要不变；版本 ID `appgprj_6acc91bdf8c88191b284de4be166ba5e~appgver_08284ff8116481918ffca6d2e99db6c3`，部署 ID `appgdep_6b1821f050c08191bebc4dccb1d60c34`，状态 succeeded。公开地址实测：`charlielii` 域下的 `/download/`、`/download/privacy`、`/download/support`（含 `.html` 写法）均返回 200，页面用 meta refresh 和脚本跳到本站对应页面，目标地址均可到达；`finedeer64` 旧域名先 307 到 `charlielii` 再到达；站点根路径仍返回 200。此前三次尝试都在第一步查询站点时因 Codex 侧网络重连停下，没有改动任何文件。写凭据只留在 Codex 进程内，临时克隆已删除。本版客户端内置的隐私与支持链接已是本站地址。
+
+仍未在真实的两台 Mac 上验收：iCloud 冲突副本的实际命名、未下载文件的读取表现、修改时间保留，以及临时文件加改名式写入的同步表现。隔离测试应用、进程、挂载与本次新建的临时目录均已清理。
