@@ -191,8 +191,8 @@ struct AboutView: View {
     private var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—" }
     var body: some View { List {
         Section { Text("The Way Here").font(Theme.serif(28)); Text(MobileL10n.format("版本 %@ · 构建 %@", [String(describing: version), String(describing: build)])).onTapGesture { taps += 1 }.accessibilityAddTraits(.isButton); Text("iOS 17+ · 文件协议 1").font(.caption).foregroundStyle(.secondary) }
-        Section("帮助与反馈") { Link("使用帮助", destination: URL(string: "https://the-way-here-support.charlielii.chatgpt.site/download/support.html")!); Button("反馈与建议") { feedback = true }; if taps >= 7 { NavigationLink("本机诊断") { DiagnosticsView() } } }
-        Section("法律信息") { Link("隐私政策", destination: URL(string: "https://the-way-here-support.charlielii.chatgpt.site/download/privacy.html")!); Link("使用条款 · App Store 标准许可", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!); NavigationLink("开源许可") { OpenSourceNoticesView() } }
+        Section("帮助与反馈") { Link("使用帮助", destination: URL(string: "https://lihaozhecharlie.github.io/the-way-here/download/support.html")!); Button("反馈与建议") { feedback = true }; if taps >= 7 { NavigationLink("本机诊断") { DiagnosticsView() } } }
+        Section("法律信息") { Link("隐私政策", destination: URL(string: "https://lihaozhecharlie.github.io/the-way-here/download/privacy.html")!); Link("使用条款 · App Store 标准许可", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!); NavigationLink("开源许可") { OpenSourceNoticesView() } }
     }.navigationTitle("关于与帮助").navigationBarTitleDisplayMode(.inline).sheet(isPresented: $feedback) { NavigationStack { FeedbackView() } }.accessibilityIdentifier("SET-9") }
 }
 private func mobileDiagnosticText() -> String {

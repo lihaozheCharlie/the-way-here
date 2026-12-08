@@ -11,6 +11,7 @@ import { packageKnowledge } from './package-knowledge.mjs';
 import { packageServer } from './package-server.mjs';
 import { packageLicenses } from './package-licenses.mjs';
 import { prepareNodeRuntime } from './node-runtime.mjs';
+import { sitePage } from './site-address.mjs';
 
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(studio, '.runtime/direct');
@@ -29,8 +30,8 @@ await mkdir(output, { recursive:true });
 const config = YAML.parse(await readFile(path.join(studio, 'electron-builder.yml'), 'utf8'));
 const metadata = {
   operator: env.TWH_OPERATOR || 'LiHaozhe',
-  privacyUrl: env.TWH_PRIVACY_URL || 'https://the-way-here-support.finedeer64.chatgpt.site/download/privacy.html',
-  supportUrl: env.TWH_SUPPORT_URL || 'https://the-way-here-support.finedeer64.chatgpt.site/download/support.html',
+  privacyUrl: env.TWH_PRIVACY_URL || sitePage('privacy.html'),
+  supportUrl: env.TWH_SUPPORT_URL || sitePage('support.html'),
 };
 for (const key of ['privacyUrl', 'supportUrl']) {
   const url = new URL(metadata[key]);
