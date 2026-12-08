@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -106,6 +106,23 @@ describe("content migration", () => {
     // The folder now describes itself so another Mac can open the same library.
     expect(Object.keys((await readContentManifest(destination)).knowledgeBases)).toEqual(["personal"]);
     expect(await readFile(path.join(destination, CONTENT_MANIFEST_NAME), "utf8")).not.toContain("contentRoot");
+  });
+
+  it("keeps the modification times of the copied files and folders", async () => {
+    const root = await fixture();
+    const destination = await temporary("twh-content-migration-dest-");
+    const earlier = new Date("2024-05-06T07:08:09.123Z");
+    const page = path.join(root, "app/personal/wiki/00 总入口.md");
+    const folder = path.join(root, "app/personal/sources/日记");
+    await utimes(page, earlier, earlier);
+    await utimes(folder, earlier, earlier);
+    await applyContentMigration(root, destination, idle, "personal");
+    const near = async (target: string) => Math.abs((await stat(target)).mtimeMs - earlier.getTime()) < 2;
+    await expect(near(path.join(destination, "app/personal/wiki/00 总入口.md"))).resolves.toBe(true);
+    await expect(near(path.join(destination, "app/personal/sources/日记"))).resolves.toBe(true);
+    // The copy never sets its clocks on the recovery copy that stays behind.
+    await expect(near(page)).resolves.toBe(true);
+    await expect(near(folder)).resolves.toBe(true);
   });
 
   it("stops listing a location once its last library has moved out", async () => {

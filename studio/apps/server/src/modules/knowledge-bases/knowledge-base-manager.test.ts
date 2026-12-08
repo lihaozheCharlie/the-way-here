@@ -178,6 +178,7 @@ knowledgeBases:
     paths:
       wiki: app/personal/wiki
       sources: app/personal/sources
+      rules: app/personal/rules.json
     validation:
       commands: []
     sourceConnections:
@@ -226,7 +227,8 @@ knowledgeBases:
     expect(config.defaultKnowledgeBase).toBe("personal");
     expect(config.knowledgeBases.personal).toEqual({
       name: "我的生活",
-      paths: { wiki: "app/personal/wiki", sources: "app/personal/sources" },
+      // The declared rules file travels with the library; here it resolves inside the folder.
+      paths: { wiki: "app/personal/wiki", sources: "app/personal/sources", rules: "app/personal/rules.json" },
       validation: { commands: [] },
       storage: { contentRoot: destination },
     });

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { access, cp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, cp, lstat, lutimes, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import YAML from "yaml";
 import { contentBase, expandHomePath, loadVaultConfig } from "@the-way-here/wiki-core";
 import type { VaultConfig } from "@the-way-here/shared";
@@ -54,6 +54,20 @@ async function countFiles(root: string, skip: (relativePath: string) => boolean 
     }
   }
   return count;
+}
+
+/** `cp` copies bytes and modes but stamps every copy with the current time. The index, the
+ * page list and search order by modification time, so a moved library keeps its own. */
+async function copyTimes(from: string, to: string, skip: (relativePath: string) => boolean, relative = ""): Promise<void> {
+  const info = await lstat(from);
+  if (info.isDirectory()) {
+    await Promise.all((await readdir(from)).map(async (name) => {
+      const child = relative ? `${relative}/${name}` : name;
+      if (!skip(child)) await copyTimes(path.join(from, name), path.join(to, name), skip, child);
+    }));
+  }
+  // Links carry their own times; following one could touch a file outside the library.
+  await lutimes(to, info.atimeMs / 1000, info.mtimeMs / 1000);
 }
 
 /** Validate a folder the user chose for knowledge base content: absolute, outside the
@@ -144,6 +158,7 @@ export async function applyContentMigration(
         filter: (source) => !isDeviceLocalContent(path.relative(entry.fromPath, source)),
       });
       copied.push({ toPath: entry.toPath });
+      await copyTimes(entry.fromPath, entry.toPath, isDeviceLocalContent);
       const before = await countFiles(entry.fromPath, isDeviceLocalContent);
       const after = await countFiles(entry.toPath);
       if (after !== before) throw new MigrationRequestError(500, `复制校验失败（源 ${before} 项，目标 ${after} 项），已保留原目录`);

@@ -30,6 +30,7 @@ knowledgeBases:
     paths:
       wiki: app/personal/wiki
       sources: app/personal/sources
+      rules: app/personal/rules.json
     validation:
       commands: []
     sourceConnections:
@@ -63,10 +64,12 @@ describe("content manifest", () => {
     expect(manifest.formatVersion).toBe(1);
     expect(manifest.defaultKnowledgeBase).toBe("personal");
     expect(Object.keys(manifest.knowledgeBases)).toEqual(["personal", "personal-2"]);
+    // A rules file is declared under `paths` like the two directories; without it the
+    // library would open elsewhere and silently skip its own derivations.
     expect(manifest.knowledgeBases.personal).toEqual({
       name: "Personal",
       description: "Mine",
-      paths: { wiki: "app/personal/wiki", sources: "app/personal/sources" },
+      paths: { wiki: "app/personal/wiki", sources: "app/personal/sources", rules: "app/personal/rules.json" },
       validation: { commands: [] },
     });
     expect(manifest.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
@@ -191,6 +194,20 @@ describe("reading a content manifest", () => {
     expect(manifest.defaultKnowledgeBase).toBe("alpha");
     expect(manifest.knowledgeBases.alpha).toEqual({ name: "Alpha", paths: { wiki: "app/alpha/wiki", sources: "app/alpha/sources" } });
     expect(manifest.updatedAt).toBe("2026-12-07T00:00:00.000Z");
+  });
+
+  it("keeps further declared paths inside the folder and leaves unsafe ones behind", async () => {
+    const content = await temporary("twh-content-manifest-paths-");
+    await writeFile(path.join(content, CONTENT_MANIFEST_NAME), JSON.stringify({
+      formatVersion: 1,
+      knowledgeBases: {
+        alpha: { name: "Alpha", paths: {
+          wiki: "app/alpha/wiki", sources: "app/alpha/sources", rules: "app/alpha/rules.json",
+          escaping: "../elsewhere/rules.json", absolute: "/Users/someone/rules.json", "bad key": "app/alpha/x.json", "not-a-path": 7,
+        } },
+      },
+    }));
+    expect((await readContentManifest(content)).knowledgeBases.alpha!.paths).toEqual({ wiki: "app/alpha/wiki", sources: "app/alpha/sources", rules: "app/alpha/rules.json" });
   });
 
   it("rejects identifiers, escaping paths and empty listings", async () => {

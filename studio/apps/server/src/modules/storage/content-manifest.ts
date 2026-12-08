@@ -11,6 +11,8 @@ export const CONTENT_MANIFEST_VERSION = 1;
 /** Registry keys that only make sense on the device that wrote them. */
 const DEVICE_ONLY_KEYS = ["storage", "sourceConnections"];
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+/** Names a further declared path may use, such as the `rules` file a knowledge engine reads. */
+const PATH_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 export class ContentManifestError extends Error {
   constructor(readonly statusCode: number, message: string) {
@@ -20,7 +22,8 @@ export class ContentManifestError extends Error {
 
 export interface ManifestKnowledgeBase {
   name: string;
-  paths: { wiki: string; sources: string };
+  /** The two content directories, plus any further path this library declares inside the folder. */
+  paths: { wiki: string; sources: string; [key: string]: string };
   [key: string]: unknown;
 }
 
@@ -71,7 +74,10 @@ export async function buildContentManifest(vaultRoot: string, contentRoot: strin
     // Paths as the loader resolves them: a registry entry may leave them to the defaults.
     try {
       const config = await loadVaultConfig(vaultRoot, id);
-      knowledgeBases[id] = { ...portable, name: config.name, paths: { wiki: config.paths.wiki, sources: config.paths.sources } };
+      // The loader resolves the two content directories. Any other declared path (a rules
+      // file, for example) travels exactly as this device registered it, or the library
+      // would open elsewhere with fewer instructions than it has here.
+      knowledgeBases[id] = { ...portable, name: config.name, paths: { ...portable.paths, wiki: config.paths.wiki, sources: config.paths.sources } };
     } catch {
       if (portable.paths?.wiki && portable.paths.sources) knowledgeBases[id] = portable as ManifestKnowledgeBase;
     }
@@ -132,7 +138,14 @@ export async function readContentManifest(contentRoot: string): Promise<ContentM
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new ContentManifestError(409, `知识库 ${id} 的清单内容无效`);
     const wiki = insideRoot(contentRoot, value.paths?.wiki), sources = insideRoot(contentRoot, value.paths?.sources);
     if (!wiki || !sources || wiki === sources) throw new ContentManifestError(409, `知识库 ${id} 的目录记录无效`);
-    const entry = { ...portableEntry(value), paths: { wiki, sources } } as ManifestKnowledgeBase;
+    // Further paths only count when they stay inside the folder; one that points elsewhere
+    // could not work on any other device, so it is left behind rather than trusted.
+    const declared: Record<string, string> = {};
+    for (const [key, declaredPath] of Object.entries(value.paths ?? {})) {
+      const inside = PATH_KEY_PATTERN.test(key) ? insideRoot(contentRoot, declaredPath) : undefined;
+      if (inside) declared[key] = inside;
+    }
+    const entry = { ...portableEntry(value), paths: { wiki, sources, ...declared } } as ManifestKnowledgeBase;
     if (typeof entry.name !== "string" || !entry.name.trim()) entry.name = id;
     knowledgeBases[id] = entry;
   }
