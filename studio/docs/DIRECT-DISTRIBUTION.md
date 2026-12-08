@@ -62,7 +62,7 @@ APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release:check
 APPLE_KEYCHAIN_PROFILE=twh-direct pnpm desktop:release
 ```
 
-构建沿用匿名 demo、原生语音/照片组件、Python 与知识工具打包；不收录私人库。Codex 使用用户本机安装的程序，应用不随包分发。前端第三方许可证随包保存。
+构建沿用匿名 demo、原生语音/照片组件、Python 与知识工具打包；不收录私人库。Codex 使用用户本机安装的程序，应用不随包分发。前端第三方许可证随包保存。运行时准备默认免代理直连：随包 Node 优先复用本机跨目录共享缓存（`~/Library/Caches/the-way-here/node`），缺失时按清华源 → npmmirror → 官方源依次拉取并仍严格核对固定 SHA-256；随包 Python 已安装则跳过联网，PyYAML 优先 `--offline` 缓存并回退清华 PyPI；Electron 二进制默认补上 npmmirror 镜像。打包前也会检查 `@electron/osx-sign` 补丁是否生效，避免签名前静默失效。
 
 正式配置强制 Developer ID 签名、Hardened Runtime 与苹果公证。electron-builder 先公证并附票据到应用，再生成 DMG；脚本核验应用签名、票据及 Gatekeeper，再单独公证 DMG、附票据、核验 Gatekeeper，最后生成 `release.json` 与 `SHA256SUMS.txt`。所有产物位于忽略提交的 `.runtime/direct/`。仅生成配置不代表公证成功；以苹果 Accepted 回执、票据及 Gatekeeper 实测为准。
 
@@ -78,22 +78,16 @@ electron-builder 固定依赖的 `@electron/osx-sign` 1.3.3 在签名前遍历�
 
 设置 `TWH_DOWNLOAD_URL` 为安装包 HTTPS 地址，再运行 `node scripts/prepare-direct-site.mjs`：它核对本地哈希、公证票据和 Gatekeeper，并下载线上文件核验相同哈希、真实安装启动后才生成下载按钮。不要把 DMG 放进官网分支。
 
-### 官网发布（`desktop:site`，0.1.13 起）
+### 官网发布（`desktop:site`，0.1.13 起；0.1.14 起免代理直连）
 
-官网托管在本仓库的 GitHub Pages，地址 `https://lihaozhecharlie.github.io/the-way-here/download/`，来源是 `gh-pages` 分支。分支里只有生成的三个页面、根目录的跳转页和 `.nojekyll`，用的是发布本身的 GitHub 登录，不依赖其他应用的站点工具。`pnpm desktop:publish` 之后运行 `pnpm desktop:site`（`desktop:ship` 已包含），脚本依次：
+官网托管在本仓库的 GitHub Pages，地址 `https://lihaozhecharlie.github.io/the-way-here/download/`，来源是 `gh-pages` 分支。分支里只有生成的三个页面、根目录的跳转页和 `.nojekyll`，用的是发布本身的 GitHub 登录，不依赖其他应用的站点工具。`pnpm desktop:publish` 逐资产带重试上传并跳过草稿里已通过摘要校验的文件；随后运行 `pnpm desktop:site`（`desktop:ship` 已包含），脚本依次：
 
-1. 从 `release.json` 拼出当前版本 DMG 的固定地址，用它运行 `prepare-direct-site.mjs`，重新下载线上安装包校验并真实安装启动，生成页面。
-2. 在临时目录续写 `gh-pages` 的既有历史，推送保持快进、不强推；提交前核对生成页面与 `docs/direct-download/site/` 的文件清单一致、下载页写的是当前版本。
+1. 通过 `api.github.com` 核对当前版本已公开的 Release 与 DMG 资产（大小、公开下载地址、GitHub 服务端计算的完整 SHA-256 与本地已公证 `release.json` 一致），再用 `prepare-direct-site.mjs` 对公开资产 URL 发起匿名首尾 64 KB Range 探测（校验 `HTTP 206`、完整 `Content-Range` 与首尾字节一致，含 DMG 尾部 UDIF 结构），生成页面；如需全量回下并重跑安装启动，可显式设 `TWH_VERIFY_FULL_DOWNLOAD=1`。
+2. 直接通过 GitHub Git Data API（blobs → tree → commit → 非强推快进更新 ref）续写 `gh-pages` 历史，不依赖 SSH 代理配置或 `github.com` 网页推送；提交前核对生成页面与 `docs/direct-download/site/` 的文件清单一致、下载页写的是当前版本。
 3. 仓库尚未开启 Pages 时，用同一次 GitHub 登录把来源设为 `gh-pages` 分支；已开启但来源分支或地址与预期不符则报错。
 4. 等 GitHub 报告本次提交构建成功，再逐个下载公开地址上的文件与本地比对摘要；不一致就等待重试，超时即失败。
 
-本机下载 GitHub Release 资产直连只有约 20 KB/s，走系统代理约 2.5 MB/s，所以 `desktop:publish` 的上传和 `desktop:site` 的线上安装包校验都要带代理环境变量。端口不要写死，代理应用重启后会变（同一天见过 33100 和 33101），运行前取当前值：
-
-```bash
-export HTTPS_PROXY=http://127.0.0.1:$(scutil --proxy | awk '/HTTPSPort/ {print $3}')
-```
-
-公网回验默认直连，需要时再加 `NODE_USE_ENV_PROXY=1`。结果记录在 `.runtime/direct-site/publish.json`。
+以上 `desktop:release`、`desktop:publish`、`desktop:site` 三步默认均无需设置代理环境变量即可在大陆网络直连完成；若所在网络要求统一代理或显式全量回下，仍可按需设置 `HTTPS_PROXY`（本机代理端口会变动，可用 `scutil --proxy | awk '/HTTPSPort/ {print $3}'` 读取）。结果记录在 `.runtime/direct-site/publish.json`。
 
 原 ChatGPT Sites 地址（`the-way-here-support.charlielii.chatgpt.site` 与跳转到它的 `the-way-here-support.finedeer64.chatgpt.site`）的 `/download/` 三页已于 2026-12-08 改为跳转到本站对应页面，站内其他文件未动。0.1.12 及更早客户端内置的隐私与支持链接因此仍能到达当前内容；0.1.13 起的客户端直接使用本站地址。
 

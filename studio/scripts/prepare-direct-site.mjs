@@ -1,7 +1,7 @@
 import { readFile, mkdir, cp, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { downloadVerifiedRelease } from './download-verified-release.mjs';
+import { downloadVerifiedRelease, verifyPublicRangeProbe } from './download-verified-release.mjs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,9 +30,25 @@ if (urlValue) {
     if (result.status !== 0) throw new Error('安装包安全验证失败');
   }
   // Verify the exact hosted bytes, rather than enabling a button to an old build.
-  const downloaded = await downloadVerifiedRelease({ url:url.href, destination:path.join(studio, '.runtime/direct-site/downloads', release.filename), size:release.size, algorithm:'sha256', digest:release.sha256 });
-  const installed = spawnSync(process.execPath, ['scripts/verify-installed-desktop.mjs', downloaded], { cwd:studio, stdio:'inherit' });
-  if (installed.status !== 0) throw new Error('线上安装包实际安装或启动失败，拒绝启用下载按钮');
+  // When the release host (GitHub Releases API) has already certified the full-file SHA-256
+  // of the public asset, an anonymous head+tail Range probe confirms public reachability and
+  // exact byte delivery without re-downloading hundreds of megabytes over throttled links.
+  const hostedAssetUrl = process.env.TWH_HOSTED_ASSET_URL;
+  const hostedAssetDigest = process.env.TWH_HOSTED_ASSET_DIGEST;
+  if (hostedAssetUrl && process.env.TWH_VERIFY_FULL_DOWNLOAD !== '1') {
+    const assetUrl = new URL(hostedAssetUrl);
+    if (assetUrl.protocol !== 'https:' || assetUrl.hostname !== 'api.github.com' || assetUrl.username || assetUrl.password) {
+      throw new Error('托管资产校验地址必须是无凭据的 GitHub API HTTPS 地址');
+    }
+    if (hostedAssetDigest !== `sha256:${release.sha256}`) {
+      throw new Error('托管资产的 SHA-256 摘要与本地已公证安装包不一致');
+    }
+    await verifyPublicRangeProbe({ url: assetUrl.href, artifact, size: release.size, headers: { accept: 'application/octet-stream' } });
+  } else {
+    const downloaded = await downloadVerifiedRelease({ url:url.href, destination:path.join(studio, '.runtime/direct-site/downloads', release.filename), size:release.size, algorithm:'sha256', digest:release.sha256 });
+    const installed = spawnSync(process.execPath, ['scripts/verify-installed-desktop.mjs', downloaded], { cwd:studio, stdio:'inherit' });
+    if (installed.status !== 0) throw new Error('线上安装包实际安装或启动失败，拒绝启用下载按钮');
+  }
   // Publish notes from the same verified release; never retain a prior version's changelog.
   const feed = JSON.parse(await readFile(path.join(studio, '.runtime/direct/update.json'), 'utf8'));
   if (feed.version !== release.version || typeof feed.notes?.zh !== 'string') throw new Error('官网更新说明与安装包版本不一致');

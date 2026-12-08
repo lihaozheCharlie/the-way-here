@@ -36,28 +36,54 @@ const feed = await writeUpdateFeed(release, path.join(output, 'update.json'), no
 await writeFile(path.join(output, 'SHA256SUMS.txt'), `${release.sha256}  ${release.filename}\n`);
 const notePath = path.join(output, 'release-notes.md');
 await writeFile(notePath, [notes.zh, notes.en, `macOS ${release.minimumSystemVersion}+ · ${release.arch} · ${Math.ceil(release.size / 1_000_000)} MB`, `SHA-256: ${release.sha256}`].filter(Boolean).join('\n\n'));
+async function sha256File(file) {
+  const digest = createHash('sha256');
+  for await (const chunk of createReadStream(file)) digest.update(chunk);
+  return digest.digest('hex');
+}
+const uploads = [
+  { file: artifact, name: release.filename, size: release.size, sha256: release.sha256 },
+  { file: zip, name: release.installer.filename, size: release.installer.size, sha256: await sha256File(zip) },
+  { file: nativeFeed, name: 'latest-mac.yml', size: (await readFile(nativeFeed)).length, sha256: await sha256File(nativeFeed) },
+  { file: path.join(output, 'SHA256SUMS.txt'), name: 'SHA256SUMS.txt', size: (await readFile(path.join(output, 'SHA256SUMS.txt'))).length, sha256: await sha256File(path.join(output, 'SHA256SUMS.txt')) },
+  { file: path.join(output, 'update.json'), name: 'update.json', size: (await readFile(path.join(output, 'update.json'))).length, sha256: await sha256File(path.join(output, 'update.json')) },
+];
 const repo = 'lihaozheCharlie/the-way-here', tag = `mac-v${release.version}`;
 const previous = JSON.parse(run('gh', ['release','view','--repo',repo,'--json','tagName'], true));
 if (!/^mac-v/.test(previous.tagName) || compareVersions(release.version, previous.tagName.slice(5)) <= 0) throw new Error('The release version must be newer than the current public version');
-const probe = spawnSync('gh', ['release','view',tag,'--repo',repo,'--json','isDraft'], { cwd:studio, encoding:'utf8' });
+const probe = spawnSync('gh', ['release','view',tag,'--repo',repo,'--json','isDraft,assets'], { cwd:studio, encoding:'utf8' });
+let existingAssets = [];
 if (probe.status === 0) {
-  if (!JSON.parse(probe.stdout).isDraft) throw new Error('This version is already public; increment the version before publishing');
-  run('gh', ['release','upload',tag,artifact,zip,nativeFeed,path.join(output,'SHA256SUMS.txt'),path.join(output,'update.json'),'--clobber','--repo',repo]);
+  const existing = JSON.parse(probe.stdout);
+  if (!existing.isDraft) throw new Error('This version is already public; increment the version before publishing');
+  existingAssets = existing.assets || [];
 } else {
   if (!/release not found|HTTP 404/.test(probe.stderr)) throw new Error('Cannot determine release state; check GitHub login/network');
-  run('gh', ['release','create',tag,artifact,zip,nativeFeed,path.join(output,'SHA256SUMS.txt'),path.join(output,'update.json'),'--repo',repo,'--title',`The Way Here ${release.version}`,'--notes-file',notePath,'--draft']);
+  run('gh', ['release','create',tag,'--repo',repo,'--title',`The Way Here ${release.version}`,'--notes-file',notePath,'--draft']);
+}
+// Upload one asset at a time with retry and skip already-verified assets in the draft,
+// so a mid-transfer hiccup never restarts a 500 MB multi-asset upload from zero.
+for (const item of uploads) {
+  const present = existingAssets.find(asset => asset.name === item.name);
+  if (present?.size === item.size && present?.digest === `sha256:${item.sha256}`) {
+    console.log(`Skipping already-verified draft asset: ${item.name}`);
+    continue;
+  }
+  let ok = false;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    console.log(`Uploading ${item.name} (attempt ${attempt}/3)...`);
+    const result = spawnSync('gh', ['release','upload',tag,item.file,'--clobber','--repo',repo], { cwd:studio, encoding:'utf8', stdio:'inherit', env:process.env });
+    if (result.status === 0) { ok = true; break; }
+  }
+  if (!ok) throw new Error(`Failed to upload ${item.name} after 3 attempts; draft remains unpublished`);
 }
 const hosted = JSON.parse(run('gh', ['release','view',tag,'--repo',repo,'--json','assets,isDraft'], true));
-const dmg = hosted.assets.find(asset => asset.name === release.filename);
-const expectedFeed = createHash('sha256').update(await readFile(path.join(output,'update.json'))).digest('hex');
-const remoteFeed = hosted.assets.find(asset => asset.name === 'update.json');
-const zipSha256 = createHash('sha256'); for await (const chunk of createReadStream(zip)) zipSha256.update(chunk);
-const remoteZip = hosted.assets.find(asset => asset.name === release.installer.filename);
-const remoteNativeFeed = hosted.assets.find(asset => asset.name === 'latest-mac.yml');
-const nativeDigest = createHash('sha256').update(await readFile(nativeFeed)).digest('hex');
-const checksums = await readFile(path.join(output, 'SHA256SUMS.txt'));
-const checksumsDigest = createHash('sha256').update(checksums).digest('hex');
-const remoteChecksums = hosted.assets.find(asset => asset.name === 'SHA256SUMS.txt');
-if (!hosted.isDraft || dmg?.size !== release.size || dmg?.digest !== `sha256:${release.sha256}` || remoteFeed?.digest !== `sha256:${expectedFeed}` || remoteZip?.size !== release.installer.size || remoteZip?.digest !== `sha256:${zipSha256.digest('hex')}` || remoteNativeFeed?.digest !== `sha256:${nativeDigest}` || remoteChecksums?.size !== checksums.length || remoteChecksums?.digest !== `sha256:${checksumsDigest}`) throw new Error('Uploaded artifact/feed verification failed; draft remains unpublished');
+if (!hosted.isDraft) throw new Error('Expected draft release before publication');
+for (const item of uploads) {
+  const remote = hosted.assets.find(asset => asset.name === item.name);
+  if (remote?.size !== item.size || remote?.digest !== `sha256:${item.sha256}`) {
+    throw new Error(`Uploaded artifact/feed verification failed for ${item.name}; draft remains unpublished`);
+  }
+}
 run('gh', ['release','edit',tag,'--repo',repo,'--draft=false','--latest','--notes-file',notePath]);
 console.log(`Published ${feed.version}. Installed clients check the fixed latest-release update.json address.`);

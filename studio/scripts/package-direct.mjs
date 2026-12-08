@@ -15,7 +15,11 @@ import { sitePage } from './site-address.mjs';
 
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(studio, '.runtime/direct');
-const env = { ...process.env };
+const env = {
+  ELECTRON_MIRROR: 'https://npmmirror.com/mirrors/electron/',
+  ELECTRON_BUILDER_BINARIES_MIRROR: 'https://npmmirror.com/mirrors/electron-builder-binaries/',
+  ...process.env,
+};
 const prepare = process.argv.includes('--prepare');
 const signOnly = process.argv.includes('--sign-only');
 const build = process.argv.includes('--build') || signOnly;
@@ -74,6 +78,14 @@ if (!signOnly) run('xcrun', ['notarytool', 'history', '--keychain-profile', env.
 await writeFile(path.join(output, 'builder.yml'), YAML.stringify(config));
 console.log(signOnly ? 'Developer ID 预检通过：仅生成待公证签名包，不可公开分发。' : 'Developer ID 与公证凭据预检通过。');
 if (!build) process.exit(0);
+// Guard against pnpm skipping patchedDependencies; an unpatched osx-sign follows directory symlinks and hits EMFILE.
+const osxSignPatch = (await readdir(path.join(studio, 'node_modules/.pnpm'))).find(name => name.startsWith('@electron+osx-sign@1.3.3_patch_hash='));
+if (osxSignPatch) {
+  const utilPath = path.join(studio, 'node_modules/.pnpm', osxSignPatch, 'node_modules/@electron/osx-sign/dist/cjs/util.js');
+  if (!(await readFile(utilPath, 'utf8')).includes('fs.lstat(filePath)')) {
+    throw new Error('检测到 @electron/osx-sign 补丁未生效，请先清理 node_modules/.pnpm-workspace-state-v1.json 后重新 pnpm install --frozen-lockfile');
+  }
+}
 run('pnpm', ['build']);
 run(process.execPath, ['scripts/build-desktop-native.mjs']);
 await packageServer(studio, path.join(studio, '.runtime/package/server'));

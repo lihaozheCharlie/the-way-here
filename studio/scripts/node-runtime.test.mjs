@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { NODE_RUNTIME, nodeRuntimeBuildPlan, verifyNodeArchive, prepareNodeRuntime } from './node-runtime.mjs';
+import { NODE_RUNTIME, nodeDownloadCandidates, nodeRuntimeBuildPlan, verifyNodeArchive, prepareNodeRuntime } from './node-runtime.mjs';
 
 test('pins a published official macOS LTS runtime and both package architectures', () => {
   assert.equal(NODE_RUNTIME.version, '22.23.4');
@@ -61,4 +61,15 @@ test('a corrupted cached archive cannot replace a previously prepared runtime', 
     await assert.rejects(prepareNodeRuntime({ studio: root, arch: 'arm64', platform: 'darwin' }), /checksum mismatch/);
     assert.equal(await readFile(path.join(output, 'existing-runtime-marker'), 'utf8'), 'preserved');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('orders domestic mirrors before official fallback and rejects unsafe mirror URLs', () => {
+  const plan = nodeRuntimeBuildPlan({ arch: 'arm64', platform: 'darwin' });
+  const defaults = nodeDownloadCandidates(plan, {});
+  assert.equal(defaults[0].base, 'https://mirrors.tuna.tsinghua.edu.cn/nodejs-release/v22.23.4/');
+  assert.equal(defaults[1].base, 'https://npmmirror.com/mirrors/node/v22.23.4/');
+  assert.equal(defaults.at(-1).archiveURL, plan.url);
+  assert.deepEqual(nodeDownloadCandidates(plan, { TWH_NODE_MIRRORS: '' }).map(item => item.archiveURL), [plan.url]);
+  assert.throws(() => nodeDownloadCandidates(plan, { TWH_NODE_MIRRORS: 'http://insecure.example/node' }), /HTTPS/);
+  assert.throws(() => nodeDownloadCandidates(plan, { TWH_NODE_MIRRORS: 'https://user:pass@mirror.example/node' }), /HTTPS/);
 });

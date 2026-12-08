@@ -1,10 +1,10 @@
 // Publish the official site for the finished release. The download page is rebuilt
-// from the hosted installer, pushed to this repository's GitHub Pages branch, and
-// every published file is then read back from the public address. No credentials in files.
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+// after verifying the public hosted installer via GitHub's API and Range probe,
+// committed fast-forward to gh-pages via the GitHub Git Data API (no SSH/proxy needed),
+// and every published file is read back from the public address. No credentials in files.
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SITE_BRANCH, SITE_REPOSITORY, SITE_URL } from './site-address.mjs';
@@ -15,11 +15,17 @@ const home = path.join(studio, 'docs/direct-download/home.html');
 const generated = path.join(studio, '.runtime/direct-site/dist');
 const release = JSON.parse(await readFile(path.join(studio, '.runtime/direct/release.json'), 'utf8'));
 if (release.ready !== true || release.startupVerified !== true) throw new Error('先完成当前版本的构建、公证与安装启动验收');
-const execute = (command, args, cwd = studio) => spawnSync(command, args, { cwd, encoding:'utf8', stdio:['ignore','pipe','pipe'] });
-function run(command, args, cwd) {
-  const result = execute(command, args, cwd);
+const execute = (command, args, cwd = studio, input) => spawnSync(command, args, { cwd, encoding:'utf8', input, stdio:[input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+function run(command, args, cwd, input) {
+  const result = execute(command, args, cwd, input);
   if (result.status !== 0) throw new Error(`${command} ${args[0]} 执行失败：${result.stderr || result.error || ''}`);
   return result.stdout;
+}
+function apiJson(method, endpoint, body) {
+  const args = ['api', '--method', method, endpoint];
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+  if (payload !== undefined) args.push('--input', '-');
+  return JSON.parse(run('gh', args, studio, payload));
 }
 // GitHub API reads double as existence probes; a failed call means "not there yet".
 const probe = target => { const result = execute('gh', ['api', target]); return result.status === 0 ? JSON.parse(result.stdout) : null; };
@@ -30,10 +36,26 @@ async function listFiles(directory, prefix = '') {
   for (const entry of await readdir(directory, { withFileTypes:true })) files.push(...(entry.isDirectory() ? await listFiles(path.join(directory, entry.name), `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`]));
   return files.sort();
 }
-// Rebuild from the hosted installer, so the button can only describe this release.
-const installer = `https://github.com/${SITE_REPOSITORY}/releases/download/mac-v${release.version}/${release.filename}`;
+// Verify the public GitHub Release metadata via api.github.com before building the page.
+const tag = `mac-v${release.version}`;
+const installer = `https://github.com/${SITE_REPOSITORY}/releases/download/${tag}/${release.filename}`;
+const hostedRelease = probe(`repos/${SITE_REPOSITORY}/releases/tags/${tag}`);
+if (!hostedRelease || hostedRelease.draft !== false) throw new Error(`未找到已公开的发布 ${tag}，请先完成 desktop:publish`);
+const hostedAsset = (hostedRelease.assets || []).find(asset => asset.name === release.filename && asset.browser_download_url === installer);
+if (!hostedAsset || hostedAsset.size !== release.size || hostedAsset.digest !== `sha256:${release.sha256}`) {
+  throw new Error(`公开资产 ${release.filename} 缺失或与已公证版本不一致，拒绝发布官网`);
+}
 await rm(generated, { recursive:true, force:true });
-const prepared = spawnSync(process.execPath, ['scripts/prepare-direct-site.mjs'], { cwd:studio, stdio:'inherit', env:{ ...process.env, TWH_DOWNLOAD_URL:installer } });
+const prepared = spawnSync(process.execPath, ['scripts/prepare-direct-site.mjs'], {
+  cwd:studio,
+  stdio:'inherit',
+  env:{
+    ...process.env,
+    TWH_DOWNLOAD_URL:installer,
+    TWH_HOSTED_ASSET_URL:hostedAsset.url,
+    TWH_HOSTED_ASSET_DIGEST:hostedAsset.digest,
+  },
+});
 if (prepared.status !== 0) throw new Error('官网页面未生成：线上安装包校验或安装启动验收失败');
 const files = await listFiles(generated);
 if (!files.length || files.join('\n') !== (await listFiles(source)).join('\n')) throw new Error('生成的页面与站点源码不一致，请重新生成');
@@ -41,23 +63,34 @@ const page = await readFile(path.join(generated, 'index.html'), 'utf8');
 if (!page.includes(`版本 ${release.version}`) || !page.includes(`/mac-v${release.version}/`)) throw new Error('下载页不是当前版本，拒绝发布');
 const remote = run('git', ['remote','get-url','origin']).trim();
 if (!new RegExp(`^(?:git@github\\.com:|https://github\\.com/)${SITE_REPOSITORY}(?:\\.git)?$`).test(remote)) throw new Error(`origin 必须指向 ${SITE_REPOSITORY}：官网与安装包放在同一仓库`);
-const work = await mkdtemp(path.join(os.tmpdir(), 'twh-site-'));
-let commit;
-try {
-  run('git', ['init','--quiet','--initial-branch',SITE_BRANCH], work);
-  // Continue the published history, so the push is always a fast-forward.
-  if (probe(`repos/${SITE_REPOSITORY}/branches/${SITE_BRANCH}`)) {
-    run('git', ['fetch','--quiet',remote,SITE_BRANCH], work);
-    run('git', ['reset','--quiet','--soft','FETCH_HEAD'], work);
-  }
-  await cp(generated, path.join(work,'download'), { recursive:true });
-  await cp(home, path.join(work,'index.html'));
-  await writeFile(path.join(work,'.nojekyll'), '');
-  run('git', ['add','--all','--force'], work);
-  if (run('git', ['status','--porcelain'], work).trim()) run('git', ['commit','--quiet','--message',`官网同步 ${release.version}`], work);
-  commit = run('git', ['rev-parse','HEAD'], work).trim();
-  run('git', ['push','--quiet',remote,`HEAD:refs/heads/${SITE_BRANCH}`], work);
-} finally { await rm(work, { recursive:true, force:true }); }
+
+// Publish the small static tree fast-forward through the GitHub Git Data API,
+// avoiding SSH ProxyCommand and throttled git-over-github.com pushes.
+const siteEntries = [
+  ['index.html', await readFile(home)],
+  ['.nojekyll', Buffer.alloc(0)],
+  ...(await Promise.all(files.map(async file => [`download/${file}`, await readFile(path.join(generated, file))]))),
+];
+const existingRef = probe(`repos/${SITE_REPOSITORY}/git/ref/heads/${SITE_BRANCH}`);
+const parentSha = existingRef?.object?.sha;
+const parentTreeSha = parentSha ? apiJson('GET', `repos/${SITE_REPOSITORY}/git/commits/${parentSha}`).tree.sha : undefined;
+const tree = [];
+for (const [entryPath, bytes] of siteEntries) {
+  const blob = apiJson('POST', `repos/${SITE_REPOSITORY}/git/blobs`, { content: bytes.toString('base64'), encoding: 'base64' });
+  tree.push({ path: entryPath, mode: '100644', type: 'blob', sha: blob.sha });
+}
+const createdTree = apiJson('POST', `repos/${SITE_REPOSITORY}/git/trees`, { tree });
+let commit = parentSha;
+if (!parentSha || createdTree.sha !== parentTreeSha) {
+  const createdCommit = apiJson('POST', `repos/${SITE_REPOSITORY}/git/commits`, {
+    message: `官网同步 ${release.version}`,
+    tree: createdTree.sha,
+    parents: parentSha ? [parentSha] : [],
+  });
+  commit = createdCommit.sha;
+  if (parentSha) apiJson('PATCH', `repos/${SITE_REPOSITORY}/git/refs/heads/${SITE_BRANCH}`, { sha: commit, force: false });
+  else apiJson('POST', `repos/${SITE_REPOSITORY}/git/refs`, { ref: `refs/heads/${SITE_BRANCH}`, sha: commit });
+}
 const settings = `repos/${SITE_REPOSITORY}/pages`;
 if (!probe(settings)) run('gh', ['api','--method','POST',settings,'-f','build_type=legacy','-f',`source[branch]=${SITE_BRANCH}`,'-f','source[path]=/']);
 const site = probe(settings);
