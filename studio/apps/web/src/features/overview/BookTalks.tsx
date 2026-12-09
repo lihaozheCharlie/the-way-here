@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { BookOverlay } from "../../shared/book/BookOverlay";
 import { BookPage, PagerMore } from "../../shared/book/BookPage";
 import { useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
@@ -105,20 +106,7 @@ function TopicHistory({ topics, close, pick }: { topics: TalkTopic[]; close: () 
   const { t } = useI18n();
   const demo = useDemoLabels();
   const [listRoot, listCols, pager] = useColumnPager();
-  const shut = useRef<HTMLButtonElement>(null);
-  const shutAction = useRef(close);
-  useEffect(() => { shutAction.current = close; });
-  const returnFocus = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    returnFocus.current = document.activeElement as HTMLElement | null;
-    shut.current?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); shutAction.current(); } };
-    window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); returnFocus.current?.focus(); };
-  }, []);
-  return <div className="ovl history" role="dialog" aria-modal="true" aria-label={t("往期话题")}>
-    <div className="ovh"><div><div className="pencil-note">{t("聊完的、聊到一半的、收起的，都在这里")}</div><h3>{t("往期话题")}</h3></div><button type="button" className="lk" ref={shut} onClick={close}>{t("合上")}</button></div>
-    <div className="ovb">
+  return <BookOverlay className="history" note={t("聊完的、聊到一半的、收起的，都在这里")} title={t("往期话题")} onClose={close} footer={<span className="pencil-note">{t("这里只显示当前知识库里的话题。")}</span>}>
       <div className="pgs ovp" ref={listRoot} aria-label={t("往期话题")}><div className="cols" ref={listCols}>
         {topics.map((topic) => <div className="li-row" key={topic.id}>
           <div className="li"><b>{topicTitle(demo, topic)}</b><small>{statusLabel(topic.status!, t)}{topic.latest ? ` · ${new Date(topic.latest.createdAt).toLocaleDateString(uiDateLocale())}` : ""}</small></div>
@@ -127,7 +115,5 @@ function TopicHistory({ topics, close, pick }: { topics: TalkTopic[]; close: () 
         {!topics.length ? <p className="book-note">{t("这里暂时没有话题。")}</p> : null}
       </div></div>
       <PagerMore pager={pager} className="ovp" />
-    </div>
-    <div className="ovf"><span className="pencil-note">{t("这里只显示当前知识库里的话题。")}</span></div>
-  </div>;
+  </BookOverlay>;
 }
