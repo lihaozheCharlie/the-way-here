@@ -41,7 +41,7 @@ import { Letters } from "../features/knowledge/Letters";
 import { Reader } from "../features/knowledge/Reader";
 import { Relationships } from "../features/knowledge/Relationships";
 import { SearchResults } from "../features/knowledge/SearchResults";
-import { Timeline } from "../features/knowledge/Timeline";
+import { BookTimeline } from "../features/knowledge/BookTimeline";
 import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/knowledge-bases/KnowledgeBaseOnboarding";
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
 import { bookPageAt, isRecordPath, type BookPageDef } from "../shared/book/registry";
@@ -327,7 +327,7 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/knowledge" element={<BookKnow key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/focus/:topicId" element={<BookTalk key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
     <Route path="/insights" element={<BookInsight key={vault?.knowledgeBaseId} revision={revision} />} />
-    <Route path="/timeline" element={<LegacyBookPage><Timeline revision={revision} /></LegacyBookPage>} />
+    <Route path="/timeline" element={<BookTimeline key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/relationships" element={<LegacyBookPage><Relationships revision={revision} /></LegacyBookPage>} />
     <Route path="/cards/personal-lines" element={<InsightRedirect kind="line" />} />
     <Route path="/cards/cycles" element={<InsightRedirect kind="loop" />} />

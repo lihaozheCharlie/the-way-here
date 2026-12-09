@@ -6,6 +6,15 @@
  * A missing key falls back to the Chinese source string.
  */
 export const enMessages: Record<string, string> = {
+  "沿着阶段与转折回看一路走来的变化。": "Follow the stages and turning points to look back at how things changed.",
+  "正在展开人生轨迹…": "Unrolling the path of your life…",
+  "现在 · ${date}": "Now · ${date}",
+  "回到此刻": "Back to now",
+  " · ${count} 个转折": " · ${count} turning points",
+  "还没有人生阶段。写下一段经历之后，这里会长出第一段。": "No life stages yet. The first one grows here after you write an experience down.",
+  "这一段的关系图": "Who and what this stage touches",
+  "关键事件　${count}": "Key events — ${count}",
+  "从人生轨迹里点开的原文": "A source opened from the life path",
   "又回到开头": "and it loops back to the start",
   "收起完整模型": "Collapse the full model",
   "阅读完整模型 ›": "Read the full model ›",
