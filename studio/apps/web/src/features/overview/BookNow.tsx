@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { isTerminalRunStatus, type SourceImportBatch, type TodayView, type WikiPageSummary } from "@the-way-here/shared";
 import { BookPage } from "../../shared/book/BookPage";
@@ -15,6 +15,7 @@ import { PhotoCaptureHistory } from "./PhotoCaptureHistory";
 import { talkingQuestions } from "./talking-questions";
 import { useCaptureDraft } from "./useCaptureDraft";
 import { useDiaryRun } from "./useDiaryRun";
+import { publishDraftLength } from "./capture-draft-signal";
 import { bookRecords, recordDateLabel, recordTitle } from "../sources/book-records";
 
 const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
@@ -34,14 +35,15 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
   const turn = useBookTurn();
   const legacyKey = `today.capture.${knowledgeBaseId}`;
   const capture = useCaptureDraft(knowledgeBaseId, legacyKey);
-  const { draft, key } = capture;
+  const { draft } = capture;
   // 整理成功后原话已经进了日记，草稿才清空；没成功就留着。
-  const diary = useDiaryRun(knowledgeBaseId, key, legacyKey, (finished) => {
+  const diary = useDiaryRun(knowledgeBaseId, (finished) => {
     const target = finished.outputTarget;
     if (target?.kind !== "life-record" || target.captureId !== capture.draft.id) return;
     capture.reset();
     void capture.refresh().catch(capture.fail);
   });
+  const [stashing, setStashing] = useState(false);
   const [savingOriginal, setSavingOriginal] = useState(false);
   const [savedOriginalId, setSavedOriginalId] = useState("");
   const [stashed, setStashed] = useState(false);
@@ -52,7 +54,7 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
   const { data: today } = useApi<TodayView>("/api/views/today", revision);
   const { data: batches } = useApi<SourceImportBatch[]>("/api/imports", revision);
   const organizing = Boolean(diary.runId);
-  const busy = diary.starting || savingOriginal || (organizing && (!diary.run || !isTerminalRunStatus(diary.run.status)));
+  const busy = diary.starting || stashing || savingOriginal || (organizing && (!diary.run || !isTerminalRunStatus(diary.run.status)));
   const hasText = Boolean(draft.text.trim());
   const recent = useMemo(() => bookRecords(pages).filter((record) => record.kind === "notes").slice(0, 4), [pages]);
   const questionCount = today ? talkingQuestions(today, batches?.find((batch) => batch.journey)?.journey).length : 0;
@@ -75,10 +77,10 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
 
   async function stash() {
     if (!hasText || busy) return;
-    diary.setStarting(true); setError(""); setSavedOriginalId("");
+    setStashing(true); setError(""); setSavedOriginalId("");
     try { await capture.stash(); setStashed(true); }
     catch (reason) { capture.fail(reason); }
-    finally { diary.setStarting(false); }
+    finally { setStashing(false); }
   }
 
   async function saveOriginal() {
@@ -98,14 +100,24 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
 
   async function submit() {
     if (!hasText || busy || submitting.current) return;
-    submitting.current = true; diary.setStarting(true); setError(""); setSavedOriginalId(""); setStashed(false);
+    submitting.current = true; setError(""); setSavedOriginalId(""); setStashed(false);
     try {
       const savedDraft = await capture.flush();
       await diary.start({ id: draft.id, revision: draft.revision, savedRevision: savedDraft?.revision, text: draft.text, folder: draft.folder, diaryDate: draft.diaryDate });
       go("/organize");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : t("发送失败，原话已保留。")); }
-    finally { submitting.current = false; diary.setStarting(false); }
+    } catch { /* 没发出去的原因已经由 diary 带出来，原话留在输入框里。 */ }
+    finally { submitting.current = false; }
   }
+
+  // 小柴在页面外面看着：它靠这里知道这一段写了多少字，气泡里的「整理成日记」走的也是同一条路。
+  const organizeFromCompanion = useRef(() => {});
+  useEffect(() => { organizeFromCompanion.current = () => void submit(); });
+  useEffect(() => { publishDraftLength(hasText ? draft.text.trim().length : 0); }, [draft.text, hasText]);
+  useEffect(() => {
+    const listener = () => organizeFromCompanion.current();
+    window.addEventListener("organize-draft", listener);
+    return () => window.removeEventListener("organize-draft", listener);
+  }, []);
 
   /** 说一段、找照片这些记录方式在随手记窗口里。 */
   function openCapture(source?: "photo") {

@@ -1,5 +1,4 @@
 /* 小柴：住在书桌右上角的摆件、气泡提示与便签纸对话面板。 */
-/* 墨墨：桌面搭子 */
 .book-stage .pal { position: absolute; right: 10px; top: 4px; width: 84px; height: 105px; z-index: 60; }
 .book-stage .cbot {
  position: absolute;
@@ -7,7 +6,6 @@
  width: 84px;
  height: 105px;
  touch-action: none;
- cursor: grab;
  background: none;
  border: 0;
  padding: 0;
@@ -18,29 +16,17 @@
 }
 .book-stage .cbot:hover { transform: translateY(-4px) rotate(-2deg); animation: none; }
 .book-stage .cbot:focus-visible { outline: 2px dashed var(--paper-page); outline-offset: 4px; }
-.book-stage .cbot svg { width: 100%; height: 100%; overflow: visible; }
-@keyframes pbob {
- 0%, 100% { transform: translateY(0); }
- 50% { transform: translateY(-3px) rotate(1.2deg); }
+@keyframes pbreath {
+ 0%, 100% { transform: scale(1,1); }
+ 50% { transform: scale(1.012,1.022); }
 }
-.book-stage .pblink { transform-box: fill-box; transform-origin: center; animation: pbl 5s infinite; }
-@keyframes pbl {
- 0%, 92%, 100% { transform: scaleY(1); }
- 95% { transform: scaleY(.1); }
-}
-.book-stage .peyes { transition: transform .12s; }
-.book-stage .ppen { transform-origin: 54px 20px; }
-.book-stage .pal.work .ppen { animation: pwr .5s ease-in-out infinite alternate; }
-@keyframes pwr {
- from { transform: rotate(-14deg); }
- to { transform: rotate(10deg); }
-}
-.book-stage .pal.work .cbot, .book-stage .pal.talk .cbot { animation: pwig .7s ease-in-out infinite; }
+/* 在忙（正在整理日记）或者在说话（对话还没结束）：轻轻摇一摇，不加红点。 */
+.book-stage :is(.pal.work, :has(.floating-agent-panel [data-active="true"]) > .pal:not(.work)) .cbot { animation: pwig .7s ease-in-out infinite; }
+.book-stage :is(.pal.work, :has(.floating-agent-panel [data-active="true"]) > .pal) .cbot:hover { animation: none; }
 @keyframes pwig {
  0%, 100% { transform: rotate(-2deg); }
  50% { transform: rotate(2deg) translateY(-2px); }
 }
-.book-stage .cdot { position: absolute; right: 10px; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--stamp); border: 2px solid var(--paper-page); }
 .book-stage .cbub {
  position: absolute;
  right: 94px;
@@ -60,60 +46,13 @@
 .book-stage .cbub::after { content: ""; position: absolute; right: -6px; top: 24px; width: 12px; height: 12px; background: color-mix(in srgb, var(--paper) 86%, transparent); transform: rotate(45deg); }
 .book-stage .cbub.pin { animation: bin .35s ease-out; }
 @keyframes bin {
- from { opacity: 0; transform: translateX(10px); }
+ from { opacity: 0; transform: translateX(10px) rotate(-1deg); }
 }
-.book-stage .cbub div { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+.book-stage .cbub span { display: block; }
+.book-stage .cbub div { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
 .book-stage .cbub .btn { font-size: 14px; padding: 2px 8px; }
-.book-stage .cbub div { margin-top: 6px; }
-.book-stage .bx { position: absolute; right: 5px; top: 3px; width: 20px; height: 20px; border: 0; background: none; color: var(--pencil); font-size: 16px; line-height: 1; cursor: pointer; opacity: .55; }
+.book-stage .bx { position: absolute; right: 5px; top: 3px; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; background: none; color: var(--pencil); font-size: 16px; line-height: 1; cursor: pointer; opacity: .55; }
 .book-stage .bx:hover { opacity: 1; }
-.book-stage .cpanel {
- position: absolute;
- right: 94px;
- top: 10px;
- width: 380px;
- height: 480px;
- display: flex;
- flex-direction: column;
- padding: 16px 18px;
- background: var(--paper) repeating-linear-gradient(transparent 0 31px,color-mix(in srgb, var(--book-note-line) 16%, transparent) 31px 32px);
- color: var(--ink);
- box-shadow: 0 18px 40px color-mix(in srgb, var(--black) 55%, transparent);
- transform: rotate(-.6deg);
- transform-origin: 100% 0;
- animation: bin .3s ease-out;
-}
-.book-stage .cpanel[hidden], .book-stage .cbub[hidden] { display: none; }
-.book-stage .cpanel header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid var(--ink); padding-bottom: 8px; }
-.book-stage .cpanel header b { font-family: var(--hand); font-weight: 400; font-size: 28px; }
-.book-stage .cpanel header small { display: block; font-size: 12px; color: var(--pencil); }
-.book-stage .cx { background: none; border: 0; font-size: 26px; line-height: 1; color: var(--pencil); cursor: pointer; }
-.book-stage .cmsgs { flex: 1; overflow-y: auto; padding: 10px 4px; font-size: 14px; line-height: 1.8; }
-.book-stage .cm { margin-bottom: 12px; }
-.book-stage .cm.me .cmt { font-family: var(--hand); font-size: 21px; line-height: 28px; padding-left: 12px; }
-.book-stage .cm.ag .cmt { color: var(--ink-2); }
-.book-stage .cm .btn { margin-top: 8px; }
-.book-stage .cchips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
-.book-stage .cin { display: flex; gap: 8px; align-items: flex-end; border-top: 1.5px solid var(--ink); padding-top: 10px; }
-.book-stage .cin textarea { flex: 1; resize: none; background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); font-family: var(--hand); font-size: 20px; color: var(--ink); outline: none; }
-@keyframes pbreath {
- 0%, 100% { transform: scale(1,1); }
- 50% { transform: scale(1.012,1.022); }
-}
-.book-stage .pdhead { transform-box: view-box; transform-origin: 60px 75px; transition: transform .3s; }
-.book-stage .cbot:hover .pdhead { transform: rotate(-6deg); }
-.book-stage .ptail { transform-box: view-box; transform-origin: 88px 118px; animation: pwag 3s ease-in-out infinite; }
-.book-stage .cbot:hover .ptail, .book-stage .pal.work .ptail, .book-stage .pal.talk .ptail { animation: pwag .45s ease-in-out infinite; }
-@keyframes pwag {
- 0%, 100% { transform: rotate(-4deg); }
- 50% { transform: rotate(7deg); }
-}
-.book-stage .pal.work .pdhead, .book-stage .pal.talk .pdhead { animation: pnod .9s ease-in-out infinite; }
-@keyframes pnod {
- 0%, 100% { transform: rotate(-4deg); }
- 50% { transform: rotate(5deg) translateY(1px); }
-}
-.book-stage .pal.work .cbot, .book-stage .pal.talk .cbot { animation: none; }
 .book-stage .dogimg { position: absolute; inset: 0; background: url("/book/dog.png") center bottom/100% 100% no-repeat; filter: drop-shadow(0 3px 2px color-mix(in srgb, var(--book-shadow-warm) 30%, transparent)); }
 .book-stage .dogshadow {
  position: absolute;
@@ -125,9 +64,51 @@
  background: radial-gradient(closest-side,color-mix(in srgb, var(--book-shadow-warm) 50%, transparent),transparent);
  filter: blur(2px);
 }
-.book-stage .pal.lside .cbub, .book-stage .pal.lside .cpanel { right: auto; left: 94px; }
-.book-stage .pal.lside .cbub::after { right: auto; left: -6px; }
-.book-stage .pal.up .cbub { top: auto; bottom: 18px; }
-.book-stage .pal.up .cpanel { top: auto; bottom: 0; }
-.book-stage .pal.drag .cbot { animation: none; cursor: grabbing; transform: translateY(-6px) scale(1.06); filter: drop-shadow(0 10px 8px color-mix(in srgb, var(--book-shadow-warm) 30%, transparent)); }
-.book-stage .pal.drag .cbub { display: none; }
+
+/* 便签纸对话面板：对话区还是原来那一个（流式、确认、收入 Wiki 都在），只是换成桌角的一张纸。 */
+/* 对话本身在页面的纸里滚动：这是设计稿没有的长对话，不为此把整页撑长。 */
+.app-shell.book-app .book-stage .floating-agent-panel {
+ inset: 10px 94px auto auto;
+ height: 480px;
+ max-height: calc(100% - 20px);
+ max-width: calc(100% - 188px);
+ padding: 16px 18px;
+ border-radius: 0;
+ background: var(--paper) repeating-linear-gradient(transparent 0 31px,color-mix(in srgb, var(--book-note-line) 16%, transparent) 31px 32px);
+ box-shadow: 0 18px 40px color-mix(in srgb, var(--black) 55%, transparent);
+ transform: rotate(-.6deg);
+ transform-origin: 100% 0;
+}
+.app-shell.book-app .book-stage .floating-agent-panel.is-open { animation: bin .3s ease-out; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-header {
+ position: relative;
+ top: auto;
+ z-index: auto;
+ flex: none;
+ min-height: 0;
+ margin: 0;
+ padding: 0 0 8px;
+ background: none;
+ border: 0;
+ border-bottom: 1.5px solid var(--ink);
+ color: var(--ink);
+ gap: 12px;
+}
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-title { min-width: 0; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-title .context-agent-spark { display: none; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-title h2 { margin: 0; font-family: var(--hand); font-weight: 400; font-size: 28px; line-height: 1.2; letter-spacing: 0; color: var(--ink); }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-looking { display: block; margin-top: 2px; color: var(--pencil); font-family: var(--type); font-size: 12px; font-weight: 400; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-header-actions { flex: none; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-icon-button { min-width: 28px; min-height: 28px; margin: -4px -4px 0 0; color: var(--pencil); }
+.app-shell.book-app .book-stage .floating-agent-panel .context-agent-compose-body { padding: 14px 6px 0 0; }
+/* 开口之前的一句引子：像小柴先在纸上写了一行。 */
+.app-shell.book-app .book-stage .floating-agent-panel .agent-new-topic { justify-items: start; align-content: start; text-align: left; padding: 10px 0 0; }
+.app-shell.book-app .book-stage .floating-agent-panel .agent-new-topic .context-agent-spark { display: none; }
+.app-shell.book-app .book-stage .floating-agent-panel .agent-new-topic h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 15.5px; line-height: 2; color: var(--ink-2); }
+.app-shell.book-app .book-stage .floating-agent-panel .agent-new-topic h3::before { content: var(--who-chai); display: block; margin-bottom: 2px; font-family: var(--hand); font-size: 20px; line-height: 1.4; color: var(--stamp); }
+.app-shell.book-app .book-stage .floating-agent-panel .agent-new-topic p { margin: 0; font-family: var(--serif); font-size: 14px; line-height: 1.9; color: var(--ink-2); }
+/* 便签纸有抬头：对话从抬头下面开始，「构建 Wiki」跟着对话走，不压到合上的叉上。 */
+.app-shell.book-app .book-stage .floating-agent-panel .context-run { position: relative; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-run .agent-topic-strip { right: 0; }
+.app-shell.book-app .book-stage .floating-agent-panel .context-run-body { padding-right: 4px; }
+.app-shell.book-app .book-stage .floating-agent-panel .agent-composer-stacked > textarea { font-size: 20px; }

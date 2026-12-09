@@ -52,7 +52,7 @@ function submitAgentFormOnEnter(event: React.KeyboardEvent<HTMLTextAreaElement>)
   event.currentTarget.form?.requestSubmit();
 }
 
-export function AgentDock({ revision, context, initialRunId = "", initialRequest, embedded = false, composePlaceholder }: { revision: number; context: AgentContext; initialRunId?: string; /** 页面自带对话区时，打开这一页就带上这个话题。 */ initialRequest?: OpenContextAgentRequest; embedded?: boolean; /** 页面自带对话区时，输入框里的那句提示。 */ composePlaceholder?: string }) {
+export function AgentDock({ revision, context, initialRunId = "", initialRequest, embedded = false, composePlaceholder, companionName }: { revision: number; context: AgentContext; initialRunId?: string; /** 页面自带对话区时，打开这一页就带上这个话题。 */ initialRequest?: OpenContextAgentRequest; embedded?: boolean; /** 页面自带对话区时，输入框里的那句提示。 */ composePlaceholder?: string; /** 对话有名字的主人时（小柴），抬头写它的名字和它正在看什么。 */ companionName?: string }) {
   const { data: vault, loading: vaultLoading } = useApi<VaultInfo>("/api/vault", revision);
   const [runListRevision, setRunListRevision] = useState(0);
   const { data: runList, loading: runsLoading, error: runsError } = useApi<WikiRun[]>("/api/runs", revision + runListRevision);
@@ -289,6 +289,8 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   const selectedRun = runList?.find((candidate) => candidate.id === runId);
   const { t, locale } = useI18n();
   const panelTitle = !runId && view === "history" ? t("聊过的事") : t("一起往下想");
+  const conversationTitle = attachedContext?.title || (selectedRun?.contextTopicId ? runList?.filter((item) => item.contextTopicId === selectedRun.contextTopicId).at(-1)?.title.replace(/^处理：/, "") : undefined);
+  const lookingAt = !runId && view === "history" ? panelTitle : conversationTitle || context.scope;
   const closeDock = () => embedded ? startNewQuestion() : new URLSearchParams(window.location.search).has("detached") ? window.close() : window.dispatchEvent(new Event("hide-inspector"));
   const submitDisabled = submitting || (mode !== "validate" && !draft.trim()) || vaultLoading || (mode !== "validate" && agent.loading) || !vault?.agentAvailable;
 
@@ -298,7 +300,8 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
         <header className="context-agent-header">
           <div className="context-agent-title">
             {!runId && view === "history" ? <button type="button" className="context-agent-icon-button" aria-label={t("返回对话")} onClick={leaveHistory}><Icon name="back" size={17} /></button> : <span className="context-agent-spark"><Icon name="spark" size={14} /></span>}
-            <h2 id="context-agent-title">{panelTitle}</h2>
+            <h2 id="context-agent-title">{companionName ?? panelTitle}</h2>
+            {companionName ? <small className="context-agent-looking">{t("正在看：${title}", { title: lookingAt })}</small> : null}
           </div>
           <div className="context-agent-header-actions">
             {(runId || view === "compose") && <button type="button" className="context-agent-icon-button" aria-label={t("聊过的事，${count} 个话题", { count: threads.length })} title={t("聊过的事")} onClick={() => showHistory(runId)}><Icon name="history" size={17} /></button>}
@@ -306,7 +309,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
             {!embedded && <button type="button" className="context-agent-icon-button" title={t("收起对话 · Esc")} aria-label={t("关闭对话窗口")} onClick={closeDock}><Icon name="close" size={17} /></button>}
           </div>
         </header>
-        {topicRestore === "loading" ? <Loading label={tr("正在找回这个话题的聊天记录")} /> : topicRestore === "error" ? <p role="alert">{error ? tr(error) : ""}{tr("。请关闭后重新打开这个话题。")}</p> : runId ? <ContextualRunPanel agent={agent} runId={runId} revision={revision} runList={runList || []} onRunId={setRunId} onNew={startNewQuestion} onClose={closeDock} replyPlaceholder={composePlaceholder} topicTitle={attachedContext?.title || (selectedRun?.contextTopicId ? runList?.filter(item => item.contextTopicId === selectedRun.contextTopicId).at(-1)?.title.replace(/^处理：/, "") : undefined)} /> : view === "history" ? <AgentHistory threads={threads} loading={runsLoading} error={runsError} knowledgeBaseName={vault?.name ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : undefined} onOpen={setRunId} onNew={startNewQuestion} onDelete={deleteConversation} /> : <form className="context-agent-compose" onSubmit={submit}>
+        {topicRestore === "loading" ? <Loading label={tr("正在找回这个话题的聊天记录")} /> : topicRestore === "error" ? <p role="alert">{error ? tr(error) : ""}{tr("。请关闭后重新打开这个话题。")}</p> : runId ? <ContextualRunPanel agent={agent} runId={runId} revision={revision} runList={runList || []} onRunId={setRunId} onNew={startNewQuestion} onClose={closeDock} replyPlaceholder={composePlaceholder} topicTitle={conversationTitle} /> : view === "history" ? <AgentHistory threads={threads} loading={runsLoading} error={runsError} knowledgeBaseName={vault?.name ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : undefined} onOpen={setRunId} onNew={startNewQuestion} onDelete={deleteConversation} /> : <form className="context-agent-compose" onSubmit={submit}>
           <div className={`context-agent-compose-body${draft ? " has-draft" : ""}`}>
             {outputTarget?.kind === "letter-version" && <div className="context-output-target"><Icon name="library" size={15} /><div><b>{tr("将保留为「${label}」", { label: outputTarget.label })}</b><span>{tr("完成后会成为这封回信的最新版本，原始回信仍可随时切换查看。")}</span></div></div>}
             {(outputTarget?.kind === "journey-report" || outputTarget?.kind === "photo-memory") && <div className="context-output-target is-journey"><Icon name="receipt" size={15} /><div><b>{tr("只更新「${label}」", { label: outputTarget.label })}</b><span>{tr("会查阅已有 Wiki 帮你理解线索，但这段对话不会构建或修改 Wiki。")}</span></div></div>}

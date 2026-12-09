@@ -48,6 +48,9 @@ import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
 import { bookPageAt, isRecordPath, type BookPageDef } from "../shared/book/registry";
 import { BookNotices } from "../shared/book/BookPage";
+import { BookCompanion, companionPaperStyle } from "./book/BookCompanion";
+import { resumeDiaryRun, useDiaryRunState } from "../features/overview/useDiaryRun";
+import { useDraftLength } from "../features/overview/capture-draft-signal";
 import { BookShell, type BookLibrary } from "./book/BookShell";
 import { LegacyBookPage } from "./book/LegacyBookPage";
 
@@ -104,6 +107,11 @@ export function AppShell({ revision }: { revision: number }) {
   const inspector = useInspector()!;
   const [agentOpen, setAgentOpen] = usePanelPreference("the-way-here.companion-open", false);
   const agentHostRef = useRef<HTMLButtonElement>(null);
+  const [companionQuiet, setCompanionQuiet] = usePanelPreference("the-way-here.companion-quiet", false);
+  const diary = useDiaryRunState(vault?.knowledgeBaseId ?? "");
+  const draftLength = useDraftLength();
+  // 上次没看完的整理任务，换了页面、刷新之后也接着看。
+  useEffect(() => { resumeDiaryRun(vault?.knowledgeBaseId ?? ""); }, [vault?.knowledgeBaseId]);
   const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
   const openPreferences = () => window.desktop ? void openDesktopWindow("/preferences", "settings") : navigate("/preferences");
@@ -389,7 +397,10 @@ export function AppShell({ revision }: { revision: number }) {
         onSelectLibrary={(id) => void switchKnowledgeBase(id)}
         onCreateLibrary={() => setCreateKnowledgeBaseOpen(true)}
         floating={<>
-          {vault ? <FloatingAgentPanel open={agentOpen && !closed && bookPage?.id !== "talk"} triggerRef={agentHostRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
+          {vault ? <BookCompanion closed={closed} page={bookPage} diary={diary} draftLength={draftLength} panelOpen={agentOpen} setPanelOpen={setAgentOpen}
+            quiet={companionQuiet} setQuiet={setCompanionQuiet} triggerRef={agentHostRef}>
+            <FloatingAgentPanel open={agentOpen && bookPage?.id !== "talk"} triggerRef={agentHostRef} style={companionPaperStyle(t)}><AgentDock revision={revision} context={inspector.context} companionName={t("小柴")} /></FloatingAgentPanel>
+          </BookCompanion> : null}
           {dreamNotice && !dreamNotice.route.startsWith(location.pathname + "?") && <aside className="dream-notice" aria-label={dreamNotice.title}>
             <strong role="status">{dreamNotice.title}</strong>
             <Link to={dreamNotice.route} onClick={dismissDreamNotice}>{dreamNotice.body}</Link>

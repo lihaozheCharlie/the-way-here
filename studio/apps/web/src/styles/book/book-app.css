@@ -31,6 +31,6 @@ body {
 .book-stage .in.toc { flex-direction: row; gap: 20px; }
 /* 还没改成手记样式的旧页面：沿用旧界面的正文参数，内容多了在页内滚动。 */
 .book-stage .book-legacy-body { flex: 1; min-height: 0; overflow-y: auto; font-size: 14px; line-height: 1.55; }
-/* 对话面板先放在小柴的位置：页签左边的便签纸，压不住页签。 */
-.app-shell .book-stage .floating-agent-panel { inset: 60px 96px 56px auto; z-index: 60; }
-.app-shell .book-stage .agent-relaunch { right: 100px; bottom: 24px; z-index: 60; }
+/* 小柴的便签纸在页签左边，层级压不住页签。 */
+/* 小狗就是对话的入口，右下角那个「回到对话」不再需要。 */
+.app-shell .book-stage .agent-relaunch { display: none; }

@@ -33,7 +33,7 @@ export function BookOrganize({ revision, knowledgeBaseId }: { revision: number; 
   const demo = useDemoLabels();
   const navigate = useNavigate();
   const turn = useBookTurn();
-  const diary = useDiaryRun(knowledgeBaseId, `capture.${knowledgeBaseId}`, `today.capture.${knowledgeBaseId}`);
+  const diary = useDiaryRun(knowledgeBaseId);
   const { run } = diary;
   const pageId = run?.result?.outputPageId;
   const original = run?.outputTarget?.kind === "life-record" ? run.outputTarget.originalText : "";

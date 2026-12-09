@@ -21,7 +21,7 @@ function pageIdFromPath(pathname: string): string {
   }).join("/");
 }
 
-function recordLink(id: string, kind: RecordKind): string {
+export function recordLink(id: string, kind: RecordKind): string {
   return `${pageHref(id)}?${new URLSearchParams({ from: "source", kind })}`;
 }
 

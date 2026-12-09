@@ -6,6 +6,7 @@ import { useI18n } from "../../shared/i18n";
 import { BookFooter, BookNotices } from "../../shared/book/BookPage";
 import { bookPageById, type BookPageId } from "../../shared/book/registry";
 import { volumeLabel } from "../../shared/book/volume";
+import { PageAgentContext } from "../desktop/InspectorContext";
 
 /** 目录里的条目，次序与设计稿一致；small 的是缩进一层的子页。 */
 const entries: ReadonlyArray<{ page: BookPageId; note?: string; small?: boolean }> = [
@@ -51,5 +52,6 @@ export function TableOfContents({ revision }: { revision: number }) {
       </nav>
     </div>
     <BookFooter page="toc" />
+    <PageAgentContext context={{ scope: t("目录"), title: t("目录"), summary: t("整本笔记的目录，按页码排着。"), defaultMode: "read", suggestions: [] }} />
   </>;
 }
