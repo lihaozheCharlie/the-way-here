@@ -9,13 +9,12 @@ import { LetterLensChoices } from "../../features/knowledge/LetterLensPicker";
 import { FileBrowserItem } from "../FileBrowser";
 import { FileMenu } from "../FileMenu";
 import { demoSeedExcerpts } from "./demo-excerpt-data";
-import { TagSummary } from "../../features/knowledge/UnderstandingDigest";
 import { SearchResults } from "../../features/knowledge/SearchResults";
 import { Cards } from "../../features/knowledge/Cards";
 import { MentalModels } from "../../features/knowledge/MentalModels";
 import { Relationships } from "../../features/knowledge/Relationships";
 import { BookTalks } from "../../features/overview/BookTalks";
-import { KnowledgeHome } from "../../features/overview/KnowledgeHome";
+import { BookKnow, TagSummary } from "../../features/knowledge/BookKnow";
 import { SourceProperties } from "../DocumentProperties";
 import { SourceKnowledgeConnections } from "../../features/sources/Sources";
 import { LetterLensPicker } from "../../features/knowledge/LetterLensPicker";
@@ -133,10 +132,9 @@ describe("English chrome", () => {
       if (url === "/api/pages?sources=false") return { data: [], loading: false, refreshError: "网络中断" };
       return { data: undefined, loading: false };
     });
-    const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><KnowledgeHome revision={0} /></ActiveLibraryProvider></MemoryRouter>);
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><BookKnow revision={0} /></ActiveLibraryProvider></MemoryRouter>);
     expect(html).toContain("Understanding");
-    const warning = "Couldn’t load the latest understanding. You can still open categories.";
-    expect(html.split(warning).length - 1).toBe(4);
+    expect(html).toContain("Couldn’t read the recent updates.");
     expect(html).not.toContain("网络中断");
   });
 

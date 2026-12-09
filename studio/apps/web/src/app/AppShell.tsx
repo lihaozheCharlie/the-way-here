@@ -31,7 +31,7 @@ import { Icon } from "../shared/ui";
 import { OrganizedSources } from "../features/sources/Sources";
 import { BookRecordPage, BookRecords } from "../features/sources/BookRecords";
 import { GrowthHub } from "../features/overview/GrowthHub";
-import { KnowledgeHome } from "../features/overview/KnowledgeHome";
+import { BookKnow } from "../features/knowledge/BookKnow";
 import { BookTalk } from "../features/overview/BookTalk";
 import { BookTalks } from "../features/overview/BookTalks";
 import { TableOfContents } from "../features/overview/TableOfContents";
@@ -326,7 +326,7 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/sources" element={vault ? <BookRecords key={vault.knowledgeBaseId} revision={revision} /> : vaultGate} />
     <Route path="/sources/materials" element={<Navigate to="/sources" replace />} />
     <Route path="/sources/files" element={vault ? <LegacyBookPage><OrganizedSources key={vault.knowledgeBaseId} revision={revision} /></LegacyBookPage> : vaultGate} />
-    <Route path="/knowledge" element={<LegacyBookPage><KnowledgeHome revision={revision} /></LegacyBookPage>} />
+    <Route path="/knowledge" element={<BookKnow key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/focus/:topicId" element={<BookTalk key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
     <Route path="/insights" element={<LegacyBookPage><GrowthHub revision={revision} /></LegacyBookPage>} />
     <Route path="/timeline" element={<LegacyBookPage><Timeline revision={revision} /></LegacyBookPage>} />
