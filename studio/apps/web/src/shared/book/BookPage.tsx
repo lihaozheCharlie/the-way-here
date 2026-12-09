@@ -16,6 +16,8 @@ export type BookPageProps = {
   /** 翻到头再翻时的去处：上一篇、下一篇；没有对应的一篇就不翻。 */
   neighbors?: { previous?: () => void; next?: () => void };
   children?: ReactNode;
+  /** 盖在这一页上的纸片：阅读原文、往期话题这类不打断翻书的操作。 */
+  overlay?: ReactNode;
 };
 
 /** 这一刻要让人知道的系统消息（文件还在同步、用的是演示库），放在每一页的最上面。 */
@@ -73,7 +75,7 @@ export function usePageKeys(flip?: (direction: 1 | -1) => void) {
 }
 
 /** 一页手记的骨架：左上角的返回、标题、正文，页脚的页码。 */
-export function BookPage({ page, title, sub, tools, pager, neighbors, children }: BookPageProps) {
+export function BookPage({ page, title, sub, tools, pager, neighbors, overlay, children }: BookPageProps) {
   const { t } = useI18n();
   const def = bookPageById(page);
   const parent = def ? bookParent(def) : undefined;
@@ -88,6 +90,7 @@ export function BookPage({ page, title, sub, tools, pager, neighbors, children }
       </div>
       {title ? <div className="ph"><h2 className="h1">{title}</h2>{sub ? <div className="sub">{sub}</div> : null}</div> : null}
       {children}
+      {overlay}
     </div>
     <BookFooter page={page} pager={pager} neighbors={neighbors} />
   </>;

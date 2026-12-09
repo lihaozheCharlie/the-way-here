@@ -19,3 +19,73 @@
  0%, 100% { opacity: .2; }
  50% { opacity: 1; }
 }
+/* ============ 接进工程后的差异 ============ */
+/* 列表页：一页放下四问；方向输入和提示排在列表上方，不压住它。 */
+/* 设计稿给带分栏列表的页身定了固定高度，会挤掉标题；这里让它按剩下的空间伸缩。 */
+.book-stage .in > .wr.talks { display: flex; flex: 1 1 0%; flex-direction: column; height: auto; min-height: 0; padding-top: 10px; }
+.book-stage .wr.talks > .pgs.lsq { position: relative; inset: auto; flex: 1; min-height: 0; width: auto; }
+.book-stage .wr.talks .qlist { margin-top: 0; }
+.book-stage .sx { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 4px; }
+.book-stage .sx input { flex: 1; min-width: 0; }
+.book-stage .wr.talks > .book-note { flex: none; padding: 0 0 8px; }
+.book-stage .book-note.undo .lk { margin-left: 8px; }
+/* 往期话题：盖在页面上的一张纸，放不下就翻页，不套滚动条。 */
+.book-stage .ovl.history { display: flex; flex-direction: column; overflow: hidden; }
+.book-stage .ovl.history .ovb { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; }
+.book-stage .pgs.ovp { position: relative; flex: 1; min-height: 0; width: 100%; }
+.book-stage .more.ovp { position: static; width: auto; margin-top: 4px; }
+.book-stage .li-row { display: flex; align-items: center; gap: 16px; padding-right: 24px; }
+.book-stage .li-row .li { flex: 1; min-width: 0; }
+.book-stage .li-row > .lk { flex: none; font-family: var(--serif); font-size: 14px; }
+.book-stage .ovl.history .ovf { justify-content: flex-start; align-items: center; margin-top: 8px; }
+/* 对话页：沿用现有的对话组件（流式、确认、收入 Wiki 都还在），只把外观换成手记的一页。 */
+.book-stage .talk-dock { position: absolute; left: 0; right: 100px; top: 104px; bottom: 0; }
+.book-stage .talk-dock .context-agent-layer { position: absolute; inset: 0; z-index: auto; }
+.book-stage .talk-dock .context-agent-panel { position: absolute; inset: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; animation: none; overflow: hidden;
+ --agent-page: transparent; --agent-surface: transparent; --agent-soft: transparent; --agent-ink: var(--ink-2); --agent-muted: var(--pencil); --agent-line: transparent; --agent-accent: var(--stamp); --agent-accent-soft: transparent; --agent-mono: var(--type); }
+.book-stage .talk-dock .context-agent-header { display: none; }
+.book-stage .talk-dock :is(.context-agent-compose, .context-run) { padding: 0; }
+.book-stage .talk-dock .agent-topic-strip { padding: 0; border: 0; background: none; justify-content: flex-end; }
+.book-stage .talk-dock .agent-topic-strip > span { display: none; }
+/* 还没开口时「构建 Wiki」本来就用不上，不摆出来；聊过之后它退到右上角，不占誊写的地方。 */
+.book-stage .talk-dock .context-agent-compose .agent-topic-strip { display: none; }
+.book-stage .talk-dock .context-run .agent-topic-strip { position: absolute; right: 10px; top: 0; z-index: 2; padding: 0; }
+.book-stage .talk-dock .context-run-body { padding-top: 6px; }
+.book-stage .talk-dock .context-thread-turn:first-child { padding-right: 150px; }
+.book-stage .talk-dock .agent-topic-opener { padding: 14px 0 0; font-family: var(--serif); font-size: 15.5px; line-height: 2; }
+.book-stage .talk-dock .agent-topic-opener b { display: none; }
+.book-stage .talk-dock .agent-topic-opener p { margin: 0; color: var(--ink-2); }
+.book-stage .talk-dock .agent-topic-opener::before { content: var(--who-chai); display: block; font-family: var(--hand); font-size: 20px; line-height: 1.4; color: var(--stamp); }
+.book-stage .talk-dock .context-run-body { padding: 0 10px 8px 0; }
+.book-stage .talk-dock .context-thread { gap: 18px; }
+.book-stage .talk-dock .context-thread-turn { gap: 8px; }
+.book-stage .talk-dock .context-user-message { position: relative; margin: 0; padding: 0 0 0 36px; max-width: none; border-radius: 0; background: none; color: var(--ink); }
+.book-stage .talk-dock .context-user-message::before { content: var(--who-me); position: absolute; left: 0; top: 3px; font-family: var(--hand); font-size: 20px; line-height: 1.4; color: var(--ink-2); }
+.book-stage .talk-dock .context-user-message p { margin: 0; font-family: var(--hand); font-size: 25px; line-height: 1.5; color: inherit; white-space: pre-wrap; }
+.book-stage .talk-dock .context-run-answer { font-family: var(--serif); font-size: 15.5px; line-height: 2; color: var(--ink-2); }
+.book-stage .talk-dock .context-run-answer::before { content: var(--who-chai); display: block; margin-bottom: 2px; font-family: var(--hand); font-size: 20px; line-height: 1.4; color: var(--stamp); }
+.book-stage .talk-dock .context-run-answer p { margin: 0 0 8px; font-size: inherit; line-height: inherit; }
+.book-stage .talk-dock .context-run-answer strong { font-weight: 600; }
+.book-stage .talk-dock .context-run-answer blockquote { margin: 6px 0 12px; padding: 4px 0 4px 14px; border: 0; border-left: 2px solid var(--rule); border-radius: 0; background: none; color: var(--ink-2); font-size: inherit; }
+.book-stage .talk-dock .context-run-answer a { color: var(--stamp); border-bottom: 1px dashed currentColor; text-decoration: none; }
+/* 复制、重新生成、时间这些收起来，鼠标移上去或键盘走到才出现；「参考了几条记录」要一直看得见。 */
+.book-stage .talk-dock .agent-answer-actions { opacity: 1; }
+.book-stage .talk-dock .agent-answer-actions > :is(button:not(.agent-evidence-index), time) { opacity: 0; transition: opacity .15s ease; }
+.book-stage .talk-dock .agent-answer-actions:not(:has(.agent-evidence-index)) { opacity: 0; transition: opacity .15s ease; }
+.book-stage .talk-dock .context-thread-turn:is(:hover, :focus-within) .agent-answer-actions,
+.book-stage .talk-dock .context-thread-turn:is(:hover, :focus-within) .agent-answer-actions > * { opacity: 1; }
+.book-stage .talk-dock .agent-answer-actions :is(button, time) { font-family: var(--type); font-size: 12px; letter-spacing: .06em; color: var(--pencil); }
+.book-stage .talk-dock .agent-evidence-index { color: var(--stamp); font-weight: 400; }
+.book-stage .wr.talk > .pencil-note { margin-top: 4px; }
+.book-stage .talk-dock .agent-follow-up-chips { padding: 0 0 8px; }
+.book-stage .talk-dock .agent-follow-up-chips button { padding: 4px 12px; border-color: color-mix(in srgb, var(--book-rule-sheet) 40%, transparent); border-radius: 99px; background: none; color: var(--ink-2); font-family: var(--serif); font-size: 13px; }
+.book-stage .talk-dock :is(.context-run-reply, .context-agent-composer) { padding: 6px 0 0; background: none; border: 0; border-top: 1.5px solid var(--ink); }
+.book-stage .talk-dock .context-composer-shell { border: 0; border-radius: 0; background: none; padding: 4px 0 0; box-shadow: none; }
+.book-stage .talk-dock .agent-composer-stacked > textarea { min-height: 34px; font-family: var(--hand); font-size: 24px; line-height: 1.4; color: var(--ink); }
+.book-stage .talk-dock .agent-composer-stacked > textarea::placeholder { color: color-mix(in srgb, var(--book-placeholder) 55%, transparent); }
+.book-stage .talk-dock .agent-composer-toolbar { padding-bottom: 4px; }
+.book-stage .talk-dock .context-agent-send { display: inline-flex; align-items: center; width: auto; height: 33px; min-height: 33px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 2px; background: color-mix(in srgb, var(--white) 25%, transparent); color: var(--ink); }
+.book-stage .talk-dock .context-agent-send > svg { display: none; }
+.book-stage .talk-dock .context-agent-send::after { content: var(--send-label); font-family: var(--type); font-size: 12px; letter-spacing: .14em; }
+.book-stage .talk-dock .context-agent-send.is-stop::after { content: var(--stop-label); }
+.book-stage .talk-dock .context-agent-send:hover:not(:disabled) { background: var(--ink); color: var(--book-on-ink); transform: none; }

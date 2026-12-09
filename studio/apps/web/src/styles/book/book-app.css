@@ -17,6 +17,8 @@ body {
 .book-stage { -webkit-app-region: no-drag; }
 /* 英文界面里页签上的字母顺着排，汉字仍然一个一个竖着。 */
 .book-stage.latin .tab { text-orientation: mixed; letter-spacing: .08em; }
+/* 旧外壳给所有按钮设了最小高度和按压缩放；手记里的按钮各自定尺寸。 */
+.book-stage .pf button { min-height: 0; padding: 0; background: none; border: 0; border-bottom: 1px dashed currentColor; border-radius: 0; font-family: inherit; font-size: inherit; line-height: inherit; }
 /* 向后翻页时，旧页垫在新页下面。 */
 .book-stage .turn-under { z-index: 5; pointer-events: none; }
 .book-stage .stitch-shadow { stroke: var(--book-stitch-shadow); stroke-opacity: .6; }

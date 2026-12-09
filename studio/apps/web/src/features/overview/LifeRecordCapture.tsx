@@ -1,6 +1,6 @@
 import { readPreference, writePreference } from "../../shared/preference-storage";
 import { useEffect, useId, useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useSearchParams } from "react-router-dom";
 import { isTerminalRunStatus, type WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { TextArea } from "../../shared/form-controls";
@@ -21,7 +21,9 @@ import "./life-record-capture.css";
 export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { knowledgeBaseId: string; standalone?: boolean }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
-  const [source, setSource] = useState<"write" | "photo">("write");
+  // 链接带上 ?source=photo 时直接落在「找照片」。
+  const [params] = useSearchParams();
+  const [source, setSource] = useState<"write" | "photo">(params.get("source") === "photo" ? "photo" : "write");
   const [photoCount, setPhotoCount] = useState(0);
   const photoFolderKey = `photo-capture.folder.${knowledgeBaseId}`;
   const [photoDefaultFolder, setPhotoDefaultFolder] = useState(() => readPreference(photoFolderKey) || "照片记忆");

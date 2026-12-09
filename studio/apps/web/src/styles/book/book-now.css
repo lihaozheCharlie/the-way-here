@@ -15,7 +15,12 @@
 .book-stage .rec button:hover b { color: var(--stamp); }
 /* 整理页 */
 .book-stage .bgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; padding-right: 100px; margin-top: 10px; }
-.book-stage .bq .me2 { padding-left: 0; margin-top: 6px; max-height: 340px; overflow: auto; }
+.book-stage .bq { position: relative; min-height: 440px; }
+.book-stage .bq .cols { margin-top: 6px; }
+.book-stage .bq .cols p { font-family: var(--hand); font-size: 25px; line-height: 1.5; color: var(--ink); }
+.book-stage .bq .cols p + p { margin-top: 4px; }
+.book-stage .pgs.bqp { top: 26px; bottom: 34px; width: 100%; }
+.book-stage .more.bqp { left: 0; width: 100%; bottom: 0; }
 .book-stage .bl { list-style: none; margin: 8px 0 0; padding: 0; }
 .book-stage .bs { display: flex; gap: 14px; min-height: 68px; align-items: flex-start; }
 .book-stage .bs .bm {
@@ -41,3 +46,13 @@
 .book-stage .bk3 { font-family: var(--hand); font-size: 21px; line-height: 32px; }
 .book-stage .bact { display: flex; gap: 12px; margin-top: 22px; }
 .book-stage .bk2 { font-size: 28px; }
+/* 接进工程后补的几处：存到哪个目录、发出之前的说明、读不到时的提示。 */
+.book-stage .tl-gap { flex: 1; }
+.book-stage .tl .folder-note { font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .06em; }
+.book-stage .tl .folder-note:hover:not(:disabled) { color: var(--stamp); }
+.book-stage .book-note.trust { margin-top: 4px; padding: 0 100px 0 0; font-size: 12px; line-height: 18px; }
+.book-stage .rec .rh .lk { font-family: var(--hand); font-size: 20px; }
+.book-stage .dl [role="alert"] { color: var(--book-tab-now); }
+.book-stage .dl .lk { font-family: var(--serif); font-size: 13px; margin-left: 8px; }
+.book-stage .bres .pencil-note.gap { margin-top: 14px; }
+.book-stage .bres .book-note { margin-top: 10px; }

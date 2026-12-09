@@ -25,7 +25,7 @@ export function openLifeConversation(question: TalkingQuestion): void {
   });
 }
 
-type TalkingQuestion = {
+export type TalkingQuestion = {
   id: string;
   title: string;
   question: string;

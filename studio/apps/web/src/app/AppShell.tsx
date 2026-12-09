@@ -29,12 +29,14 @@ import { ConfirmDeleteDialog } from "../shared/ConfirmDeleteDialog";
 import { TruncatedTextTooltip } from "../shared/TruncatedTextTooltip";
 import { Icon } from "../shared/ui";
 import { OrganizedSources } from "../features/sources/Sources";
-import { FocusWorkspace } from "../features/overview/FocusWorkspace";
+import { BookRecordPage, BookRecords } from "../features/sources/BookRecords";
 import { GrowthHub } from "../features/overview/GrowthHub";
 import { KnowledgeHome } from "../features/overview/KnowledgeHome";
-import { QuestionsHub } from "../features/overview/QuestionsHub";
+import { BookTalk } from "../features/overview/BookTalk";
+import { BookTalks } from "../features/overview/BookTalks";
 import { TableOfContents } from "../features/overview/TableOfContents";
-import { Today } from "../features/overview/Today";
+import { BookNow } from "../features/overview/BookNow";
+import { BookOrganize } from "../features/overview/BookOrganize";
 import { Cards } from "../features/knowledge/Cards";
 import { Letters } from "../features/knowledge/Letters";
 import { MentalModels } from "../features/knowledge/MentalModels";
@@ -44,7 +46,7 @@ import { SearchResults } from "../features/knowledge/SearchResults";
 import { Timeline } from "../features/knowledge/Timeline";
 import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/knowledge-bases/KnowledgeBaseOnboarding";
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
-import { bookPageAt, type BookPageDef } from "../shared/book/registry";
+import { bookPageAt, isRecordPath, type BookPageDef } from "../shared/book/registry";
 import { BookNotices } from "../shared/book/BookPage";
 import { BookShell, type BookLibrary } from "./book/BookShell";
 import { LegacyBookPage } from "./book/LegacyBookPage";
@@ -309,7 +311,8 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/preferences" element={<Preferences revision={revision} />} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
-    <Route path="/" element={<LegacyBookPage><Today revision={revision} /></LegacyBookPage>} />
+    <Route path="/" element={vault ? <BookNow key={vault.knowledgeBaseId} revision={revision} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
+    <Route path="/organize" element={vault ? <BookOrganize key={vault.knowledgeBaseId} revision={revision} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
     <Route path="/toc" element={<TableOfContents revision={revision} />} />
     <Route path="/dreams/*" element={!vault ? vaultGate
       : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <section className="dream-page">
@@ -319,11 +322,12 @@ export function AppShell({ revision }: { revision: number }) {
         </button> : <Link to="/dreams">{t("返回梦境")}</Link>}
       </section> : <LegacyBookPage><Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /></LegacyBookPage>} />
     <Route path="/predict-self" element={vault ? <LegacyBookPage><Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /></LegacyBookPage> : vaultGate} />
-    <Route path="/questions" element={<LegacyBookPage><QuestionsHub revision={revision} /></LegacyBookPage>} />
-    <Route path="/sources" element={<LegacyBookPage><OrganizedSources revision={revision} /></LegacyBookPage>} />
-    <Route path="/sources/materials" element={<LegacyBookPage><OrganizedSources revision={revision} /></LegacyBookPage>} />
+    <Route path="/questions" element={<BookTalks key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
+    <Route path="/sources" element={vault ? <BookRecords key={vault.knowledgeBaseId} revision={revision} /> : vaultGate} />
+    <Route path="/sources/materials" element={<Navigate to="/sources" replace />} />
+    <Route path="/sources/files" element={vault ? <LegacyBookPage><OrganizedSources key={vault.knowledgeBaseId} revision={revision} /></LegacyBookPage> : vaultGate} />
     <Route path="/knowledge" element={<LegacyBookPage><KnowledgeHome revision={revision} /></LegacyBookPage>} />
-    <Route path="/focus/:signalId" element={<LegacyBookPage><FocusWorkspace revision={revision} /></LegacyBookPage>} />
+    <Route path="/focus/:topicId" element={<BookTalk key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
     <Route path="/insights" element={<LegacyBookPage><GrowthHub revision={revision} /></LegacyBookPage>} />
     <Route path="/timeline" element={<LegacyBookPage><Timeline revision={revision} /></LegacyBookPage>} />
     <Route path="/relationships" element={<LegacyBookPage><Relationships revision={revision} /></LegacyBookPage>} />
@@ -333,7 +337,7 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/letters" element={<LegacyBookPage><Letters revision={revision} /></LegacyBookPage>} />
     <Route path="/mental-models" element={<LegacyBookPage><MentalModels revision={revision} /></LegacyBookPage>} />
     <Route path="/search" element={<LegacyBookPage><SearchResults revision={revision} libraryId={vault?.knowledgeBaseId} /></LegacyBookPage>} />
-    <Route path="/page/*" element={<LegacyBookPage><Reader revision={revision} /></LegacyBookPage>} />
+    <Route path="/page/*" element={isRecordPath(location.pathname, location.search) ? <BookRecordPage key={vault?.knowledgeBaseId} revision={revision} knowledgeBaseId={vault?.knowledgeBaseId ?? ""} /> : <LegacyBookPage><Reader key={vault?.knowledgeBaseId} revision={revision} /></LegacyBookPage>} />
     <Route path="/wiki" element={<Navigate to="/knowledge" replace />} />
     <Route path="/understanding" element={<Navigate to="/knowledge" replace />} />
     <Route path="/understanding/overview" element={<Navigate to="/knowledge" replace />} />
@@ -385,7 +389,7 @@ export function AppShell({ revision }: { revision: number }) {
         onSelectLibrary={(id) => void switchKnowledgeBase(id)}
         onCreateLibrary={() => setCreateKnowledgeBaseOpen(true)}
         floating={<>
-          {vault ? <FloatingAgentPanel open={agentOpen && !closed} triggerRef={agentHostRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
+          {vault ? <FloatingAgentPanel open={agentOpen && !closed && bookPage?.id !== "talk"} triggerRef={agentHostRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
           {dreamNotice && !dreamNotice.route.startsWith(location.pathname + "?") && <aside className="dream-notice" aria-label={dreamNotice.title}>
             <strong role="status">{dreamNotice.title}</strong>
             <Link to={dreamNotice.route} onClick={dismissDreamNotice}>{dreamNotice.body}</Link>

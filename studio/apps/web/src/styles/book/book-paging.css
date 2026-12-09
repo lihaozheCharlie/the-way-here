@@ -40,13 +40,17 @@
 .book-stage .cols p { orphans: 2; widows: 2; margin: 0; }
 .book-stage .cols.dia p { font-family: var(--hand); font-size: 23px; line-height: 34px; letter-spacing: .04em; text-indent: 2em; }
 .book-stage .cols.lp p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
-.book-stage .more { position: absolute; display: none; text-align: right; font-family: var(--hand); font-size: 22px; color: var(--stamp); cursor: pointer; }
+.book-stage .more { position: absolute; text-align: right; font-family: var(--hand); font-size: 22px; color: var(--stamp); cursor: pointer; }
 .book-stage .more:hover { text-decoration: underline; }
 .book-stage .more.lg { left: 0; width: 620px; top: 412px; }
 .book-stage .more.tk { left: 0; width: 780px; bottom: 66px; }
 .book-stage .more.lt2 { left: 0; width: 720px; bottom: 40px; }
 .book-stage .marg { position: absolute; right: 100px; top: 108px; width: 190px; padding-left: 16px; border-left: 1.5px dashed color-mix(in srgb, var(--rule) 35%, transparent); }
 .book-stage .marg .chip { display: block; width: fit-content; margin: 8px 0; }
+/* 线索多过一栏时分成几组，翻着看。 */
+.book-stage .mpg { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-family: var(--type); font-size: 12px; color: var(--pencil); }
+.book-stage .mpg button { min-height: 0; padding: 0 4px; background: none; border: 0; color: var(--ink-2); font-family: var(--hand); font-size: 20px; line-height: 1; }
+.book-stage .mpg button:hover:not(:disabled) { color: var(--stamp); }
 .book-stage .pf .fo em { font-style: normal; color: var(--stamp); }
 /* 通用小件 */
 .book-stage .sm { font-size: 13px; }
@@ -75,7 +79,7 @@
 .book-stage .pgs.g { right: 0; bottom: 30px; }
 .book-stage .pgs.g2 { position: absolute; left: 0; right: 0; bottom: 30px; }
 .book-stage .more.g { right: 4px; bottom: 0; width: auto; }
-.book-stage .more.g2 { position: absolute; right: 4px; bottom: 0; width: auto; display: none; }
+.book-stage .more.g2 { position: absolute; right: 4px; bottom: 0; width: auto; }
 .book-stage .dtl .e { font-family: var(--type); font-size: 12px; letter-spacing: .18em; color: var(--pencil); }
 .book-stage .dtl h3 { font-family: var(--hand); font-weight: 400; font-size: 33px; line-height: 1.25; margin: 2px 0 4px; }
 .book-stage .dtl p { font-size: 14.5px; line-height: 1.95; color: var(--ink-2); margin: 0 0 6px; text-indent: 0; }

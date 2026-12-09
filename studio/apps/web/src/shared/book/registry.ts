@@ -100,6 +100,8 @@ export function bookTurnDirection(from: BookPageDef, to: BookPageDef): TurnDirec
 /** 生活记录的单篇阅读：来源页，或带着 ?from=source 的页面。 */
 export function isRecordPath(pathname: string, search = ""): boolean {
   if (!pathname.startsWith("/page/")) return false;
+  // 带上 read 是从单篇页「展开全文」去的完整文档，算另一页。
+  if (new URLSearchParams(search).has("read")) return false;
   const id = pathname.slice("/page/".length);
   if (id === "sources" || id.startsWith("sources/")) return true;
   return new URLSearchParams(search).get("from") === "source";
