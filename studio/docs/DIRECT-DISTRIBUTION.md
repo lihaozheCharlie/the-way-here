@@ -232,3 +232,19 @@ GitHub 发布 mac-v0.1.13 公开五个资产，托管摘要与本地一致后才
 旧 ChatGPT Sites 站点（标题「The Way Here 支持与隐私」，slug `the-way-here-support`）的 `/download/` 三页当天最后一次经 Codex 换成跳转页：源码提交由 `bfd97a48d1f1d82dd3b446a32c3e7882bdde72b5` 变为 `e0fb70d284e8cb313111f2898365e58ac2c495a3`，只改了 `dist/download/` 下的三个 HTML，其余 7 个已跟踪文件摘要不变；版本 ID `appgprj_6acc91bdf8c88191b284de4be166ba5e~appgver_08284ff8116481918ffca6d2e99db6c3`，部署 ID `appgdep_6b1821f050c08191bebc4dccb1d60c34`，状态 succeeded。公开地址实测：`charlielii` 域下的 `/download/`、`/download/privacy`、`/download/support`（含 `.html` 写法）均返回 200，页面用 meta refresh 和脚本跳到本站对应页面，目标地址均可到达；`finedeer64` 旧域名先 307 到 `charlielii` 再到达；站点根路径仍返回 200。此前三次尝试都在第一步查询站点时因 Codex 侧网络重连停下，没有改动任何文件。写凭据只留在 Codex 进程内，临时克隆已删除。本版客户端内置的隐私与支持链接已是本站地址。
 
 仍未在真实的两台 Mac 上验收：iCloud 冲突副本的实际命名、未下载文件的读取表现、修改时间保留，以及临时文件加改名式写入的同步表现。隔离测试应用、进程、挂载与本次新建的临时目录均已清理。
+
+## 0.1.14 发布验收（2026-12-09）
+
+本版修复多台 Mac 共享知识库时实测发现的两处遗漏（提交 `3b74ea4`）。内容位置清单 `.the-way-here.json` 原先只带 `paths.wiki` 与 `paths.sources`，丢掉了 `paths.rules` 这类库内声明路径，另一台 Mac 打开后知识引擎会跳过库级规则推导。「移动内容位置…」复制目录后没有还原修改时间，索引与搜索的修改时间排序随迁移变化。0.1.13 及更早版本打开这类文件夹时仍不会登记 `paths.rules`，在那台 Mac 的 `the-way-here.config.yaml` 里手动补上即可；升级到 0.1.14 不会改写它已经登记过的条目。
+
+验证依据：把一个真实知识库（1,187 个文件）迁入 iCloud Drive 后逐文件比对，缺失、多余、字节与修改时间差异均为 0。用全新工作区与全新应用状态目录走「打开已有知识库」流程（`GET /api/storage/open-plan` → `POST /api/vault/open`，0.2 秒），登记结果包含 `paths.rules`；迁移前后 1,140 个只读接口逐一比对，除内容位置与库列表外全部一致，含修改时间与搜索排序。知识引擎在两边均加载全部 7 个规则分段，`validate_wiki_links.py` 为 `files=1095 missing=0 ambiguous=0`。
+
+iCloud 实测补充上一节的待验收项：同一目录在几分钟内删除后重建并写入更早的修改时间，iCloud 会把先前已上传的版本以「`名称 2.扩展名`」落回同一目录（本次 476 个，与原文件逐字节相同），应用把它们计入 `syncConflicts`；同步期间索引重建被拖慢到分钟级，收敛后同一重建 0.18 秒。跨设备的 iCloud 往返、未下载占位文件与临时文件改名式写入仍未在真实的两台 Mac 上验收。
+
+发布流程自本版起不设代理（提交 `3c81ae8`、`2eb8c9d`）：随包 Node 复用跨目录共享缓存，缺失时按清华源 → npmmirror → 官方源回退；Python 已安装则不联网，PyYAML 先取离线缓存再回退清华 PyPI；Electron 默认 npmmirror 镜像。`desktop:release` 全程未设置代理，13 分 58 秒完成。此前对同一份代码跑过类型检查、1,005 项测试、lint（改动文件 0 错误）与构建。应用公证 `f15e567d-96aa-4b7d-a00b-df76876889a7`、DMG 公证 `103394be-678c-4e46-a058-c0d57ca717d0` 均为 Accepted，票据与 Gatekeeper 通过。DMG 265333022 字节，SHA-256 `4ed08bc1dfa9441e2c3d6ca5127ee1e11f5d61b91591dd3a8de0c4df417a74bb`；ZIP 270744739 字节。`release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、偏好保留与原生自动更新替换均通过。
+
+`desktop:publish` 同样未设代理：先建草稿，5 个资产逐个上传一次成功，2 分 03 秒完成；GitHub 返回的五个资产大小与 SHA-256 与本地产物逐一相同后才公开。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.14)
+
+`desktop:site` 44 秒完成：经 `api.github.com` 核对公开 DMG 的大小、下载地址与服务端 SHA-256，再对公开资产做匿名首尾 64 KB Range 探测（`HTTP 206`、`Content-Range` 与字节一致），生成页面后经 Git Data API 快进更新 `gh-pages`（提交 `9ef239f525b71f18c5f46567cc413ef5587f4812`），Pages 构建成功，根目录与 `/download/` 三页从公开地址读回与本地逐字节一致，下载页显示 0.1.14、266 MB、系统要求与更新说明。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/)
+
+脚本之外另行回验：`update.json`、`latest-mac.yml` 与 `SHA256SUMS.txt` 分别经 API 资产地址（直连）和客户端使用的固定 `github.com` 地址取回，均与本地产物逐字节一致；下载按钮指向的地址匿名请求返回 `206`，首 64 KB 与已公证 DMG 相同；用客户端的 `UpdateChecker` 对真实更新源检查，0.1.13 为 available（下载地址即本次资产），0.1.14 为 current。固定 `github.com` 地址在这台机器的网络下直连会超时，这一步回验用了系统代理；发版三步没有使用代理，只有向 `github.com` 推送源码仍需要代理或 `gh` 凭据的 HTTPS 推送。
