@@ -1,0 +1,55 @@
+import { useContext } from "react";
+import { Link } from "react-router-dom";
+import type { VaultInfo, WikiPageSummary } from "@the-way-here/shared";
+import { useApi } from "../../shared/use-api";
+import { useI18n } from "../../shared/i18n";
+import { BookFooter, BookNotices } from "../../shared/book/BookPage";
+import { bookPageById, type BookPageId } from "../../shared/book/registry";
+import { volumeLabel } from "../../shared/book/volume";
+
+/** 目录里的条目，次序与设计稿一致；small 的是缩进一层的子页。 */
+const entries: ReadonlyArray<{ page: BookPageId; note?: string; small?: boolean }> = [
+  { page: "now", note: "随手记一笔，看看今天的你" },
+  { page: "talks", note: "从你的记录里长出来的几个问题" },
+  { page: "logs", note: "日记、照片与账单，都是原始材料" },
+  { page: "know", note: "整理出来的主线、阶段与人" },
+  { page: "insight", small: true },
+  { page: "timeline", small: true },
+  { page: "letters", small: true },
+  { page: "people", small: true },
+  { page: "dream", note: "描述一个想重新选择的时刻，梦从这里开始" },
+  { page: "dpoints", small: true },
+  { page: "dins", small: true },
+];
+
+export function TableOfContents({ revision }: { revision: number }) {
+  const { t } = useI18n();
+  const { data: vault } = useApi<VaultInfo>("/api/vault", revision);
+  const { data: records } = useApi<WikiPageSummary[]>("/api/pages?sources=true", revision);
+  const libraries = vault?.knowledgeBases ?? [];
+  const index = Math.max(0, libraries.findIndex((item) => item.id === vault?.knowledgeBaseId));
+  return <>
+    <div className="in toc">
+      {useContext(BookNotices)}
+      <div className="toc-l">
+        <div className="eyebrow">THE WAY HERE · {volumeLabel(index)}</div>
+        <h1 className="big">{t("我的")}<br />{t("人生笔记")}</h1>
+        <i className="rule" aria-hidden="true" />
+        <p className="lede">{t("把每天的生活记下来，替你记住，也帮你慢慢读懂自己。")}</p>
+        {records ? <div className="tally">{t("已记")}{"\u3000"}<b>{records.length}</b>{"\u3000"}{t("篇")}</div> : null}
+      </div>
+      <nav className="toc-r" aria-label={t("目录")}>
+        <div className="cap">{t("目\u3000录")}</div>
+        {entries.map((entry) => {
+          const page = bookPageById(entry.page);
+          if (!page?.to) return null;
+          return <Link key={entry.page} className={`ti${entry.small ? " s" : ""}`} to={page.to} data-toc={page.id}>
+            <span className="l"><span className="nm">{t(entry.page === "dins" ? "已收藏的洞察" : page.label)}</span><span className="ld" aria-hidden="true" /><span className="pn">{page.folio}</span></span>
+            {entry.note ? <span className="ds">{t(entry.note)}</span> : null}
+          </Link>;
+        })}
+      </nav>
+    </div>
+    <BookFooter page="toc" />
+  </>;
+}

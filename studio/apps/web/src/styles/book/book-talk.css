@@ -1,0 +1,21 @@
+/* 值得聊聊：问题列表与单个问题的对话页。 */
+/* talk */
+.book-stage .qz { font-family: var(--hand); font-size: 36px; line-height: 1.3; max-width: 800px; }
+.book-stage .qs2 { margin-top: 6px; }
+.book-stage .th { flex: 1; min-height: 0; margin-top: 14px; max-width: 800px; padding-right: 6px; }
+.book-stage .who { font-family: var(--hand); font-size: 20px; color: var(--stamp); margin-top: 14px; }
+.book-stage .ag { font-size: 15.5px; line-height: 2; color: var(--ink-2); }
+.book-stage .me2 { font-family: var(--hand); font-size: 25px; line-height: 1.5; color: var(--ink); padding-left: 36px; }
+.book-stage .rp { position: absolute; left: 0; right: 100px; bottom: 0; display: flex; align-items: flex-end; gap: 12px; border-bottom: 1.5px solid var(--ink); padding-bottom: 4px; }
+.book-stage .rp input { font-size: 24px; }
+/* 对话页 */
+.book-stage .cth { position: absolute; left: 0; top: 92px; bottom: 62px; width: 780px; padding-right: 10px; overflow-y: auto; }
+.book-stage .cth .who.me { color: var(--ink-2); }
+.book-stage .csrc { margin: 2px 0 0; font-size: 12px; }
+.book-stage .typing i { font-style: normal; animation: bl 1.2s infinite; }
+.book-stage .typing i:nth-child(2) { animation-delay: .2s; }
+.book-stage .typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes bl {
+ 0%, 100% { opacity: .2; }
+ 50% { opacity: 1; }
+}

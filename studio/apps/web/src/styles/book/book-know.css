@@ -1,0 +1,41 @@
+/* 已有理解：总览页（个人操作系统）。 */
+/* know */
+.book-stage .kn { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; padding-right: 100px; margin-top: 6px; }
+.book-stage .kn button { display: block; text-align: left; padding: 8px 0 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 50%, transparent); }
+.book-stage .kn .l { display: flex; align-items: baseline; gap: 10px; }
+.book-stage .kn b { font-family: var(--hand); font-weight: 400; font-size: 29px; flex: 1; }
+.book-stage .kn i { font-family: var(--type); font-style: normal; font-size: 12px; color: var(--pencil); }
+.book-stage .kn small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 0; }
+.book-stage .kn button:hover b { color: var(--stamp); }
+.book-stage .upd { position: absolute; left: 0; right: 100px; bottom: 0; font-size: 12.5px; line-height: 1.9; color: var(--pencil); }
+.book-stage .os {
+ font-family: var(--hand);
+ font-size: 34px;
+ display: inline-block;
+ background: linear-gradient(transparent 58%,color-mix(in srgb, var(--book-highlighter-2) 55%, transparent) 58% 90%,transparent 90%);
+ padding: 0 6px;
+}
+/* 已有理解 */
+.book-stage .osx { font-size: 13.5px; color: var(--ink-2); margin: 6px 0 12px; }
+.book-stage .kcol { display: flex; gap: 44px; position: absolute; left: 0; right: 0; top: 78px; bottom: 0; }
+.book-stage .kl { width: 340px; flex: none; position: relative; }
+.book-stage .kr { flex: 1; padding-right: 6px; }
+.book-stage .ksub { display: block; width: 100%; text-align: left; padding: 9px 0 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 45%, transparent); }
+.book-stage .ksub .l { display: flex; align-items: baseline; gap: 8px; }
+.book-stage .ksub b { font-family: var(--hand); font-weight: 400; font-size: 29px; }
+.book-stage .ksub .ld { flex: 1; }
+.book-stage .ksub i { font-family: var(--type); font-style: normal; font-size: 12px; color: var(--pencil); }
+.book-stage .ksub small { display: block; font-size: 12.5px; color: var(--ink-2); }
+.book-stage .ksub:hover b { color: var(--stamp); }
+.book-stage .upd2 { position: absolute; left: 0; right: 0; bottom: 0; font-size: 12px; line-height: 1.9; color: var(--pencil); }
+.book-stage .dg { padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 40%, transparent); }
+.book-stage .dgh { display: flex; justify-content: space-between; align-items: baseline; }
+.book-stage .dgh .lk { font-size: 13px; }
+.book-stage .dgt { font-family: var(--hand); font-size: 25px; line-height: 1.3; }
+.book-stage .dgx { font-size: 13.5px; line-height: 1.8; color: var(--ink-2); margin: 2px 0 4px; }
+.book-stage .mtab { display: flex; gap: 14px; margin: 2px 0 4px; }
+.book-stage .mtab button { font-family: var(--type); font-size: 12px; color: var(--pencil); border-bottom: 1.5px solid transparent; }
+.book-stage .mtab button.on { color: var(--ink); border-color: var(--stamp); }
+.book-stage .kcol { top: 70px; }
+.book-stage .dgt { font-size: 22px; }
+.book-stage .dg { padding-bottom: 6px; margin-bottom: 6px; }

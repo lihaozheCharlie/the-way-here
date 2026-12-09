@@ -77,7 +77,7 @@
 .prediction-detail-head h2 { scroll-margin-top: 130px; }
 
 /* Reference mockup: compact percentage nodes, directional ledger and quieter type. */
-.prediction-page { --prediction-display: Georgia, "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", serif; font-family: "Noto Sans SC Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+.prediction-page { --prediction-display: var(--serif); font-family: var(--serif); }
 .prediction-page h1, .prediction-page h2, .prediction-detail-summary { font-family: var(--prediction-display); }
 .prediction-root b { font-size: 12.5px; }
 .prediction-root span { font-size: 10px; color: color-mix(in srgb, var(--paper) 70%, transparent); }

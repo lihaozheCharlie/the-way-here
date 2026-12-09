@@ -1,0 +1,92 @@
+/* 像书一样分页：栏目分页容器、页码、接下页，以及各页共用的小件。 */
+/* sub-index + paging */
+.book-stage .fold { display: flex; gap: 4px; margin-top: 10px; border-bottom: 2px solid var(--book-folder-edge); }
+.book-stage .fold button {
+ display: flex;
+ align-items: baseline;
+ gap: 8px;
+ padding: 6px 22px 5px;
+ background: linear-gradient(var(--book-folder-1),var(--book-folder-2));
+ border: 1px solid var(--book-folder-edge);
+ border-bottom: 0;
+ border-radius: 9px 9px 0 0;
+ font-family: var(--hand);
+ font-size: 23px;
+ color: var(--ink-2);
+ transform: translateY(2px);
+ box-shadow: inset 0 1px 0 color-mix(in srgb, var(--white) 40%, transparent);
+}
+.book-stage .fold button small { font-family: var(--type); font-size: 11px; color: var(--pencil); }
+.book-stage .fold button.on { background: linear-gradient(var(--book-folder-3),var(--book-folder-4)); color: var(--ink); padding-bottom: 9px; }
+.book-stage .fold button:hover { color: var(--stamp); }
+.book-stage .idx { margin-top: 10px; padding-right: 100px; }
+.book-stage .idx button { display: flex; align-items: baseline; gap: 14px; width: 100%; text-align: left; height: 44px; padding-top: 6px; }
+.book-stage .idx time { font-family: var(--type); font-size: 12px; color: var(--pencil); width: 96px; flex: none; }
+.book-stage .idx .t { font-family: var(--hand); font-size: 26px; }
+.book-stage .idx .ld { flex: 1; border-bottom: 2px dotted color-mix(in srgb, var(--rule) 45%, transparent); transform: translateY(-5px); }
+.book-stage .idx .k { font-family: var(--type); font-size: 11px; color: var(--ink-2); border: 1px solid currentColor; padding: 0 7px; border-radius: 2px; }
+.book-stage .idx button:hover .t { color: var(--stamp); }
+.book-stage .qlist { padding-right: 100px; margin-top: 8px; }
+.book-stage .qlist button { display: block; width: 100%; text-align: left; padding: 14px 0 12px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 45%, transparent); }
+.book-stage .qlist .n { font-family: var(--type); font-size: 12px; color: var(--stamp); letter-spacing: .2em; display: block; }
+.book-stage .qlist .qt { font-family: var(--hand); font-size: 33px; line-height: 1.3; display: block; }
+.book-stage .qlist .qs { font-size: 12.5px; color: var(--pencil); }
+.book-stage .qlist button:hover .qt { color: var(--stamp); }
+.book-stage .pgs { position: absolute; left: 0; }
+.book-stage .pgs.lg { top: 102px; height: 306px; width: 620px; }
+.book-stage .pgs.tk { top: 104px; bottom: 96px; width: 780px; }
+.book-stage .pgs.lt2 { top: 156px; bottom: 70px; width: 720px; }
+.book-stage .cols { height: 100%; overflow: hidden; column-gap: 0; column-fill: auto; }
+.book-stage .cols p { orphans: 2; widows: 2; margin: 0; }
+.book-stage .cols.dia p { font-family: var(--hand); font-size: 23px; line-height: 34px; letter-spacing: .04em; text-indent: 2em; }
+.book-stage .cols.lp p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
+.book-stage .more { position: absolute; display: none; text-align: right; font-family: var(--hand); font-size: 22px; color: var(--stamp); cursor: pointer; }
+.book-stage .more:hover { text-decoration: underline; }
+.book-stage .more.lg { left: 0; width: 620px; top: 412px; }
+.book-stage .more.tk { left: 0; width: 780px; bottom: 66px; }
+.book-stage .more.lt2 { left: 0; width: 720px; bottom: 40px; }
+.book-stage .marg { position: absolute; right: 100px; top: 108px; width: 190px; padding-left: 16px; border-left: 1.5px dashed color-mix(in srgb, var(--rule) 35%, transparent); }
+.book-stage .marg .chip { display: block; width: fit-content; margin: 8px 0; }
+.book-stage .pf .fo em { font-style: normal; color: var(--stamp); }
+/* 通用小件 */
+.book-stage .sm { font-size: 13px; }
+.book-stage .lk.sm { font-family: var(--serif); font-size: 13px; margin: 6px 14px 6px 0; }
+.book-stage .kv { display: flex; gap: 14px; padding: 5px 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 30%, transparent); font-size: 14px; line-height: 1.8; color: var(--ink-2); }
+.book-stage .kv i { flex: none; width: 76px; font-style: normal; font-family: var(--type); font-size: 11.5px; letter-spacing: .1em; color: var(--stamp); padding-top: 3px; }
+.book-stage .kv span { flex: 1; }
+.book-stage .sx { display: block; border-bottom: 1.5px solid var(--ink); }
+.book-stage .sx input { font-size: 20px; padding: 2px 0; }
+.book-stage .sx input::placeholder, .book-stage .inl::placeholder, .book-stage .flds ::placeholder, .book-stage .pki input::placeholder, .book-stage .addr input::placeholder {
+ color: color-mix(in srgb, var(--book-placeholder) 55%, transparent);
+}
+.book-stage .lcol { position: absolute; left: 0; bottom: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent; padding-right: 8px; }
+.book-stage .dcol { position: absolute; right: 0; bottom: 0; }
+.book-stage .li { display: block; width: 100%; text-align: left; padding: 8px 0 7px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 40%, transparent); }
+.book-stage .li b { display: block; font-family: var(--hand); font-weight: 400; font-size: 22px; line-height: 1.3; }
+.book-stage .li small { display: block; font-size: 12px; color: var(--pencil); margin-top: 1px; }
+.book-stage .li:hover b, .book-stage .li.on b { color: var(--stamp); }
+.book-stage .li.on { box-shadow: inset 3px 0 0 var(--stamp); padding-left: 10px; }
+.book-stage .li.pend { color: var(--ink-2); padding: 8px 0; }
+.book-stage .li.pend b { font-size: 18px; }
+.book-stage .rq { margin-left: 8px; font-family: var(--type); font-size: 10px; color: var(--stamp); border: 1px solid currentColor; padding: 0 5px; }
+.book-stage .lt.sm { gap: 18px; margin: 0; }
+.book-stage .lt.sm button { font-size: 21px; }
+.book-stage .lt .cn { font-family: var(--type); font-size: 11px; margin-left: 4px; color: var(--pencil); }
+.book-stage .pgs.g { right: 0; bottom: 30px; }
+.book-stage .pgs.g2 { position: absolute; left: 0; right: 0; bottom: 30px; }
+.book-stage .more.g { right: 4px; bottom: 0; width: auto; }
+.book-stage .more.g2 { position: absolute; right: 4px; bottom: 0; width: auto; display: none; }
+.book-stage .dtl .e { font-family: var(--type); font-size: 12px; letter-spacing: .18em; color: var(--pencil); }
+.book-stage .dtl h3 { font-family: var(--hand); font-weight: 400; font-size: 33px; line-height: 1.25; margin: 2px 0 4px; }
+.book-stage .dtl p { font-size: 14.5px; line-height: 1.95; color: var(--ink-2); margin: 0 0 6px; text-indent: 0; }
+.book-stage .dtl .tgs { margin-bottom: 6px; }
+.book-stage .dtl .stc { margin-bottom: 6px; }
+.book-stage .dtl .cyc { margin: 6px 0 10px; }
+/* 列表页：像书一样分页 */
+.book-stage .pgs.lsl { top: 62px; bottom: 4px; left: 0; right: 0; width: auto; }
+.book-stage .pgs.lsq { top: 30px; bottom: 4px; left: 0; right: 0; width: auto; }
+.book-stage .pgs.dpg { top: 176px; bottom: 4px; left: 0; right: 0; width: auto; }
+.book-stage .pgs .idx button, .book-stage .pgs .qlist button, .book-stage .pgs .dcard { break-inside: avoid; }
+.book-stage .pgs .idx { margin-top: 6px; }
+.book-stage .dgrid2 { display: grid; grid-template-columns: repeat(3,1fr); gap: 0 30px; align-content: start; }
+.book-stage .wr:has(>.pgs.lsq) { flex: none; height: 540px; }

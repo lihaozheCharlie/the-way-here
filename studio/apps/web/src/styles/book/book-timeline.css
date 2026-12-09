@@ -1,0 +1,55 @@
+/* 已有理解 · 人生轨迹。 */
+/* timeline */
+.book-stage .axis { position: relative; height: 262px; width: 880px; margin-top: 2px; }
+.book-stage .stn { position: absolute; top: 2px; text-align: center; font-family: var(--hand); font-size: 25px; line-height: 1.1; height: 50px; }
+.book-stage .stn small { display: block; font-family: var(--type); font-size: 11px; color: var(--pencil); }
+.book-stage .stn.on { color: var(--stamp); }
+.book-stage .stn:hover { color: var(--stamp); }
+.book-stage .hl { position: absolute; top: 56px; height: 16px; opacity: .7; border-radius: 2px; mix-blend-mode: multiply; }
+.book-stage .hl.on { opacity: 1; height: 20px; top: 54px; }
+.book-stage .base2 { position: absolute; left: 0; right: 0; top: 64px; height: 2px; background: color-mix(in srgb, var(--book-axis) 55%, transparent); }
+.book-stage .yr2 { position: absolute; top: 80px; font-family: var(--type); font-size: 11px; color: var(--pencil); transform: translateX(-50%); }
+.book-stage .yr2::before { content: ""; position: absolute; left: 50%; top: -12px; height: 8px; border-left: 1px solid color-mix(in srgb, var(--book-axis) 55%, transparent); }
+.book-stage .ev3 { position: absolute; max-width: 190px; font-family: var(--hand); font-size: 18px; line-height: 1.3; color: var(--ink-2); padding-top: 8px; }
+.book-stage .ev3::before { content: ""; position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--stamp); }
+.book-stage .ct { position: absolute; top: 208px; height: 22px; text-align: center; font-family: var(--hand); font-size: 20px; border-top: 1.5px solid var(--ink-2); color: var(--ink-2); line-height: 26px; }
+.book-stage .ct::before, .book-stage .ct::after { content: ""; position: absolute; top: -7px; height: 7px; border-left: 1.5px solid var(--ink-2); }
+.book-stage .ct::before { left: 0; }
+.book-stage .ct::after { right: 0; }
+.book-stage .dt { display: flex; gap: 36px; padding-right: 100px; margin-top: 6px; }
+.book-stage .dt .l { width: 250px; flex: none; }
+.book-stage .dt p { font-size: 15px; line-height: 2; color: var(--ink-2); flex: 1; }
+/* 人生轨迹 */
+.book-stage .tlist {
+ position: absolute;
+ left: 0;
+ top: 0;
+ bottom: 0;
+ width: 320px;
+ overflow-y: auto;
+ scrollbar-width: thin;
+ scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent;
+ border-left: 1.5px solid color-mix(in srgb, var(--rule) 50%, transparent);
+ padding-left: 0;
+}
+.book-stage .tn { position: relative; display: block; width: 100%; text-align: left; padding: 7px 0 9px 22px; }
+.book-stage .tn .dot { position: absolute; left: -5px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper-page); border: 1.5px solid var(--ink-2); }
+.book-stage .tn.on .dot { background: var(--stamp); border-color: var(--stamp); }
+.book-stage .tn .tx i { display: block; font-family: var(--type); font-style: normal; font-size: 11px; color: var(--pencil); }
+.book-stage .tn .tx b { display: block; font-family: var(--hand); font-weight: 400; font-size: 23px; line-height: 1.25; }
+.book-stage .tn .tx em { display: block; font-style: normal; font-size: 12px; color: var(--ink-2); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.book-stage .tn .tx small { display: block; font-size: 11.5px; color: var(--pencil); }
+.book-stage .tn:hover b, .book-stage .tn.on b { color: var(--stamp); }
+.book-stage .tn.now b { font-size: 19px; color: var(--ink-2); }
+.book-stage .tt { font-size: 14px; font-weight: 700; margin: 0 0 6px; }
+.book-stage .tree .root { font-family: var(--hand); font-size: 24px; border-bottom: 2px solid var(--ink); display: inline-block; margin-bottom: 2px; }
+.book-stage .tr3 { margin-left: 14px; padding-left: 12px; border-left: 1.5px dashed color-mix(in srgb, var(--rule) 40%, transparent); }
+.book-stage .tg { font-family: var(--hand); font-size: 21px; color: var(--ink-2); }
+.book-stage .tg small { font-family: var(--type); font-size: 11px; margin-left: 6px; color: var(--pencil); }
+.book-stage .tg:hover { color: var(--stamp); }
+.book-stage .lv { padding: 0 0 4px 18px; }
+.book-stage .evl .evr { display: block; width: 100%; text-align: left; padding: 5px 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 35%, transparent); }
+.book-stage .evr time { font-family: var(--type); font-size: 11px; color: var(--pencil); margin-right: 10px; }
+.book-stage .evr b { font-family: var(--hand); font-weight: 400; font-size: 21px; }
+.book-stage .evr span { display: block; font-size: 12.5px; color: var(--ink-2); }
+.book-stage .evr:hover b { color: var(--stamp); }

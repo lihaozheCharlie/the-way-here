@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--serif);
   color: var(--ink);
   background: var(--canvas);
   font-synthesis: none;

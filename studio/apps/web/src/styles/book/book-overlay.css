@@ -1,0 +1,28 @@
+/* 页内浮层：合上的纸片，用于阅读原文、写信等不打断翻书的操作。 */
+/* 页内浮层 */
+.book-stage .ovl {
+ position: absolute;
+ left: -10px;
+ right: -14px;
+ top: -6px;
+ bottom: 0;
+ z-index: 25;
+ background: var(--paper);
+ padding: 20px 26px;
+ box-shadow: 0 10px 26px color-mix(in srgb, var(--black) 40%, transparent),0 0 0 1px color-mix(in srgb, var(--book-shadow-menu) 20%, transparent);
+ overflow-y: auto;
+}
+.book-stage .ovh { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.book-stage .ovh h3 { font-family: var(--hand); font-weight: 400; font-size: 34px; line-height: 1.25; }
+.book-stage .ovb { margin-top: 8px; }
+.book-stage .ovb p { font-size: 15px; line-height: 2; color: var(--ink-2); }
+.book-stage .ovf { display: flex; justify-content: flex-end; gap: 12px; margin-top: 14px; }
+.book-stage .btn:disabled { opacity: .35; pointer-events: none; }
+.book-stage .sent { font-family: var(--hand); font-size: 25px; line-height: 2.1; margin-top: 12px; }
+.book-stage .blank { font-family: var(--hand); font-size: 25px; color: var(--stamp); border-bottom: 2px dashed currentColor; padding: 0 2px; }
+.book-stage .inl { display: inline-block; width: 340px; font-size: 23px; border-bottom: 1.5px solid var(--ink); vertical-align: baseline; }
+.book-stage .pk { margin-top: 6px; }
+.book-stage .pkg { display: grid; grid-template-columns: repeat(3,1fr); gap: 0 24px; }
+.book-stage .pki { display: flex; gap: 12px; align-items: flex-end; margin-top: 8px; }
+.book-stage .pki input { border-bottom: 1.5px solid var(--ink); font-size: 20px; flex: 1; }
+.book-stage .fr label { display: block; font-family: var(--hand); font-size: 24px; margin-top: 10px; }

@@ -1,0 +1,32 @@
+/* 生活记录：单篇阅读页。 */
+/* log */
+.book-stage .en-d { height: 34px; display: flex; align-items: center; gap: 12px; font-family: var(--type); font-size: 13px; letter-spacing: .12em; color: var(--pencil); }
+.book-stage .en-t { height: 68px; font-family: var(--hand); font-weight: 400; font-size: 42px; line-height: 68px; white-space: nowrap; }
+.book-stage .en-b { height: 306px; padding-right: 100px; }
+.book-stage .en-b p { font-family: var(--hand); font-size: 23px; line-height: 34px; letter-spacing: .04em; text-indent: 2em; margin: 0; }
+.book-stage .en-f { height: 34px; display: flex; align-items: center; gap: 4px; margin-top: 0; font-size: 13px; color: var(--pencil); }
+.book-stage .pol {
+ float: right;
+ width: 200px;
+ margin: 4px 0 8px 22px;
+ background: var(--book-photo);
+ padding: 9px 9px 26px;
+ transform: rotate(2.2deg);
+ box-shadow: 0 3px 6px color-mix(in srgb, var(--black) 30%, transparent),0 10px 16px color-mix(in srgb, var(--black) 15%, transparent);
+ position: relative;
+}
+.book-stage .pol img { display: block; width: 100%; filter: sepia(.18) saturate(.9); }
+.book-stage .rcpt {
+ float: right;
+ width: 190px;
+ margin: 4px 0 8px 22px;
+ padding: 14px;
+ background: var(--white);
+ font-family: var(--type);
+ font-size: 12px;
+ line-height: 1.9;
+ transform: rotate(1.4deg);
+ box-shadow: 0 3px 6px color-mix(in srgb, var(--black) 30%, transparent);
+ text-indent: 0;
+ color: var(--book-receipt-ink);
+}

@@ -1,80 +1,215 @@
-/* Desktop v2 reference. The only literal UI palette; components consume roles.
-   Blue = interaction, coral = companionship, status colors = outcomes. */
+/* 「旅人手记」色板。唯一允许出现颜色字面量的文件；组件只消费这里的角色。
+   第一段是设计稿原值（墨、纸、皮革、桌面与五个页签色），第二段是既有组件沿用的语义角色，全部取自第一段。 */
 :root {
   color-scheme: light;
-  --canvas: #f3f7fd;
-  --record-canvas: #f4f8fd;
-  --record-sidebar: #eaf1fa;
-  --record-tint: #f1f6fd;
-  --record-panel: #f7f9fd;
-  --record-folder-panel: #eff2f8;
-  --record-divider: #e3e8f1;
-  --record-outline-accent: #1d6ff2;
-  --record-outline-soft: #e7f0fe;
-  --record-selection-line: #bcd3fb;
-  --record-prose: #1d2332;
-  --record-tick: #c9d0de;
-  --record-control-ink: #626c80;
-  --record-control-hover: #e9edf5;
-  --record-peek-shadow: #141e3247;
-  --paper: #ffffff;
+
+  /* ── 墨与纸 ── */
+  --ink: #26304e;
+  --ink-2: #4a5373;
+  --pencil: #77726a;
+  --stamp: #b0392b;
+  --rule: #3c4664;            /* 点线、虚线用的墨 */
+  --book-rule-sheet: #26304e; /* 活页纸里的墨线 */
+  --book-placeholder: #5a5f78;
+  --book-axis: #283250;
+  --book-line-blue: #486896;  /* 横线、点阵、方格 */
+  --book-gutter: #462d0a;     /* 书脊一侧的阴影 */
+  --book-thumb: #503c1e;      /* 细滚动条 */
+  --paper: #fbf6e6;           /* 便签、卡片、对话框 */
+  --paper-page: #f3ead4;      /* 书页 */
+  --book-paper-cream: #f1e6c8;
+  --book-paper-blank: #eadfc4;
+  --book-sheet: #f7efdb;      /* 偏好设置的活页纸 */
+  --book-photo: #fbf7ea;      /* 拍立得相纸 */
+  --book-paper-tab: #e6d8b6;
+  --book-on-ink: #f7efd9;
+  --book-on-stamp: #fff7ea;
+  --book-on-stamp-soft: #fbf3df;
+  --book-on-tab: #fff6e4;
+  --book-slip-yellow: #f1d977;
+  --book-slip-kraft: #dcc39c;
+  --book-slip-green: #dbe5c4;
+  --book-folder-1: #e2cd96;
+  --book-folder-2: #d4bb7c;
+  --book-folder-3: #f2e2ae;
+  --book-folder-4: #ecd89a;
+  --book-folder-edge: #a88b4f;
+  --book-stack-1: #e9dfc6;
+  --book-stack-2: #c9bd9c;
+  --book-stack-3: #ebe1c9;
+  --book-stack-4: #c2b693;
+  --book-stack-5: #e7ddc4;
+  --book-stack-6: #b9ad8a;
+  --book-plate: #e9dcc0;
+  --book-plate-ink: #4b3a24;
+  --book-tag: #cfb48b;
+  --book-tag-ink: #3b2916;
+  --book-tag-muted: #6b4b2a;
+  --book-thread: #e4d1ac;
+  --book-stud-line: #e8c998;
+  --book-stud-dash: #eccda0;
+  --book-tape: #d9a45d;
+  --book-tape-green: #7ca078;
+  --book-tape-blue: #6e8cb9;
+  --book-tape-red: #c86e64;
+  --book-tape-sheet: #dec48e;
+  --book-highlighter: #d4a046;
+  --book-highlighter-2: #e2b046;
+  --book-highlighter-green: #96b982;
+  --book-note-line: #50648c;  /* 小柴便签的横线 */
+  --book-sheet-line: #6e82aa; /* 偏好设置活页的横线 */
+  --book-dot: #c9b48a;
+  --book-receipt-ink: #444;
+  --book-muted-warm: #8a7a62;
+
+  /* ── 皮革、书架与书桌 ── */
+  --book-leather: #5b3320;
+  --book-leather-dark: #4a2a18;
+  --book-leather-light: #ecd2a8;
+  --book-leather-inner: #503214;
+  --book-emboss: #3a1f0f;
+  --book-emboss-rule: #34190b;
+  --book-band: #060607;
+  --book-band-mid: #2d2d33;
+  --book-edge: #08080a;
+  --book-cord: #4d3220;
+  --book-cord-dark: #150c06;
+  --book-stitch: #e6c993;
+  --book-stitch-shadow: #120804;
+  --book-ribbon: #c04b38;
+  --book-ribbon-dark: #8a2a1f;
+  --book-desk: #c99d6b;
+  --book-desk-light: #ffeec8;  /* 桌面左上的一束光 */
+  --book-desk-glow: #ffd696;
+  --book-desk-shade: #46260e;  /* 桌面四周的暗角 */
+  --book-focus: #f0c987;
+  --book-shelf-text: #e8cfa2;
+  --book-shelf-add: #d9bd90;
+  --book-cover-2: #34443a;
+  --book-cover-3: #5a2a2c;
+  --book-cover-4: #2c3548;
+  --book-cover-5: #4a3b2a;
+  --book-cover-6: #3b2f45;
+
+  /* ── 五个页签的固定色 ── */
+  --book-tab-now: #a8553a;
+  --book-tab-talks: #b98a2e;
+  --book-tab-logs: #6b8a5a;
+  --book-tab-know: #3f5a86;
+  --book-tab-dream: #56606f;
+
+  /* ── 状态 ── */
+  --book-good: #4f7a43;
+  --book-good-dot: #5c8a55;
+  --book-watch: #a9801f;
+
+  /* ── 阴影与光 ── */
+  --black: #000;
+  --white: #fff;
+  --book-shadow-warm: #3c1e08;
+  --book-shadow-deep: #321a08;
+  --book-shadow-deep-2: #140802;
+  --book-shadow-menu: #3c321e;
+  --book-shadow-plate: #503719;
+  --book-dim: #3e240e;
+  --tint-ffc882: #ffc882;
+  --tint-ffcd96: #ffcd96;
+  --tint-ffd2a0: #ffd2a0;
+  --tint-ffd6a0: #ffd6a0;
+  --tint-ffdcaa: #ffdcaa;
+  --tint-ffdeb0: #ffdeb0;
+  --tint-ffe1b4: #ffe1b4;
+  --tint-ffe2aa: #ffe2aa;
+  --tint-ffe2b4: #ffe2b4;
+  --tint-ffe4b9: #ffe4b9;
+  --tint-ffe4be: #ffe4be;
+  --tint-ffebcd: #ffebcd;
+  --tint-ffecc8: #ffecc8;
+  --tint-ffeccd: #ffeccd;
+  --tint-ffeec8: #ffeec8;
+
+  /* ── 字体：衬线写正文，手写体写标题和用户的话，打字机体写小注 ── */
+  --serif: "Noto Serif SC Variable", "Songti SC", "Noto Serif SC", serif;
+  --hand: "Ma Shan Zheng", "Kaiti SC", cursive;
+  --type: "Special Elite", "Courier New", "Noto Serif SC Variable", monospace;
+  /* 旧组件沿用这三个名字；手记里只有上面三套字体。 */
+  --font-ui: var(--serif);
+  --font-display: var(--serif);
+  --font-mono: var(--type);
+  --ease: cubic-bezier(.22,.61,.36,1);
+
+  /* ── 以下角色被既有组件（对话框、编辑器、对话面板）沿用，取值换成手记色板 ── */
+  --canvas: var(--paper-page);
+  --record-canvas: var(--paper-page);
+  --record-sidebar: var(--book-paper-cream);
+  --record-tint: var(--book-paper-cream);
+  --record-panel: var(--paper);
+  --record-folder-panel: var(--book-paper-cream);
+  --record-divider: color-mix(in srgb, var(--rule) 22%, transparent);
+  --record-outline-accent: var(--ink);
+  --record-outline-soft: color-mix(in srgb, var(--rule) 10%, transparent);
+  --record-selection-line: color-mix(in srgb, var(--rule) 30%, transparent);
+  --record-prose: var(--ink);
+  --record-tick: color-mix(in srgb, var(--rule) 35%, transparent);
+  --record-control-ink: var(--ink-2);
+  --record-control-hover: color-mix(in srgb, var(--rule) 9%, transparent);
+  --record-peek-shadow: color-mix(in srgb, var(--black) 28%, transparent);
   --surface: var(--paper);
   --sidebar: var(--paper);
-  --surface-tinted: #eaf2ff;
-  --ink: #16233a;
-  --ink-soft: #4c5c74;
-  --muted: #8493a8;
-  --faint: #b4c2d6;
-  --line: #e2eaf5;
-  --line-strong: #c9d6ea;
-  --accent: #0a7cff;
-  --accent-hover: #0868d6;
-  --accent-soft: #e6f1ff;
-  --accent-ink: #08529e;
-  --warm: #ff7a45;
-  --warm-soft: #fff0e8;
-  --warm-ink: #c65021;
-  --good: #16a870;
-  --good-soft: #e5f8ef;
-  --good-ink: #107950;
-  --watch: #f0a326;
-  --watch-soft: #fef3e1;
-  --watch-ink: #92600c;
-  --danger: #c43c43;
-  --danger-hover: #a52b32;
-  --danger-soft: #fff0f1;
-  --danger-line: #f0c8cb;
-  --category-violet: #7060a8;
-  --category-violet-soft: #f1edfc;
-  --topic-violet: #7c3aed;
-  --topic-violet-ink: #6b21e8;
-  --topic-violet-soft: #f5f0ff;
-  --topic-violet-line: #e7d9ff;
-  --topic-violet-muted: #6b5a99;
-  --topic-violet-chip-line: #e0d3fa;
-  --topic-canvas: #eef1f8;
-  --shadow-ink: #162e54;
-  --radius-control: 11px;
-  --radius-card-small: 12px;
-  --radius-card: 18px;
+  --surface-tinted: color-mix(in srgb, var(--rule) 8%, var(--paper));
+  --ink-soft: var(--ink-2);
+  --muted: var(--pencil);
+  --faint: var(--book-stack-6);
+  --line: color-mix(in srgb, var(--rule) 24%, transparent);
+  --line-strong: color-mix(in srgb, var(--rule) 42%, transparent);
+  --accent: var(--ink);
+  --accent-hover: color-mix(in srgb, var(--ink) 86%, var(--black));
+  --accent-soft: color-mix(in srgb, var(--ink) 9%, transparent);
+  --accent-ink: var(--ink);
+  --warm: var(--stamp);
+  --warm-soft: color-mix(in srgb, var(--stamp) 11%, var(--paper));
+  --warm-ink: var(--stamp);
+  --good: var(--book-good);
+  --good-soft: color-mix(in srgb, var(--book-good) 13%, var(--paper));
+  --good-ink: var(--book-good);
+  --watch: var(--book-watch);
+  --watch-soft: color-mix(in srgb, var(--book-watch) 14%, var(--paper));
+  --watch-ink: var(--book-watch);
+  --danger: var(--stamp);
+  --danger-hover: var(--book-ribbon-dark);
+  --danger-soft: color-mix(in srgb, var(--stamp) 10%, var(--paper));
+  --danger-line: color-mix(in srgb, var(--stamp) 36%, transparent);
+  --category-violet: var(--book-tab-know);
+  --category-violet-soft: color-mix(in srgb, var(--book-tab-know) 12%, var(--paper));
+  --topic-violet: var(--book-tab-know);
+  --topic-violet-ink: var(--book-tab-know);
+  --topic-violet-soft: color-mix(in srgb, var(--book-tab-know) 10%, var(--paper));
+  --topic-violet-line: color-mix(in srgb, var(--book-tab-know) 32%, transparent);
+  --topic-violet-muted: var(--ink-2);
+  --topic-violet-chip-line: color-mix(in srgb, var(--book-tab-know) 30%, transparent);
+  --topic-canvas: var(--book-paper-cream);
+  --shadow-ink: var(--ink);
+  --radius-control: 3px;
+  --radius-card-small: 3px;
+  --radius-card: 6px;
   --radius-panel: var(--radius-card);
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgb(22 46 84 / 4%), 0 14px 34px rgb(22 46 84 / 7%);
-  --shadow-pop: 0 18px 44px rgb(22 46 84 / 16%);
-  --shadow-active: 0 6px 16px rgb(10 124 255 / 28%);
-  --hero-surface: linear-gradient(120deg, var(--accent-soft), var(--paper) 78%);
-  --focus-ring: var(--accent-ink);
-  --surface-raised: var(--surface);
+  --shadow-card: 0 2px 4px color-mix(in srgb, var(--black) 25%, transparent), 0 8px 14px color-mix(in srgb, var(--black) 10%, transparent);
+  --shadow-pop: 0 8px 20px color-mix(in srgb, var(--black) 35%, transparent), 0 0 0 1px color-mix(in srgb, var(--book-thumb) 25%, transparent);
+  --shadow-active: 0 0 0 0 transparent;
+  --hero-surface: var(--paper);
+  --focus-ring: var(--stamp);
+  --surface-raised: var(--paper);
   --surface-subtle: var(--surface-tinted);
   --panel: var(--paper);
-  --accent-primary: var(--accent);
-  --accent-info: var(--accent-ink);
-  --attention: var(--watch);
+  --accent-primary: var(--ink);
+  --accent-info: var(--ink);
+  --attention: var(--book-watch);
   --attention-soft: var(--watch-soft);
-  --accent-attention: var(--watch);
-  --accent-attention-soft: var(--watch-soft);
-  --signal: var(--watch);
-  --signal-soft: var(--watch-soft);
+  --accent-attention: var(--book-highlighter-2);
+  --accent-attention-soft: color-mix(in srgb, var(--book-highlighter-2) 45%, transparent);
+  --signal: var(--book-highlighter-2);
+  --signal-soft: color-mix(in srgb, var(--book-highlighter-2) 45%, transparent);
   --shadow-panel: var(--shadow-card);
   --shadow-float: var(--shadow-pop);
   --shadow: var(--shadow-card);

@@ -18,7 +18,7 @@ test('explicit preferences survive restarts and new browser origins without defa
   const recordPanels = new Map([
     ['the-way-here.record-folders-open', 'false'],
     ['the-way-here.record-files-open', 'true'],
-    ['the-way-here.record-inspector-open', 'true'],
+    ['the-way-here.companion-open', 'true'],
     ['the-way-here.record-outline-open', 'false'],
   ]);
   for (const [key, value] of recordPanels) preferences.set(workspace, key, value);

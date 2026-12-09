@@ -1,0 +1,231 @@
+/* 皮革质感、书架（知识库）、封面顶部的偏好设置与合上笔记本两个皮标。 */
+/* leather */
+.book-stage .leather {
+ position: absolute;
+ inset: 0;
+ border-radius: inherit;
+ pointer-events: none;
+ background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' seed='11' result='n'/><feDiffuseLighting in='n' lighting-color='%23ffffff' surfaceScale='3.2' diffuseConstant='1'><feDistantLight azimuth='235' elevation='52'/></feDiffuseLighting></filter><rect width='360' height='360' filter='url(%23g)'/></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='700' height='700'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.11 .13' numOctaves='2' seed='5' result='n'/><feDiffuseLighting in='n' lighting-color='%23ffffff' surfaceScale='2.4'><feDistantLight azimuth='235' elevation='60'/></feDiffuseLighting></filter><rect width='700' height='700' filter='url(%23g)'/></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='m' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.006 .009' numOctaves='3' seed='2'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 -.35'/></filter><rect width='900' height='900' filter='url(%23m)'/></svg>");
+ background-size: 360px 360px,700px 700px,900px 900px;
+ background-blend-mode: normal,normal,normal;
+ mix-blend-mode: multiply;
+ opacity: .95;
+}
+.book-stage .cover .leather::after {
+ content: "";
+ position: absolute;
+ inset: 0;
+ border-radius: inherit;
+ background: radial-gradient(ellipse 60% 70% at 30% 25%,color-mix(in srgb, var(--tint-ffecc8) 22%, transparent),transparent 70%),
+ radial-gradient(ellipse at 50% 50%,transparent 55%,color-mix(in srgb, var(--black) 38%, transparent) 100%),
+ repeating-linear-gradient(97deg,color-mix(in srgb, var(--white) 1.8%, transparent) 0 3px,transparent 3px 7px);
+ mix-blend-mode: soft-light;
+}
+.book-stage .cover {
+ box-shadow: inset 1px 1px 0 color-mix(in srgb, var(--tint-ffe4be) 42%, transparent),inset -1px -1px 0 color-mix(in srgb, var(--black) 60%, transparent),inset 0 0 28px color-mix(in srgb, var(--black) 38%, transparent),inset 4px 0 12px color-mix(in srgb, var(--black) 35%, transparent),0 2px 2px color-mix(in srgb, var(--black) 50%, transparent);
+}
+.book-stage .groove {
+ position: absolute;
+ left: 62px;
+ top: 0;
+ bottom: 0;
+ width: 16px;
+ pointer-events: none;
+ background: linear-gradient(90deg,transparent,color-mix(in srgb, var(--black) 42%, transparent) 35%,color-mix(in srgb, var(--black) 55%, transparent) 50%,color-mix(in srgb, var(--tint-ffe2b4) 16%, transparent) 72%,transparent);
+}
+.book-stage .stitch { position: absolute; left: 0; top: 0; pointer-events: none; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--tint-ffdcaa) 12%, transparent)); }
+.book-stage .emb {
+ color: color-mix(in srgb,var(--lc,var(--book-leather)) 48%,var(--black));
+ mix-blend-mode: multiply;
+ text-shadow: 0 1px 0 color-mix(in srgb, var(--tint-ffdeb0) 30%, transparent),0 -1px 1px color-mix(in srgb, var(--black) 65%, transparent),0 0 3px color-mix(in srgb, var(--black) 25%, transparent);
+}
+.book-stage .emb.r { background: color-mix(in srgb,var(--lc,var(--book-leather)) 40%,var(--black)); }
+.book-stage .plate {
+ box-shadow: 0 1px 0 color-mix(in srgb, var(--white) 25%, transparent),0 3px 5px color-mix(in srgb, var(--black) 55%, transparent),inset 0 0 0 1px color-mix(in srgb, var(--book-shadow-plate) 25%, transparent);
+}
+.book-stage .cover { transition: transform 1.25s cubic-bezier(.55,.05,.25,1),opacity .25s,translate .25s; }
+.book-stage .cover.open { transition: transform 1.25s cubic-bezier(.55,.05,.25,1),opacity .3s 1s; }
+.book-stage .cover.swap { opacity: 0; translate: -26px 0; }
+.book-stage .board { transition: background-color .3s; }
+/* shelf + shut */
+.book-stage .shelf { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; align-items: flex-end; gap: 8px; height: 84px; transition: opacity .5s; }
+.book-viewport.is-open .book-stage .shelf { opacity: 0; pointer-events: none; }
+.book-stage .bk {
+ position: relative;
+ width: 34px;
+ height: 64px;
+ border-radius: 3px 3px 2px 2px;
+ background: linear-gradient(90deg,color-mix(in srgb, var(--black) 35%, transparent),transparent 18%,transparent 70%,color-mix(in srgb, var(--black) 40%, transparent)),var(--c);
+ color: var(--book-shelf-text);
+ font-family: var(--hand);
+ font-size: 15px;
+ line-height: 1.05;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ box-shadow: 0 3px 5px color-mix(in srgb, var(--black) 55%, transparent),inset 0 1px 0 color-mix(in srgb, var(--tint-ffe1b4) 30%, transparent);
+ transition: transform .25s,filter .25s;
+}
+.book-stage .bk::before {
+ content: "";
+ position: absolute;
+ inset: 0;
+ border-radius: inherit;
+ background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' seed='11' result='n'/><feDiffuseLighting in='n' lighting-color='%23ffffff' surfaceScale='3.2' diffuseConstant='1'><feDistantLight azimuth='235' elevation='52'/></feDiffuseLighting></filter><rect width='360' height='360' filter='url(%23g)'/></svg>");
+ background-size: 240px;
+ mix-blend-mode: multiply;
+ opacity: .9;
+}
+.book-stage .bk::after {
+ content: "";
+ position: absolute;
+ left: 0;
+ right: 0;
+ top: 9px;
+ height: 2px;
+ background: color-mix(in srgb, var(--book-stud-line) 55%, transparent);
+ box-shadow: 0 36px 0 color-mix(in srgb, var(--book-stud-line) 55%, transparent);
+}
+.book-stage .bk span { position: relative; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: .05em; text-shadow: 0 1px 1px color-mix(in srgb, var(--black) 60%, transparent); }
+.book-stage .bk:hover { transform: translateY(-6px); }
+.book-stage .bk.on { transform: translateY(-14px); filter: brightness(1.12); }
+.book-stage .bk.add {
+ background: color-mix(in srgb, var(--book-shadow-deep-2) 35%, transparent);
+ border: 1.5px dashed color-mix(in srgb, var(--book-stud-line) 50%, transparent);
+ box-shadow: none;
+ height: 44px;
+ color: var(--book-shelf-add);
+}
+.book-stage .bk.add::before, .book-stage .bk.add::after { display: none; }
+.book-stage .bk:focus-visible { outline: 2px solid var(--book-focus); outline-offset: 3px; }
+.book-stage .hint { bottom: 96px; font-size: 22px; }
+.book-stage .shut {
+ position: fixed;
+ right: 76px;
+ top: 20px;
+ z-index: 50;
+ height: 44px;
+ padding: 0 16px 0 12px;
+ border-radius: 22px;
+ display: none;
+ align-items: center;
+ gap: 6px;
+ color: var(--book-leather-light);
+ background-color: var(--book-leather);
+ font-family: var(--hand);
+ font-size: 20px;
+ box-shadow: 0 4px 8px color-mix(in srgb, var(--black) 55%, transparent),inset 0 1px 1px color-mix(in srgb, var(--tint-ffdcaa) 35%, transparent),inset 0 -3px 6px color-mix(in srgb, var(--black) 45%, transparent);
+ border: 2px dashed color-mix(in srgb, var(--book-stud-dash) 45%, transparent);
+ outline: 3px solid var(--book-leather-dark);
+ outline-offset: -1px;
+}
+.book-stage .shut svg { width: 20px; height: 20px; }
+.book-stage .shut:hover { filter: brightness(1.18); }
+.book-viewport.is-open .book-stage .shut { display: flex; }
+/* leather v2: smooth light, fine pebble grain only */
+.book-stage .board, .book-stage .cover { background-image: linear-gradient(135deg,color-mix(in srgb, var(--tint-ffebcd) 10%, transparent),transparent 45%,color-mix(in srgb, var(--black) 16%, transparent)); }
+.book-stage .leather {
+ background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='7' result='n'/><feDiffuseLighting in='n' lighting-color='%23ffffff' surfaceScale='1.6' diffuseConstant='1'><feDistantLight azimuth='235' elevation='62'/></feDiffuseLighting><feColorMatrix type='matrix' values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0'/></filter><rect width='220' height='220' filter='url(%23g)'/></svg>");
+ background-size: 220px 220px;
+ mix-blend-mode: soft-light;
+ opacity: .75;
+}
+.book-stage .cover::before {
+ background: radial-gradient(ellipse 90% 100% at 22% 12%,color-mix(in srgb, var(--tint-ffe4b9) 20%, transparent),color-mix(in srgb, var(--tint-ffd6a0) 6%, transparent) 55%,transparent 80%),linear-gradient(100deg,color-mix(in srgb, var(--black) 40%, transparent),transparent 7%),linear-gradient(180deg,transparent 55%,color-mix(in srgb, var(--black) 28%, transparent));
+}
+.book-stage .cover .leather::after { background: radial-gradient(ellipse at 50% 50%,transparent 60%,color-mix(in srgb, var(--black) 30%, transparent) 100%); mix-blend-mode: normal; }
+.book-stage .bk::before { background-image: none; }
+.book-stage .board, .book-stage .cover { background-color: color-mix(in srgb,var(--lc,var(--book-leather)) 62%,var(--black)); }
+.book-stage .cover::before {
+ background: radial-gradient(ellipse 70% 80% at 22% 14%,color-mix(in srgb, var(--tint-ffe2b4) 16%, transparent),transparent 72%),linear-gradient(100deg,color-mix(in srgb, var(--black) 40%, transparent),transparent 7%),linear-gradient(180deg,transparent 55%,color-mix(in srgb, var(--black) 30%, transparent));
+}
+/* toolbar icons: same leather stud as gear */
+.book-stage .shut {
+ right: 76px;
+ top: 20px;
+ width: 44px;
+ height: 44px;
+ padding: 0;
+ border-radius: 50%;
+ justify-content: center;
+ gap: 0;
+ font-size: 0;
+ background-color: var(--book-leather);
+ background-image: radial-gradient(circle at 35% 28%,color-mix(in srgb, var(--tint-ffdcaa) 16%, transparent),transparent 65%);
+}
+.book-stage .shut svg { width: 20px; height: 20px; }
+/* toc left page */
+.book-stage .toc-l { width: 330px; padding: 14px 0 0; }
+.book-stage .big { font-size: 62px; line-height: 1.12; margin-top: 12px; letter-spacing: .02em; }
+.book-stage .rule { display: block; width: 56px; height: 2px; background: var(--stamp); margin: 18px 0 14px; opacity: .75; }
+.book-stage .lede { font-size: 14px; line-height: 1.9; margin-top: 0; max-width: 270px; }
+.book-stage .polaroid { position: absolute; left: 6px; bottom: 6px; width: 196px; margin: 0; padding: 11px 11px 12px; transform: rotate(-2.5deg); }
+.book-stage .polaroid img { height: 134px; }
+.book-stage .polaroid figcaption { font-family: var(--hand); font-size: 19px; margin-top: 8px; text-align: center; }
+.book-stage .polaroid .tape { position: absolute; left: 68px; top: -11px; transform: rotate(-4deg); }
+.book-stage .tally { position: absolute; left: 222px; bottom: 26px; font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: var(--pencil); white-space: nowrap; }
+.book-stage .tally b { font-family: var(--hand); font-size: 30px; font-weight: 400; color: var(--stamp); letter-spacing: 0; vertical-align: -3px; }
+.book-stage .toc-r { padding-top: 20px; }
+.book-stage .toc-r .cap { margin-bottom: 6px; }
+.book-stage .ti { padding: 6px 0 5px; }
+.book-stage .ti.s .nm { font-size: 16px; font-weight: 400; opacity: .85; }
+/* leather tabs tucked under the cover's top edge */
+.book-stage .ltabs { position: absolute; left: 1070px; top: 4px; width: 110px; height: 60px; pointer-events: none; }
+.book-stage .gear, .book-stage .shut {
+ position: absolute;
+ top: 0;
+ right: auto;
+ width: 46px;
+ height: 62px;
+ border: 0;
+ outline: 0;
+ border-radius: 9px 9px 3px 3px;
+ padding: 0;
+ display: flex;
+ align-items: flex-start;
+ justify-content: center;
+ padding-top: 7px;
+ pointer-events: auto;
+ z-index: auto;
+ background-color: color-mix(in srgb,var(--lc,var(--book-leather)) 70%,var(--black));
+ color: var(--book-leather-light);
+ background-image: linear-gradient(180deg,color-mix(in srgb, var(--tint-ffe1b4) 18%, transparent),transparent 30%,color-mix(in srgb, var(--black) 25%, transparent));
+ box-shadow: 0 -2px 5px color-mix(in srgb, var(--black) 45%, transparent),inset 0 1px 0 color-mix(in srgb, var(--tint-ffe1b4) 40%, transparent),inset 1px 0 0 color-mix(in srgb, var(--tint-ffe1b4) 12%, transparent),inset -1px 0 0 color-mix(in srgb, var(--black) 40%, transparent);
+ transition: transform .25s,background-color .5s;
+}
+.book-stage .gear::before, .book-stage .shut::before {
+ content: "";
+ position: absolute;
+ inset: 3px 3px auto;
+ height: 34px;
+ border: 1.6px dashed color-mix(in srgb, var(--book-stud-dash) 55%, transparent);
+ border-bottom: 0;
+ border-radius: 6px 6px 0 0;
+ pointer-events: none;
+}
+.book-stage .gear::after, .book-stage .shut::after {
+ content: "";
+ position: absolute;
+ inset: 0;
+ border-radius: inherit;
+ background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='4'/><feDiffuseLighting lighting-color='%23fff' surfaceScale='1.4'><feDistantLight azimuth='235' elevation='62'/></feDiffuseLighting></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+ mix-blend-mode: soft-light;
+ opacity: .7;
+ pointer-events: none;
+}
+.book-stage .gear { left: 0; }
+.book-stage .shut { left: 56px; }
+.book-stage .gear:hover, .book-stage .shut:hover { transform: translateY(-7px); filter: none; }
+.book-stage .gear:focus-visible, .book-stage .shut:focus-visible { outline: 2px solid var(--book-focus); outline-offset: 3px; }
+.book-stage .gear svg, .book-stage .shut svg {
+ position: relative;
+ z-index: 1;
+ width: 20px;
+ height: 20px;
+ margin-top: 2px;
+ filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--black) 60%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--tint-ffe1b4) 25%, transparent));
+}
+.book-stage .shut { display: flex!important; opacity: 0; pointer-events: none; transform: translateY(22px); transition: transform .5s .9s,opacity .3s .9s; }
+.book-viewport.is-open .book-stage .shut { opacity: 1; pointer-events: auto; transform: none; }
+.book-viewport.is-open .book-stage .shut:hover { transform: translateY(-7px); transition: transform .25s; }
+.book-stage .ltabs { left: 1010px; }

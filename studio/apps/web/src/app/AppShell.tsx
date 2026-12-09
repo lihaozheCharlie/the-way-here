@@ -1,5 +1,4 @@
 import { usePanelPreference } from "../shared/use-panel-preference";
-import { useDismissLayer } from "../shared/use-dismiss-layer";
 import { useRememberedWindow } from "../shared/use-remembered-preview";
 import { FloatingAgentPanel } from "../features/desktop/FloatingAgentPanel";
 import { ConversationWindow } from "../features/desktop/ConversationWindow";
@@ -7,7 +6,6 @@ import { useDesktopNotifications } from "../features/desktop/use-desktop-notific
 import { CommandPalette } from "../features/desktop/CommandPalette";
 import { Preferences } from "../features/desktop/Preferences";
 import { Privacy } from "../features/desktop/Privacy";
-import { AppUpdateSidebar } from "../features/desktop/AppUpdates";
 import { useUpdatePreparation } from "../shared/update-readiness";
 import { ModelOnboarding } from "../features/desktop/ModelOnboarding";
 import { QuickCapture } from "../features/desktop/QuickCapture";
@@ -16,14 +14,14 @@ import { AgentDock } from "../features/collaboration/Collaboration";
 import { openDesktopWindow, type DesktopCommand } from "../features/desktop/bridge";
 import { Dreams } from "../features/dreams/Dreams";
 import { Predictions } from "../features/predictions/Predictions";
-import React, { useEffect, useRef, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { VaultInfo } from "@the-way-here/shared";
 import { api } from "../api";
 import { useApi } from "../shared/use-api";
 import { navigation } from "./config";
 import { desktopWindowTitle } from "./window-title";
-import { activeKnowledgeChild, isSourceDocument, pageIdFromPathname, type LoadedReader } from "./navigation-state";
+import { isSourceDocument, pageIdFromPathname, type LoadedReader } from "./navigation-state";
 import { ReaderLocationProvider } from "../features/knowledge/reader-location";
 import { type ReturnContext } from "../shared/routing";
 import { shortcutSuppressed } from "./shortcut-guards";
@@ -35,6 +33,7 @@ import { FocusWorkspace } from "../features/overview/FocusWorkspace";
 import { GrowthHub } from "../features/overview/GrowthHub";
 import { KnowledgeHome } from "../features/overview/KnowledgeHome";
 import { QuestionsHub } from "../features/overview/QuestionsHub";
+import { TableOfContents } from "../features/overview/TableOfContents";
 import { Today } from "../features/overview/Today";
 import { Cards } from "../features/knowledge/Cards";
 import { Letters } from "../features/knowledge/Letters";
@@ -45,66 +44,28 @@ import { SearchResults } from "../features/knowledge/SearchResults";
 import { Timeline } from "../features/knowledge/Timeline";
 import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/knowledge-bases/KnowledgeBaseOnboarding";
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
+import { bookPageAt, type BookPageDef } from "../shared/book/registry";
+import { BookNotices } from "../shared/book/BookPage";
+import { BookShell, type BookLibrary } from "./book/BookShell";
+import { LegacyBookPage } from "./book/LegacyBookPage";
 
 type KnowledgeBaseSummary = VaultInfo["knowledgeBases"][number];
 
 const libraryLabelKey = "the-way-here.library-label";
+/** 翻开过的本子换知识库、刷新之后还是翻开的。 */
+const bookOpenKey = "the-way-here.book-open";
+const utilityRoutes = ["/capture", "/preferences", "/privacy", "/conversation"];
 
 function readRememberedLibraryLabel() {
   try { return sessionStorage.getItem(libraryLabelKey) || ""; } catch { return ""; }
 }
 
-function GlobalKnowledgeBaseSwitcher({ vault, disabled, onChange, onCreate, onOpenExisting, onDelete }: { vault: VaultInfo; disabled: boolean; onChange: (knowledgeBaseId: string) => void; onCreate: () => void; onOpenExisting?: () => void; onDelete: (knowledgeBase: KnowledgeBaseSummary) => void }) {
-  const { t, locale } = useI18n();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  useDismissLayer(open, () => { setOpen(false); rootRef.current?.querySelector<HTMLButtonElement>(".global-kb-trigger")?.focus(); });
-  const active = vault.knowledgeBases.find((knowledgeBase) => knowledgeBase.id === vault.knowledgeBaseId) || vault.knowledgeBases[0];
+function rememberBookOpen(open: boolean) {
+  try { if (open) sessionStorage.setItem(bookOpenKey, "1"); else sessionStorage.removeItem(bookOpenKey); } catch { /* The book still opens for this session. */ }
+}
 
-  useEffect(() => {
-    if (!open) return;
-    function closeOnOutsidePointer(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    window.addEventListener("pointerdown", closeOnOutsidePointer);
-    return () => {
-      window.removeEventListener("pointerdown", closeOnOutsidePointer);
-    };
-  }, [open]);
-
-  function chooseKnowledgeBase(knowledgeBaseId: string) {
-    setOpen(false);
-    onChange(knowledgeBaseId);
-  }
-
-  return <div className="global-kb-switcher" ref={rootRef}>
-    <button className="global-kb-trigger" type="button" disabled={disabled} aria-haspopup="menu" aria-expanded={open} aria-controls="global-kb-menu" onClick={() => setOpen((current) => !current)}>
-      <Icon name="spark" size={15} />
-      <span>{active ? demoLibraryLabel(active.id, locale, active.name) : t("个人空间")}</span>
-      <Icon name="down" size={14} />
-    </button>
-    {open ? <div className="global-kb-menu" id="global-kb-menu" role="menu" aria-label={t("切换知识库")}>
-      <div className="global-kb-menu-heading"><b>{t("切换知识库")}</b><span>{t("每个空间有各自的记录、理解和对话。")}</span></div>
-      <div className="global-kb-options">
-        {vault.knowledgeBases.map((knowledgeBase) => {
-          const selected = knowledgeBase.id === vault.knowledgeBaseId;
-          const demo = knowledgeBase.id.toLowerCase() === "demo";
-          // A library in a folder outside the workspace is only forgotten here, never deleted.
-          const external = vault.externalKnowledgeBases?.includes(knowledgeBase.id) ?? false;
-          const libraryName = demoLibraryLabel(knowledgeBase.id, locale, knowledgeBase.name);
-          return <div className="global-kb-option-row" key={knowledgeBase.id}>
-            <button className="global-kb-option-main" type="button" role="menuitemradio" aria-checked={selected} onClick={() => chooseKnowledgeBase(knowledgeBase.id)}>
-              <span className="global-kb-check">{selected ? <Icon name="check" size={15} /> : null}</span>
-              <span className="global-kb-option-copy"><span>{demoLibraryLabel(knowledgeBase.id, locale, knowledgeBase.name)}{demo ? <small>{t("演示")}</small> : null}</span><small>{demo ? t("预置的示例记忆，可以先感受被记住的体验") : t("来自「${knowledgeBase.name}」的生活记录与已有理解", { "knowledgeBase.name": knowledgeBase.name })}</small></span>
-            </button>
-            {!demo && vault.knowledgeBases.length > 1 ? <button className="global-kb-delete" type="button" role="menuitem" onClick={() => { setOpen(false); onDelete(knowledgeBase); }} aria-label={external ? t("从这台 Mac 移除「${name}」", { name: libraryName }) : t("删除知识库「${name}」", { name: libraryName })} title={external ? t("从这台 Mac 移除") : t("删除知识库")}><Icon name="trash" size={15} /></button> : null}
-          </div>;
-        })}
-      </div>
-      <button className="global-kb-create" type="button" role="menuitem" onClick={() => { setOpen(false); onCreate(); }}>{t("新建一个知识库")} <Icon name="arrow" size={14} /></button>
-      {onOpenExisting ? <button className="global-kb-create" type="button" role="menuitem" onClick={() => { setOpen(false); onOpenExisting(); }}>{t("打开已有知识库")} <Icon name="arrow" size={14} /></button> : null}
-    </div> : null}
-  </div>;
+function readBookOpen() {
+  try { return sessionStorage.getItem(bookOpenKey) === "1"; } catch { return false; }
 }
 
 export function AppShell({ revision }: { revision: number }) {
@@ -124,22 +85,24 @@ export function AppShell({ revision }: { revision: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
+  const bookPage: BookPageDef | undefined = bookPageAt(location.pathname, location.search);
+  const utilityWindow = utilityRoutes.includes(location.pathname);
+  const detached = new URLSearchParams(location.search).has("detached");
+  // 随手记、偏好设置这些是单独的小窗口；从正文里摘出来的页面也是一张纸，不放进书里。
+  const plain = utilityWindow || detached;
+  /** 合上的时候只露出封皮和书架。刚打开、停在这一页时先合着，等人来翻。 */
+  const [closed, setClosed] = useState(() => !plain && location.pathname === "/" && !readBookOpen());
+  const openedBefore = useRef(!closed);
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
   const readerReturnContext = location.state as ReturnContext | null;
   const [readerLocation, setReaderLocation] = useState<LoadedReader>();
   const loadedReader = readerLocation?.pageId === pageIdFromPathname(location.pathname) ? readerLocation : undefined;
   const isSourceReader = isSourceDocument(location.pathname, loadedReader, readerReturnContext?.returnTo, location.search);
   const searchWindow = useRememberedWindow("command-palette");
-  const [inspectorByMenu, setInspectorByMenu] = useState<Record<string, boolean>>({});
-  const [recordInspectorOpen, setRecordInspectorOpen] = usePanelPreference("the-way-here.record-inspector-open", false);
-  const [suspendedInspectorMenu, setSuspendedInspectorMenu] = useState<string>();
-  const agentToggleRef = useRef<HTMLButtonElement>(null);
-  const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
-  const [knowledgeExpanded, setKnowledgeExpanded] = useState(true);
   const inspector = useInspector()!;
-  const utilityWindow = location.pathname === "/preferences" || location.pathname === "/capture";
-  const localConversation = location.pathname.startsWith("/focus/") || location.pathname === "/conversation";
-  const detached = new URLSearchParams(location.search).has("detached");
+  const [agentOpen, setAgentOpen] = usePanelPreference("the-way-here.companion-open", false);
+  const agentHostRef = useRef<HTMLButtonElement>(null);
+  const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
   const openPreferences = () => window.desktop ? void openDesktopWindow("/preferences", "settings") : navigate("/preferences");
   const [knowledgeBaseSwitching, setKnowledgeBaseSwitching] = useState(false);
@@ -150,43 +113,50 @@ export function AppShell({ revision }: { revision: number }) {
   const canOpenExisting = Boolean(window.desktop?.openStorage);
   const [deleteKnowledgeBaseTarget, setDeleteKnowledgeBaseTarget] = useState<KnowledgeBaseSummary>();
 
-  function mainItemActive(item: (typeof navigation)[number]): boolean {
-    if (item.to === "/") return location.pathname === "/";
-    if (location.pathname.startsWith("/page/")) {
-      if (item.to === "/sources") return Boolean(isSourceReader);
-      if (item.to === "/knowledge") return !isSourceReader;
+  function openBook() {
+    setClosed(false);
+    rememberBookOpen(true);
+    // 刚 launch 时停在「此刻」，翻开先见目录；之后再翻开回到原来那一页。
+    if (!openedBefore.current) {
+      openedBefore.current = true;
+      if (location.pathname === "/") navigate("/toc", { replace: true });
     }
-    return item.active.some((prefix) => location.pathname.startsWith(prefix));
   }
 
-  function childItemActive(child: { readonly to: string; readonly active: readonly string[] }): boolean {
-    return child.active.some((prefix) => location.pathname.startsWith(prefix)) || activeKnowledgeChild(location.pathname, readerReturnContext?.returnTo, loadedReader) === child.to;
+  function closeBook() {
+    setClosed(true);
+    rememberBookOpen(false);
   }
 
-  const activeSection = navigation.find((item) => mainItemActive(item));
-  const activeMenu = activeSection?.children.find(childItemActive)?.to || activeSection?.to || location.pathname;
-  const recordMenu = activeMenu === "/sources";
-  const menuInspectorOpen = recordMenu ? recordInspectorOpen : Boolean(inspectorByMenu[activeMenu]);
-  const inspectorOpen = menuInspectorOpen && suspendedInspectorMenu !== activeMenu;
-  const updateInspector = (open: boolean) => {
-    if (recordMenu) setRecordInspectorOpen(open);
-    else setInspectorByMenu(previous => ({ ...previous, [activeMenu]: open }));
-  };
-  const toggleInspector = () => {
-    if (suspendedInspectorMenu === activeMenu) { setSuspendedInspectorMenu(undefined); return; }
-    updateInspector(!menuInspectorOpen);
-  };
-  useEffect(() => setSuspendedInspectorMenu(undefined), [activeMenu]);
   useEffect(() => {
-    const show = () => { setSuspendedInspectorMenu(undefined); updateInspector(true); };
-    const hide = () => updateInspector(false);
+    // 对话面板自己请求开合（例如从生活记录里「先聊聊这段」）。
+    const show = () => setAgentOpen(true);
+    const hide = () => setAgentOpen(false);
     window.addEventListener("show-inspector", show); window.addEventListener("hide-inspector", hide);
     return () => { window.removeEventListener("show-inspector", show); window.removeEventListener("hide-inspector", hide); };
-  }, [activeMenu]);
+  }, []);
+
   useEffect(() => {
     if (navigationType !== "POP") document.getElementById("main-content")?.scrollTo({ top: 0 });
     document.getElementById("main-content")?.focus({ preventScroll: true });
   }, [location.pathname, navigationType]);
+
+  useEffect(() => {
+    if (plain) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+      const active = document.activeElement;
+      // 焦点落在页里的某个控件上时，Escape 归那个控件。
+      if (active && active !== document.body && !active.matches("#main-content, .tabs, .home, .ltabs, .ribbon")) return;
+      // 先让开着的弹层处理这一下；没人用才回到目录。
+      window.setTimeout(() => {
+        if (event.defaultPrevented) return;
+        if (location.pathname === "/toc") closeBook(); else navigate("/toc");
+      }, 0);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [plain, location.pathname, navigate]);
 
   async function switchKnowledgeBase(knowledgeBaseId: string, destinationAfterSwitch?: string) {
     if (!vault || knowledgeBaseId === vault.knowledgeBaseId || knowledgeBaseSwitching) return;
@@ -222,6 +192,7 @@ export function AppShell({ revision }: { revision: number }) {
         method: "POST",
         body: JSON.stringify({ name }),
       });
+      rememberBookOpen(!closed);
       window.location.assign("/");
     } catch (reason: any) {
       explicitKnowledgeBaseNavigation.current = false;
@@ -251,7 +222,7 @@ export function AppShell({ revision }: { revision: number }) {
     try {
       await api<{ id: string; name: string; fallbackId: string }>(`/api/vault/${encodeURIComponent(deleteKnowledgeBaseTarget.id)}`, { method: "DELETE" });
       window.location.assign("/");
-    } catch (reason) {
+    } catch (reason: any) {
       explicitKnowledgeBaseNavigation.current = false;
       throw reason;
     }
@@ -259,14 +230,13 @@ export function AppShell({ revision }: { revision: number }) {
 
   function closeDeleteKnowledgeBaseDialog() {
     setDeleteKnowledgeBaseTarget(undefined);
-    window.setTimeout(() => document.querySelector<HTMLButtonElement>(".global-kb-trigger")?.focus(), 0);
   }
 
   useEffect(() => {
     function command(value: DesktopCommand) {
       if (shortcutSuppressed(value, document.activeElement)) return;
       if (value === "search") searchWindow.show();
-      else if (value === "inspector") { if(localConversation) document.querySelector(".context-agent-panel")?.scrollIntoView({block:"nearest"}); else toggleInspector(); }
+      else if (value === "inspector") setAgentOpen(!agentOpen);
       else if (value === "capture") openCapture();
       else if (value === "settings") openPreferences();
       else if (value === "import") navigate("/sources?import=true");
@@ -312,19 +282,17 @@ export function AppShell({ revision }: { revision: number }) {
     // Native accelerators are handled by the application menu, once per key press.
     if (!window.desktop) window.addEventListener("keydown", keyboard);
     return () => { unsubscribe?.(); window.removeEventListener("open-preferences", prefs); window.removeEventListener("keydown", keyboard); };
-  }, [location.pathname, location.search, vault, inspector.context, inspectorOpen]);
+  }, [location.pathname, location.search, vault, inspector.context, agentOpen]);
 
   const personalKnowledgeBase = vault?.knowledgeBases.find((item) => item.id.toLowerCase() !== "demo");
   const dreamLibraryId = new URLSearchParams(location.search).get("knowledgeBaseId");
   const dreamLibrary = vault?.knowledgeBases.find(item => item.id === dreamLibraryId);
 
-  const sectionLabel = activeSection?.children.find(childItemActive)?.label || activeSection?.label || "阅读";
   const nextLibraryName = vault ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : "";
   if (nextLibraryName) libraryNameRef.current = nextLibraryName;
   const libraryName = nextLibraryName || libraryNameRef.current;
   const utilityKind = location.pathname === "/capture" ? "capture" : utilityWindow ? "preferences" : null;
-  const routeLabel = location.pathname === "/search" ? "搜索" : location.pathname === "/conversation" ? "深入聊聊" : "";
-  const pageLabel = utilityKind === "capture" ? t("随手记") : utilityKind === "preferences" ? t("偏好设置") : routeLabel ? t(routeLabel) : t(sectionLabel);
+  const pageLabel = location.pathname === "/conversation" ? t("深入聊聊") : t(bookPage?.label ?? "");
   const windowTitle = desktopWindowTitle(pageLabel, libraryName, utilityKind);
   if (typeof document !== "undefined") document.title = windowTitle;
   useEffect(() => {
@@ -335,91 +303,101 @@ export function AppShell({ revision }: { revision: number }) {
   const vaultGate = vault ? null : vaultError
     ? <div className="knowledge-base-error" role="alert">{t("暂时无法读取知识库，请刷新重试。")} {tr(vaultError)} <button type="button" onClick={() => setVaultRetry(value => value + 1)}>{t("重试")}</button></div>
     : <p role="status">{t("正在打开知识库…")}</p>;
+  const libraries: BookLibrary[] = (vault?.knowledgeBases ?? []).map((item) => ({ id: item.id, name: demoLibraryLabel(item.id, locale, item.name) }));
+  const routes = <Routes>
+    <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
+    <Route path="/preferences" element={<Preferences revision={revision} />} />
+    <Route path="/privacy" element={<Privacy />} />
+    <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
+    <Route path="/" element={<LegacyBookPage><Today revision={revision} /></LegacyBookPage>} />
+    <Route path="/toc" element={<TableOfContents revision={revision} />} />
+    <Route path="/dreams/*" element={!vault ? vaultGate
+      : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <section className="dream-page">
+        <h1>{dreamLibrary ? t("梦境在另一个知识库") : t("找不到这个梦境的知识库")}</h1>
+        {dreamLibrary ? <button disabled={knowledgeBaseSwitching} onClick={() => void switchKnowledgeBase(dreamLibrary.id, location.pathname)}>
+          {t("打开「${name}」中的梦境", { name: demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name) })}
+        </button> : <Link to="/dreams">{t("返回梦境")}</Link>}
+      </section> : <LegacyBookPage><Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /></LegacyBookPage>} />
+    <Route path="/predict-self" element={vault ? <LegacyBookPage><Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /></LegacyBookPage> : vaultGate} />
+    <Route path="/questions" element={<LegacyBookPage><QuestionsHub revision={revision} /></LegacyBookPage>} />
+    <Route path="/sources" element={<LegacyBookPage><OrganizedSources revision={revision} /></LegacyBookPage>} />
+    <Route path="/sources/materials" element={<LegacyBookPage><OrganizedSources revision={revision} /></LegacyBookPage>} />
+    <Route path="/knowledge" element={<LegacyBookPage><KnowledgeHome revision={revision} /></LegacyBookPage>} />
+    <Route path="/focus/:signalId" element={<LegacyBookPage><FocusWorkspace revision={revision} /></LegacyBookPage>} />
+    <Route path="/insights" element={<LegacyBookPage><GrowthHub revision={revision} /></LegacyBookPage>} />
+    <Route path="/timeline" element={<LegacyBookPage><Timeline revision={revision} /></LegacyBookPage>} />
+    <Route path="/relationships" element={<LegacyBookPage><Relationships revision={revision} /></LegacyBookPage>} />
+    <Route path="/cards/personal-lines" element={<LegacyBookPage><Cards revision={revision} category="personal-lines" /></LegacyBookPage>} />
+    <Route path="/cards/cycles" element={<LegacyBookPage><Cards revision={revision} category="cycles" /></LegacyBookPage>} />
+    <Route path="/cards/systems" element={<LegacyBookPage><Cards revision={revision} category="systems" /></LegacyBookPage>} />
+    <Route path="/letters" element={<LegacyBookPage><Letters revision={revision} /></LegacyBookPage>} />
+    <Route path="/mental-models" element={<LegacyBookPage><MentalModels revision={revision} /></LegacyBookPage>} />
+    <Route path="/search" element={<LegacyBookPage><SearchResults revision={revision} libraryId={vault?.knowledgeBaseId} /></LegacyBookPage>} />
+    <Route path="/page/*" element={<LegacyBookPage><Reader revision={revision} /></LegacyBookPage>} />
+    <Route path="/wiki" element={<Navigate to="/knowledge" replace />} />
+    <Route path="/understanding" element={<Navigate to="/knowledge" replace />} />
+    <Route path="/understanding/overview" element={<Navigate to="/knowledge" replace />} />
+    <Route path="/understanding/self" element={<Navigate to="/insights" replace />} />
+    <Route path="/understanding/life" element={<Navigate to="/timeline" replace />} />
+    <Route path="/understanding/people" element={<Navigate to="/relationships" replace />} />
+    <Route path="/understanding/ahead" element={<Navigate to="/predict-self" replace />} />
+    <Route path="/settings" element={<Navigate to="/preferences" replace />} />
+    <Route path="/models" element={<Navigate to="/preferences?tab=ai" replace />} />
+    <Route path="/collaboration" element={<Navigate to="/conversation" replace />} />
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>;
+  const notices = <>
+    {vault?.unavailableFiles ? <div className="content-pending-notice" role="status">
+      {t("有 ${count} 个文件还没有下载到这台 Mac（可能正在从 iCloud 同步）。可以先阅读已有内容，等下载完成后再构建。", { count: vault.unavailableFiles })}
+    </div> : null}
+    {vault?.syncConflicts ? <div className="content-pending-notice" role="status">
+      {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储位置中可以看到它们所在的目录。", { count: vault.syncConflicts })}
+    </div> : null}
+  </>;
+  const demoNotice = !utilityWindow && vault?.knowledgeBaseId.toLowerCase() === "demo" ? <DemoKnowledgeBaseNotice
+    hasPersonalKnowledgeBase={Boolean(personalKnowledgeBase)}
+    onCreate={() => setCreateKnowledgeBaseOpen(true)}
+    onOpenPersonal={() => personalKnowledgeBase && void switchKnowledgeBase(personalKnowledgeBase.id)}
+  /> : null;
   return (
-    <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><div className={`app-shell desktop-shell${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${inspectorOpen && !utilityWindow && !detached && !localConversation ? " inspector-visible" : ""}${localConversation ? " local-conversation-mode" : ""}${window.desktop ? " native-desktop" : ""}`}>
+    <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><div className={`app-shell desktop-shell${plain ? " book-plain" : " book-app"}${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${window.desktop ? " native-desktop" : ""}`}>
       <a className="skip-link" href="#main-content">{t("跳到主要内容")}</a>
-      <header className="desktop-titlebar">
-        <div className="desktop-window-space" aria-hidden="true" />
-        <span className="desktop-window-title">{windowTitle}</span>
-        {!utilityWindow ? <><button className="desktop-icon" aria-label={t("搜索与命令")} title={t("搜索与命令 ⌘K")} onClick={searchWindow.show}><Icon name="search" size={17} /></button>
-        {!localConversation && !detached ? <button ref={agentToggleRef} className={`desktop-icon agent-toggle${inspectorOpen ? " selected" : ""}`} aria-label={inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")} aria-expanded={inspectorOpen} onClick={toggleInspector}><Icon name="spark" size={17} /><span className="agent-toggle-tooltip" role="tooltip">{inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")}</span></button> : null}</> : null}
-      </header>
-      <aside className="desktop-sidebar" aria-label={t("侧边栏")}>
-        <div className="desktop-identity"><img className="desktop-app-mark" src="/brand/app-icon.svg?v=app-icon-5" width={28} height={28} alt="" aria-hidden="true" /><b>The Way Here</b></div>
-        {vault ? <GlobalKnowledgeBaseSwitcher vault={vault} disabled={knowledgeBaseSwitching} onChange={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} onDelete={setDeleteKnowledgeBaseTarget} /> : null}
-        <nav id="main-navigation" className="desktop-navigation" aria-label={t("主要导航")} onClickCapture={event => { if ((event.target as Element).closest("a")) { setSuspendedInspectorMenu(activeMenu); window.dispatchEvent(new Event("suspend-floating-windows")); } }}>
-          {navigation.map((item) => <React.Fragment key={item.to}>
-            <div className="desktop-nav-row"><NavLink to={item.to} end={item.to === "/"} className={mainItemActive(item) ? "active" : ""}><Icon name={item.icon} size={16} /><span>{t(item.label)}</span></NavLink>{item.to === "/knowledge" ? <button aria-label={knowledgeExpanded ? t("收起已有理解") : t("展开已有理解")} aria-expanded={knowledgeExpanded} onClick={() => setKnowledgeExpanded((value) => !value)}><Icon name="down" size={12} /></button> : null}</div>
-            {item.children.length && (item.to !== "/knowledge" || knowledgeExpanded) ? <div className="desktop-subnav">{item.children.map((child) => <NavLink key={child.to} to={child.to} className={childItemActive(child) ? "active" : ""}>{t(child.label)}</NavLink>)}</div> : null}
-          </React.Fragment>)}
-        </nav>
-        <div className="desktop-sidebar-bottom"><div className="desktop-settings-row"><button onClick={openPreferences}><Icon name="controls" size={16} /><span>{t("偏好设置")}</span></button><AppUpdateSidebar /></div></div>
-      </aside>
-      <main className="main-area" id="main-content" tabIndex={-1}>
-        {knowledgeBaseSwitching ? <div className="knowledge-base-transition" role="status" aria-live="polite"><span />{t("正在打开「${name}」…", { name: switchingKnowledgeBaseName })}</div> : null}
-        {knowledgeBaseError ? <div className="knowledge-base-error" role="alert">{tr(knowledgeBaseError)}</div> : null}
-        {vault?.unavailableFiles ? <div className="content-pending-notice" role="status">
-          {t("有 ${count} 个文件还没有下载到这台 Mac（可能正在从 iCloud 同步）。可以先阅读已有内容，等下载完成后再构建。", { count: vault.unavailableFiles })}
-        </div> : null}
-        {vault?.syncConflicts ? <div className="content-pending-notice" role="status">
-          {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储位置中可以看到它们所在的目录。", { count: vault.syncConflicts })}
-        </div> : null}
-        <div className="page-frame">
-          {!utilityWindow && !detached ? <ModelOnboarding revision={revision} initialOpen={location.pathname === "/"} onOpenPreferences={openPreferences} /> : null}
-          {!utilityWindow && vault?.knowledgeBaseId.toLowerCase() === "demo" ? <DemoKnowledgeBaseNotice
-            hasPersonalKnowledgeBase={Boolean(personalKnowledgeBase)}
-            onCreate={() => setCreateKnowledgeBaseOpen(true)}
-            onOpenPersonal={() => personalKnowledgeBase && void switchKnowledgeBase(personalKnowledgeBase.id)}
-          /> : null}
-          <Routes>
-            <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-            <Route path="/preferences" element={<Preferences revision={revision} />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
-            <Route path="/" element={<Today revision={revision} />} />
-            <Route path="/dreams/*" element={!vault ? vaultGate
-              : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <section className="dream-page">
-                <h1>{dreamLibrary ? t("梦境在另一个知识库") : t("找不到这个梦境的知识库")}</h1>
-                {dreamLibrary ? <button disabled={knowledgeBaseSwitching} onClick={() => void switchKnowledgeBase(dreamLibrary.id, location.pathname)}>
-                  {t("打开「${name}」中的梦境", { name: demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name) })}
-                </button> : <Link to="/dreams">{t("返回梦境")}</Link>}
-              </section> : <Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} />} />
-            <Route path="/predict-self" element={vault ? <Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
-            <Route path="/questions" element={<QuestionsHub revision={revision} />} />
-            <Route path="/sources" element={<OrganizedSources revision={revision} />} />
-            <Route path="/sources/materials" element={<OrganizedSources revision={revision} />} />
-            <Route path="/knowledge" element={<KnowledgeHome revision={revision} />} />
-            <Route path="/focus/:signalId" element={<FocusWorkspace revision={revision} />} />
-            <Route path="/insights" element={<GrowthHub revision={revision} />} />
-            <Route path="/timeline" element={<Timeline revision={revision} />} />
-            <Route path="/relationships" element={<Relationships revision={revision} />} />
-            <Route path="/cards/personal-lines" element={<Cards revision={revision} category="personal-lines" />} />
-            <Route path="/cards/cycles" element={<Cards revision={revision} category="cycles" />} />
-            <Route path="/cards/systems" element={<Cards revision={revision} category="systems" />} />
-            <Route path="/letters" element={<Letters revision={revision} />} />
-            <Route path="/mental-models" element={<MentalModels revision={revision} />} />
-            <Route path="/search" element={<SearchResults revision={revision} libraryId={vault?.knowledgeBaseId} />} />
-            <Route path="/page/*" element={<Reader revision={revision} />} />
-            <Route path="/wiki" element={<Navigate to="/knowledge" replace />} />
-            <Route path="/understanding" element={<Navigate to="/knowledge" replace />} />
-            <Route path="/understanding/overview" element={<Navigate to="/knowledge" replace />} />
-            <Route path="/understanding/self" element={<Navigate to="/insights" replace />} />
-            <Route path="/understanding/life" element={<Navigate to="/timeline" replace />} />
-            <Route path="/understanding/people" element={<Navigate to="/relationships" replace />} />
-            <Route path="/understanding/ahead" element={<Navigate to="/predict-self" replace />} />
-            <Route path="/settings" element={<Navigate to="/preferences" replace />} />
-            <Route path="/models" element={<Navigate to="/preferences?tab=ai" replace />} />
-            <Route path="/collaboration" element={<Navigate to="/conversation" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
-      </main>
-      {dreamNotice && !dreamNotice.route.startsWith(location.pathname + "?") && <aside className="dream-notice" aria-label={dreamNotice.title}>
-        <strong role="status">{dreamNotice.title}</strong>
-        <Link to={dreamNotice.route} onClick={dismissDreamNotice}>{dreamNotice.body}</Link>
-        <button type="button" aria-label={t("关闭通知")} onClick={dismissDreamNotice}>×</button>
-      </aside>}
-      {!utilityWindow && !detached && !localConversation ? <FloatingAgentPanel open={inspectorOpen} triggerRef={agentToggleRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
+      {plain ? <>
+        <header className="desktop-titlebar">
+          <div className="desktop-window-space" aria-hidden="true" />
+          <span className="desktop-window-title">{windowTitle}</span>
+          {!utilityWindow ? <button className="desktop-icon" aria-label={t("搜索与命令")} title={t("搜索与命令 ⌘K")} onClick={searchWindow.show}><Icon name="search" size={17} /></button> : null}
+        </header>
+        <main className="main-area" id="main-content" tabIndex={-1}>
+          <div className="page-frame">
+            {demoNotice}
+            {routes}
+          </div>
+        </main>
+      </> : <BookShell
+        closed={closed}
+        libraries={libraries}
+        activeLibraryId={vault?.knowledgeBaseId}
+        switching={knowledgeBaseSwitching}
+        onOpen={openBook}
+        onClose={closeBook}
+        onSettings={openPreferences}
+        onSelectLibrary={(id) => void switchKnowledgeBase(id)}
+        onCreateLibrary={() => setCreateKnowledgeBaseOpen(true)}
+        floating={<>
+          {vault ? <FloatingAgentPanel open={agentOpen && !closed} triggerRef={agentHostRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
+          {dreamNotice && !dreamNotice.route.startsWith(location.pathname + "?") && <aside className="dream-notice" aria-label={dreamNotice.title}>
+            <strong role="status">{dreamNotice.title}</strong>
+            <Link to={dreamNotice.route} onClick={dismissDreamNotice}>{dreamNotice.body}</Link>
+            <button type="button" aria-label={t("关闭通知")} onClick={dismissDreamNotice}>×</button>
+          </aside>}
+        </>}
+      >
+        <BookNotices.Provider value={<>{notices}{demoNotice}</>}>{routes}</BookNotices.Provider>
+      </BookShell>}
+      {!utilityWindow ? <ModelOnboarding revision={revision} initialOpen={location.pathname === "/"} onOpenPreferences={openPreferences} /> : null}
+      {knowledgeBaseSwitching ? <div className="knowledge-base-transition" role="status" aria-live="polite"><span />{t("正在打开「${name}」…", { name: switchingKnowledgeBaseName })}</div> : null}
+      {knowledgeBaseError ? <div className="knowledge-base-error" role="alert">{tr(knowledgeBaseError)}</div> : null}
       {searchWindow.open ? <CommandPalette routes={navigation.flatMap(item => [{ title: item.label, to: item.to }, ...item.children.map(child => ({ title: child.label, to: child.to }))])} onClose={searchWindow.hide} onCapture={openCapture} onSettings={openPreferences} /> : null}
       {createKnowledgeBaseOpen ? <CreateKnowledgeBaseDialog onClose={() => setCreateKnowledgeBaseOpen(false)} onSubmit={createKnowledgeBase} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} /> : null}
       {deleteKnowledgeBaseTarget ? (() => {

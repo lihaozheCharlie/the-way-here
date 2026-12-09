@@ -1,0 +1,160 @@
+/* 页面通用部件：返回、标题、页脚、便签、胶囊标签、按钮，以及目录页。 */
+/* page furniture */
+.book-stage .ph { display: flex; align-items: flex-end; justify-content: space-between; padding-right: 100px; min-height: 84px; }
+.book-stage .eyebrow { font-family: var(--type); font-size: 12px; letter-spacing: .22em; color: var(--pencil); }
+.book-stage .h1 { font-family: var(--hand); font-size: 46px; line-height: 1.1; font-weight: 400; }
+.book-stage .h2 { font-family: var(--hand); font-size: 28px; line-height: 1.2; font-weight: 400; }
+.book-stage .sub { font-size: 13px; color: var(--pencil); margin-top: 2px; }
+.book-stage .home {
+ position: absolute;
+ right: 104px;
+ top: 42px;
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ font-family: var(--hand);
+ font-size: 22px;
+ color: var(--ink-2);
+ border-bottom: 1.5px dashed currentColor;
+ padding-bottom: 1px;
+}
+.book-stage .home:hover { color: var(--stamp); }
+.book-stage .home svg { width: 16px; height: 16px; }
+.book-stage .pf {
+ position: absolute;
+ left: 94px;
+ right: 58px;
+ bottom: 20px;
+ z-index: 3;
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ font-family: var(--type);
+ font-size: 12px;
+ color: var(--pencil);
+}
+.book-stage .pf button { color: var(--ink-2); border-bottom: 1px dashed currentColor; }
+.book-stage .pf button:hover { color: var(--stamp); }
+.book-stage .pf button:disabled { opacity: .3; pointer-events: none; }
+.book-stage .subtabs { display: flex; gap: 6px; margin: 10px 0 16px; }
+.book-stage .subtabs button {
+ font-size: 13px;
+ font-weight: 600;
+ padding: 5px 14px;
+ background: var(--book-paper-tab);
+ border-radius: 6px 6px 0 0;
+ color: var(--ink-2);
+ box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--black) 8%, transparent);
+}
+.book-stage .subtabs button.on { background: var(--paper); color: var(--ink); box-shadow: 0 -2px 4px color-mix(in srgb, var(--black) 12%, transparent); }
+.book-stage .subtabs button:hover { color: var(--stamp); }
+.book-stage .tape {
+ position: absolute;
+ width: 88px;
+ height: 24px;
+ background: color-mix(in srgb, var(--book-tape) 62%, transparent);
+ box-shadow: 0 1px 2px color-mix(in srgb, var(--black) 25%, transparent);
+ mix-blend-mode: multiply;
+ z-index: 5;
+ background-image: repeating-linear-gradient(90deg,color-mix(in srgb, var(--white) 25%, transparent) 0 6px,transparent 6px 12px);
+}
+.book-stage .tape.g { background-color: color-mix(in srgb, var(--book-tape-green) 65%, transparent); }
+.book-stage .tape.b { background-color: color-mix(in srgb, var(--book-tape-blue) 65%, transparent); }
+.book-stage .tape.r { background-color: color-mix(in srgb, var(--book-tape-red) 65%, transparent); }
+.book-stage .slip {
+ position: relative;
+ background: var(--paper);
+ padding: 14px 16px;
+ box-shadow: 0 2px 4px color-mix(in srgb, var(--black) 25%, transparent),0 8px 14px color-mix(in srgb, var(--black) 10%, transparent);
+}
+.book-stage .slip.y { background: var(--book-slip-yellow); }
+.book-stage .slip.k { background: var(--book-slip-kraft); }
+.book-stage .slip.g { background: var(--book-slip-green); }
+.book-stage .slip h4 { font-family: var(--hand); font-weight: 400; font-size: 22px; margin-bottom: 4px; }
+.book-stage .slip p { font-size: 13.5px; line-height: 1.75; color: var(--ink-2); }
+.book-stage .stamp {
+ position: absolute;
+ color: var(--stamp);
+ border: 3px double var(--stamp);
+ border-radius: 50%;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ font-family: var(--type);
+ text-align: center;
+ opacity: .8;
+ mix-blend-mode: multiply;
+ transform: rotate(-12deg);
+ -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='2'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -2.2 1.9'/></filter><rect width='200' height='200' filter='url(%23m)'/></svg>");
+}
+.book-stage .stamp b { font-size: 14px; letter-spacing: .1em; }
+.book-stage .stamp i { font-style: normal; font-size: 10px; letter-spacing: .2em; }
+.book-stage .btn { font-family: var(--type); font-size: 12px; letter-spacing: .14em; padding: 6px 16px; border: 1.5px solid var(--ink); border-radius: 2px; background: color-mix(in srgb, var(--white) 25%, transparent); }
+.book-stage .btn:hover { background: var(--ink); color: var(--book-on-ink); }
+.book-stage .btn.red { border-color: var(--stamp); color: var(--stamp); }
+.book-stage .btn.red:hover { background: var(--stamp); color: var(--book-on-stamp); }
+.book-stage .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent; }
+.book-stage .row { display: flex; gap: 26px; flex: 1; min-height: 0; }
+.book-stage .ul { background: linear-gradient(transparent 62%,color-mix(in srgb, var(--book-highlighter) 45%, transparent) 62% 92%,transparent 92%); }
+.book-stage .fade { animation: fi .45s both; }
+@keyframes fi {
+ from { opacity: 0; transform: translateY(5px); }
+ to { opacity: 1; }
+}
+/* toc */
+.book-stage .toc-l { width: 350px; position: relative; display: flex; flex-direction: column; padding-top: 8px; }
+.book-stage .big { font-family: var(--hand); font-weight: 400; font-size: 76px; line-height: 1.08; margin-top: 14px; letter-spacing: .02em; white-space: nowrap; }
+.book-stage .lede { font-size: 14px; line-height: 1.9; color: var(--ink-2); margin-top: 10px; max-width: 290px; }
+.book-stage .polaroid {
+ position: absolute;
+ left: 28px;
+ bottom: -6px;
+ width: 210px;
+ background: var(--book-photo);
+ padding: 12px 12px 10px;
+ transform: rotate(-3.5deg);
+ box-shadow: 0 3px 6px color-mix(in srgb, var(--black) 30%, transparent),0 12px 20px color-mix(in srgb, var(--black) 18%, transparent);
+}
+.book-stage .polaroid img { display: block; width: 100%; height: 150px; object-fit: cover; filter: sepia(.18) saturate(.9); }
+.book-stage .polaroid span { display: block; font-family: var(--hand); font-size: 20px; margin-top: 8px; text-align: center; }
+.book-stage .polaroid small { display: block; text-align: center; font-family: var(--type); font-size: 10px; color: var(--pencil); letter-spacing: .15em; }
+.book-stage .toc-r { flex: 1; padding-top: 12px; padding-right: 100px; }
+.book-stage .toc-r .cap { font-family: var(--type); letter-spacing: .5em; font-size: 14px; color: var(--pencil); padding-bottom: 8px; border-bottom: 2px solid var(--ink); margin-bottom: 10px; }
+.book-stage .ti { display: block; width: 100%; text-align: left; padding: 7px 0 6px; }
+.book-stage .ti .l { display: flex; align-items: baseline; gap: 8px; }
+.book-stage .ti .nm { font-size: 20px; font-weight: 700; letter-spacing: .08em; }
+.book-stage .ti .ld { flex: 1; border-bottom: 2px dotted color-mix(in srgb, var(--rule) 50%, transparent); transform: translateY(-4px); }
+.book-stage .ti .pn { font-family: var(--type); font-size: 15px; color: var(--ink-2); }
+.book-stage .ti .ds { display: block; font-size: 12.5px; color: var(--pencil); margin-top: 1px; }
+.book-stage .ti:hover .nm { color: var(--stamp); }
+.book-stage .ti.s { padding: 3px 0 2px 28px; }
+.book-stage .ti.s .nm { font-size: 15px; font-weight: 600; }
+/* shared page writing */
+.book-stage .pg.lined { background-position: 0 4px; }
+.book-stage .top { height: 34px; display: flex; align-items: center; gap: 20px; }
+.book-stage .top .home { position: static; font-size: 20px; padding-bottom: 0; line-height: 1; }
+.book-stage .top .tr { margin-left: auto; padding-right: 170px; display: flex; align-items: center; gap: 14px; font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .08em; }
+.book-stage .top .tr button { color: var(--ink-2); border-bottom: 1px dashed currentColor; }
+.book-stage .top .tr button:hover:not(:disabled) { color: var(--stamp); }
+.book-stage .top .tr button:disabled { opacity: .3; }
+.book-stage .top .tr .f.on { color: var(--stamp); border-bottom-style: solid; }
+.book-stage .ph { display: block; height: 102px; min-height: 0; padding: 10px 0 0; }
+.book-stage .h1 { font-size: 48px; }
+.book-stage .wr { flex: 1; min-height: 0; position: relative; }
+.book-stage .hand { font-family: var(--hand); }
+.book-stage .ink { font-family: var(--hand); font-size: 23px; line-height: 34px; letter-spacing: .04em; }
+.book-stage .pencil-note { font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: var(--pencil); }
+.book-stage .lk { border-bottom: 1.5px solid color-mix(in srgb, var(--stamp) 60%, transparent); color: var(--ink); }
+.book-stage .lk:hover { color: var(--stamp); }
+.book-stage .btn { white-space: nowrap; }
+/* 页面里的标题与段落不带走浏览器默认外边距；同样用零特异性，让既有组件自己的排版优先。 */
+:where(.book-stage .in) :where(h1, h2, h3, h4, h5, p, ul, ol, figure, blockquote, dl, dd) { margin: 0; }
+/* 胶囊标签：原稿在 extra.css 里把 index.html 的方角标签改成了胶囊，这里合成一条。 */
+.book-stage .chip { display: inline-block; font-family: inherit; font-size: 14px; letter-spacing: .06em; padding: 5px 14px; border: 1.5px solid color-mix(in srgb, var(--book-rule-sheet) 40%, transparent); border-radius: 99px; background: none; color: var(--ink-2); margin: 2px 4px 2px 0; cursor: pointer; }
+.book-stage .chip:hover { border-color: var(--ink); }
+.book-stage button.chip:hover { background: var(--ink); color: var(--book-on-ink); }
+.book-stage .chip.on { background: var(--ink); color: var(--book-sheet); border-color: var(--ink); }
+/* 手写输入：透明底，由各自的规则决定下划线。 */
+.book-stage :is(.sx, .ask, .rp, .flds, .pki, .fr) :is(input, textarea), .book-stage textarea.ruled, .book-stage .inl { font-family: var(--hand); color: var(--ink); background: transparent; border: 0; outline: 0; resize: none; width: 100%; }
+
