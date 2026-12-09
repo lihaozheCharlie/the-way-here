@@ -70,12 +70,17 @@ for (const item of uploads) {
     continue;
   }
   let ok = false;
+  let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt++) {
     console.log(`Uploading ${item.name} (attempt ${attempt}/3)...`);
-    const result = spawnSync('gh', ['release','upload',tag,item.file,'--clobber','--repo',repo], { cwd:studio, encoding:'utf8', stdio:'inherit', env:process.env });
+    const started = Date.now();
+    // Bounded so a collapsed route fails with a name instead of hanging the release for hours.
+    const result = spawnSync('gh', ['release','upload',tag,item.file,'--clobber','--repo',repo], { cwd:studio, encoding:'utf8', stdio:'inherit', env:process.env, timeout:60 * 60_000 });
     if (result.status === 0) { ok = true; break; }
+    lastError = result.error?.code === 'ETIMEDOUT' ? 'timed out after 60 min' : `exit ${result.status ?? result.signal}`;
+    console.log(`  ${item.name}: ${lastError} after ${Math.round((Date.now() - started) / 1000)}s`);
   }
-  if (!ok) throw new Error(`Failed to upload ${item.name} after 3 attempts; draft remains unpublished`);
+  if (!ok) throw new Error(`Failed to upload ${item.name} after 3 attempts (${lastError}); draft remains unpublished`);
 }
 const hosted = JSON.parse(run('gh', ['release','view',tag,'--repo',repo,'--json','assets,isDraft'], true));
 if (!hosted.isDraft) throw new Error('Expected draft release before publication');
