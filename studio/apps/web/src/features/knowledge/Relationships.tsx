@@ -12,7 +12,7 @@ import { Empty, Icon, Loading } from "../../shared/ui";
 import { UnderstandingBanner } from "./UnderstandingLayout";
 import { filterAndSortPeople, formatRelationshipDate, personRoleIds, primaryPersonRole, rolePersonCount, toggleRelationshipSelection, type RelationshipSort } from "./relationships-model";
 import "../sources/photo-memory.css";
-import { StructuredExplorer } from "./Cards";
+import { StructuredExplorer } from "./StructuredExplorer";
 import { EmbeddedPagePreview } from "./PagePreview";
 
 function PersonAvatar({ person, label }: { person: { title: string; avatarUrl?: string }; label?: string }) {

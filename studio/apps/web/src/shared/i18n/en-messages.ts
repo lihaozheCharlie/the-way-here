@@ -6,6 +6,21 @@
  * A missing key falls back to the Chinese source string.
  */
 export const enMessages: Record<string, string> = {
+  "又回到开头": "and it loops back to the start",
+  "收起完整模型": "Collapse the full model",
+  "阅读完整模型 ›": "Read the full model ›",
+  "阶段 · ${name}": "Stage · ${name}",
+  "原文 · ${name}": "Source · ${name}",
+  "主线、循环、系统与模型": "Threads, loops, systems and models",
+  "理解的分类": "Kinds of understanding",
+  "共 ${count} 条": "${count} entries",
+  "没有匹配的条目。换一个关键词试试。": "Nothing matches. Try another word.",
+  "还没有形成这一类理解。": "No understanding of this kind has taken shape yet.",
+  "还没有形成这一类理解。记下几段经历之后，这里会长出来。": "No understanding of this kind yet. It grows here after a few records.",
+  "从一条理解里牵出的原文": "A source a thread of understanding points to",
+  "理解自己 · ${kind}": "Understand yourself · ${kind}",
+  "从当前分类出发，结合证据和反例继续核对。": "Start from this kind and keep checking against evidence and counterexamples.",
+  "我想补充一段与「${title}」有关的新经历，请更新当前内容及受影响的关联页。": "I want to add a new experience related to “${title}”; please update this page and the pages it affects.",
   "主线、循环、现实系统、思维模型　${count} 条": "Personal threads, loops, everyday systems, mental models — ${count} entries",
   "${count} 个阶段与转折": "${count} stages and turning points",
   "${count} 封回信，可按时间或主题读": "${count} letters, by date or by theme",

@@ -30,16 +30,14 @@ import { TruncatedTextTooltip } from "../shared/TruncatedTextTooltip";
 import { Icon } from "../shared/ui";
 import { OrganizedSources } from "../features/sources/Sources";
 import { BookRecordPage, BookRecords } from "../features/sources/BookRecords";
-import { GrowthHub } from "../features/overview/GrowthHub";
+import { BookInsight, InsightRedirect } from "../features/knowledge/BookInsight";
 import { BookKnow } from "../features/knowledge/BookKnow";
 import { BookTalk } from "../features/overview/BookTalk";
 import { BookTalks } from "../features/overview/BookTalks";
 import { TableOfContents } from "../features/overview/TableOfContents";
 import { BookNow } from "../features/overview/BookNow";
 import { BookOrganize } from "../features/overview/BookOrganize";
-import { Cards } from "../features/knowledge/Cards";
 import { Letters } from "../features/knowledge/Letters";
-import { MentalModels } from "../features/knowledge/MentalModels";
 import { Reader } from "../features/knowledge/Reader";
 import { Relationships } from "../features/knowledge/Relationships";
 import { SearchResults } from "../features/knowledge/SearchResults";
@@ -328,14 +326,14 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/sources/files" element={vault ? <LegacyBookPage><OrganizedSources key={vault.knowledgeBaseId} revision={revision} /></LegacyBookPage> : vaultGate} />
     <Route path="/knowledge" element={<BookKnow key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/focus/:topicId" element={<BookTalk key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
-    <Route path="/insights" element={<LegacyBookPage><GrowthHub revision={revision} /></LegacyBookPage>} />
+    <Route path="/insights" element={<BookInsight key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/timeline" element={<LegacyBookPage><Timeline revision={revision} /></LegacyBookPage>} />
     <Route path="/relationships" element={<LegacyBookPage><Relationships revision={revision} /></LegacyBookPage>} />
-    <Route path="/cards/personal-lines" element={<LegacyBookPage><Cards revision={revision} category="personal-lines" /></LegacyBookPage>} />
-    <Route path="/cards/cycles" element={<LegacyBookPage><Cards revision={revision} category="cycles" /></LegacyBookPage>} />
-    <Route path="/cards/systems" element={<LegacyBookPage><Cards revision={revision} category="systems" /></LegacyBookPage>} />
+    <Route path="/cards/personal-lines" element={<InsightRedirect kind="line" />} />
+    <Route path="/cards/cycles" element={<InsightRedirect kind="loop" />} />
+    <Route path="/cards/systems" element={<InsightRedirect kind="sys" />} />
     <Route path="/letters" element={<LegacyBookPage><Letters revision={revision} /></LegacyBookPage>} />
-    <Route path="/mental-models" element={<LegacyBookPage><MentalModels revision={revision} /></LegacyBookPage>} />
+    <Route path="/mental-models" element={<InsightRedirect kind="model" param="model" />} />
     <Route path="/search" element={<LegacyBookPage><SearchResults revision={revision} libraryId={vault?.knowledgeBaseId} /></LegacyBookPage>} />
     <Route path="/page/*" element={isRecordPath(location.pathname, location.search) ? <BookRecordPage key={vault?.knowledgeBaseId} revision={revision} knowledgeBaseId={vault?.knowledgeBaseId ?? ""} /> : <LegacyBookPage><Reader key={vault?.knowledgeBaseId} revision={revision} /></LegacyBookPage>} />
     <Route path="/wiki" element={<Navigate to="/knowledge" replace />} />

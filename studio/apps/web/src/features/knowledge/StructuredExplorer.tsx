@@ -4,13 +4,12 @@ import { SearchField } from "../../shared/form-controls";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { StructuredCard } from "@the-way-here/shared";
-import { useApi } from "../../shared/use-api";
-import { categoryMeta, growthTabs } from "../../features/knowledge/navigation";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { Empty, Icon, Loading, PageHeader, SectionTabs } from "../../shared/ui";
+import { Empty, Icon } from "../../shared/ui";
 import { FileBrowserWorkspace, FileBrowserPane, FileBrowserItem } from "../../shared/FileBrowser";
 import { DocumentPreview } from "../../shared/DocumentPreview";
 
+/** 旧版卡片工作台：只剩人与世界在「人物还没成形、只有关系角色」时使用。 */
 export function StructuredExplorer({ cards, revision, contextScope, emptyLabel = tr("暂无内容"), suggestions = [] }: { cards: StructuredCard[]; revision: number; contextScope: string; emptyLabel?: string; suggestions?: string[] }) {
   const demo = useDemoLabels();
   const shownCard = (card: StructuredCard) => ({ title: demo.heading(card.id, card.excerpt) || demo.title(card.title), excerpt: demo.excerpt(card.id, card.excerpt) });
@@ -39,18 +38,4 @@ export function StructuredExplorer({ cards, revision, contextScope, emptyLabel =
     </FileBrowserWorkspace>
     {selected && <PageAgentContext context={{ scope: contextScope, title: shownCard(selected).title, pageId: selected.id, summary: shownCard(selected).excerpt, defaultMode: "write", suggestions: suggestions.length ? suggestions : [tr("我想补充一段新经历，请帮我放到当前内容的合适位置。"), tr("请沿着当前页面的证据，告诉我还有什么值得继续追问。")] }} />}
   </>;
-}
-
-export function Cards({ revision, category }: { revision: number; category: "personal-lines" | "cycles" | "systems" }) {
-  const meta = categoryMeta[category] || { title: category, intro: "" };
-  const { data, loading, error } = useApi<StructuredCard[]>(`/api/views/cards/${category}`, revision);
-  if (loading) return <Loading />;
-  if (error || !data) return <Empty>{error ? tr(error) : tr("暂时无法读取这些内容，请刷新重试。")}</Empty>;
-  return (
-    <div>
-      <SectionTabs items={growthTabs} />
-      <PageHeader title={tr(meta.title)} description={tr(meta.intro)} />
-      <StructuredExplorer cards={data} revision={revision} contextScope={tr("理解自己 · ${meta.title}", { "meta.title": tr(meta.title) })} suggestions={[tr("我想补充一段与“${meta.title}”有关的新经历，请更新当前页面及受影响的关联页。", { "meta.title": tr(meta.title) }), tr("请结合当前内容和原始证据，指出一个可能遗漏的反例或竞争解释。")]} />
-    </div>
-  );
 }

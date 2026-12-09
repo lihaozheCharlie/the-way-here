@@ -10,8 +10,7 @@ import { FileBrowserItem } from "../FileBrowser";
 import { FileMenu } from "../FileMenu";
 import { demoSeedExcerpts } from "./demo-excerpt-data";
 import { SearchResults } from "../../features/knowledge/SearchResults";
-import { Cards } from "../../features/knowledge/Cards";
-import { MentalModels } from "../../features/knowledge/MentalModels";
+import { BookInsight } from "../../features/knowledge/BookInsight";
 import { Relationships } from "../../features/knowledge/Relationships";
 import { BookTalks } from "../../features/overview/BookTalks";
 import { BookKnow, TagSummary } from "../../features/knowledge/BookKnow";
@@ -253,7 +252,7 @@ describe("English chrome", () => {
     expect(chromeText(settings)).not.toMatch(CJK);
   });
 
-  it("renders overview card lists, mental models, and relationship rows in English", () => {
+  it("renders the insight page and relationship rows in English", () => {
     const lineId = "wiki/01 个人主线/从证明自己到建设选择权";
     const line = { id: lineId, title: "从证明自己到建设选择权", excerpt: demoSeedExcerpts[`${lineId}.md`]!, sections: [{ heading: "早年", body: "想摆脱被评价。" }] } as StructuredCard;
     const modelId = "wiki/09 思维模型/把评价当信息，不当判决";
@@ -266,20 +265,21 @@ describe("English chrome", () => {
     const relationships = { roles: [role], groups: [{ name: "家人", people: [person] }], totalPeople: 1 } as RelationshipsView;
     mocks.useApi.mockImplementation((url: string) => {
       if (url === "/api/views/cards/personal-lines") return { data: [line], loading: false };
+      if (url === "/api/views/cards/cycles") return { data: [], loading: false };
+      if (url === "/api/views/cards/systems") return { data: [], loading: false };
       if (url === "/api/views/cards/mental-models") return { data: [model], loading: false };
       if (url === "/api/views/mental-models") return { data: undefined, loading: false };
+      if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
+      if (url === "/api/pages?sources=false") return { data: [], loading: false };
       if (url === "/api/views/relationships") return { data: relationships, loading: false };
       if (url.startsWith("/api/pages/")) return { data: documentPage, loading: false };
       return { data: undefined, loading: false };
     });
-    const cards = chromeText(renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><Cards revision={0} category="personal-lines" /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
-    expect(cards).toContain("From proving yourself to building room to choose");
-    expect(cards).not.toMatch(CJK);
-    const models = chromeText(renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><MentalModels revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
-    expect(models).toContain("Treat evaluation as information, not a verdict");
-    expect(models).toContain("Model definition");
-    expect(models).toContain("What it explains");
-    expect(models).not.toMatch(CJK);
+    const insight = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/insights?it=model"]} ><ActiveLibraryProvider id="demo"><BookInsight revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+    expect(insight).toContain("Treat evaluation as information, not a verdict");
+    expect(insight).toContain("Model definition");
+    expect(insight).toContain("What it explains");
+    expect(insight).not.toMatch(CJK);
     const people = chromeText(renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><Relationships revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
     expect(people).toContain("Aning");
     expect(people).toContain("Counterexamples");
