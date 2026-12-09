@@ -66,7 +66,7 @@ export const bookPages: readonly BookPageDef[] = [
   { id: "ddetail", label: "梦境", folio: 17, paper: "cream", tab: "dream", up: "dream", matches: dreamPage(/^\/[^/]+$/) },
   { id: "dins", label: "已收藏的洞察", folio: 18, paper: "lined", tab: "dream", up: "dream", to: "/dreams/insights", matches: exact("/dreams/insights") },
   { id: "organize", label: "整理成日记", folio: 19, paper: "lined", tab: "now", up: "now", to: "/organize", matches: under("/organize") },
-  { id: "future", label: "看见未来", folio: 22, paper: "grid", tab: "dream", to: "/predict-self", matches: under("/predict-self") },
+  { id: "future", label: "看见未来", folio: 22, paper: "grid", tab: "dream", up: "dream", to: "/predict-self", matches: under("/predict-self") },
   { id: "search", label: "搜索", folio: 23, paper: "dot", to: "/search", matches: under("/search") },
 ];
 

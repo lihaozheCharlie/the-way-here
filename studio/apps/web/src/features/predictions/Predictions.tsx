@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PredictionView, PredictionThoughtKind } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
+import { BookPage } from "../../shared/book/BookPage";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import "./predictions.css";
 import { PredictionProgress, UnderstandingDetails } from "./PredictionSetup";
@@ -10,6 +11,7 @@ import { LifeScenarios } from "./LifeScenarios";
 import { TextArea } from "../../shared/form-controls";
 import { demoJsonText, overlayDemoJson, useI18n } from "../../shared/i18n";
 
+/** 看见未来的正文：锁定页、准备页或预测报告，共用同一张方格纸。 */
 export function PredictionContent({ view, refresh, busy, scan }: { view: PredictionView; refresh: (thoughts: string, kind: PredictionThoughtKind) => void; busy: boolean; scan?: () => void }) {
   const locked = !view.understanding.unlocked;
   const [thoughts, setThoughts] = useState(view.thoughts || "");
@@ -28,14 +30,12 @@ export function PredictionContent({ view, refresh, busy, scan }: { view: Predict
   const understanding = overlayDemoJson(view.knowledgeBaseId, locale, "predictions/state.json", view.understanding, "$.assessment");
   const report = view.report ? overlayDemoJson(view.knowledgeBaseId, locale, "predictions/state.json", view.report, "$.report") : view.report;
   const submit = () => refresh(thoughts === storedThoughts ? storedThoughts : thoughts, thoughtKind);
-  if (locked && !view.report) return <div className="prediction-page">
-    <header className="prediction-setup-header"><p>{t("看见未来")}</p><h1>{t("基于过去的选择和习惯，看看未来可能通向的几条路")}</h1></header>
+  if (locked && !view.report) return <>
     <PredictionProgress score={understanding} />
     <LockedUnderstanding score={understanding} scan={scan} busy={generating} />
     {understanding.scannedAt && <UnderstandingDetails score={understanding} />}
-  </div>;
-  if (!view.report) return <div className="prediction-page">
-    <header className="prediction-setup-header"><p>{t("看见未来")}</p><h1>{t("基于过去的选择和习惯，看看未来可能通向的几条路")}</h1></header>
+  </>;
+  if (!view.report) return <>
     <PredictionProgress score={view.understanding} />
     <section className="prediction-ready" aria-labelledby="prediction-ready-heading" aria-busy={generating}>
       <span className="prediction-qualified">{t("了解程度 ${score}/100 · 已达标", { score: understanding.score })}</span>
@@ -54,12 +54,9 @@ export function PredictionContent({ view, refresh, busy, scan }: { view: Predict
       {understanding.error && <p className="prediction-notice prediction-error" role="alert">{t(understanding.error)}</p>}
     </section>
     <UnderstandingDetails score={understanding} compact />
-  </div>;
-  return <div className="prediction-page">
-    <header className="prediction-header"><div><h1>{t("看见未来")}</h1><p>{t("基于过去的选择和习惯，看看未来可能通向的几条路。")}</p></div>
-      <button type="button" className="prediction-refresh" disabled={generating || !canPredict} onClick={submit}>{understanding.scanStatus === "running" ? t("扫描中…") : generating ? t("正在预测…") : report ? t("重新预测") : t("看见未来")}</button>
-    </header>
-    {report && <button type="button" className="prediction-feedback-jump" onClick={()=>{thoughtsInput.current?.scrollIntoView({block:"center",behavior:"auto"});thoughtsInput.current?.focus({preventScroll:true});}}>{t("写下你的想法 ↓")}</button>}
+  </>;
+  return <>
+    <div className="prediction-head-row"><button type="button" className="prediction-refresh" disabled={generating || !canPredict} onClick={submit}>{understanding.scanStatus === "running" ? t("扫描中…") : generating ? t("正在预测…") : report ? t("重新预测") : t("看见未来")}</button></div>
     {view.stale && view.status !== "failed" && !view.error && (!dismissedChange || dismissedChange !== (view.changeToken || "changed")) && view.status !== "running" && <aside className="prediction-update" role="status"><div><strong>{locked ? t("请先扫描了解度，再更新预测") : t("有更新，可以重新预测了")}</strong><p>{t("资料或预测规则已发生变化，可能影响原来的判断。")}</p></div><button type="button" className="prediction-refresh" disabled={generating} onClick={locked ? scan : submit}>{locked ? t("扫描了解度") : t("重新预测")}</button><button type="button" className="prediction-dismiss" onClick={() => setDismissedChange(view.changeToken || "changed")}>{t("暂时不用")}</button></aside>}
     {view.status === "running" && <p className="prediction-notice" role="status">{view.progress ? t(view.progress) : t("正在结合记录和你的想法梳理可能的路径")}{t("。")}{report ? t("你可以先阅读上一版。") : t("完成后会显示在这里。")}</p>}
     {view.error && <p className="prediction-notice prediction-error" role="alert">{t("这次预测没有完成：${error}。", { error: view.error })}{report ? t("当前展示的是上次成功生成的旧版，尚未更新。") : t("请重新预测。")}</p>}
@@ -73,10 +70,11 @@ export function PredictionContent({ view, refresh, busy, scan }: { view: Predict
     </section>
     {view.generatedAt && <p className="prediction-date">{t("更新于 ${when} · 根据当时的记录与想法生成", { when: new Date(view.generatedAt).toLocaleString(locale === "en" ? "en" : "zh-CN") })}</p>}
     <p className="prediction-footnote">{t("这是当前轨迹投出的影子。你的选择变了，它也会跟着变。")}</p>
-  </div>;
+  </>;
 }
 
 export function Predictions({ knowledgeBaseId }: { knowledgeBaseId: string }) {
+  const { t, locale } = useI18n();
   const [localRevision, setLocalRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState("");
@@ -100,10 +98,20 @@ export function Predictions({ knowledgeBaseId }: { knowledgeBaseId: string }) {
     catch (reason: any) { setRequestError(reason.message); }
     finally { setBusy(false); }
   }
-  const { t, locale } = useI18n();
+  const view = data && data.knowledgeBaseId === knowledgeBaseId ? data : undefined;
   const failure = error || refreshError;
-  if (!data || data.knowledgeBaseId !== knowledgeBaseId) return <div className="prediction-page" role={failure ? "alert" : "status"}><h1>{t("看见未来")}</h1><p>{failure ? t(failure) : t("正在整理对你的了解…")}</p>{failure && <button onClick={() => setLocalRevision(value => value + 1)}>{t("重试")}</button>}</div>;
-  const summary = data.report ? demoJsonText(knowledgeBaseId, locale, "predictions/state.json", "$.report.current", data.report.current) : t("从真实经历聊起，慢慢理解你想成为的人。");
+  const summary = view?.report ? demoJsonText(knowledgeBaseId, locale, "predictions/state.json", "$.report.current", view.report.current)
+    : t("从真实经历聊起，慢慢理解你想成为的人。");
   const alert = requestError || failure;
-  return <>{alert && <p role="alert">{t(alert)}</p>}<PredictionContent key={knowledgeBaseId} view={data} busy={busy} scan={() => void refresh("", true)} refresh={(thoughts,kind) => void refresh(thoughts,false,kind)} /><PageAgentContext context={{ scope: t("看见未来"), title: t("聊聊未来的可能性"), summary, defaultMode: "read", suggestions: [t("这条预测里有哪些假设还需要我补充？"), t("我想说说自己想成为什么样的人。")] }} /></>;
+  return <>
+    <BookPage page="future" title={t("看见未来")} sub={t("基于过去的选择和习惯，看看未来可能通向的几条路。")}>
+      <div className="wr fut-body">
+        {alert && <p className="book-note" role="alert">{t(alert)}</p>}
+        {!view ? <div className="prediction-page" role={failure ? "alert" : "status"}><p>{failure ? t(failure) : t("正在整理对你的了解…")}</p>
+          {failure && <button type="button" className="btn" onClick={() => setLocalRevision(value => value + 1)}>{t("重试")}</button>}</div>
+          : <div className="prediction-page"><PredictionContent key={knowledgeBaseId} view={view} busy={busy} scan={() => void refresh("", true)} refresh={(thoughts, kind) => void refresh(thoughts, false, kind)} /></div>}
+      </div>
+    </BookPage>
+    <PageAgentContext context={{ scope: t("看见未来"), title: t("聊聊未来的可能性"), summary, defaultMode: "read", suggestions: [t("这条预测里有哪些假设还需要我补充？"), t("我想说说自己想成为什么样的人。")] }} />
+  </>;
 }

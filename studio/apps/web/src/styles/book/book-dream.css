@@ -140,3 +140,41 @@
 .book-stage .ins p { font-family: var(--hand); font-size: 23px; line-height: 1.5; }
 .book-stage .ask .btn { flex: none; }
 .book-stage .dgrid { top: 176px!important; }
+
+/* 梦境页签按手记版式重排后补的规则。 */
+/* 首页：输入框下的一句小注。 */
+.book-stage .ask-note { margin: 8px 0 2px; }
+/* 入梦点与洞察列表：分栏翻页，不再整页滚动。 */
+.book-stage .pgs.dpts { top: 46px; bottom: 4px; left: 0; right: 0; width: auto; }
+.book-stage .pgs.dinsl { top: 8px; bottom: 4px; left: 0; right: 0; width: auto; }
+.book-stage .pgs .dlist .pt, .book-stage .pgs .dlist .pb, .book-stage .pgs .dlist .ins, .book-stage .pgs .dlist .dempty, .book-stage .pgs .dlist .dpt { break-inside: avoid; }
+.book-stage .dlist .dpt[open] > .pt b { color: var(--stamp); }
+.book-stage .dlist .dpt summary { list-style: none; }
+.book-stage .dlist .dpt summary::-webkit-details-marker { display: none; }
+.book-stage .dlist .pt b { display: block; font-family: var(--hand); font-weight: 400; font-size: 22px; }
+.book-stage .dlist .pt small { display: block; font-size: 12px; color: var(--pencil); }
+.book-stage .dlist .pt .dst { margin-top: 2px; }
+.book-stage .dempty .btn, .book-stage .dempty button { margin-top: 12px; }
+.book-stage .dempty p { font-size: 13px; color: var(--pencil); margin-top: 4px; }
+/* 梦境详情：整页分栏阅读。 */
+.book-stage .pgs.ddtl { top: 0; bottom: 34px; left: 0; right: 0; width: auto; }
+.book-stage .pgs .ds, .book-stage .pgs .dtd, .book-stage .pgs .dh, .book-stage .pgs .dm { break-inside: avoid; }
+.book-stage .dtd summary { list-style: none; cursor: pointer; display: inline-block; }
+.book-stage .dtd summary::-webkit-details-marker { display: none; }
+.book-stage .dtd summary::before { content: "＋"; font-family: var(--type); font-size: 11px; color: var(--pencil); margin-right: 6px; }
+.book-stage .dtd[open] summary::before { content: "－"; }
+.book-stage .insp h5 { font-family: var(--hand); font-weight: 400; font-size: 19px; margin-top: 8px; }
+.book-stage .dtb h5 { margin-top: 8px; }
+/* 入梦准备：日期两栏与补充说明。 */
+.book-stage .dream-prep-fields { display: grid; gap: 10px; }
+/* 看见未来：设计稿没有这一页，沿用现有版式，但内容在一页手记里翻看。 */
+.book-stage .wr.fut-body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent; padding-right: 8px; }
+.book-stage .prediction-head-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+/* 梦醒的通知浮条：原 dreams.css 里搬来，样式不变，层级仍低于页签。 */
+.dream-notice {
+  position: fixed; z-index: 30; inset: auto 18px 18px auto; max-width: calc(100vw - 36px);
+  display: flex; gap: 12px; align-items: center; padding: 10px 13px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--shadow-panel);
+}
+.dream-notice a { color: var(--accent-ink); }
+.dream-notice button { border: none; background: none; color: var(--ink-soft); font-size: 20px; cursor: pointer; }

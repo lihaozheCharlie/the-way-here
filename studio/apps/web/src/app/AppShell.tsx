@@ -315,13 +315,13 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/organize" element={vault ? <BookOrganize key={vault.knowledgeBaseId} revision={revision} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
     <Route path="/toc" element={<TableOfContents revision={revision} />} />
     <Route path="/dreams/*" element={!vault ? vaultGate
-      : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <section className="dream-page">
-        <h1>{dreamLibrary ? t("梦境在另一个知识库") : t("找不到这个梦境的知识库")}</h1>
-        {dreamLibrary ? <button disabled={knowledgeBaseSwitching} onClick={() => void switchKnowledgeBase(dreamLibrary.id, location.pathname)}>
+      : dreamLibraryId && dreamLibraryId !== vault.knowledgeBaseId ? <LegacyBookPage><div className="wr"><div className="dempty">
+        <b>{dreamLibrary ? t("梦境在另一个知识库") : t("找不到这个梦境的知识库")}</b>
+        {dreamLibrary ? <button type="button" className="btn" disabled={knowledgeBaseSwitching} onClick={() => void switchKnowledgeBase(dreamLibrary.id, location.pathname)}>
           {t("打开「${name}」中的梦境", { name: demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name) })}
-        </button> : <Link to="/dreams">{t("返回梦境")}</Link>}
-      </section> : <LegacyBookPage><Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /></LegacyBookPage>} />
-    <Route path="/predict-self" element={vault ? <LegacyBookPage><Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /></LegacyBookPage> : vaultGate} />
+        </button> : <Link className="btn" to="/dreams">{t("返回梦境")}</Link>}
+      </div></div></LegacyBookPage> : <Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} />} />
+    <Route path="/predict-self" element={vault ? <Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
     <Route path="/questions" element={<BookTalks key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
     <Route path="/sources" element={vault ? <BookRecords key={vault.knowledgeBaseId} revision={revision} /> : vaultGate} />
     <Route path="/sources/materials" element={<Navigate to="/sources" replace />} />
