@@ -271,6 +271,17 @@ validation:
   await settle('log');
   await expect(page.locator('#main-content .top .tr')).toContainText('1 / ');
   record('the page overlay covers only the body; paging stops at both ends and a back-flip lands on the previous item');
+  // 「原文」在第二栏，第 1 页上点它：翻页要等这一下点完，浮层照常打开。
+  await go('/insights?it=line', 'insight');
+  await expect(folio).toHaveText(/第 1 \/ 2 页/);
+  await page.locator('#main-content .stc .chip', { hasText: '原文' }).first().click();
+  const sourcePaper = page.getByRole('dialog');
+  await expect(sourcePaper).toBeVisible();
+  await expect(page.locator('#main-content .in > .wr').getByRole('dialog')).toHaveCount(1);
+  await expect(folio).toHaveText(/第 2 \/ 2 页/);
+  await page.keyboard.press('Escape');
+  await expect(sourcePaper).toHaveCount(0);
+  record('a click on a control outside the shown page still lands, and the page follows it');
 
   // 事件页自己不是记录：浮层里回到它链回的那篇生活记录。
   await go('/timeline', 'timeline');

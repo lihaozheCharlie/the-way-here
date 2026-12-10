@@ -53,6 +53,9 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
     const element = colsRef.current;
     if (!element) return;
     // 键盘走进哪一栏就翻到哪一栏：浏览器为了露出焦点会自己把容器滚过去，页脚和页码要跟上是第几栏。
+    let pressed: Element | null = null;
+    let held = -1;
+    const press = (event: PointerEvent) => { pressed = event.target instanceof Element ? event.target : null; held = -1; };
     const follow = (event: FocusEvent) => {
       const target = event.target;
       const width = element.clientWidth;
@@ -65,9 +68,16 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
       // 比一栏还宽的东西（编辑区、整段文字）跨在几栏上，不拿它判断；别的按左边缘算在第几栏，栏里靠右的小按钮不会被算到下一栏。
       if (box.width > width * scale) return;
       const column = Math.floor(((box.left - frame.left) / scale + element.scrollLeft + 0.5) / width);
-      if (column !== wanted.current) setPage(column);
+      if (column === wanted.current) return;
+      held = -1;
+      // 鼠标按下去才拿到焦点的，等这一下点完再翻：按着的时候挪动内容，松开时点到的就是别的东西了。
+      if (pressed && target.contains(pressed)) held = column;
+      else setPage(column);
     };
+    const settleClick = () => { const column = held; held = -1; pressed = null; if (column >= 0) setPage(column); };
+    element.addEventListener("pointerdown", press, true);
     element.addEventListener("focusin", follow);
+    element.addEventListener("click", settleClick);
     // 窗口缩放、字体加载完、图片到位，都会改变分栏。
     const resize = new ResizeObserver(settle);
     resize.observe(element);
@@ -78,7 +88,9 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
     document.fonts?.ready.then(() => { if (live) settle(); });
     return () => {
       live = false;
+      element.removeEventListener("pointerdown", press, true);
       element.removeEventListener("focusin", follow);
+      element.removeEventListener("click", settleClick);
       resize.disconnect();
       mutate.disconnect();
       element.removeEventListener("load", settle, true);
