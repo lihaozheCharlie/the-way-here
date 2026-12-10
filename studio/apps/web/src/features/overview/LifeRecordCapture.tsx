@@ -1,6 +1,6 @@
 import { readPreference, writePreference } from "../../shared/preference-storage";
 import { useEffect, useId, useRef, useState } from "react";
-import { NavLink, useSearchParams } from "react-router-dom";
+import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { isTerminalRunStatus, type WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { TextArea } from "../../shared/form-controls";
@@ -28,7 +28,9 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   const [photoDefaultFolder, setPhotoDefaultFolder] = useState(() => readPreference(photoFolderKey) || "照片记忆");
   const [photoFolder, setPhotoFolder] = useState(photoDefaultFolder);
   const [photoStatus, setPhotoStatus] = useState(tr("照片库不会被改动，也不会发送给 AI"));
-  const photosBridge = !standalone ? photoLibraryBridge() : undefined;
+  // 找照片从「此刻」搬到了随手记窗口，窗口里也要能搜系统照片库；只在装了照片桥的 Mac 客户端里有。
+  const photosBridge = photoLibraryBridge();
+  const navigate = useNavigate();
   const legacyKey = `${standalone ? "desktop" : "today"}.capture.${knowledgeBaseId}`;
   const capture = useCaptureDraft(knowledgeBaseId, legacyKey);
   const { draft, key } = capture;
@@ -148,6 +150,10 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
     </form>
     <p className="capture-trust">{t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在")}<button type="button" onClick={openPreferences}>{t("偏好设置")}</button>{t("里更换或停用。")}</p>
     </div>
+    {source === "photo" && !photosBridge && <div className="capture-photo-unavailable" role="status">
+      <p>{t("照片库目前仅支持 macOS 桌面应用")}</p>
+      <button type="button" className="btn" onClick={() => navigate("/sources/files?import=true")}>{t("导入资料")} <Icon name="arrow" size={14} /></button>
+    </div>}
     {photosBridge && <div hidden={source !== "photo"} role="tabpanel" id={`${headingId}-panel-photo`} aria-labelledby={`${headingId}-tab-photo`}>
       <div className="capture-editor-body"><PhotoLibrarySearch bridge={photosBridge} knowledgeBaseId={knowledgeBaseId} destination={photoFolder} onDestination={setPhotoFolder} onStatus={setPhotoStatus} onSelectionCount={setPhotoCount} active={source === "photo"} /></div>
       <footer className="capture-footer"><button type="button" className="capture-destination" disabled={busy} title={t("选择照片记忆保存目录")} onClick={() => setDialog("photo-folder")}><Icon name="folder" size={16} /><span>{t("保存到")} <span>{t("生活记录")} / <strong>{demo.folder(photoFolder)}</strong></span></span><Icon name="down" size={13} /></button><span role="status">{t(photoStatus)}</span></footer>

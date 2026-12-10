@@ -18,6 +18,9 @@
 .capture-chat { color:var(--ink); }
 .capture-trust { margin:0; padding:0 26px 16px; color:var(--ink-soft); font-size:12px; line-height:1.6; }
 .capture-trust button { border:0; padding:0; background:transparent; color:var(--accent-primary); text-decoration:underline; }
+/* 浏览器和没有照片桥的窗口里，「找照片」落到这里：一句说明，加一条带照片进来的路。 */
+.capture-photo-unavailable { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:22px 26px 24px; color:var(--ink-soft); font-size:14px; line-height:1.7; }
+.capture-photo-unavailable p { margin:0; }
 .capture-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 26px; border-top:1px solid var(--line); background:var(--surface-tinted); color:var(--ink-soft); font-size:12px; }
 .capture-destination { display:flex; align-items:center; gap:7px; min-width:0; border:0; background:transparent; padding:0; color:var(--ink-soft); font-size:12px; text-align:left; }
 .capture-destination > span { overflow-wrap:anywhere; }
