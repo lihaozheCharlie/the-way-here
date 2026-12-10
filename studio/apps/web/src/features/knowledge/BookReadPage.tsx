@@ -7,6 +7,7 @@ import { useBookTurn } from "../../shared/book/turn";
 import { documentHeadingPrefix, editableMarkdownDocument, MarkdownBody } from "../../shared/markdown";
 import { apiPageHref, pageHref } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
+import { FileMenu } from "../../shared/FileMenu";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { recordTitle } from "../sources/book-records";
@@ -40,7 +41,11 @@ export function BookReadPage({ revision }: { revision: number }) {
 
   return <>
     <BookPage page="read" title={page ? demo.title(page.title) : t("阅读")} sub={page ? `${category}${date ? `\u3000${date}` : ""}` : undefined} back={back} pager={pager}
-      tools={page ? <Link to={editHref} state={{ returnTo: here, returnLabel: t("回到这一页") }}>{t("编辑这一页")} ›</Link> : undefined}>
+      // 整理出来的页面在这里改名、打开原始目录或删除；列表上不再摆文件菜单，这些都归到页面上。
+      tools={page ? <>
+        <Link to={editHref} state={{ returnTo: here, returnLabel: t("回到这一页") }}>{t("编辑这一页")} ›</Link>
+        {page.isSource ? null : <FileMenu page={page} onDeleted={() => go(back.to)} />}
+      </> : undefined}>
       <div className="wr read-page">
         <div className="pgs ovp" ref={root}><div className="cols rdr" ref={cols}>
           {loading ? <p className="book-note" role="status">{t("正在读取这一页…")}</p> : null}
