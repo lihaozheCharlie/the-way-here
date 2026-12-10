@@ -217,7 +217,9 @@ describe("letter reader", () => {
     view = { letters: [], threads: [], years: [] };
     expect(render()).toContain("当前范围暂无回信");
     lettersError = "暂时无法连接";
-    expect(render()).toContain("暂时无法连接");
+    // 读不出来是一句手记口气的话，不把服务端的原文摆出来。
+    expect(render()).toContain("回信暂时无法读取，请刷新重试。");
+    expect(render()).not.toContain("暂时无法连接");
   });
 
   it("keeps original reading available when version history fails", () => {
