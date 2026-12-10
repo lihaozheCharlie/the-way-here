@@ -215,9 +215,9 @@ function DreamHome({ runs, points, collection, preferences, filter, setFilter, e
   const suggestions = points.filter(point => preferences[pointKey(point.source)] !== "ignored").slice(0, 3);
   return <BookPage page="dream" title={t("今晚，在哪里入梦？")} sub={t("描述一个你想重新选择的时刻，或者从人生阶段里挑一个。")} pager={pager}
     tools={<>
-      <button type="button" onClick={() => navigate("/dreams/points")}>{t("入梦点")}</button>
-      <button type="button" onClick={() => navigate("/dreams/insights")}>{t("已收藏的洞察 ${count}", { count: collection.insights.length })}</button>
-      <button type="button" onClick={() => navigate("/predict-self")}>{t("看见未来 ›")}</button>
+      <button type="button" data-to="/dreams/points" onClick={() => navigate("/dreams/points")}>{t("入梦点")}</button>
+      <button type="button" data-to="/dreams/insights" onClick={() => navigate("/dreams/insights")}>{t("已收藏的洞察 ${count}", { count: collection.insights.length })}</button>
+      <button type="button" data-to="/predict-self" onClick={() => navigate("/predict-self")}>{t("看见未来 ›")}</button>
     </>}>
     <div className="wr">
       {alert}

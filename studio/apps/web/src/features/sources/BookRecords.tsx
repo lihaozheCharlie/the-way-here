@@ -44,7 +44,7 @@ export function BookRecords({ revision }: { revision: number }) {
       tools={<>
         <Link to="/">{t("+ 记一笔")}</Link>
         <Link to="/sources/files?import=true">{t("导入资料")}</Link>
-        <Link to="/sources/files">{t("整理文件")}</Link>
+        <Link to="/sources/files" data-to="/sources/files">{t("整理文件")}</Link>
       </>}>
       <div className="wr">
         <div className="fold" role="group" aria-label={t("按类型筛选")}>
@@ -55,7 +55,7 @@ export function BookRecords({ revision }: { revision: number }) {
             {error ? <p className="book-note" role="alert">{t("生活记录暂时无法读取，请刷新重试。")}</p> : null}
             {!error && !loading && !shown.length ? <p className="book-note">{t("还没有记录。写下第一条之后，这里会长出东西。")}</p> : null}
             {shown.map((record) => {
-              return <button key={record.page.id} type="button" data-record={record.page.id} onClick={() => navigate(recordLink(record.page.id, kind))}>
+              return <button key={record.page.id} type="button" data-record={record.page.id} data-to={recordLink(record.page.id, kind)} onClick={() => navigate(recordLink(record.page.id, kind))}>
                 <time dateTime={record.date.toISOString()}>{recordDateLabel(record.date)}</time>
                 <span className="t">{recordTitle(demo.title(record.page.title))}</span>
                 <span className="ld" aria-hidden="true" />

@@ -106,7 +106,7 @@ export function BookKnow({ revision }: { revision: number }) {
         <div className="kcol">
           <div className="kl">
             <div className="pencil-note know-side-note">{t("子目录")}</div>
-            {subpages.map((sub) => <button key={sub.id} type="button" className="ksub" onClick={() => go(sub.to)}>
+            {subpages.map((sub) => <button key={sub.id} type="button" className="ksub" data-to={sub.to} onClick={() => go(sub.to)}>
               <span className="l"><b>{t(sub.name)}</b><span className="ld" aria-hidden="true" /><i>{t("第 ${page} 页", { page: bookPageById(sub.id as "insight")?.folio ?? "" })}</i></span>
               <small>{sub.desc}</small>
             </button>)}
