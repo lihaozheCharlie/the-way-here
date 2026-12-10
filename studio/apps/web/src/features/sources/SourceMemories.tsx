@@ -44,10 +44,25 @@ export function SourceMemoryDialog({ title, onClose, children }: { title: string
     const previousOverflow = document.body.style.overflow;
     if (!dialog.open) dialog.show();
     document.body.style.overflow = "hidden";
+    // 书的右侧挂着页签、顶上是齿轮，任何弹层开着时页签都要点得到：弹窗让开它们，摆在剩下的地方。
+    // 不在书里时用样式表里原来的位置。
+    const keepClear = () => {
+      const tabs = document.querySelector("#main-navigation");
+      if (!tabs || !tabs.getBoundingClientRect().width) return;
+      const gear = document.querySelector(".ltabs .gear");
+      const top = gear ? Math.ceil(gear.getBoundingClientRect().bottom + 8) : 16;
+      const right = Math.ceil(window.innerWidth - tabs.getBoundingClientRect().left + 8);
+      dialog.style.inset = `${top}px ${right}px 16px 16px`;
+      dialog.style.maxWidth = `calc(100vw - ${right + 32}px)`;
+      dialog.style.maxHeight = `calc(100dvh - ${top + 16}px)`;
+    };
+    keepClear();
+    window.addEventListener("resize", keepClear);
     // A deliberate conversation action hands focus to the Agent without stacking modals.
     const handoff = () => closeRef.current();
     window.addEventListener("open-context-agent", handoff);
     return () => {
+      window.removeEventListener("resize", keepClear);
       window.removeEventListener("open-context-agent", handoff);
       const restoreFocus = dialog.contains(document.activeElement);
       dialog.close();
