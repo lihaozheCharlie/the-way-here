@@ -312,7 +312,7 @@ validation:
   expect(traced).toBe(true);
   record('an event opened from the timeline leads back to the life record it cites');
 
-  // 小狗一直在呼吸，按坐标点；面板开着时 Esc 合上，焦点回到小狗。
+  // 小狗一直在呼吸，按坐标点；Esc 合上或者用键盘按面板自己的「关闭」，焦点都回到小狗。
   const dog = page.locator('button.cbot');
   const dogBox = await dog.boundingBox();
   await page.mouse.click(dogBox.x + dogBox.width / 2, dogBox.y + dogBox.height / 2);
@@ -321,6 +321,12 @@ validation:
   await page.keyboard.press('Escape');
   await expect(page.locator('.floating-agent-panel.is-open')).toHaveCount(0);
   await expect(dog).toHaveAttribute('aria-expanded', 'false');
+  await expect(dog).toBeFocused();
+  await page.mouse.click(dogBox.x + dogBox.width / 2, dogBox.y + dogBox.height / 2);
+  await expect(page.locator('.floating-agent-panel.is-open')).toBeVisible();
+  await page.locator('.floating-agent-panel.is-open [aria-label="关闭对话窗口"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.floating-agent-panel.is-open')).toHaveCount(0);
   await expect(dog).toBeFocused();
   record('the companion panel opens from the dog button and closes back onto it');
 

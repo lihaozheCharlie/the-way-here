@@ -12,7 +12,16 @@ const MAX_WIDTH = 760;
 export function FloatingAgentPanel({ open, triggerRef, children, style }: { open: boolean; triggerRef: RefObject<HTMLButtonElement | null>; children: ReactNode; style?: CSSProperties }) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLElement>(null);
-  useDismissLayer(open, reason => { window.dispatchEvent(new Event("hide-inspector")); if (reason === "escape") triggerRef.current?.focus(); }, { priority: 0, element: panelRef, outside: true, ignore: triggerRef });
+  const focusInside = useRef(false);
+  const closedByPointer = useRef(false);
+  useDismissLayer(open, reason => { closedByPointer.current = reason === "outside"; window.dispatchEvent(new Event("hide-inspector")); if (reason === "escape") triggerRef.current?.focus(); }, { priority: 0, element: panelRef, outside: true, ignore: triggerRef });
+  // 合上时键盘焦点还在面板里的话，送回小狗身上：面板一合上就不能聚焦了，焦点会掉到页面底下。点面板外面合上的不算，那一下点在哪焦点就在哪。
+  useEffect(() => {
+    if (open) { closedByPointer.current = false; return; }
+    const inside = focusInside.current;
+    focusInside.current = false;
+    if (inside && !closedByPointer.current) triggerRef.current?.focus();
+  }, [open, triggerRef]);
   const id = useId();
   const [preferredWidth, setPreferredWidth] = useState(() => {
     try {
@@ -46,7 +55,7 @@ export function FloatingAgentPanel({ open, triggerRef, children, style }: { open
     if (!open) { drag.current = null; setResizing(false); }
   }, [open]);
 
-  return <><aside ref={panelRef} className={`desktop-inspector floating-agent-panel${open ? " is-open" : " is-collapsed"}${resizing ? " is-resizing" : ""}`} aria-label={t("AI 协作面板")} inert={!open} aria-hidden={!open} style={{ width, ...style }}>
+  return <><aside ref={panelRef} className={`desktop-inspector floating-agent-panel${open ? " is-open" : " is-collapsed"}${resizing ? " is-resizing" : ""}`} aria-label={t("AI 协作面板")} inert={!open} aria-hidden={!open} style={{ width, ...style }} onFocus={() => { focusInside.current = true; }} onBlur={(event) => { const next = event.relatedTarget; if (next && !event.currentTarget.contains(next)) focusInside.current = false; }}>
     <div className="agent-panel-resize" role="separator" tabIndex={open ? 0 : -1} aria-label={t("调整 Agent 对话宽度")} aria-orientation="vertical" aria-controls={id} aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width} aria-valuetext={t("${width} 像素", { width })} title={t("拖动调整宽度，或使用左右方向键")}
       onPointerDown={event => {
         if (event.button !== 0 || !event.isPrimary) return;
