@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { WikiPage } from "@the-way-here/shared";
 import { graphCategoryNames } from "../../shared/categories";
 import { BookPage, PagerMore } from "../../shared/book/BookPage";
@@ -19,6 +19,7 @@ export function BookReadPage({ revision }: { revision: number }) {
   const navigate = useNavigate();
   const turn = useBookTurn();
   const pageId = useParams()["*"] || "";
+  const location = useLocation();
   const { data: page, loading, error } = useApi<WikiPage>(pageId ? apiPageHref(pageId) : "", revision);
   usePublishReaderLocation(page && pageId ? { pageId, isSource: page.isSource, category: page.category } : undefined);
   const [root, cols, pager] = useColumnPager(pageId);
@@ -28,6 +29,9 @@ export function BookReadPage({ revision }: { revision: number }) {
   // 整理出来的页面里有 [[这样]] 的双链，读服务端转好的版本；英文演示稿另有一份。
   const source = page ? (demo.englishDocument(page.relativePath, page.markdown, page.outgoingLinks) ?? page.renderedMarkdown) : "";
   const body = editableMarkdownDocument(source, true).body;
+  // 原始材料的完整地址带着 read，编辑时也要带着，不然又回到单篇记录。
+  const here = `${location.pathname}${location.search}`;
+  const editHref = page ? (page.isSource ? `${pageHref(page.id)}?from=source&read=1&edit=1` : `${pageHref(page.id)}?edit=1`) : "";
   const sources = (page?.sources ?? []).filter((path) => /\.md$/i.test(path)).map((path) => ({ id: path.replace(/\.md$/i, ""), label: recordTitle(path.split("/").at(-1)!.replace(/\.md$/i, "")) }));
   const incoming = page?.incomingLinks ?? [];
 
@@ -37,7 +41,7 @@ export function BookReadPage({ revision }: { revision: number }) {
 
   return <>
     <BookPage page="read" title={page ? demo.title(page.title) : t("阅读")} sub={page ? `${category}${date ? `\u3000${date}` : ""}` : undefined} back={back}
-      tools={page ? <Link to={`${pageHref(page.id)}?edit=1`} state={{ returnTo: pageHref(page.id), returnLabel: t("回到这一页") }}>{t("编辑这一页")} ›</Link> : undefined}>
+      tools={page ? <Link to={editHref} state={{ returnTo: here, returnLabel: t("回到这一页") }}>{t("编辑这一页")} ›</Link> : undefined}>
       <div className="wr read-page">
         <div className="pgs ovp" ref={root}><div className="cols rdr" ref={cols}>
           {loading ? <p className="book-note" role="status">{t("正在读取这一页…")}</p> : null}

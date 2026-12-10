@@ -353,7 +353,7 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/letters" element={<Letters key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/mental-models" element={<InsightRedirect kind="model" param="model" />} />
     <Route path="/search" element={<SearchResults key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
-    <Route path="/page/*" element={isRecordPath(location.pathname, location.search) ? <BookRecordPage key={vault?.knowledgeBaseId} revision={revision} knowledgeBaseId={vault?.knowledgeBaseId ?? ""} /> : (new URLSearchParams(location.search).has("edit") ? <LegacyBookPage><Reader key={vault?.knowledgeBaseId} revision={revision} /></LegacyBookPage> : <BookReadPage key={vault?.knowledgeBaseId} revision={revision} />)} />
+    <Route path="/page/*" element={new URLSearchParams(location.search).has("edit") ? <LegacyBookPage><Reader key={vault?.knowledgeBaseId} revision={revision} /></LegacyBookPage> : isRecordPath(location.pathname, location.search) ? <BookRecordPage key={vault?.knowledgeBaseId} revision={revision} knowledgeBaseId={vault?.knowledgeBaseId ?? ""} /> : <BookReadPage key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/wiki" element={<Navigate to="/knowledge" replace />} />
     <Route path="/understanding" element={<Navigate to="/knowledge" replace />} />
     <Route path="/understanding/overview" element={<Navigate to="/knowledge" replace />} />
