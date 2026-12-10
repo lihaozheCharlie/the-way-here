@@ -120,7 +120,7 @@ function PageTurn({ turn, base, onDone }: { turn: TurnState; base: RefObject<HTM
 type Seen = { key: string; page?: BookPageDef };
 
 /** 书页与翻页层。换到另一页时翻页；翻页不锁点击，途中再点一下就直接落到目标页。 */
-export function PageTurnHost({ base, keep, take, paper, children }: { base: RefObject<HTMLElement | null>; keep: () => void; take: PageLeaf["take"]; paper: BookPaper; children: ReactNode }) {
+export function PageTurnHost({ base, keep, take, paper, inert, children }: { base: RefObject<HTMLElement | null>; keep: () => void; take: PageLeaf["take"]; paper: BookPaper; inert?: boolean; children: ReactNode }) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const [turn, setTurn] = useState<TurnState | null>(null);
@@ -155,7 +155,7 @@ export function PageTurnHost({ base, keep, take, paper, children }: { base: RefO
 
   return <BookTurnContext.Provider value={requestTurn}>
     <div className="pages">
-      <main className={`pg base ${paper}`} id="main-content" tabIndex={-1} ref={base}>{children}</main>
+      <main className={`pg base ${paper}`} id="main-content" tabIndex={-1} ref={base} inert={inert || undefined}>{children}</main>
       {turn ? <PageTurn key={turn.id} turn={turn} base={base} onDone={done} /> : null}
     </div>
   </BookTurnContext.Provider>;

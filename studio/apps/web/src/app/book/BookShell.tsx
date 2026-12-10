@@ -66,14 +66,14 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
         <div className="bshadow" aria-hidden="true" />
         <div className="ltabs">
           <button type="button" className="gear" aria-label={t("偏好设置")} title={t("偏好设置")} onClick={onSettings}>{gearIcon}</button>
-          <button type="button" className="shut" aria-label={t("合上笔记本")} title={t("合上笔记本")} onClick={onClose}>{shutIcon}</button>
+          <button type="button" className="shut" aria-label={t("合上笔记本")} title={t("合上笔记本")} inert={closed || undefined} onClick={onClose}>{shutIcon}</button>
         </div>
         <div className="board" aria-hidden="true"><i className="leather" /></div>
         <div className="spine" aria-hidden="true"><div className="cord" style={{ left: 20 }} /><div className="cord" style={{ left: 34 }} /></div>
         <div className="bopen" aria-hidden="true" />
-        <PageTurnHost base={pageBase} keep={keepPage} take={takePage} paper={page?.paper ?? "lined"}>{children}</PageTurnHost>
-        <button type="button" className="ribbon" aria-label={t("回到目录")} title={t("回到目录")} onClick={() => navigate("/toc")} />
-        <nav className="tabs" id="main-navigation" aria-label={t("章节标签")}>
+        <PageTurnHost base={pageBase} keep={keepPage} take={takePage} paper={page?.paper ?? "lined"} inert={closed}>{children}</PageTurnHost>
+        <button type="button" className="ribbon" aria-label={t("回到目录")} title={t("回到目录")} inert={closed || undefined} onClick={() => navigate("/toc")} />
+        <nav className="tabs" id="main-navigation" aria-label={t("章节标签")} inert={closed || undefined}>
           {bookTabs.map((tab) => <button key={tab.id} type="button" className={`tab${tab.id === activeTab ? " on" : ""}`} data-tab={tab.id} style={{ height: tab.height, backgroundColor: tab.color }} aria-current={tab.id === activeTab ? "page" : undefined} onClick={() => { if (location.pathname !== tab.to) navigate(tab.to); }}>{t(tab.label)}</button>)}
         </nav>
         <div className={`cover${closed ? "" : " open"}`} role="button" tabIndex={closed ? 0 : -1} aria-hidden={!closed} aria-label={t("翻开笔记")} onClick={onOpen} onKeyDown={openWithKeyboard}>
@@ -88,7 +88,7 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
           <div className="tag" aria-hidden="true"><i /><b><span>{volumeLabel(index)}</span><small>VOL.{index + 1}</small></b></div>
         </div>
       </div>
-      <div className="shelf" aria-label={t("我的笔记本")}>
+      <div className="shelf" aria-label={t("我的笔记本")} inert={!closed || undefined}>
         {libraries.map((item, at) => <button key={item.id} type="button" className={`bk${item.id === activeLibraryId ? " on" : ""}`} style={{ "--c": leatherFor(at) } as CSSProperties} aria-label={item.name} aria-pressed={item.id === activeLibraryId} title={item.name} disabled={switching} onClick={() => { if (item.id !== activeLibraryId) onSelectLibrary(item.id); }}><span>{item.id.toLowerCase() === "demo" ? t("演示库") : spineLabel(item.name)}</span></button>)}
         <button type="button" className="bk add" aria-label={t("新建笔记本")} title={t("新建笔记本")} disabled={switching} onClick={onCreateLibrary}><span>＋</span></button>
       </div>

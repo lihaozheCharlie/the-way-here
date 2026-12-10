@@ -97,6 +97,9 @@ export function AppShell({ revision }: { revision: number }) {
   const plain = utilityWindow || detached;
   const [closed, setClosed] = useState(() => !plain && location.pathname === "/" && !readBookOpen());
   const openedBefore = useRef(!closed);
+  // 书开着就记下来：刷新之后还开着，不管是点开封皮进来的，还是从别的页直接进来的。
+  // 随手记这类不放在书里的小窗口不算合上，不动这个记号。
+  useEffect(() => { if (!plain) rememberBookOpen(!closed); }, [closed, plain]);
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
   const readerReturnContext = location.state as ReturnContext | null;
   const [readerLocation, setReaderLocation] = useState<LoadedReader>();
@@ -128,7 +131,6 @@ export function AppShell({ revision }: { revision: number }) {
 
   function openBook() {
     setClosed(false);
-    rememberBookOpen(true);
     // 刚 launch 时停在「此刻」，翻开先见目录；之后再翻开回到原来那一页。
     if (!openedBefore.current) {
       openedBefore.current = true;
@@ -138,7 +140,6 @@ export function AppShell({ revision }: { revision: number }) {
 
   function closeBook() {
     setClosed(true);
-    rememberBookOpen(false);
   }
 
   useEffect(() => {
@@ -204,7 +205,6 @@ export function AppShell({ revision }: { revision: number }) {
         method: "POST",
         body: JSON.stringify({ name }),
       });
-      rememberBookOpen(!closed);
       window.location.assign("/");
     } catch (reason: any) {
       explicitKnowledgeBaseNavigation.current = false;
