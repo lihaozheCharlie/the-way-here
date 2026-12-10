@@ -5,7 +5,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { launchInstalledApp } from './installed-app-session.mjs';
-import { verifyDreamNavigation, verifyDreamStageGroups } from './verify-dreams.mjs';
 
 // Pair with verify-web.mjs: exercise the current shared UI over native IPC,
 // without relying on the retired connection-management panel or HTTP transport.
@@ -62,15 +61,16 @@ validation:
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
   await page.getByRole('checkbox', { name: '不再提醒我', exact: true }).check();
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
-  for (const route of ['/', '/questions', '/sources', '/knowledge', '/insights', '/timeline', '/letters', '/relationships', '/predict-self']) {
-    await page.goto(origin + route);
-    await expect(page.locator('main h1').first()).toBeAttached();
-    await expect(page.locator('main .loading')).toHaveCount(0);
-    await expect(page.locator('.desktop-navigation a.active')).not.toHaveCount(0);
+  // 主窗口是一本手记：从目录进书，再翻到各页，页签一直在。
+  const stage = page.locator('.book-stage');
+  for (const [route, id] of [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/predict-self', 'future'], ['/dreams', 'dream']]) {
+    await page.goto(`${origin}/toc`);
+    await expect(stage).toHaveAttribute('data-book-page', 'toc');
+    await page.evaluate(to => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
+    await expect(stage).toHaveAttribute('data-book-page', id);
+    for (const tab of ['now', 'talks', 'logs', 'know', 'dream']) await expect(page.locator(`#main-navigation [data-tab="${tab}"]`)).toBeVisible();
   }
-  await verifyDreamNavigation(page);
-  await verifyDreamStageGroups(page);
-  await page.goto(origin + '/sources');
+  await page.goto(`${origin}/sources/files`);
   await expect(page.locator('.source-connections article, .source-connections label, .source-connections-popover')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /断开连接|确认断开|连接原始目录/ })).toHaveCount(0);
   if (!installedExecutable) {

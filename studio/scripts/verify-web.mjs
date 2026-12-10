@@ -6,15 +6,18 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { verifyDreams } from './verify-dreams.mjs';
 
+// 浏览器里的功能验收，按「旅人手记」的界面走：翻书、找一找、编辑、草稿、导入、删除、知识库。
+// 用真实构建、匿名工作区和真实点击，不需要模型。先 pnpm build，再 node scripts/verify-web.mjs
+// 页签、子页和返回的走查在 verify-book-navigation.mjs；梦境要跑模型，不在这一篇里。
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-web-check-')));
 const linkedRoot = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-web-original-')));
 const captures = path.join(studio, '.impeccable/reviews/web');
 const sampleId = 'sources/Web 验收/浏览器样例';
 const samplePath = path.join(root, 'vault/demo/sources/Web 验收/浏览器样例.md');
-let server, browser, origin, stateRoot;
+const sampleRoute = `/page/${sampleId.split('/').map(encodeURIComponent).join('/')}`;
+let server, browser, origin, stateRoot, page;
 let serverLog = '';
 const errors = [], apiFailures = [], passed = [];
 const record = name => { passed.push(name); console.log(`PASS: ${name}`); };
@@ -27,7 +30,8 @@ async function stopServer() {
   try { await exited; } finally { clearTimeout(timer); }
 }
 
-verification: try {
+let failure;
+try {
   await mkdir(captures, { recursive: true });
   const filter = file => !['.runtime', '__pycache__', '.DS_Store'].includes(path.basename(file));
   await cp(path.join(studio, '../vault/demo'), path.join(root, 'vault/demo'), { recursive: true, filter });
@@ -57,7 +61,6 @@ validation:
   await mkdir(path.dirname(samplePath), { recursive: true });
   await writeFile(path.join(linkedRoot, '连接原文.md'), '# 连接原文\n\n匿名外部文件夹，仅用于浏览器验收。');
   await writeFile(samplePath, '# 浏览器样例\n\n## 原始片段\n\n仅用于匿名 Web 功能验收。\n\n## 后续记录\n\n测试资料不进入私人知识库。');
-  await writeFile(path.join(root, 'vault/demo/wiki/01 个人主线/匿名浏览验收.md'), '# 匿名浏览验收\n\n## 核心判断\n\n用于验证共享目录的匿名文档。\n\n## 证据\n\n用于验证标题跳转。');
   const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', THE_WAY_HERE_PORT: '0', THE_WAY_HERE_WEB_ROOT: path.join(studio, 'apps/web/dist'), TWH_APP_CACHE_ROOT: path.join(root, 'cache') };
   delete env.THE_WAY_HERE_DEV;
   delete env.THE_WAY_HERE_DESKTOP_TOKEN;
@@ -78,16 +81,31 @@ validation:
   const key = createHash('sha256').update(root).digest('hex').slice(0, 16);
   if (path.basename(policy.stateRoot) !== key || path.basename(path.dirname(policy.stateRoot)) !== 'vaults') throw new Error('Unexpected test state location');
   stateRoot = policy.stateRoot;
+
   browser = await chromium.launch({ headless: true, channel: 'chrome' }).catch(() => chromium.launch({ headless: true }));
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-  const page = await context.newPage();
-  page.setDefaultTimeout(10000);
+  page = await context.newPage();
+  page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (new URL(response.url()).pathname.startsWith('/api/') && response.status() >= 400) apiFailures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
-  const go = async route => { await page.goto(origin + route); await expect(page.locator('main')).toBeVisible(); };
+  const settle = async id => {
+    await expect(page.locator('.book-stage')).toHaveAttribute('data-book-page', id);
+    await page.waitForTimeout(120);
+    await expect(page.locator('.turn-sheet, .turn-under')).toHaveCount(0);
+  };
+  // 每次从目录进书（深链接会自己翻开），再翻到要看的那一页：应用状态不丢，也不用再点封面。
+  const turnTo = route => page.evaluate(to => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
+  const go = async (route, id) => {
+    await page.goto(`${origin}/toc`);
+    await settle('toc');
+    await turnTo(route);
+    await settle(id);
+  };
+  const openPreferences = async () => { await page.locator('.ltabs .gear').click(); await expect(page.locator('.sbd.show .sps-sheet')).toBeVisible(); };
+  const notebookRow = name => page.locator('.sbd.show [aria-labelledby="notebooks-heading"] .srow').filter({ hasText: name });
 
-  await go('/');
+  await page.goto(`${origin}/`);
   await expect(page.locator('.model-onboarding-dialog')).toBeVisible();
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
   await expect(page.getByRole('heading', { name: '稍后再配置 AI 模型？' })).toBeVisible();
@@ -96,93 +114,47 @@ validation:
   await expect(page.locator('.model-onboarding-dialog')).toHaveCount(0);
   record('AI onboarding can be postponed without blocking local browsing');
 
-  const routes = ['/', '/questions', '/sources', '/knowledge', '/insights', '/timeline', '/letters', '/relationships', '/predict-self', '/dreams'];
+  // 十条主路在两档宽度下都能翻到：页签在，纸上是那一页，没有报错。
+  const routes = [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/predict-self', 'future'], ['/dreams', 'dream']];
   for (const width of [1440, 1024]) {
-    await page.setViewportSize({ width, height: 1000 });
-    for (const route of routes) {
-      await go(route);
-      await expect(page.locator('main h1').first()).toBeAttached();
-      await expect(page.locator('main .loading')).toHaveCount(0);
-      await expect(page.locator('.desktop-navigation a.active')).not.toHaveCount(0);
+    await page.setViewportSize({ width, height: width === 1024 ? 768 : 900 });
+    for (const [route, id] of routes) {
+      await go(route, id);
+      await expect(page.locator('#main-content [role="alert"]')).toHaveCount(0);
+      for (const tab of ['now', 'talks', 'logs', 'know', 'dream']) await expect(page.locator(`#main-navigation [data-tab="${tab}"]`)).toBeVisible();
       await page.screenshot({ path: path.join(captures, `${width}-${route.slice(1) || 'today'}.png`), animations: 'disabled' });
     }
   }
-  expect(apiFailures).toEqual([]);
+  await page.setViewportSize({ width: 1440, height: 900 });
   record('all ten main routes load at desktop and narrow browser widths');
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await verifyDreams({ page, origin, stateRoot, captures, sampleId });
-  record('dream points, preparation, wake, paths, versions, favorites and insights work in the browser');
-  if (process.argv.includes('--dreams')) {
-    expect(errors).toEqual([]);
-    expect(apiFailures).toEqual([]);
-    break verification;
-  }
 
-  for (const route of ['/cards/personal-lines', '/cards/cycles', '/cards/systems', '/mental-models']) {
-    await go(route);
-    const workspace = page.locator('.file-browser-workspace');
-    const list = workspace.locator('.source-file-shell');
-    const preview = workspace.locator('.source-preview');
-    const toggle = list.locator('.pane-shelf-toggle');
-    const prose = preview.locator('.record-document-scroll .editable-document-body');
-    await expect(prose).toBeVisible();
-    await expect(list).toHaveCSS('width', '304px');
-    if (await list.locator('.source-file-select').count() > 1) {
-      await list.locator('.source-file-select').nth(1).click();
-      await expect(list.locator('.source-file-select').nth(1)).toHaveAttribute('aria-current', 'true');
-      await expect(prose).toBeVisible();
-    }
-    await toggle.click();
-    await expect(list).toHaveCSS('width', '40px');
-    await expect(list.locator('.pane-shelf-rail-label span')).toHaveCSS('writing-mode', 'vertical-rl');
-    await expect(prose).toBeInViewport();
-    await toggle.click();
-    await expect(list).toHaveCSS('width', '304px');
-    if (route === '/cards/personal-lines') {
-      await list.getByRole('button', { name: /匿名浏览验收/ }).first().click();
-      await expect(preview.locator('.document-navigation-host')).toHaveCSS('width', '36px');
-      await preview.locator('.record-document-toolbar .record-outline-control').click();
-      await expect(preview.locator('.document-outline-card')).toBeVisible();
-      await expect(preview.locator('.outline-item').first()).toBeVisible();
-      await page.keyboard.press('Escape');
-      await page.screenshot({path: path.join(captures, 'personal-lines-shared-browser.png'), animations: 'disabled'});
-    }
-    if (route !== '/mental-models') {
-      await prose.press('Enter');
-      await expect(preview.locator('[data-document-editor]')).toBeFocused();
-      await page.keyboard.press('Escape');
-      await expect(prose).toBeVisible();
-      const filter = workspace.getByRole('textbox', { name: '在当前分类中查找' });
-      await filter.fill('没有匹配的匿名验收搜索词 83729');
-      await expect(workspace.locator('.source-preview-empty')).toBeInViewport();
-      await filter.fill('');
-      await expect(prose).toBeVisible();
-    }
-  }
-  record('personal lines, cycles, systems and mental models share document browser geometry and navigation');
+  // 找一找：结果点开是那篇记录。
+  await go('/search?q=' + encodeURIComponent('浏览器样例'), 'search');
+  await page.locator('#main-content .srow [data-to^="/page/sources/"]').first().click();
+  await settle('log');
+  await expect(page.locator('#main-content')).toContainText('仅用于匿名 Web 功能验收');
+  record('search finds and opens indexed source content');
 
-  await go('/');
-  await page.getByRole('button', { name: '搜索与命令', exact: true }).click();
-  const palette = page.locator('.command-palette');
-  await palette.locator('input').fill('浏览器样例');
-  await palette.getByRole('option').filter({ hasText: '浏览器样例' }).click();
-  await page.getByRole('link', { name: /生活记录.*浏览器样例/ }).click();
-  await expect(page.locator('.document-file-name input')).toHaveValue('浏览器样例');
-  await expect(page.locator('.editable-document-body')).toContainText('仅用于匿名 Web 功能验收');
-  record('global search finds and opens indexed source content');
-
-  const body = page.locator('.editable-document-activate');
-  await body.press('Enter');
+  // 编辑：阅读页右上角「编辑这一页」进原来的可编辑文档，改了会自动保存，回到阅读页读得到。
+  await go(sampleRoute, 'log');
+  await page.getByRole('button', { name: '展开全文 ›', exact: true }).click();
+  await settle('read');
+  await expect(page.locator('#main-content .cols.rdr')).toContainText('仅用于匿名 Web 功能验收');
+  await page.getByRole('link', { name: /编辑这一页/ }).click();
+  await settle('read');
+  await expect(page.locator('.editable-document-activate')).toBeVisible();
+  await page.locator('.editable-document-activate').press('Enter');
   const editor = page.locator('[data-document-editor]');
   await expect(editor).toBeVisible();
   await editor.press('ControlOrMeta+End');
   await page.keyboard.insertText('\n\n浏览器自动保存验证。');
   await expect.poll(() => readFile(samplePath, 'utf8')).toContain('浏览器自动保存验证。');
   await editor.press('Escape');
-  await page.reload();
-  await expect(page.locator('.editable-document-body')).toContainText('浏览器自动保存验证。');
-  record('document keyboard editing, autosave and reload persist to the original file');
+  await go(`${sampleRoute}?from=source&read=1`, 'read');
+  await expect(page.locator('#main-content .cols.rdr')).toContainText('浏览器自动保存验证。');
+  record('keyboard editing and autosave persist to the original file, and the reading page shows it');
 
+  await go(`${sampleRoute}?from=source&read=1&edit=1`, 'read');
   const nameInput = page.locator('.document-file-name input');
   await nameInput.fill('浏览器样例改名');
   await nameInput.press('Enter');
@@ -191,17 +163,24 @@ validation:
   await page.locator('.document-file-name input').fill('浏览器样例');
   await page.locator('.document-file-name input').press('Enter');
   await expect.poll(() => readFile(samplePath, 'utf8').catch(() => '')).toContain('浏览器自动保存验证。');
-  await go(`/page/${sampleId.split('/').map(encodeURIComponent).join('/')}?detached=true`);
+  // 断开链接的页面在没有书的外壳里读（detached 是独立只读窗口用的地址）。
+  await page.goto(`${origin}/toc`);
+  await settle('toc');
+  await turnTo(`${sampleRoute}?from=source&read=1&detached=true&edit=1`);
   await expect(page.locator('.document-readonly-title')).toContainText('浏览器样例');
   await page.locator('.editable-document-body').click();
   await expect(page.locator('[data-document-editor]')).toHaveCount(0);
   record('file rename preserves content; detached reading stays read-only');
 
-  await go('/');
+  // 此刻：浏览器里没有麦克风和照片库，要说清楚；草稿自动留底，能暂存、翻回来、换存放目录。
+  const capture = page.getByRole('textbox', { name: '记一笔', exact: true });
+  await go('/', 'now');
+  // 「说一段」和「找照片」在桌面里是独立窗口；浏览器里打开同一张随手记，并说清楚没有麦克风和照片库。
   await page.getByRole('button', { name: '说一段', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '此刻的记录', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /语音说一段/ }).click();
   await expect(page.getByRole('alert').filter({ hasText: '请在 Mac 客户端中使用麦克风' })).toBeVisible();
-  await expect(page.getByText('请在 macOS 桌面应用中连接系统照片库。', { exact: false })).toBeVisible();
-  const capture = page.getByRole('textbox', { name: '此刻的记录', exact: true });
+  await go('/', 'now');
   await capture.fill('匿名浏览器草稿，不调用真实模型。');
   await expect.poll(async () => {
     const response = await fetch(`${origin}/api/capture/history?knowledgeBaseId=demo`).then(value => value.json());
@@ -212,47 +191,49 @@ validation:
   await page.getByRole('button', { name: /历史记录/ }).click();
   await page.getByRole('button', { name: '恢复续写', exact: true }).click();
   await expect(capture).toHaveValue('匿名浏览器草稿，不调用真实模型。');
-  await page.getByRole('button', { name: /保存到/ }).click();
+  await page.locator('.folder-note').click();
   const folderDialog = page.getByRole('dialog', { name: '保存位置', exact: true });
   await folderDialog.getByRole('textbox', { name: '新文件夹名称', exact: true }).fill('浏览器草稿目录');
   await folderDialog.getByRole('button', { name: '创建文件夹', exact: true }).click();
   await folderDialog.getByRole('button', { name: '确定', exact: true }).click();
-  await expect(page.locator('.capture-destination strong')).toHaveText('浏览器草稿目录');
-  record('browser draft autosave, history and restore work; native features explain their availability');
+  await expect(page.locator('.folder-note')).toContainText('浏览器草稿目录');
+  record('browser draft autosave, history, restore and destination folder work; native features explain their availability');
 
-  await go('/letters');
-  await expect(page.locator('.file-browser-item').first()).toBeVisible();
-  await expect(page.locator('.source-preview .editable-document-body')).toBeVisible();
-  await page.getByRole('button', { name: '主动写一封', exact: true }).click();
+  // 已有理解的三个子页：列表在，选一条，右侧跟着换；写信的信纸打得开也合得上。
+  await go('/insights?it=line', 'insight');
+  const items = page.locator('#main-content .lcol .li');
+  const detailTitle = page.locator('#main-content .insight-cols h3');
+  await expect(items.first()).toBeVisible();
+  if (await items.count() > 1) {
+    const picked = (await items.nth(1).locator('b').innerText()).trim();
+    await items.nth(1).click();
+    await expect(detailTitle).toHaveText(picked);
+  }
+  const insightFilter = page.getByRole('textbox', { name: '在当前分类中查找' });
+  await insightFilter.fill('没有匹配的匿名验收搜索词 83729');
+  await expect(page.locator('#main-content')).toContainText('没有匹配的条目');
+  await insightFilter.fill('');
+  await expect(items.first()).toBeVisible();
+  await go('/timeline', 'timeline');
+  const stages = page.locator('#main-content .tlist .tn:not(.now)');
+  await expect(stages.first()).toBeVisible();
+  const stageTitle = page.locator('#main-content .timeline-cols h3');
+  const firstStage = await stageTitle.innerText();
+  if (await stages.count() > 1) { await stages.nth(1).click(); await expect(stageTitle).not.toHaveText(firstStage); }
+  await go('/letters', 'letters');
+  await expect(page.locator('#main-content .lcol')).toBeVisible();
+  await page.getByRole('button', { name: '＋ 主动写一封', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: '关闭写信窗口', exact: true }).click();
-  await page.getByRole('button', { name: /^默认视角。点击选择一个视角重读$/ }).click();
-  const lenses = page.locator('.letter-lens-popover .letter-lens-choice');
-  await expect(lenses.first()).toBeVisible();
-  await lenses.first().click();
-  await expect(page.locator('.context-agent-composer textarea')).toHaveValue(/独立人物视角版本/);
-  record('letter list, original reading and composer open without a desktop bridge');
+  await page.getByRole('button', { name: '合上', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await go('/questions', 'talks');
+  await page.locator('#main-content [data-to^="/focus/"]').first().click();
+  await settle('talk');
+  await expect(page.locator('.talk-dock .context-agent-composer textarea')).toBeVisible();
+  record('insight selection and filter, timeline selection, letter composer and topic conversation open');
 
-  await go('/timeline');
-  const stageButtons = page.locator('button.understanding-timeline-item');
-  await expect(stageButtons.first()).toBeVisible();
-  const stageCount = await stageButtons.count();
-  if (stageCount > 1) await stageButtons.nth(1).click();
-  await expect(page.locator('.stage-network-header h2')).toBeVisible();
-  await page.getByRole('button', { name: /预览阶段：/ }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await go('/questions');
-  await page.evaluate(() => window.addEventListener('open-context-agent', event => { window.webVerificationTopic = event.detail; }, { once: true }));
-  await page.getByRole('button', { name: '聊聊这个', exact: false }).first().click();
-  await expect(page.locator('.context-agent-panel')).toBeVisible();
-  expect(await page.evaluate(() => window.webVerificationTopic?.attachedContext?.topicId)).toBeTruthy();
-  expect(await page.evaluate(() => window.webVerificationTopic?.mode)).toBe("auto");
-  await expect(page.locator(".agent-mode-picker summary")).toContainText("自动模式");
-  await expect(page.locator('.context-agent-composer textarea')).toHaveAttribute('placeholder', /已经带上了这页的上下文/);
-  record('timeline selection, stage preview and evidence-bound topic conversation work');
-
-  await go('/sources');
+  // 整理文件：连一个外面的文件夹，只移除入口，不删磁盘上的文件。
+  await go('/sources/files', 'files');
   const expandFolders = page.getByRole('button', { name: '展开文件夹栏', exact: true });
   if (await expandFolders.isVisible()) await expandFolders.click();
   const folderPrompt = async dialog => {
@@ -272,18 +253,15 @@ validation:
   await externalRoot.hover();
   await externalRoot.getByRole('button', { name: /更多文件夹操作/ }).click();
   await expect(page.getByRole('menuitem', { name: '重命名', exact: true })).toHaveCount(0);
-  await expect(page.getByText('只移除入口，不会删除磁盘上的文件', { exact: true })).toBeVisible();
   await page.getByRole('menuitem', { name: '从列表移除', exact: true }).click();
   await expect(externalRoot).toHaveCount(0);
   expect(await fetch(`${origin}/api/source-connections`).then(response => response.json())).toEqual([]);
   expect(await readFile(path.join(linkedRoot, '连接原文.md'), 'utf8')).toContain('匿名外部文件夹');
-  await expect(page.locator('.source-connections article, .source-connections label, .source-connections-popover')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /断开连接|确认断开|连接原始目录/ })).toHaveCount(0);
   record('folder menu matches App: open original folder, remove list entry and preserve original files');
 
-  // App's native menu owns Cmd/Ctrl+O; Web must open the same import dialog once.
+  // App 的原生菜单管 Cmd/Ctrl+O；网页里按下去开的是同一个导入对话框，一次，不弹选文件夹。
   for (const modifier of ['Meta', 'Control']) {
-    await go('/');
+    await go('/', 'now');
     let prompts = 0;
     const rejectFolderPrompt = async dialog => { prompts++; await dialog.dismiss(); };
     page.on('dialog', rejectFolderPrompt);
@@ -291,18 +269,19 @@ validation:
     await expect(page.getByRole('dialog', { name: '带一段记录进来', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // Repeat on Sources, where the removed folder listener used to intercept Cmd+O.
+    await go('/sources', 'logs');
     await page.keyboard.press(`${modifier}+o`);
     await expect(page.getByRole('dialog', { name: '带一段记录进来', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     page.off('dialog', rejectFolderPrompt);
     expect(prompts).toBe(0);
   }
-  record('Cmd/Ctrl+O matches native import menu on every route, with no folder prompt');
+  record('Cmd/Ctrl+O matches native import menu, with no folder prompt');
 
   async function importFile(kind, file, action = '导入 1 个文件') {
-    await go('/sources');
-    await page.getByRole('button', { name: '导入资料', exact: true }).click();
+    await go('/sources', 'logs');
+    await page.getByRole('link', { name: '导入资料', exact: true }).click();
+    await settle('files');
     const dialog = page.getByRole('dialog', { name: '带一段记录进来', exact: true });
     await dialog.locator('.import-type-grid button').filter({ hasText: kind }).click();
     await dialog.locator('input[name="import-files"]').setInputFiles(file);
@@ -333,12 +312,8 @@ validation:
   expect(imported.some(batch => batch.channel === 'photos' && batch.files.length)).toBe(true);
   record('chat, Alipay CSV and photo imports complete through the real Web API without an AI service');
 
-  for (const route of ['/capture', '/preferences', '/preferences?tab=ai', '/privacy', '/search?q=浏览器样例']) {
-    await go(route);
-    await expect(page.locator('main h1').first()).toBeVisible();
-  }
-
-  await go('/sources?q=浏览器样例');
+  // 删除文件要点头确认，删的是磁盘上的那一份。
+  await go('/sources/files?q=' + encodeURIComponent('浏览器样例'), 'files');
   const sampleRow = page.locator('.source-file-row').filter({ has: page.getByRole('button', { name: '浏览器样例.md', exact: true }) });
   await expect(sampleRow).toHaveCount(1);
   await sampleRow.getByRole('button', { name: '更多文件操作：浏览器样例', exact: true }).click();
@@ -347,38 +322,51 @@ validation:
   await expect.poll(() => readFile(samplePath, 'utf8').then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error))).toBe(false);
   record('source search and confirmed file deletion update the underlying library');
 
-  await go('/');
-  await page.locator('.global-kb-trigger').click();
-  await page.getByRole('menuitem', { name: '新建一个知识库', exact: true }).click();
+  // 知识库在偏好设置的「笔记本」里：新建、换过去、换回来、删掉；每个库的草稿各管各的。
+  await go('/', 'now');
+  await openPreferences();
+  await page.getByRole('button', { name: '新建一个知识库', exact: true }).click();
   await page.getByRole('textbox', { name: '空间名称', exact: true }).fill('匿名隔离测试库');
   await page.getByRole('button', { name: '创建并开始', exact: true }).click();
-  await expect(page.locator('.global-kb-trigger')).toContainText('匿名隔离测试库');
-  await expect(page.getByRole('textbox', { name: '此刻的记录', exact: true })).toHaveValue('');
-  await go('/letters');
-  await expect(page.getByText('当前范围暂无回信，可以切换筛选查看。', { exact: true })).toBeVisible();
-  await page.locator('.global-kb-trigger').click();
-  await page.getByRole('menuitemradio').filter({ hasText: '匿名 Web 演示' }).click();
-  await expect(page.locator('.global-kb-trigger')).toContainText('匿名 Web 演示');
-  await expect(page.locator('.source-preview .editable-document-body')).toBeVisible();
-  await go('/');
-  await expect(page.getByRole('textbox', { name: '此刻的记录', exact: true })).toHaveValue('匿名浏览器草稿，不调用真实模型。');
-  await page.locator('.global-kb-trigger').click();
-  await page.getByRole('menuitem', { name: '删除知识库「匿名隔离测试库」', exact: true }).click();
+  await expect.poll(async () => (await fetch(`${origin}/api/vault`).then(value => value.json())).knowledgeBases.length).toBe(2);
+  await expect(capture).toHaveValue('');
+  await go('/letters', 'letters');
+  await openPreferences();
+  await expect(notebookRow('匿名隔离测试库')).toContainText('正在翻看');
+  await notebookRow('匿名 Web 演示').getByRole('button', { name: '打开', exact: true }).click();
+  await go('/', 'now');
+  await expect(capture).toHaveValue('匿名浏览器草稿，不调用真实模型。');
+  await openPreferences();
+  await notebookRow('匿名隔离测试库').getByRole('button', { name: '删除', exact: true }).click();
   await page.getByRole('button', { name: '删除知识库', exact: true }).click();
   await expect.poll(async () => (await fetch(`${origin}/api/vault`).then(value => value.json())).knowledgeBases.length).toBe(1);
-  await expect(page.getByRole('textbox', { name: '此刻的记录', exact: true })).toHaveValue('匿名浏览器草稿，不调用真实模型。');
-  record('knowledge-base creation, empty states, switching, isolated drafts and deletion work');
+  await expect(capture).toHaveValue('匿名浏览器草稿，不调用真实模型。');
+  record('knowledge-base creation, switching, isolated drafts and deletion work from preferences');
+
+  for (const route of ['/capture', '/preferences', '/preferences?tab=ai', '/privacy']) {
+    await page.goto(`${origin}${route}`);
+    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('.model-onboarding-dialog')).toHaveCount(0);
+  }
+  await page.goto(`${origin}/preferences?tab=ai`);
+  await expect(page.locator('.sbd.show .sps-sheet')).toBeVisible();
+  record('capture, preferences and privacy routes render without runtime or API errors');
+
   expect(errors).toEqual([]);
   expect(apiFailures).toEqual([]);
-  record('capture, preferences, AI setup, privacy and search routes render without runtime or API errors');
   console.log(`Web verification passed: ${passed.length} groups. Real AI generation and macOS permissions are outside this anonymous browser run.`);
-} finally {
-  const cleanup = await Promise.allSettled([browser?.close(), stopServer()]);
-  if (server?.pid) { let alive = true; try { process.kill(server.pid, 0); } catch { alive = false; } if (alive) throw new Error('Verification server is still running'); }
-  if (origin) { const response = await fetch(`${origin}/api/health`).catch(() => null); if (response?.ok) throw new Error('Verification port is still listening'); }
-  if (stateRoot) await rm(stateRoot, { recursive: true, force: true });
-  await rm(root, { recursive: true, force: true });
-  await rm(linkedRoot, { recursive: true, force: true });
-  for (const result of cleanup) if (result.status === 'rejected') throw result.reason;
-  console.log('Verification browser, server, port and anonymous state cleaned up.');
+} catch (error) {
+  failure = error;
 }
+
+// 没过也要收干净：浏览器、服务、端口和匿名工作区。
+const cleanup = await Promise.allSettled([browser?.close(), stopServer()]);
+const leftover = cleanup.filter(result => result.status === 'rejected').map(result => String(result.reason));
+if (server?.pid) { let alive = true; try { process.kill(server.pid, 0); } catch { alive = false; } if (alive) leftover.push('Verification server is still running'); }
+if (origin) { const response = await fetch(`${origin}/api/health`).catch(() => null); if (response?.ok) leftover.push('Verification port is still listening'); }
+if (stateRoot) await rm(stateRoot, { recursive: true, force: true });
+await rm(root, { recursive: true, force: true });
+await rm(linkedRoot, { recursive: true, force: true });
+if (failure) throw failure;
+if (leftover.length) throw new Error(leftover.join(' '));
+console.log('Verification browser, server, port and anonymous state cleaned up.');

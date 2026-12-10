@@ -86,10 +86,11 @@ pnpm desktop:package
 pnpm typecheck
 pnpm test
 pnpm build
+node scripts/verify-book-navigation.mjs
 pnpm desktop:verify
 ```
 
-验收使用匿名 demo 和临时原目录：Web 检查九个主页面、两档窗口宽度、搜索读写、草稿、三类导入及知识库隔离；App 通过真实 IPC 复查页面、文件夹菜单和原生导入快捷键。两端均验证移除入口保留原文件。结束后关闭测试实例、移除临时工作区与状态；Web 截图只含匿名数据，位于忽略目录 `.impeccable/reviews/web/`。
+验收使用匿名 demo 和临时原目录。`verify-book-navigation.mjs` 用真实点击把五个页签和每个子页走一遍：到了能返回上一级，翻页途中页签仍可点，键盘也走得通。`pnpm web:verify` 检查十条主路在两档窗口宽度下可读、找一找、编辑与自动保存、草稿、三类导入、删除文件及知识库隔离；App 通过真实 IPC 复查页面、文件夹菜单和原生导入快捷键。梦境要跑模型，只有静态渲染测试，这两篇走查里没有它。两端均验证移除入口保留原文件。结束后关闭测试实例、移除临时工作区与状态；Web 截图只含匿名数据，位于忽略目录 `.impeccable/reviews/web/`。
 
 验证已打包应用：设置 `TWH_DESKTOP_EXECUTABLE` 为 `.app/Contents/MacOS/The Way Here`，再运行 `pnpm desktop:verify`。
 
