@@ -28,12 +28,16 @@
 .book-stage .ovl.history { display: flex; flex-direction: column; overflow: hidden; }
 .book-stage .ovl.history .ovb { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; }
 .book-stage .pgs.ovp { position: relative; flex: 1; min-height: 0; width: 100%; }
+/* 这一张纸的上沿不按「比页身高 6px」：列表页的页身是固定高度，标题和副标题会探进页身上沿以下（设计稿自己的排法），照 6px 挂会盖住它们。从这里往下才盖得住列表。 */
+.book-stage .wr.talks > .ovl { top: 24px; }
 .book-stage .more.ovp { position: static; width: auto; margin-top: 4px; }
 .book-stage .li-row { display: flex; align-items: center; gap: 16px; padding-right: 24px; }
 .book-stage .li-row .li { flex: 1; min-width: 0; }
 .book-stage .li-row > .lk { flex: none; font-family: var(--serif); font-size: 14px; }
 .book-stage .ovl.history .ovf { justify-content: flex-start; align-items: center; margin-top: 8px; }
-.book-stage .talk-dock { position: absolute; left: 0; right: 100px; top: 104px; bottom: 0; }
+/* 对话区跟在标题和「依据」后面，按它们的实际高度往下走；单行标题时上沿仍在 104，和设计稿的 .pgs.tk 一样。 */
+.book-stage .in > .wr.talk { display: flex; flex-direction: column; }
+.book-stage .talk-dock { position: relative; flex: 1; min-height: 0; margin: 35.2px 100px 0 0; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-layer { position: absolute; inset: 0; z-index: auto; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-panel { position: absolute; inset: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; animation: none; overflow: hidden;
  --agent-page: transparent; --agent-surface: transparent; --agent-soft: transparent; --agent-ink: var(--ink-2); --agent-muted: var(--pencil); --agent-line: transparent; --agent-accent: var(--stamp); --agent-accent-soft: transparent; --agent-mono: var(--type); }
@@ -83,3 +87,33 @@
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-send::after { content: var(--send-label); font-family: var(--type); font-size: 12px; letter-spacing: .14em; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-send.is-stop::after { content: var(--stop-label); }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-send:hover:not(:disabled) { background: var(--ink); color: var(--book-on-ink); transform: none; }
+/* ============ 对话页 ============ */
+/* 对话像书页一样分栏：内容流进分栏容器，页内不套滚动条。「接下页」贴在最后一栏下面、写话线上面，它自己的那一行一直留着（有它没它，分栏的高度不变）。 */
+.book-stage .talk-dock .context-run-body { position: relative; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 38px; }
+.book-stage .talk-dock .context-run-body > .pgs.tk { position: relative; inset: auto; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.book-stage .talk-dock .context-run-body > .pgs.tk > .cols { flex: 1; min-height: 0; height: auto; }
+.book-stage .talk-dock .context-run-body > .more.tk { bottom: 6px; }
+/* 「构建 Wiki」和「接下页」同在分栏下面这一行：贴在右上角会压住后面每一栏的第一行。 */
+.book-stage .talk-dock .context-run-body > .agent-topic-strip { top: auto; right: auto; bottom: 6px; left: 0; }
+.book-stage .talk-dock .context-thread-turn:first-child { padding-right: 0; }
+/* 一轮一轮都是普通段落，才能像书一样跨栏接下去；短的小块不拆开。 */
+.book-stage .talk-dock :is(.context-thread, .context-thread-turn) { display: block; }
+.book-stage .talk-dock .context-thread-turn + .context-thread-turn { margin-top: 18px; }
+.book-stage .talk-dock .context-thread-turn > * + * { margin-top: 8px; }
+/* 「我」那一行照设计稿的 .me2：靠左起排、写到栏的右缘。成段以后 justify-self:end 生效了会把它推到右边，气泡时代的 400px 宽度也会让它提前换行。 */
+.book-stage .talk-dock .context-user-message { justify-self: auto; width: auto; }
+.book-stage .talk-dock .cols :is(.context-user-message, .agent-answer-actions, .context-run-progress, .agent-turn-recovery, .context-run-missing, pre) { break-inside: avoid; }
+.book-stage .talk-dock .cols :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+/* 回话末尾那一小行（复制、时间）尽量不单独占一栏。浏览器只会把「放得下的前一个兄弟」一起挪过来：回话短、一栏放得下时这里就够了；回话比一栏长时它挪不动，由 BookTalk.tsx 的 keepTailWithWords 在最后一段前强制分栏。 */
+.book-stage .talk-dock .cols .agent-answer-actions { break-before: avoid; }
+/* 写话的一行照设计稿的 .rp：字坐在横线上，「写下去」在横线右端；模式、模型、麦克风这一行在横线下面。 */
+.book-stage .talk-dock :is(.context-run-reply, .context-agent-composer) { padding: 0; border-top: 0; }
+.book-stage .talk-dock .context-composer-shell { padding: 0; }
+.book-stage .talk-dock .agent-composer-stacked { gap: 0; }
+.book-stage .talk-dock .agent-composer-toolbar { padding: 0; }
+.book-stage .talk-dock .agent-composer-line { display: flex; align-items: flex-end; gap: 12px; border-bottom: 1.5px solid var(--ink); padding-bottom: 4px; }
+.book-stage .talk-dock .agent-composer-line > :is(textarea, span) { min-width: 0; }
+/* 输入框现在在写话这一行里面。原来那几条只认「直接放在输入框容器里」的输入框，够不到它，这里照原样补齐，再照这页的样子写字。 */
+.book-stage .talk-dock .agent-composer-line > textarea { min-width: 0; width: 100%; min-height: 34px; max-height: 200px; padding: 0 2px; overflow-y: hidden; resize: none; color: var(--ink); background: transparent; border: 0; outline: 0; font-family: var(--hand); font-size: 24px; line-height: 1.4; }
+.book-stage .talk-dock .agent-composer-line > textarea:focus-visible { outline: 0; box-shadow: none; }
+.book-stage .talk-dock .agent-composer-line > textarea::placeholder { color: color-mix(in srgb, var(--book-placeholder) 55%, transparent); opacity: 1; }

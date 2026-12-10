@@ -1,7 +1,8 @@
 import { useUpdateGuard } from "../../shared/update-readiness";
 import { isTerminalRunStatus } from "@the-way-here/shared";
 import { TextArea, VoiceInputForTextArea } from "../../shared/form-controls";
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { ColumnRefs } from "../../shared/book/paging";
 import type { AgentApprovalDecision, AgentOutputTarget, DeletedAgentConversation, SourceRunContext, VaultInfo, WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
@@ -52,7 +53,32 @@ function submitAgentFormOnEnter(event: React.KeyboardEvent<HTMLTextAreaElement>)
   event.currentTarget.form?.requestSubmit();
 }
 
-export function AgentDock({ revision, context, initialRunId = "", initialRequest, embedded = false, composePlaceholder, companionName }: { revision: number; context: AgentContext; initialRunId?: string; initialRequest?: OpenContextAgentRequest; embedded?: boolean; composePlaceholder?: string; companionName?: string }) {
+/** 页面自带的对话区把对话分栏翻页：分栏容器的两处引用，和放在对话正下方的一小块（「接下页」）。 */
+export type PagedThread = { columns: ColumnRefs; below?: ReactNode };
+
+/**
+ * 请求带来的自动提交先在这里停一下，挡着它的东西（还在找回话题、设置还没读好…）让开了再发。
+ * 停进来的请求本身是状态：面板本来就已经停在输入状态时，别的都不会变，只靠「又停进来一份」这一件事也要发出去。
+ * 它记着自己是为哪一页停下的，翻到别的页以后，原来那一页的请求不再发。
+ */
+export function useAutoSubmission(page: string, waiting: boolean, send: (submission: AgentAutoSubmission) => void) {
+  const [parked, setParked] = useState<{ page: string; submission: AgentAutoSubmission }>();
+  // 已经翻到别的页了：为原来那一页停下的一份不再等，翻回来也不发。
+  if (parked && parked.page !== page) setParked(undefined);
+  useEffect(() => {
+    if (!parked || waiting) return;
+    setParked(undefined);
+    send(parked.submission);
+  }, [parked, waiting, send]);
+  return {
+    /** 现在停着、属于这一页的那一份。输入框里写着它的简称时，手动发送发的也是它。 */
+    current: parked?.submission,
+    park: useCallback((submission: AgentAutoSubmission | undefined, forPage: string) => setParked(submission ? { page: forPage, submission } : undefined), []),
+    drop: useCallback(() => setParked(undefined), []),
+  };
+}
+
+export function AgentDock({ revision, context, initialRunId = "", initialRequest, embedded = false, composePlaceholder, companionName, paged }: { revision: number; context: AgentContext; initialRunId?: string; initialRequest?: OpenContextAgentRequest; embedded?: boolean; composePlaceholder?: string; companionName?: string; paged?: PagedThread }) {
   const { data: vault, loading: vaultLoading } = useApi<VaultInfo>("/api/vault", revision);
   const [runListRevision, setRunListRevision] = useState(0);
   const { data: runList, loading: runsLoading, error: runsError } = useApi<WikiRun[]>("/api/runs", revision + runListRevision);
@@ -74,16 +100,18 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const restoredContextRef = useRef("");
   const submittingRef = useRef(false);
-  const pendingAutoSubmissionRef = useRef<AgentAutoSubmission | undefined>(undefined);
   useUpdateGuard(() => !draft.trim() && !submitting);
   const threads = groupAgentThreads(runList || []);
   const contextIdentity = agentContextIdentity(context);
   const boundRunId = boundAgentThreadForPage(runList || [], context.pageId)?.latest.id || "";
+  const { park, drop, current: parkedSubmission } = useAutoSubmission(contextIdentity,
+    Boolean(topicRestore) || view !== "compose" || Boolean(runId) || submitting || vaultLoading || agent.loading || !vault?.agentAvailable,
+    (submission) => { void startRun(submission.prompt, submission.mode, submission.outputTarget, submission.displayPrompt, submission.sourceContext, submission.contextOverride, "task"); });
 
   const applyRequest = useCallback((request: OpenContextAgentRequest, announce = true) => {
     const requestVersion = ++topicRequestRef.current;
     setTopicRestore(undefined);
-    pendingAutoSubmissionRef.current = undefined;
+    drop();
     if (announce) window.dispatchEvent(new Event("show-inspector"));
     restoredContextRef.current = contextIdentity;
     setError("");
@@ -106,7 +134,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setOutputTarget(requestedOutputTarget);
     setSourceContext(requestedSourceContext);
     setRunContextOverride(request.contextOverride);
-    pendingAutoSubmissionRef.current = autoSubmission;
+    park(autoSubmission, contextIdentity);
     if (request.attachedContext?.topicId) {
       const topic = request.attachedContext;
       setTopicRestore("loading");
@@ -116,7 +144,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
         if (previous) {
           setRunId(previous.latest.id);
           setView("history");
-          pendingAutoSubmissionRef.current = undefined;
+          drop();
         }
         setRunListRevision((value) => value + 1);
         setTopicRestore(undefined);
@@ -126,7 +154,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
         setTopicRestore("error");
       });
     }
-  }, [context.defaultMode, context.defaultOutputTarget, context.defaultSourceContext, contextIdentity, vault]);
+  }, [context.defaultMode, context.defaultOutputTarget, context.defaultSourceContext, contextIdentity, drop, park, vault]);
 
   useEffect(() => {
     const openDock = (event: Event) => applyRequest((event as CustomEvent<OpenContextAgentRequest>).detail || {});
@@ -177,15 +205,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setView(initialRunId || boundRunId ? "history" : "compose");
     // Restore the bound conversation quietly; only an explicit action opens the dock.
     setError("");
-    pendingAutoSubmissionRef.current = undefined;
   }, [boundRunId, context.defaultMode, context.defaultOutputTarget, context.defaultSourceContext, contextIdentity, runsLoading]);
-
-  useEffect(() => {
-    const pending = pendingAutoSubmissionRef.current;
-    if (topicRestore || !pending || view !== "compose" || runId || submitting || vaultLoading || agent.loading || !vault?.agentAvailable) return;
-    pendingAutoSubmissionRef.current = undefined;
-    void startRun(pending.prompt, pending.mode, pending.outputTarget, pending.displayPrompt, pending.sourceContext, pending.contextOverride, "task");
-  }, [agent.loading, runId, submitting, vault?.agentAvailable, vaultLoading, view, topicRestore]);
 
   function startNewQuestion() {
     topicRequestRef.current += 1;
@@ -201,7 +221,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setSourceContext(context.defaultSourceContext);
     setRunContextOverride(undefined);
     setError("");
-    pendingAutoSubmissionRef.current = undefined;
+    drop();
   }
 
   function showHistory(returnToRunId = "") {
@@ -277,9 +297,9 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     // The composer shows a pending task's short label; sending it untouched must submit the task itself, not the label.
-    const pending = pendingSubmissionFor(draft, pendingAutoSubmissionRef.current);
+    const pending = pendingSubmissionFor(draft, parkedSubmission);
     if (pending) {
-      pendingAutoSubmissionRef.current = undefined;
+      drop();
       await startRun(pending.prompt, pending.mode, pending.outputTarget, pending.displayPrompt, pending.sourceContext, pending.contextOverride, "task");
       return;
     }
@@ -293,6 +313,8 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   const lookingAt = !runId && view === "history" ? panelTitle : conversationTitle || context.scope;
   const closeDock = () => embedded ? startNewQuestion() : new URLSearchParams(window.location.search).has("detached") ? window.close() : window.dispatchEvent(new Event("hide-inspector"));
   const submitDisabled = submitting || (mode !== "validate" && !draft.trim()) || vaultLoading || (mode !== "validate" && agent.loading) || !vault?.agentAvailable;
+  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : t("想从哪里开始？")} rows={1} />;
+  const sendButton = <button type="submit" className="context-agent-send" disabled={submitDisabled} aria-label={submitting ? t("正在开始") : t(collaborationModes[mode].action)} title={submitting ? t("正在开始…") : t(collaborationModes[mode].action)}><Icon name="up" size={16} /></button>;
 
   return <>
     <div className="context-agent-layer">
@@ -309,7 +331,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
             {!embedded && <button type="button" className="context-agent-icon-button" title={t("收起对话 · Esc")} aria-label={t("关闭对话窗口")} onClick={closeDock}><Icon name="close" size={17} /></button>}
           </div>
         </header>
-        {topicRestore === "loading" ? <Loading label={tr("正在找回这个话题的聊天记录")} /> : topicRestore === "error" ? <p role="alert">{error ? tr(error) : ""}{tr("。请关闭后重新打开这个话题。")}</p> : runId ? <ContextualRunPanel agent={agent} runId={runId} revision={revision} runList={runList || []} onRunId={setRunId} onNew={startNewQuestion} onClose={closeDock} replyPlaceholder={composePlaceholder} topicTitle={conversationTitle} /> : view === "history" ? <AgentHistory threads={threads} loading={runsLoading} error={runsError} knowledgeBaseName={vault?.name ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : undefined} onOpen={setRunId} onNew={startNewQuestion} onDelete={deleteConversation} /> : <form className="context-agent-compose" onSubmit={submit}>
+        {topicRestore === "loading" ? <Loading label={tr("正在找回这个话题的聊天记录")} /> : topicRestore === "error" ? <p role="alert">{error ? tr(error) : ""}{tr("。请关闭后重新打开这个话题。")}</p> : runId ? <ContextualRunPanel agent={agent} runId={runId} revision={revision} runList={runList || []} onRunId={setRunId} onNew={startNewQuestion} onClose={closeDock} replyPlaceholder={composePlaceholder} topicTitle={conversationTitle} paged={paged} lined={embedded} /> : view === "history" ? <AgentHistory threads={threads} loading={runsLoading} error={runsError} knowledgeBaseName={vault?.name ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : undefined} onOpen={setRunId} onNew={startNewQuestion} onDelete={deleteConversation} /> : <form className="context-agent-compose" onSubmit={submit}>
           <div className={`context-agent-compose-body${draft ? " has-draft" : ""}`}>
             {outputTarget?.kind === "letter-version" && <div className="context-output-target"><Icon name="library" size={15} /><div><b>{tr("将保留为「${label}」", { label: outputTarget.label })}</b><span>{tr("完成后会成为这封回信的最新版本，原始回信仍可随时切换查看。")}</span></div></div>}
             {(outputTarget?.kind === "journey-report" || outputTarget?.kind === "photo-memory") && <div className="context-output-target is-journey"><Icon name="receipt" size={15} /><div><b>{tr("只更新「${label}」", { label: outputTarget.label })}</b><span>{tr("会查阅已有 Wiki 帮你理解线索，但这段对话不会构建或修改 Wiki。")}</span></div></div>}
@@ -323,8 +345,8 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
           </div>
           <div className="context-agent-composer">
             <div className={`text-field-shell context-composer-shell agent-composer-stacked${mode === "validate" ? " validate" : ""}`}>
-              {mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : t("想从哪里开始？")} rows={1} />}
-              <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{mode !== "validate" && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right">{mode !== "validate" && <AgentComposerSettings id={`context-ai-${context.pageId || context.scope}`} agent={agent} label={modelChipLabel(agent)} />}{mode !== "validate" && <VoiceInputForTextArea textareaRef={textareaRef} />}<button type="submit" className="context-agent-send" disabled={submitDisabled} aria-label={submitting ? t("正在开始") : t(collaborationModes[mode].action)} title={submitting ? t("正在开始…") : t(collaborationModes[mode].action)}><Icon name="up" size={16} /></button></div></div>
+              {embedded ? <div className="agent-composer-line">{promptInput}{sendButton}</div> : promptInput}
+              <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{mode !== "validate" && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right">{mode !== "validate" && <AgentComposerSettings id={`context-ai-${context.pageId || context.scope}`} agent={agent} label={modelChipLabel(agent)} />}{mode !== "validate" && <VoiceInputForTextArea textareaRef={textareaRef} />}{embedded ? null : sendButton}</div></div>
             </div>
             {(mode !== "auto" || outputTarget?.kind === "photo-memory" || outputTarget?.kind === "journey-report") && <p className="context-agent-boundary">{outputTarget?.kind === "photo-memory" ? t("只保存对话或故事草稿；回到讲故事后收进理解") : outputTarget?.kind === "journey-report" ? t("Wiki 仅检索；本轮只更新消费旅程报告") : t(collaborationModes[mode].boundary)}</p>}
             {error && <p className="context-agent-error" role="alert">{tr(error)}</p>}
@@ -359,7 +381,19 @@ function AgentHistory({ threads, loading, error, knowledgeBaseName, onOpen, onNe
   </section>;
 }
 
-export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, onNew, onClose, topicTitle, replyPlaceholder }: { topicTitle?: string; replyPlaceholder?: string; agent: AgentSettingsController; runId: string; revision: number; runList: WikiRun[]; onRunId: (id: string) => void; onNew: () => void; onClose: () => void }) {
+/** 对话装进页面给的分栏容器；页面没给（浮层面板、单独的窗口）时原样渲染，不添节点。 */
+function ThreadColumns({ paged, children }: { paged?: PagedThread; children: ReactNode }) {
+  const [root, cols] = paged?.columns ?? [];
+  return root && cols ? <div className="pgs tk" ref={root}><div className="cols" ref={cols}>{children}</div></div> : <>{children}</>;
+}
+
+export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, onNew, onClose, topicTitle, replyPlaceholder, paged, lined }: {
+  topicTitle?: string; replyPlaceholder?: string; agent: AgentSettingsController; runId: string; revision: number; runList: WikiRun[]; onRunId: (id: string) => void; onNew: () => void; onClose: () => void;
+  /** 对话分栏翻页，翻页由页面自己管。 */
+  paged?: PagedThread;
+  /** 写话的一行坐在横线上，「发出去」在横线右端；模式、模型、麦克风挪到横线下面。 */
+  lined?: boolean;
+}) {
   const [actionRevision, setActionRevision] = useState(0);
   const { data: run, loading, error } = useApi<WikiRun>(`/api/runs/${runId}`, revision + actionRevision);
   const [reply, setReply] = useState("");
@@ -532,9 +566,15 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
     }
   }
 
+  const replyInput = <TextArea voice={false} ref={replyTextareaRef} id={`context-run-reply-${run.id}`} name="context-run-reply" autoComplete="off" value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={submitAgentFormOnEnter} placeholder={activeRun.status === "validating" ? tr("检查完成后即可继续聊聊…") : active && legacyJourneyConversation ? tr("本轮结束后即可按新流程继续…") : active ? tr("补充说明，按 Enter 发送…") : isJourneyConversation ? tr("补充人物、动机、当时的感受，或告诉我哪里需要修正…") : replyPlaceholder || tr("接着说，或者提出新的要求")} rows={1} disabled={active && legacyJourneyConversation} />;
+  const replyAction = active ? <button type="button" className="context-agent-send is-stop" onClick={interrupt} disabled={stopping || activeRun.status === "validating"} aria-label={stopping ? tr("正在停止") : tr("停止任务")} title={stopping ? tr("正在停止…") : activeRun.status === "validating" ? tr("正在检查，暂时无法停止") : tr("停止任务")} aria-busy={stopping}><Icon name="stop" size={16} /></button>
+    : <button type="submit" className="context-agent-send" disabled={sending || agent.loading || agent.saving || !reply.trim()} aria-label={sending ? tr("正在发送") : tr("继续聊聊")} title={sending ? tr("正在发送…") : tr("继续聊聊")}><Icon name="up" size={16} /></button>;
+
+  const topicStrip = activeRun.mode !== "validate" && !isJourneyConversation && <div className="agent-topic-strip"><span title={topicTitle || activeRun.title}>{topicTitle || tr("自由聊聊")}</span>{!isJourneyConversation && <button type="button" className={`agent-wiki-build-button${buildInProgress ? " is-building" : showBuildDone ? " is-done" : " is-ready"}`} aria-disabled={buildInProgress || (active && !showBuildDone)} aria-label={tr("将对话收入 Wiki")} onClick={() => { if (showBuildDone) { const completed = builds.find(item => item.status === "completed"); if (completed) onRunId(completed.id); } else if (!buildInProgress && !active) buildWindow.show(); }}><svg className="agent-wiki-build-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg><span className="agent-build-label">{buildInProgress ? tr("构建中…") : showBuildDone ? tr("已整理") : tr("构建 Wiki")}</span><span className="agent-wiki-build-spinner" aria-hidden="true" /><Icon name="check" size={16} /><span className={`agent-wiki-build-dot${threadRuns.length === 3 && !active ? " is-highlighted" : ""}`} aria-hidden="true" /><span className="agent-wiki-build-tooltip" role="tooltip">{buildTooltip}</span></button>}</div>;
   return <div className="context-run" data-active={active}>
-    {activeRun.mode !== "validate" && !isJourneyConversation && <div className="agent-topic-strip"><span title={topicTitle || activeRun.title}>{topicTitle || tr("自由聊聊")}</span>{!isJourneyConversation && <button type="button" className={`agent-wiki-build-button${buildInProgress ? " is-building" : showBuildDone ? " is-done" : " is-ready"}`} aria-disabled={buildInProgress || (active && !showBuildDone)} aria-label={tr("将对话收入 Wiki")} onClick={() => { if (showBuildDone) { const completed = builds.find(item => item.status === "completed"); if (completed) onRunId(completed.id); } else if (!buildInProgress && !active) buildWindow.show(); }}><svg className="agent-wiki-build-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg><span className="agent-build-label">{buildInProgress ? tr("构建中…") : showBuildDone ? tr("已整理") : tr("构建 Wiki")}</span><span className="agent-wiki-build-spinner" aria-hidden="true" /><Icon name="check" size={16} /><span className={`agent-wiki-build-dot${threadRuns.length === 3 && !active ? " is-highlighted" : ""}`} aria-hidden="true" /><span className="agent-wiki-build-tooltip" role="tooltip">{buildTooltip}</span></button>}</div>}
+    {paged ? null : topicStrip}
     <div ref={statusRef} tabIndex={-1} className="context-run-body" onScroll={(event) => { const body = event.currentTarget; followStreamRef.current = body.scrollHeight - body.scrollTop - body.clientHeight < 80; setShowLatest(!followStreamRef.current); }}>
+      <ThreadColumns paged={paged}>
       {activeRun.outputTarget?.kind === "letter-version" && <div className={`context-run-artifact ${activeRun.status === "completed" ? "saved" : "pending"}`}><Icon name={activeRun.status === "completed" ? "library" : "spark"} size={15} /><div><b>{activeRun.status === "completed" ? tr("已保留为「${activeRun.outputTarget.label}」", { "activeRun.outputTarget.label": activeRun.outputTarget.label }) : tr("完成后将保留为「${activeRun.outputTarget.label}」", { "activeRun.outputTarget.label": activeRun.outputTarget.label })}</b><span>{activeRun.status === "completed" ? tr("关闭窗口后，回信页会默认显示这个最新版本。") : tr("原始回信不会被覆盖，完成后可在回信页切换版本。")}</span></div></div>}
       {isPhotoConversation && <div className="context-run-artifact pending"><Icon name="image" size={15} /><div><b>{tr("讲述只保存为照片记忆草稿")}</b><span>{tr("关闭抽屉回到“讲故事”，核对后点击“收进理解”。")}</span></div></div>}
       {legacyJourneyConversation && <div className="context-run-artifact journey pending"><Icon name="receipt" size={15} /><div><b>{tr("继续聊聊会先丰富消费旅程报告")}</b><span>{tr("这是一段旧对话。下一段讲述开始只查阅 Wiki、更新报告；需要构建时再由你明确选择。")}</span></div></div>}
@@ -580,6 +620,9 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
       {activeRun.approvals.map((approval) => <section className="context-approval-box" key={String(approval.requestId)} aria-live="polite"><span>{tr("需要你确认")}</span><h3>{tr(approval.title)}</h3><p>{approval.detail || String(approval.params?.reason || approval.params?.command || approval.method || approval.operation)}</p><small>{tr("允许只对这一次请求生效；拒绝后会保留现状。")}</small><div><button type="button" onClick={() => approve(approval.requestId, "deny")}>{tr("先不要")}</button><button type="button" className="primary-action" onClick={() => approve(approval.requestId, "allow-once")}>{tr("允许一次")}</button></div></section>)}
       {actionError && <p className="context-agent-error" role="alert">{tr(actionError)}</p>}
       {hasFailed && isJourneyConversation && <button type="button" className="context-retry-run" onClick={onNew}>{tr("带着新问题重新开始")}</button>}
+      </ThreadColumns>
+      {paged?.below}
+      {paged ? topicStrip : null}
     </div>
     {!active && !hasFailed && !isJourneyConversation && activeRun.contextTopicId && runFinalAnswer(activeRun) && <div className="agent-follow-up-chips" aria-label={tr("继续聊聊")}>
       {["从最近一次说起", "我想再补一个细节"].map(prompt => <button key={prompt} type="button" disabled={sending || !!reply.trim()} onClick={() => { setReply(tr(prompt)); replyTextareaRef.current?.focus(); }}>{tr(prompt)}</button>)}
@@ -593,9 +636,8 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
       {isJourneyConversation ? <header className="context-journey-reply-heading"><span><b>{isPhotoConversation ? tr("继续聊聊，丰富这段记忆") : tr("继续聊聊，丰富旅程")}</b><small>{tr("你的下一段讲述只会更新报告，不会构建 Wiki。")}</small></span>{!isPhotoConversation && !active ? <button type="button" disabled={sending || finishingJourney} onClick={() => void finishJourney()}>{finishingJourney ? tr("正在整理…") : tr("这段先聊到这里")}</button> : null}</header> : null}
       <label className="sr-only" htmlFor={`context-run-reply-${run.id}`}>{active ? tr("再补充一句") : tr("沿着这件事继续聊")}</label>
       <div className="text-field-shell context-composer-shell agent-composer-stacked">
-        <TextArea voice={false} ref={replyTextareaRef} id={`context-run-reply-${run.id}`} name="context-run-reply" autoComplete="off" value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={submitAgentFormOnEnter} placeholder={activeRun.status === "validating" ? tr("检查完成后即可继续聊聊…") : active && legacyJourneyConversation ? tr("本轮结束后即可按新流程继续…") : active ? tr("补充说明，按 Enter 发送…") : isJourneyConversation ? tr("补充人物、动机、当时的感受，或告诉我哪里需要修正…") : replyPlaceholder || tr("接着说，或者提出新的要求")} rows={1} disabled={active && legacyJourneyConversation} />
-        <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{!isJourneyConversation && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right"><AgentComposerSettings id={`context-reply-ai-${run.id}`} agent={agent} runtimeId={activeRun.runtimeId} label={modelChipLabel(agent)} />{!(active && legacyJourneyConversation) && <VoiceInputForTextArea textareaRef={replyTextareaRef} />}{active ? <button type="button" className="context-agent-send is-stop" onClick={interrupt} disabled={stopping || activeRun.status === "validating"} aria-label={stopping ? tr("正在停止") : tr("停止任务")} title={stopping ? tr("正在停止…") : activeRun.status === "validating" ? tr("正在检查，暂时无法停止") : tr("停止任务")} aria-busy={stopping}><Icon name="stop" size={16} /></button>
-          : <button type="submit" className="context-agent-send" disabled={sending || agent.loading || agent.saving || !reply.trim()} aria-label={sending ? tr("正在发送") : tr("继续聊聊")} title={sending ? tr("正在发送…") : tr("继续聊聊")}><Icon name="up" size={16} /></button>}</div></div>
+        {lined ? <div className="agent-composer-line">{replyInput}{replyAction}</div> : replyInput}
+        <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{!isJourneyConversation && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right"><AgentComposerSettings id={`context-reply-ai-${run.id}`} agent={agent} runtimeId={activeRun.runtimeId} label={modelChipLabel(agent)} />{!(active && legacyJourneyConversation) && <VoiceInputForTextArea textareaRef={replyTextareaRef} />}{lined ? null : replyAction}</div></div>
       </div>
     </form>}
     {buildWindow.open && <button type="button" className="agent-build-scrim" aria-label={tr("关闭弹窗")} tabIndex={-1} onClick={buildWindow.hide} />}

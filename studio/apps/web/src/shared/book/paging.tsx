@@ -11,6 +11,20 @@ export type ColumnRefs = [React.RefObject<HTMLDivElement | null>, React.RefObjec
 
 const single = { page: 0, count: 1 };
 
+/** 元素在屏幕上被放大或缩小了多少倍（书页是缩放过的），量不出来时是 0。 */
+export function stageScale(element: HTMLElement): number {
+  return element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth : 0;
+}
+
+/**
+ * 屏幕上的一个横坐标落在分栏容器的第几栏，量不出来时是 -1。
+ * getBoundingClientRect 量的是屏幕上的像素，scrollLeft 和 clientWidth 是元素自己的像素，先折算到同一种。
+ */
+export function columnAt(cols: HTMLElement, left: number): number {
+  const scale = stageScale(cols);
+  return cols.clientWidth && scale ? Math.floor(((left - cols.getBoundingClientRect().left) / scale + cols.scrollLeft + 0.5) / cols.clientWidth) : -1;
+}
+
 /** 新打开的分栏从哪一头看起。往回翻到上一篇时落在它的最后一栏，这个要求放在路由状态里带过去。 */
 export type PagerStart = "start" | "end";
 export const pagerFromEnd = { pager: "end" } as const;
@@ -58,17 +72,15 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
     const press = (event: PointerEvent) => { pressed = event.target instanceof Element ? event.target : null; held = -1; };
     const follow = (event: FocusEvent) => {
       const target = event.target;
-      const width = element.clientWidth;
-      if (!(target instanceof HTMLElement) || !width) return;
+      if (!(target instanceof HTMLElement)) return;
       const box = target.getBoundingClientRect();
-      const frame = element.getBoundingClientRect();
-      // 书页是缩放过的：getBoundingClientRect 量的是屏幕上的像素，scrollLeft 和 clientWidth 是元素自己的像素，先折算到同一种。
-      const scale = element.offsetWidth ? frame.width / element.offsetWidth : 0;
-      if (!scale || !box.width) return;
+      const width = element.clientWidth;
+      const scale = stageScale(element);
+      if (!width || !scale || !box.width) return;
+      const column = columnAt(element, box.left);
       // 比一栏还宽的东西（编辑区、整段文字）跨在几栏上，不拿它判断；别的按左边缘算在第几栏，栏里靠右的小按钮不会被算到下一栏。
       if (box.width > width * scale) return;
-      const column = Math.floor(((box.left - frame.left) / scale + element.scrollLeft + 0.5) / width);
-      if (column === wanted.current) return;
+      if (column < 0 || column === wanted.current) return;
       held = -1;
       // 鼠标按下去才拿到焦点的，等这一下点完再翻：按着的时候挪动内容，松开时点到的就是别的东西了。
       if (pressed && target.contains(pressed)) held = column;

@@ -64,6 +64,11 @@ export function BookTalks({ revision, libraryId }: { revision: number; libraryId
 
   return <>
     <BookPage page="talks" title={t("值得聊聊")} sub={t("从你的记录里长出来的几个问题")} pager={pager}
+      overlay={historyOpen ? <TopicHistory topics={topics.history} close={() => setHistoryOpen(false)} pick={(topic) => {
+        setHistoryOpen(false);
+        if (topics.isClosed(topic.id)) topics.reopen(topic.id);
+        open(talkPath(topic.id));
+      }} /> : undefined}
       tools={<>
         <button type="button" onClick={() => setHistoryOpen(true)}>{t("往期话题")}{topics.history.length ? ` (${topics.history.length})` : ""}</button>
         <button type="button" aria-pressed={directionOpen} onClick={() => setDirectionOpen((value) => !value)}>{t("换个方向 ›")}</button>
@@ -85,11 +90,6 @@ export function BookTalks({ revision, libraryId }: { revision: number; libraryId
           </button>)}
         </div></div></div>
       </div>
-      {historyOpen ? <TopicHistory topics={topics.history} close={() => setHistoryOpen(false)} pick={(topic) => {
-        setHistoryOpen(false);
-      if (topics.isClosed(topic.id)) topics.reopen(topic.id);
-        open(talkPath(topic.id));
-      }} /> : null}
     </BookPage>
     <PageAgentContext context={{ scope: t("值得聊聊"), title: t("最近值得聊的话题"), summary: t("从具体线索里挑一个想说的，我会沿着它继续问。"), suggestions: first ? [first.agentPrompt, t("我想从最近一件还没有说清楚的事开始。")] : [] }} />
   </>;

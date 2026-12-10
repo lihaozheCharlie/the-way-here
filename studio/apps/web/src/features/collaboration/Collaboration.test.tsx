@@ -1,9 +1,12 @@
+import { act, createRef, useEffect, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRuntimeEvent, WikiRun } from "@the-way-here/shared";
 import { AgentComposerSettings, AiConfiguration, type AgentSettingsController } from "./AgentSettings";
-import { ContextualRunPanel } from "./Collaboration";
+import { AgentDock, ContextualRunPanel, useAutoSubmission, type PagedThread } from "./Collaboration";
+import type { AgentAutoSubmission, AgentContext } from "./model";
 import { VoiceInputContext } from "../../shared/voice-input";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
@@ -160,5 +163,166 @@ describe("shared conversation model settings", () => {
     const toolbar = html.slice(html.indexOf('class="agent-composer-toolbar"'));
     expect(toolbar.indexOf('class="agent-settings-trigger is-model-chip"')).toBeLessThan(toolbar.indexOf('class="voice-input-button"'));
     expect(toolbar.indexOf('class="voice-input-button"')).toBeLessThan(toolbar.indexOf('class="context-agent-send"'));
+  });
+});
+
+// 这里没有 DOM 测试环境。树只渲染 null 时 React 只读这几个字段（同 use-api.test.tsx）。
+const body = { tagName: "BODY", nodeType: 1 };
+class Element {}
+const browser = { event: undefined, HTMLIFrameElement: Element, HTMLInputElement: Element, HTMLTextAreaElement: Element, document: { body, activeElement: body } };
+const container = { nodeType: 1, tagName: "DIV", ownerDocument: { body, defaultView: browser, addEventListener: () => undefined }, addEventListener: () => undefined };
+const send = vi.fn();
+let auto: ReturnType<typeof useAutoSubmission>;
+function Probe({ page, waiting }: { page: string; waiting: boolean }) {
+  const value = useAutoSubmission(page, waiting, send);
+  useEffect(() => { auto = value; });
+  return null;
+}
+let root: ReturnType<typeof createRoot>;
+const render = (page: string, waiting: boolean) => act(async () => { root.render(<Probe page={page} waiting={waiting} />); });
+const park = (submission: AgentAutoSubmission | undefined, page: string) => act(async () => { auto.park(submission, page); });
+const letter = (prompt: string): AgentAutoSubmission => ({ prompt, displayPrompt: prompt, mode: "read" });
+
+describe("a request that brings the words to send by itself", () => {
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("window", browser);
+    vi.stubGlobal("document", browser.document);
+    send.mockReset();
+    root = createRoot(container as unknown as HTMLElement);
+  });
+  afterEach(async () => {
+    await act(async () => { root.unmount(); });
+    vi.unstubAllGlobals();
+  });
+  const page = "surface:值得聊聊:这次移动对你意味着什么？";
+
+  it("is sent although the panel already sat in its writing state, so nothing else changes after it arrives", async () => {
+    await render(page, false);
+    await park(letter("生成一封回信"), page);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(letter("生成一封回信"));
+    await render(page, false);
+    await render(page, false);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(auto.current).toBeUndefined();
+  });
+
+  it("waits for what is in the way, and is still the pending one meanwhile", async () => {
+    await render(page, true);
+    await park(letter("生成一封回信"), page);
+    expect(send).not.toHaveBeenCalled();
+    expect(auto.current).toEqual(letter("生成一封回信"));
+    await render(page, false);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(auto.current).toBeUndefined();
+  });
+
+  it("is forgotten once the reader is on another page, also when they come back", async () => {
+    await render(page, true);
+    await park(letter("生成一封回信"), page);
+    await render("surface:生活记录:", false);
+    expect(send).not.toHaveBeenCalled();
+    expect(auto.current).toBeUndefined();
+    await render(page, false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("gives way to the next request when that one brings nothing to send", async () => {
+    await render(page, true);
+    await park(letter("生成一封回信"), page);
+    await park(undefined, page);
+    await render(page, false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("is cancelled when the reader starts over", async () => {
+    await render(page, true);
+    await park(letter("生成一封回信"), page);
+    await act(async () => { auto.drop(); });
+    await render(page, false);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("where the words are written", () => {
+  const voice = (children: ReactNode) => <VoiceInputContext.Provider value={() => <button className="voice-input-button" aria-label="语音说一段" />}>{children}</VoiceInputContext.Provider>;
+  const panel = (extra: { paged?: PagedThread; lined?: boolean }) => renderToStaticMarkup(voice(<MemoryRouter><ContextualRunPanel agent={agent} runId="demo-run" revision={0} runList={[]} onRunId={() => {}} onNew={() => {}} onClose={() => {}} {...extra} /></MemoryRouter>));
+  const line = (html: string) => html.indexOf('class="agent-composer-line"');
+  const toolbar = (html: string) => html.slice(html.indexOf('class="agent-composer-toolbar"'));
+
+  it("puts the words and the send button on one line, with mode, model and microphone underneath", () => {
+    mocks.useApi.mockReturnValue({ data: fixture("completed"), loading: false });
+    const html = panel({ lined: true });
+    const start = line(html);
+    expect(start).toBeGreaterThan(-1);
+    const words = html.indexOf("<textarea", start);
+    const sendButton = html.indexOf('class="context-agent-send"', start);
+    const toolbarStart = html.indexOf('class="agent-composer-toolbar"', start);
+    expect(words).toBeGreaterThan(start);
+    expect(sendButton).toBeGreaterThan(words);
+    expect(sendButton).toBeLessThan(toolbarStart);
+    const rest = toolbar(html);
+    expect(rest.indexOf('class="agent-mode-picker"')).toBeGreaterThan(-1);
+    expect(rest.indexOf('class="agent-mode-picker"')).toBeLessThan(rest.indexOf('class="agent-settings-trigger'));
+    expect(rest.indexOf('class="agent-settings-trigger')).toBeLessThan(rest.indexOf('class="voice-input-button"'));
+    expect(rest).not.toContain('class="context-agent-send');
+  });
+
+  it("leaves the floating panel as it was: words above, send at the right end of the row underneath", () => {
+    mocks.useApi.mockReturnValue({ data: fixture("completed"), loading: false });
+    const html = panel({});
+    expect(line(html)).toBe(-1);
+    const rest = toolbar(html);
+    expect(rest.indexOf('class="voice-input-button"')).toBeLessThan(rest.indexOf('class="context-agent-send"'));
+  });
+
+  it("lays the conversation into the columns the page handed over, with what the page puts below after them", () => {
+    mocks.useApi.mockReturnValue({ data: { ...fixture("completed"), result: { finalAnswer: "可以整理成日记。" } as WikiRun["result"] }, loading: false });
+    const html = panel({ paged: { columns: [createRef<HTMLDivElement>(), createRef<HTMLDivElement>()], below: <span className="below-the-thread" /> } });
+    const start = html.indexOf('class="pgs tk"><div class="cols">');
+    const end = html.indexOf('class="below-the-thread"');
+    expect(start).toBeGreaterThan(-1);
+    expect(html.indexOf("接着聊", start)).toBeGreaterThan(start);
+    expect(html.indexOf('class="context-run-answer', start)).toBeGreaterThan(start);
+    expect(html.indexOf('class="context-run-answer', start)).toBeLessThan(end);
+    expect(html.indexOf('class="agent-topic-strip"')).toBeGreaterThan(end);
+  });
+
+  it("leaves the floating panel's conversation flat", () => {
+    mocks.useApi.mockReturnValue({ data: { ...fixture("completed"), result: { finalAnswer: "可以整理成日记。" } as WikiRun["result"] }, loading: false });
+    const html = panel({});
+    expect(html).not.toContain('class="pgs');
+    expect(html.indexOf('class="agent-topic-strip"')).toBeLessThan(html.indexOf('class="context-run-body"'));
+  });
+
+  const dock = (embedded: boolean) => {
+    const data: Record<string, unknown> = { "/api/vault": { knowledgeBaseId: "demo", name: "demo", agentAvailable: true } };
+    mocks.useApi.mockImplementation(((path: string) => ({ data: data[path], loading: false, error: undefined })) as unknown as typeof mocks.useApi);
+    const context: AgentContext = { scope: "值得聊聊", title: "这次移动对你意味着什么？", suggestions: [] };
+    return renderToStaticMarkup(voice(<MemoryRouter><AgentDock revision={0} context={context} composePlaceholder="接着写……" embedded={embedded} /></MemoryRouter>));
+  };
+
+  it("gives the first words of a topic the same line inside the page", () => {
+    const html = dock(true);
+    const start = line(html);
+    expect(start).toBeGreaterThan(-1);
+    const words = html.indexOf("<textarea", start);
+    const sendButton = html.indexOf('class="context-agent-send"', start);
+    expect(words).toBeGreaterThan(start);
+    expect(sendButton).toBeGreaterThan(words);
+    expect(sendButton).toBeLessThan(html.indexOf('class="agent-composer-toolbar"', start));
+    const rest = toolbar(html);
+    expect(rest).toContain('class="agent-settings-trigger');
+    expect(rest).toContain('class="voice-input-button"');
+    expect(rest).not.toContain('class="context-agent-send');
+  });
+
+  it("keeps the floating panel's first words above the row that ends with send", () => {
+    const html = dock(false);
+    expect(line(html)).toBe(-1);
+    const rest = toolbar(html);
+    expect(rest.indexOf('class="voice-input-button"')).toBeGreaterThan(-1);
+    expect(rest.indexOf('class="voice-input-button"')).toBeLessThan(rest.indexOf('class="context-agent-send"'));
   });
 });
