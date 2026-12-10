@@ -1,4 +1,3 @@
-/* 手记与工程的接缝：桌面、翻页时垫在下面的旧页，以及暂时还放在书里的旧页面。桌面的取值来自设计稿的 body 规则。 */
 body {
   background-color: var(--book-desk);
   background-image:
@@ -9,28 +8,19 @@ body {
   background-position: 0 0, 0 0, -55px -97px;
 }
 .app-shell.book-app { display: block; height: auto; min-height: 100dvh; background: transparent; }
-/* 旧界面给整个应用定了 14px、行高 1.55，还给标题定了字号字重；书页按设计稿用浏览器的默认值。 */
 .book-stage { font: 16px/normal var(--serif); font-weight: 400; font-synthesis: weight; color: var(--ink); }
 .book-stage :is(h1, h2, h3, h4, h5, h6) { font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; }
-/* 桌面应用里，书以外的桌面就是拖动窗口的地方。 */
 .book-viewport { -webkit-app-region: drag; }
 .book-stage { -webkit-app-region: no-drag; }
-/* 英文界面里页签上的字母顺着排，汉字仍然一个一个竖着。 */
 .book-stage.latin .tab { text-orientation: mixed; letter-spacing: .08em; }
-/* 旧外壳给所有按钮设了最小高度和按压缩放；手记里的按钮各自定尺寸。 */
-.book-stage .pf button { min-height: 0; padding: 0; background: none; border: 0; border-bottom: 1px dashed currentColor; border-radius: 0; font-family: inherit; font-size: inherit; line-height: inherit; }
-/* 向后翻页时，旧页垫在新页下面。 */
+/* 页脚的翻页按钮是一行带虚线的字。 */
+.book-stage .pf button { background: none; border: 0; border-bottom: 1px dashed currentColor; border-radius: 0; font-size: inherit; line-height: inherit; }
 .book-stage .turn-under { z-index: 5; pointer-events: none; }
 .book-stage .stitch-shadow { stroke: var(--book-stitch-shadow); stroke-opacity: .6; }
 .book-stage .stitch-thread { stroke: var(--book-stitch); }
 .book-stage .stitch-edge { stroke: var(--black); stroke-opacity: .28; }
-/* 翻到哪一页，焦点跟着落到这一页；用键盘翻的时候看得见。 */
 .book-stage .pg:focus { outline: 0; }
 .book-stage .pg:focus-visible { outline: 3px solid var(--book-focus); outline-offset: -8px; }
-/* 目录页：左边是书名，右边是条目。 */
 .book-stage .in.toc { flex-direction: row; gap: 20px; }
-/* 还没改成手记样式的旧页面：沿用旧界面的正文参数，内容多了在页内滚动。 */
 .book-stage .book-legacy-body { flex: 1; min-height: 0; overflow-y: auto; font-size: 14px; line-height: 1.55; }
-/* 小柴的便签纸在页签左边，层级压不住页签。 */
-/* 小狗就是对话的入口，右下角那个「回到对话」不再需要。 */
 .app-shell .book-stage .agent-relaunch { display: none; }

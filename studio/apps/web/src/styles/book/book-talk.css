@@ -1,5 +1,3 @@
-/* 值得聊聊：问题列表与单个问题的对话页。 */
-/* talk */
 .book-stage .qz { font-family: var(--hand); font-size: 36px; line-height: 1.3; max-width: 800px; }
 .book-stage .qs2 { margin-top: 6px; }
 .book-stage .th { flex: 1; min-height: 0; margin-top: 14px; max-width: 800px; padding-right: 6px; }
@@ -8,7 +6,6 @@
 .book-stage .me2 { font-family: var(--hand); font-size: 25px; line-height: 1.5; color: var(--ink); padding-left: 36px; }
 .book-stage .rp { position: absolute; left: 0; right: 100px; bottom: 0; display: flex; align-items: flex-end; gap: 12px; border-bottom: 1.5px solid var(--ink); padding-bottom: 4px; }
 .book-stage .rp input { font-size: 24px; }
-/* 对话页 */
 .book-stage .cth { position: absolute; left: 0; top: 92px; bottom: 62px; width: 780px; padding-right: 10px; overflow-y: auto; }
 .book-stage .cth .who.me { color: var(--ink-2); }
 .book-stage .csrc { margin: 2px 0 0; font-size: 12px; }
@@ -19,17 +16,13 @@
  0%, 100% { opacity: .2; }
  50% { opacity: 1; }
 }
-/* ============ 接进工程后的差异 ============ */
-/* 列表页：一页放下四问；方向输入和提示排在列表上方，不压住它。 */
-/* 设计稿给带分栏列表的页身定了固定高度，会挤掉标题；这里让它按剩下的空间伸缩。 */
-.book-stage .in > .wr.talks { display: flex; flex: 1 1 0%; flex-direction: column; height: auto; min-height: 0; padding-top: 10px; }
+/* 列表页：页身按设计稿定成固定高度，放不下时标题区让出位置，列表紧跟着标题。 */
+.book-stage .in > .wr.talks { display: flex; flex: none; flex-direction: column; height: 540px; min-height: 0; padding: 30px 0 4px; }
 .book-stage .wr.talks > .pgs.lsq { position: relative; inset: auto; flex: 1; min-height: 0; width: auto; }
-.book-stage .wr.talks .qlist { margin-top: 0; }
 .book-stage .sx { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 4px; }
 .book-stage .sx input { flex: 1; min-width: 0; }
 .book-stage .wr.talks > .book-note { flex: none; padding: 0 0 8px; }
 .book-stage .book-note.undo .lk { margin-left: 8px; }
-/* 往期话题：盖在页面上的一张纸，放不下就翻页，不套滚动条。 */
 .book-stage .ovl.history { display: flex; flex-direction: column; overflow: hidden; }
 .book-stage .ovl.history .ovb { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; }
 .book-stage .pgs.ovp { position: relative; flex: 1; min-height: 0; width: 100%; }
@@ -38,7 +31,6 @@
 .book-stage .li-row .li { flex: 1; min-width: 0; }
 .book-stage .li-row > .lk { flex: none; font-family: var(--serif); font-size: 14px; }
 .book-stage .ovl.history .ovf { justify-content: flex-start; align-items: center; margin-top: 8px; }
-/* 对话页：沿用现有的对话组件（流式、确认、收入 Wiki 都还在），只把外观换成手记的一页。 */
 .book-stage .talk-dock { position: absolute; left: 0; right: 100px; top: 104px; bottom: 0; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-layer { position: absolute; inset: 0; z-index: auto; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-panel { position: absolute; inset: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; animation: none; overflow: hidden;
@@ -47,7 +39,6 @@
 .book-stage :is(.talk-dock, .floating-agent-panel) :is(.context-agent-compose, .context-run) { padding: 0; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-topic-strip { padding: 0; border: 0; background: none; justify-content: flex-end; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-topic-strip > span { display: none; }
-/* 还没开口时「构建 Wiki」本来就用不上，不摆出来；聊过之后它退到右上角，不占誊写的地方。 */
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-compose .agent-topic-strip { display: none; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run .agent-topic-strip { position: absolute; right: 10px; top: 0; z-index: 2; padding: 0; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-body { padding-top: 6px; }
@@ -62,14 +53,12 @@
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-user-message { position: relative; margin: 0; padding: 0 0 0 36px; max-width: none; border-radius: 0; background: none; color: var(--ink); }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-user-message::before { content: var(--who-me); position: absolute; left: 0; top: 3px; font-family: var(--hand); font-size: 20px; line-height: 1.4; color: var(--ink-2); }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-user-message p { margin: 0; font-family: var(--hand); font-size: 25px; line-height: 1.5; color: inherit; white-space: pre-wrap; }
-/* 回答直接写在纸上，不套一张浅色的卡片。 */
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer { margin: 0; padding: 0; background: none; font-family: var(--serif); font-size: 15.5px; line-height: 2; color: var(--ink-2); }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer::before { content: var(--who-chai); display: block; margin-bottom: 2px; font-family: var(--hand); font-size: 20px; line-height: 1.4; color: var(--stamp); }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer p { margin: 0 0 8px; font-size: inherit; line-height: inherit; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer strong { font-weight: 600; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer blockquote { margin: 6px 0 12px; padding: 4px 0 4px 14px; border: 0; border-left: 2px solid var(--rule); border-radius: 0; background: none; color: var(--ink-2); font-size: inherit; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer a { color: var(--stamp); border-bottom: 1px dashed currentColor; text-decoration: none; }
-/* 复制、重新生成、时间这些收起来，鼠标移上去或键盘走到才出现；「参考了几条记录」要一直看得见。 */
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-answer-actions { opacity: 1; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-answer-actions > :is(button:not(.agent-evidence-index), time) { opacity: 0; transition: opacity .15s ease; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-answer-actions:not(:has(.agent-evidence-index)) { opacity: 0; transition: opacity .15s ease; }

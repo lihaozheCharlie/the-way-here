@@ -75,7 +75,6 @@ export function perspectiveLetterRequest(letter: LetterViewItem, lens: Reasoning
 
 type Version = { id: string; label: string; lensName: string; markdown: string; createdAt: string; runId: string };
 
-/** 近况回信：左边按时间或主题列出，右边像一封信一样分栏读，可换视角重读。 */
 export function Letters({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -92,7 +91,6 @@ export function Letters({ revision }: { revision: number }) {
   const year = params.get("year") || "";
   const threadId = params.get("thread") || "";
 
-  // 菜单开着时，点到菜单和触发器以外就收起。
   useEffect(() => {
     if (!menu) return;
     const dismiss = (event: PointerEvent) => {
@@ -132,7 +130,6 @@ export function Letters({ revision }: { revision: number }) {
       ? demo.englishDocument(originalBody.data.relativePath, originalBody.data.markdown, originalBody.data.outgoingLinks) ?? originalBody.data.markdown
       : "";
   const [bodyRoot, bodyCols, pager] = useColumnPager(`${selected?.page.id}:${activeVersion?.id}`);
-  // 没有可用的视角清单时，只能看不能重读；有清单才打开菜单。
   const canReread = Boolean(lenses?.length);
 
   const requestedRuns = (runList || []).filter(run => run.sourceModule === "近况回信" && run.displayPrompt?.startsWith(REQUEST_LABEL));
@@ -227,7 +224,7 @@ export function Letters({ revision }: { revision: number }) {
   }
 
   return <>
-    <BookPage page="letters" title={t("近况回信")} sub={t("从过去的记录回望此刻，让当时的经历与现在重新发生联系。")}
+    <BookPage page="letters" title={t("近况回信")} sub={t("从过去的记录回望此刻，让当时的经历与现在重新发生联系。")} pager={selected && activeVersion ? pager : undefined}
       overlay={composerOpen ? <BookLetterComposer stages={lifeMap?.stages ?? []} lenses={lenses || []} onClose={() => setComposerOpen(false)} onSubmit={handleCompose} /> : undefined}
       tools={<>
         <button type="button" onClick={() => setComposerOpen(true)}>{t("＋ 主动写一封")}</button>
@@ -270,7 +267,6 @@ export function Letters({ revision }: { revision: number }) {
   </>;
 }
 
-/** 换一个视角重读：从原始材料重新写一封，原信保留。 */
 export function LensMenu({ lenses, currentName, onPick }: { lenses: ReasoningLens[]; currentName: string; onPick: (lens: ReasoningLens) => void }) {
   const { t } = useI18n();
   return <div className="menu" role="menu" aria-label={t("选择重读视角")}>
