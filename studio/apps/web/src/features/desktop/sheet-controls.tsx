@@ -48,6 +48,7 @@ export function SheetOnDesk({ onClose, children }: { onClose: () => void; childr
 }
 
 const marks = {
+  library: <><path d="M5 4h13v17H7a2 2 0 0 1-2-2z" /><path d="M9 8h5M5 17a2 2 0 0 1 2-2h11" /></>,
   language: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>,
   notification: <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" />,
   keyboard: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" /></>,

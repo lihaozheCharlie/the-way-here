@@ -6,6 +6,8 @@
  * A missing key falls back to the Chinese source string.
  */
 export const enMessages: Record<string, string> = {
+  "笔记本": "Notebooks",
+  "正在翻看": "Currently reading",
   "回到这一页": "Back to this page",
   "编辑这一页": "Edit this page",
   "在笔记里找": "Search the notebook",

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n, type AppLocale } from "../../shared/i18n";
 import { usePanelPreference } from "../../shared/use-panel-preference";
 import { useDesktopPreference } from "./preferences-store";
@@ -18,7 +18,7 @@ type SettingsTab = "general" | "ai";
  * 偏好设置：摊在桌上的一张活页纸。主窗口里它盖在书上，合上就回到原来那一页；
  * 独立的设置窗口里它自己就是那一页，所以没有合上的叉。
  */
-export function Preferences({ revision, initialTab = "general", onClose }: { revision: number; initialTab?: SettingsTab; onClose?: () => void }) {
+export function Preferences({ revision, initialTab = "general", onClose, notebooks }: { revision: number; initialTab?: SettingsTab; onClose?: () => void; notebooks?: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [notifications, setNotifications] = useDesktopPreference("desktop.notifications", true);
@@ -46,6 +46,7 @@ export function Preferences({ revision, initialTab = "general", onClose }: { rev
           <div className="srow"><span><b>{t("语言")}</b></span>
             <SheetSegmented label={t("语言")} value={locale} options={localeOptions.map((option) => ({ ...option, label: option.value === "zh" ? t("中文") : option.label }))} onChange={(next: AppLocale) => setLocale(next)} /></div>
         </section>
+        {notebooks}
         <section className="sps-group" aria-labelledby="notification-heading">
           <SheetHeading kind="notification" id="notification-heading" title={t("通知")} description={t("选择什么时候收到提醒。")} />
           <div className="srow"><span><b>{t("Agent 任务完成提醒")}</b><small>{t("任务完成或失败、且应用不在前台时提醒；通知会标明来源模块。")}</small></span>

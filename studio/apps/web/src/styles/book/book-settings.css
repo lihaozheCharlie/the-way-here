@@ -198,3 +198,6 @@
 .sbd .sps-sheet b { font-weight: 600; }
 .sbd .sps-sheet :is(.sps-label, h2, h3, .stab) { font-family: var(--hand); letter-spacing: .06em; font-weight: 400; }
 .sbd .sps-sheet :is(.sps-path, kbd), .sbd .keyrow input { font-family: var(--type); }
+/* 从偏好设置里删笔记本：确认框要盖在活页纸上面。 */
+.app-shell.book-app .kb-dialog-backdrop { z-index: 210; }
+.app-shell.book-app .kb-dialog { background: var(--book-sheet); border-radius: 3px; box-shadow: 0 18px 48px color-mix(in srgb, var(--black) 35%, transparent); }

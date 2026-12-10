@@ -45,6 +45,7 @@ import { BookReadPage } from "../features/knowledge/BookReadPage";
 import { SearchResults } from "../features/knowledge/SearchResults";
 import { BookTimeline } from "../features/knowledge/BookTimeline";
 import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/knowledge-bases/KnowledgeBaseOnboarding";
+import { NotebookList } from "../features/knowledge-bases/NotebookList";
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
 import { bookPageAt, isRecordPath, type BookPageDef } from "../shared/book/registry";
 import { BookNotices } from "../shared/book/BookPage";
@@ -322,7 +323,8 @@ export function AppShell({ revision }: { revision: number }) {
   const libraries: BookLibrary[] = (vault?.knowledgeBases ?? []).map((item) => ({ id: item.id, name: demoLibraryLabel(item.id, locale, item.name) }));
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-    <Route path="/preferences" element={<SheetOnDesk onClose={() => undefined}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"} /></SheetOnDesk>} />
+    <Route path="/preferences" element={<SheetOnDesk onClose={() => undefined}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"}
+      notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget} /> : undefined} /></SheetOnDesk>} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
     <Route path="/" element={vault ? <BookNow key={vault.knowledgeBaseId} revision={revision} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
@@ -437,7 +439,10 @@ export function AppShell({ revision }: { revision: number }) {
           onConfirm={deleteKnowledgeBase}
         />;
       })() : null}
-      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><Preferences revision={revision} onClose={closePreferences} /></SheetOnDesk> : null}
+      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><Preferences revision={revision} onClose={closePreferences} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
+        onSwitch={(id) => { closePreferences(); void switchKnowledgeBase(id); }} onCreate={() => { closePreferences(); setCreateKnowledgeBaseOpen(true); }}
+        onOpenExisting={canOpenExisting ? () => { closePreferences(); void openExistingKnowledgeBase(); } : undefined}
+        onDelete={(knowledgeBase) => { closePreferences(); setDeleteKnowledgeBaseTarget(knowledgeBase); }} /> : undefined} /></SheetOnDesk> : null}
       <TruncatedTextTooltip />
     </div></ActiveLibraryProvider></ReaderLocationProvider>
   );
