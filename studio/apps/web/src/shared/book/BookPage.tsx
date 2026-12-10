@@ -35,7 +35,7 @@ export function BookFooter({ page, pager, neighbors }: FooterProps) {
   const turn = useBookTurn();
 
   function flip(direction: 1 | -1): void {
-    if (!pager) return;
+    if (!pager || !canFlip(direction)) return;
     const target = pager.page + direction;
     if (target >= 0 && target < pager.count) {
       const go = () => pager.setPage(target);
@@ -52,9 +52,10 @@ export function BookFooter({ page, pager, neighbors }: FooterProps) {
   usePageKeys(pager ? (direction) => { if (canFlip(direction)) flip(direction); } : undefined);
 
   return <div className="pf">
-    {pager ? <button type="button" onClick={() => flip(-1)} disabled={!canFlip(-1)}>‹ {t("上一页")}</button> : <span />}
+    {/* 翻到头用 aria-disabled 而不是 disabled：按钮还留着焦点，键盘不会一下掉到页面外面。 */}
+    {pager ? <button type="button" onClick={() => flip(-1)} aria-disabled={canFlip(-1) ? undefined : "true"}>‹ {t("上一页")}</button> : <span />}
     <span className="fo">— {def?.folio} —{pager && pager.count > 1 ? <em className="pgi">{t("\u3000第 ${page} / ${count} 页", { page: pager.page + 1, count: pager.count })}</em> : null}</span>
-    {pager ? <button type="button" onClick={() => flip(1)} disabled={!canFlip(1)}>{t("下一页")} ›</button> : <span />}
+    {pager ? <button type="button" onClick={() => flip(1)} aria-disabled={canFlip(1) ? undefined : "true"}>{t("下一页")} ›</button> : <span />}
   </div>;
 }
 

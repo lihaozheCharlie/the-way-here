@@ -14,7 +14,8 @@ export function Sheet({ title, description, closeLabel, onClose, priority = 3, n
   useEffect(() => {
     const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     (shut.current ?? sheet.current)?.focus();
-    return () => back?.focus();
+    // 等这一下操作落定再送回去：点外面合上时浏览器会先把焦点挪走。焦点落在了别的控件上就留给它，落在空白上才回到打开它的那个按钮。
+    return () => { window.setTimeout(() => { if (document.activeElement === document.body) back?.focus(); }, 0); };
   }, []);
   useDismissLayer(Boolean(onClose), () => close.current?.(), { priority, element: sheet, outside: true });
 

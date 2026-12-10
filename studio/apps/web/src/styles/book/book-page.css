@@ -35,7 +35,7 @@
 }
 .book-stage .pf button { color: var(--ink-2); border-bottom: 1px dashed currentColor; }
 .book-stage .pf button:hover { color: var(--stamp); }
-.book-stage .pf button:disabled { opacity: .3; pointer-events: none; }
+.book-stage .pf button:disabled, .book-stage .pf button[aria-disabled="true"] { opacity: .3; pointer-events: none; }
 .book-stage .subtabs { display: flex; gap: 6px; margin: 10px 0 16px; }
 .book-stage .subtabs button {
  font-size: 13px;

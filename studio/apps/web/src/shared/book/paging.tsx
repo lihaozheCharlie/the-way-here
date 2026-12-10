@@ -40,9 +40,27 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
   useLayoutEffect(() => { wanted.current = start === "end" ? Number.POSITIVE_INFINITY : 0; }, [resetKey, start]);
   // 每次渲染后都量一遍：分栏可能这时才挂上（数据到了才出现），内容也会增减。
   useLayoutEffect(() => { settle(); });
+  const setPage = useCallback((page: number) => {
+    const element = colsRef.current;
+    const count = Number(rootRef.current?.dataset.n) || 1;
+    const next = Math.max(0, Math.min(page, count - 1));
+    wanted.current = next;
+    if (element) element.scrollLeft = next * element.clientWidth;
+    setState((current) => ({ ...current, page: next }));
+  }, []);
+
   useEffect(() => {
     const element = colsRef.current;
     if (!element) return;
+    // 键盘走进哪一栏就翻到哪一栏：浏览器为了露出焦点会自己把容器滚过去，页脚和页码要跟上是第几栏。
+    const follow = (event: FocusEvent) => {
+      const target = event.target;
+      const width = element.clientWidth;
+      if (!(target instanceof HTMLElement) || !width) return;
+      const column = Math.round((target.getBoundingClientRect().left - element.getBoundingClientRect().left + element.scrollLeft) / width);
+      if (column !== wanted.current) setPage(column);
+    };
+    element.addEventListener("focusin", follow);
     // 窗口缩放、字体加载完、图片到位，都会改变分栏。
     const resize = new ResizeObserver(settle);
     resize.observe(element);
@@ -53,20 +71,12 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
     document.fonts?.ready.then(() => { if (live) settle(); });
     return () => {
       live = false;
+      element.removeEventListener("focusin", follow);
       resize.disconnect();
       mutate.disconnect();
       element.removeEventListener("load", settle, true);
     };
   });
-
-  const setPage = useCallback((page: number) => {
-    const element = colsRef.current;
-    const count = Number(rootRef.current?.dataset.n) || 1;
-    const next = Math.max(0, Math.min(page, count - 1));
-    wanted.current = next;
-    if (element) element.scrollLeft = next * element.clientWidth;
-    setState((current) => ({ ...current, page: next }));
-  }, []);
 
   return [rootRef, colsRef, { page: state.page, count: state.count, setPage }];
 }
