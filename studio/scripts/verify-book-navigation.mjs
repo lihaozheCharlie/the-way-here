@@ -129,6 +129,15 @@ validation:
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
   await expect(page.locator('.model-onboarding-dialog')).toHaveCount(0);
   await expect(stage()).toHaveAttribute('data-book-closed', 'true');
+  // 书合着时，键盘走不进书页、页签和书脊。
+  await page.evaluate(() => document.activeElement?.blur());
+  const stops = [];
+  for (let step = 0; step < 5; step += 1) {
+    await page.keyboard.press('Tab');
+    stops.push(await page.evaluate(() => Boolean(document.activeElement?.closest('#main-content, #main-navigation, .shut, .ribbon'))));
+  }
+  expect(stops).not.toContain(true);
+  record('书合着时，键盘走不进书页和页签');
   await page.locator('.cover').click();
   await settled('toc');
   record('封面翻开来是目录');
@@ -196,6 +205,16 @@ validation:
   await page.locator('.ribbon').click();
   await settled('toc');
   record('书签带子从子页回到目录');
+
+  // 书开着还是合着，刷新之后保持原样。
+  await page.reload();
+  await expect(stage()).toHaveAttribute('data-book-closed', 'false');
+  await settled('toc');
+  await page.locator('button.shut').click();
+  await expect(stage()).toHaveAttribute('data-book-closed', 'true');
+  await page.reload();
+  await expect(stage()).toHaveAttribute('data-book-closed', 'true');
+  record('书开着或合上，刷新之后保持原样');
 
   expect(errors).toEqual([]);
   console.log(`Book navigation passed: ${passed.length} checks${skipped.length ? `; no data in the demo notebook for: ${skipped.join(', ')}` : ''}.`);

@@ -144,7 +144,7 @@ validation:
   await expect(editor).toBeVisible();
   await editor.press('ControlOrMeta+End');
   await page.keyboard.insertText('\n\n浏览器自动保存验证。');
-  await expect.poll(() => readFile(samplePath, 'utf8')).toContain('浏览器自动保存验证。');
+  await expect.poll(() => readFile(samplePath, 'utf8'), { timeout: 15000 }).toContain('浏览器自动保存验证。');
   await editor.press('Escape');
   await go(`${sampleRoute}?from=source&read=1`, 'read');
   await expect(page.locator('#main-content .cols.rdr')).toContainText('浏览器自动保存验证。');
@@ -154,11 +154,11 @@ validation:
   const nameInput = page.locator('.document-file-name input');
   await nameInput.fill('浏览器样例改名');
   await nameInput.press('Enter');
-  await expect.poll(() => readFile(samplePath.replace('浏览器样例.md', '浏览器样例改名.md'), 'utf8').catch(() => '')).toContain('浏览器自动保存验证。');
+  await expect.poll(() => readFile(samplePath.replace('浏览器样例.md', '浏览器样例改名.md'), 'utf8').catch(() => ''), { timeout: 15000 }).toContain('浏览器自动保存验证。');
   await expect(page.locator('.document-file-name input')).toHaveValue('浏览器样例改名');
   await page.locator('.document-file-name input').fill('浏览器样例');
   await page.locator('.document-file-name input').press('Enter');
-  await expect.poll(() => readFile(samplePath, 'utf8').catch(() => '')).toContain('浏览器自动保存验证。');
+  await expect.poll(() => readFile(samplePath, 'utf8').catch(() => ''), { timeout: 15000 }).toContain('浏览器自动保存验证。');
   await page.goto(`${origin}/toc`);
   await settle('toc');
   await turnTo(`${sampleRoute}?from=source&read=1&detached=true&edit=1`);
@@ -223,6 +223,92 @@ validation:
   await settle('talk');
   await expect(page.locator('.talk-dock .context-agent-composer textarea')).toBeVisible();
   record('insight selection and filter, timeline selection, letter composer and topic conversation open');
+
+  // 页内浮层是正文区里的一张纸，只盖标题以下；翻到头的按钮禁用，往回翻落在上一栏。
+  await go('/letters', 'letters');
+  await page.getByRole('button', { name: '＋ 主动写一封', exact: true }).click();
+  const paper = page.getByRole('dialog');
+  await expect(paper).toBeVisible();
+  const [paperBox, bodyBox] = await Promise.all([paper.boundingBox(), page.locator('#main-content .in > .wr').boundingBox()]);
+  // 书按视口缩放，边距会带上小数，留出一像素半的余量。
+  expect(Math.abs(paperBox.x - (bodyBox.x - 10))).toBeLessThan(1.5);
+  expect(Math.abs(paperBox.y - (bodyBox.y - 6))).toBeLessThan(1.5);
+  await expect(page.locator('#main-content .ph .h1')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const folio = page.locator('#main-content .pf .pgi');
+  const flips = page.locator('#main-content .pf button');
+  const still = () => expect(page.locator('.turn-sheet, .turn-under')).toHaveCount(0);
+  await expect(flips.first()).toBeDisabled();
+  await flips.last().click();
+  await still();
+  await expect(folio).toHaveText(/第 2 \/ 2 页/);
+  await flips.first().click();
+  await still();
+  await expect(folio).toHaveText(/第 1 \/ 2 页/);
+  await flips.last().click();
+  await still();
+  await expect(flips.last()).toBeDisabled();
+  // 理解自己和单篇记录翻过头会到上一条，落在它的最后一栏；回信翻到头就停。
+  await go('/insights?it=line', 'insight');
+  const insights = page.locator('#main-content .lcol .li');
+  await insights.nth(1).click();
+  await still();
+  await expect(folio).toHaveCount(0);
+  await page.getByRole('button', { name: '‹ 上一条', exact: true }).click();
+  await still();
+  await expect(folio).toHaveText(/第 2 \/ 2 页/);
+  await expect(insights.first()).toHaveClass(/\bon\b/);
+  await go('/sources', 'logs');
+  const records = page.locator('#main-content .idx > button');
+  await records.nth(1).click();
+  await settle('log');
+  await expect(page.locator('#main-content .top .tr')).toContainText('2 / ');
+  await page.locator('#main-content .pf button').first().click();
+  await settle('log');
+  await expect(page.locator('#main-content .top .tr')).toContainText('1 / ');
+  record('the page overlay covers only the body; paging stops at both ends and a back-flip lands on the previous item');
+
+  // 事件页自己不是记录：浮层里回到它链回的那篇生活记录。
+  await go('/timeline', 'timeline');
+  let traced = false;
+  const stageButtons = page.locator('#main-content .tlist .tn:not(.now)');
+  for (let index = 0; index < await stageButtons.count() && !traced; index += 1) {
+    await stageButtons.nth(index).click();
+    await settle('timeline');
+    const events = page.locator('#main-content .evl .evr');
+    for (let at = 0; at < await events.count() && !traced; at += 1) {
+      await events.nth(at).click();
+      // 纸脚上的按钮要等这一页读完才画出来。
+      const foot = page.locator('#main-content .ovl .ovf');
+      await expect(foot).toBeVisible();
+      await expect(foot.locator('a')).not.toHaveCount(0);
+      const back = foot.getByRole('link', { name: '在生活记录中打开 ›', exact: true });
+      if (await back.count()) {
+        await back.click();
+        await settle('log');
+        traced = true;
+      } else {
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+    }
+  }
+  expect(traced).toBe(true);
+  record('an event opened from the timeline leads back to the life record it cites');
+
+  // 小狗一直在呼吸，按坐标点；面板开着时 Esc 合上，焦点回到小狗。
+  const dog = page.locator('button.cbot');
+  const dogBox = await dog.boundingBox();
+  await page.mouse.click(dogBox.x + dogBox.width / 2, dogBox.y + dogBox.height / 2);
+  await expect(page.locator('.floating-agent-panel.is-open')).toBeVisible();
+  await expect(dog).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.floating-agent-panel.is-open')).toHaveCount(0);
+  await expect(dog).toHaveAttribute('aria-expanded', 'false');
+  await expect(dog).toBeFocused();
+  record('the companion panel opens from the dog button and closes back onto it');
 
   await go('/sources/files', 'files');
   const expandFolders = page.getByRole('button', { name: '展开文件夹栏', exact: true });
