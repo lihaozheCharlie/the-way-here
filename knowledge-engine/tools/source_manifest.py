@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,15 +34,19 @@ IGNORED_FILES = {".DS_Store", "Thumbs.db"}
 IGNORED_SUFFIXES = (".swp", ".swo", "~")
 FRONTMATTER_OPEN = b"---\n"
 FRONTMATTER_CLOSE = b"\n---\n"
+# 构建会在来源笔记尾部维护这三个区块，它们和 frontmatter 一样不算正文。
+PIPELINE_HEADING = re.compile(r"(?m)^##[ \t]+(?:状态追踪|相关日记|关联)[ \t]*\r?\n?")
 LABELS = (
     ("changed", "CHANGED"),
     ("removed", "REMOVED"),
     ("added", "ADDED"),
     ("metadata_only", "META"),
+    ("pipeline_only", "APPEND"),
 )
 HASH_KEYS = ("sha256", "body_sha256")
 
-# 相对目录根的路径 -> {sha256: 整个文件, body_sha256: 去掉 frontmatter 的正文}
+# 相对目录根的路径 -> {sha256: 整个文件, body_sha256: 去掉 frontmatter 的正文,
+# narrative_sha256: 再去掉管道区块的原始笔记正文}
 Files = dict[str, dict[str, str]]
 
 
@@ -81,7 +86,15 @@ def content_hashes(path: Path) -> dict[str, str]:
     return {
         "sha256": hashlib.sha256(data).hexdigest(),
         "body_sha256": hashlib.sha256(body).hexdigest(),
+        "narrative_sha256": hashlib.sha256(narrative(body)).hexdigest(),
     }
+
+
+def narrative(body: bytes) -> bytes:
+    """原始笔记正文：第一个管道区块标题之前的部分，和 Pi 写入工具保护的范围一致。"""
+    text = body.decode("utf-8", errors="replace")
+    match = PIPELINE_HEADING.search(text)
+    return (text[: match.start()] if match else text).strip().encode("utf-8", errors="replace")
 
 
 def scan(root: Path) -> Files:
@@ -154,31 +167,47 @@ def load_manifest(target: Path) -> dict[str, Files]:
             ):
                 raise ManifestError(f"manifest 的 {name} 文件表损坏：{relative}")
             checked[relative] = {key: entry[key] for key in HASH_KEYS}
+            # 版本 1 的快照没有正文哈希，比对时退回到去掉 frontmatter 的正文。
+            if isinstance(entry.get("narrative_sha256"), str):
+                checked[relative]["narrative_sha256"] = entry["narrative_sha256"]
         files_by_root[name] = checked
     return files_by_root
 
 
-def compare(previous: Files, current: Files) -> dict[str, list[str]]:
-    """Split files into changed, removed, added and metadata-only sets.
+def compare(previous: Files, current: Files, *, narrative_is_body: bool = False) -> dict[str, list[str]]:
+    """Split files into changed, removed, added, metadata-only and pipeline-only sets.
 
     "changed" means the body hash differs; a differing whole-file hash alone is
-    "metadata_only" (frontmatter rewritten, body intact).
+    "metadata_only" (frontmatter rewritten, body intact). With narrative_is_body
+    (source notes) only the text before the first pipeline section is the body,
+    and a change confined to those sections is "pipeline_only". Wiki pages keep
+    their headings named 关联 as ordinary content.
     """
     added = sorted(set(current) - set(previous))
     removed = sorted(set(previous) - set(current))
     changed: list[str] = []
     metadata_only: list[str] = []
+    pipeline_only: list[str] = []
     for name in sorted(set(previous) & set(current)):
-        if previous[name]["body_sha256"] != current[name]["body_sha256"]:
+        before, after = previous[name], current[name]
+        body_key = narrative_hash if narrative_is_body else lambda entry: entry["body_sha256"]
+        if body_key(before) != body_key(after):
             changed.append(name)
-        elif previous[name]["sha256"] != current[name]["sha256"]:
+        elif before["body_sha256"] != after["body_sha256"]:
+            pipeline_only.append(name)
+        elif before["sha256"] != after["sha256"]:
             metadata_only.append(name)
     return {
         "changed": changed,
         "removed": removed,
         "added": added,
         "metadata_only": metadata_only,
+        "pipeline_only": pipeline_only,
     }
+
+
+def narrative_hash(entry: dict[str, str]) -> str:
+    return entry.get("narrative_sha256") or entry["body_sha256"]
 
 
 def snapshot(target: Path) -> int:
@@ -192,7 +221,7 @@ def check(target: Path) -> int:
     files_by_root = load_manifest(target)
     violated = False
     for name, root in ROOTS.items():
-        changes = compare(files_by_root[name], scan(root))
+        changes = compare(files_by_root[name], scan(root), narrative_is_body=name == "sources")
         summary = " ".join(f"{key}={len(values)}" for key, values in changes.items())
         print(f"{name}: {summary}")
         for key, label in LABELS:
@@ -202,7 +231,8 @@ def check(target: Path) -> int:
             violated = True
     if violated:
         print(
-            "sources 下有文件的正文被改写或被删除。原始笔记正文不应被改写。",
+            "sources 下有文件的正文被改写或被删除。原始笔记正文不应被改写；"
+        "只改 frontmatter 或 `## 状态追踪`、`## 相关日记`、`## 关联` 区块分别记为 META、APPEND，不算违规。",
             file=sys.stderr,
         )
         return 1
@@ -222,7 +252,7 @@ def parse_args() -> argparse.Namespace:
     mode.add_argument(
         "--check",
         metavar="FILE",
-        help="Compare the current state with FILE; exit 1 when a source body changed.",
+        help="Compare the current state with FILE; exit 1 when a source note's narrative changed or was removed.",
     )
     return parser.parse_args()
 

@@ -36,7 +36,7 @@ class WikiLogRotation(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "workspace"
         self.root.mkdir()
-        ignore = shutil.ignore_patterns("__pycache__")
+        ignore = shutil.ignore_patterns("__pycache__", ".*")
         shutil.copytree(PROJECT / "knowledge-engine", self.root / "knowledge-engine", ignore=ignore)
         self.kb = os.environ.get("THE_WAY_HERE_KNOWLEDGE_BASE", "demo")
         self.base = self.root / "app" / self.kb

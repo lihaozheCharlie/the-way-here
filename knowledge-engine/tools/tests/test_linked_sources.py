@@ -17,7 +17,7 @@ class LinkedSourceCompatibility(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "workspace"
         self.root.mkdir()
-        shutil.copytree(PROJECT / "knowledge-engine", self.root / "knowledge-engine", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(PROJECT / "knowledge-engine", self.root / "knowledge-engine", ignore=shutil.ignore_patterns("__pycache__", ".*"))
         self.kb = "demo"
         self.base = self.root / "app" / self.kb
         self.sources = self.base / "sources"

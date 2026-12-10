@@ -294,6 +294,29 @@ function countOccurrences(content: string, needle: string): number {
   return needle ? content.split(needle).length - 1 : 0;
 }
 
+/** Character bigrams in common, so a line that differs by a digit or a punctuation mark still ranks first. */
+function similarity(left: string, right: string): number {
+  const grams = (text: string) => new Set(Array.from({ length: Math.max(text.length - 1, 1) }, (_, index) => text.slice(index, index + 2)));
+  const mine = grams(left);
+  const theirs = grams(right);
+  let shared = 0;
+  for (const gram of mine) if (theirs.has(gram)) shared += 1;
+  return 2 * shared / (mine.size + theirs.size);
+}
+
+/** Points at the line the model most likely meant to quote, so it can copy the exact text instead of hunting for the difference. */
+function nearestLine(content: string, oldText: string): string {
+  const wanted = oldText.trim().split("\n")[0]!.trim();
+  if (!wanted) return "";
+  let best = { line: 0, text: "", score: 0 };
+  content.split("\n").forEach((line, index) => {
+    const score = similarity(line.trim(), wanted);
+    if (score > best.score) best = { line: index + 1, text: line, score };
+  });
+  if (!best.line || best.score < 0.5) return "";
+  return `文件里最接近的是第 ${best.line} 行：${JSON.stringify(best.text)}；照抄这一行，或用 read_file 的 offset=${best.line} 读取附近几行。`;
+}
+
 /** Text only: binary content would otherwise reach the model as up to a megabyte of noise. */
 async function readText(target: string): Promise<string> {
   const bytes = await readFile(target);
@@ -450,12 +473,19 @@ class WorkspaceAccess {
     return this.mutate(relativePath, expectedSha256, (current, _key, exists) => {
       if (!exists) throw new Error("文件不存在；新建文件请用 write_file");
       let next = current;
+      const problems: string[] = [];
       edits.forEach((edit, index) => {
         const found = countOccurrences(next, edit.oldText);
-        if (found === 0) throw new Error(`第 ${index + 1} 处修改没有找到 oldText；请照抄文件原文，注意空白与标点`);
-        if (found > 1) throw new Error(`第 ${index + 1} 处修改的 oldText 出现了 ${found} 次；请多带一些上下文让它唯一`);
+        if (found === 0) {
+          problems.push(`第 ${index + 1} 处修改没有找到 oldText。${nearestLine(next, edit.oldText)}`);
+          return;
+        }
+        if (found > 1) problems.push(`第 ${index + 1} 处修改的 oldText 出现了 ${found} 次；请多带一些上下文让它唯一`);
+        // A missed edit leaves later ones to be checked against unchanged text, which is what the model has in hand.
+        if (problems.length) return;
         next = next.replace(edit.oldText, () => edit.newText);
       });
+      if (problems.length) throw new Error(problems.join("\n"));
       return next;
     });
   }
@@ -536,9 +566,10 @@ class WorkspaceAccess {
 
   private resolveLexical(relativePath: string): string {
     if (path.isAbsolute(relativePath)) {
-      const opened = (this.config.sourceConnections || []).find(item => inside(relativePath, item.path));
-      if (!opened) throw new Error("文件路径必须相对内容根或位于已打开目录");
-      this.assertNoHiddenSegments(path.relative(opened.path, relativePath));
+      // Files outside the content base (Skills, tools, a connection) are listed by absolute path, so they are read by it too.
+      const anchor = [this.root, ...(this.config.sourceConnections || []).map(item => item.path)].find(root => inside(relativePath, root));
+      if (!anchor) throw new Error(`文件路径必须相对内容根（${contentBase(this.root, this.config)}）或位于工作区、已打开目录内`);
+      this.assertNoHiddenSegments(path.relative(anchor, relativePath));
       return relativePath;
     }
     const base = contentBase(this.root, this.config);

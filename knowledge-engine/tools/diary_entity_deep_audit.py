@@ -208,7 +208,7 @@ def apply_generated_output(path: Path, content: str, *, write: bool) -> bool:
     final_content = (current_frontmatter or generated_frontmatter) + generated_body
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+        prefix=f"{path.name}.", suffix=".tmp", dir=path.parent
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:

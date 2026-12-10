@@ -30,7 +30,7 @@ class ToolWorkspace:
         shutil.copytree(
             PROJECT / "knowledge-engine",
             self.root / "knowledge-engine",
-            ignore=shutil.ignore_patterns("__pycache__"),
+            ignore=shutil.ignore_patterns("__pycache__", ".*"),
         )
         shutil.copy(PROJECT / "AGENTS.md", self.root / "AGENTS.md")
         self.kb = self.root / "app" / KNOWLEDGE_BASE

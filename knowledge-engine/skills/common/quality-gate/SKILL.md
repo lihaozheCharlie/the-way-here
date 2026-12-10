@@ -58,7 +58,7 @@ THE_WAY_HERE_KNOWLEDGE_BASE=<id> python3 knowledge-engine/tools/source_manifest.
 THE_WAY_HERE_KNOWLEDGE_BASE=<id> python3 knowledge-engine/tools/gate.py --kb <id> --since studio/.runtime/audit/sources-before.json
 ```
 
-来源目录下任何正文变化或删除都让门失败。〔W-12〕 只改了 frontmatter 的记为元数据变化，不算违规。带 `--since` 时还会对本次变动的页面做可追溯检查。
+来源目录下任何正文变化或删除都让门失败。〔W-12〕 只改了 frontmatter 的记为元数据变化（META），只增改了 `## 状态追踪`、`## 相关日记`、`## 关联` 区块的记为 APPEND，都不算违规。带 `--since` 时还会对本次变动的页面做可追溯检查。
 
 ### 只读维护
 

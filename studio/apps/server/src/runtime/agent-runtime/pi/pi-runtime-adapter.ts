@@ -238,7 +238,7 @@ export function piSystemPrompt(config: VaultConfig, tools: AgentTool[]): string 
       ? "Skills 里要求运行的命令用 bash 运行。命令在系统沙箱里：没有网络；只能读取当前知识库、Skill、工具、运行所需的系统文件和已安装的命令；只有允许写入的任务才能修改知识库目录、已授权目录和 studio/.runtime，规则、Skill、工具和配置始终只读。命令改过的文件，再用 edit_file 或 append_file 之前要重新 read_file 取新的 sha256。"
       : "当前环境不提供 shell，Skills 里要求运行的命令运行不了；这不妨碍已授权的写入，哪些检查没有运行要如实说明。",
     names.has("read_file") && "read_file 返回包含 path、content、sha256、totalLines 的 JSON：不超过两万字符返回全文，更大的文件只返回开头和结尾各一段，其余部分用 offset 和 limit 按行读取。",
-    names.has("write_file") && "修改已有文件用 edit_file（局部替换）或 append_file（追加到末尾），把最近一次 read_file 返回的 sha256 原样填入 expectedSha256；write_file 只用于新建文件或整体重写，整体重写前必须先读全文。来源目录里的原始笔记只能改 frontmatter 和 `## 状态追踪`、`## 相关日记`、`## 关联` 三个区块，正文由工具保护。",
+    names.has("write_file") && "修改已有文件用 edit_file（局部替换）或 append_file（追加到末尾），把最近一次 read_file 返回的 sha256 原样填入 expectedSha256；write_file 只用于新建文件或整体重写，整体重写前必须先读全文。同一步可以同时调用多个文件：要改的文件先在一次调用里并行读完，再在一次调用里并行改完，不要一个文件一步。来源目录里的原始笔记只能改 frontmatter 和 `## 状态追踪`、`## 相关日记`、`## 关联` 三个区块，正文由工具保护。",
     `本轮结束后 Studio 服务端运行的检查：${serverChecks}。不得宣称没有运行过的检查已通过。过程和写入清单留给界面详情；除非用户询问或检查失败，不要在对话答复中汇报。`,
   ].filter(Boolean).join("\n");
 }

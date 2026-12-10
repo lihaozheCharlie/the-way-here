@@ -26,7 +26,7 @@ class TagToolWithExternalContentRoot(unittest.TestCase):
         shutil.copytree(
             PROJECT / "knowledge-engine",
             workspace / "knowledge-engine",
-            ignore=shutil.ignore_patterns("__pycache__"),
+            ignore=shutil.ignore_patterns("__pycache__", ".*"),
         )
         sources = content / "vault/demo/原始知识库"
         (sources / "日记").mkdir(parents=True)
