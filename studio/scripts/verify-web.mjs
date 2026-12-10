@@ -94,7 +94,6 @@ validation:
     await page.waitForTimeout(120);
     await expect(page.locator('.turn-sheet, .turn-under')).toHaveCount(0);
   };
-  // 每次从目录进书（深链接会自己翻开），再翻到要看的那一页：应用状态不丢，也不用再点封面。
   const turnTo = route => page.evaluate(to => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
   const go = async (route, id) => {
     await page.goto(`${origin}/toc`);
@@ -114,7 +113,6 @@ validation:
   await expect(page.locator('.model-onboarding-dialog')).toHaveCount(0);
   record('AI onboarding can be postponed without blocking local browsing');
 
-  // 十条主路在两档宽度下都能翻到：页签在，纸上是那一页，没有报错。
   const routes = [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/predict-self', 'future'], ['/dreams', 'dream']];
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: width === 1024 ? 768 : 900 });
@@ -128,14 +126,12 @@ validation:
   await page.setViewportSize({ width: 1440, height: 900 });
   record('all ten main routes load at desktop and narrow browser widths');
 
-  // 找一找：结果点开是那篇记录。
   await go('/search?q=' + encodeURIComponent('浏览器样例'), 'search');
   await page.locator('#main-content .srow [data-to^="/page/sources/"]').first().click();
   await settle('log');
   await expect(page.locator('#main-content')).toContainText('仅用于匿名 Web 功能验收');
   record('search finds and opens indexed source content');
 
-  // 编辑：阅读页右上角「编辑这一页」进原来的可编辑文档，改了会自动保存，回到阅读页读得到。
   await go(sampleRoute, 'log');
   await page.getByRole('button', { name: '展开全文 ›', exact: true }).click();
   await settle('read');
@@ -163,7 +159,6 @@ validation:
   await page.locator('.document-file-name input').fill('浏览器样例');
   await page.locator('.document-file-name input').press('Enter');
   await expect.poll(() => readFile(samplePath, 'utf8').catch(() => '')).toContain('浏览器自动保存验证。');
-  // 断开链接的页面在没有书的外壳里读（detached 是独立只读窗口用的地址）。
   await page.goto(`${origin}/toc`);
   await settle('toc');
   await turnTo(`${sampleRoute}?from=source&read=1&detached=true&edit=1`);
@@ -172,10 +167,8 @@ validation:
   await expect(page.locator('[data-document-editor]')).toHaveCount(0);
   record('file rename preserves content; detached reading stays read-only');
 
-  // 此刻：浏览器里没有麦克风和照片库，要说清楚；草稿自动留底，能暂存、翻回来、换存放目录。
   const capture = page.getByRole('textbox', { name: '记一笔', exact: true });
   await go('/', 'now');
-  // 「说一段」和「找照片」在桌面里是独立窗口；浏览器里打开同一张随手记，并说清楚没有麦克风和照片库。
   await page.getByRole('button', { name: '说一段', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '此刻的记录', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /语音说一段/ }).click();
@@ -199,7 +192,6 @@ validation:
   await expect(page.locator('.folder-note')).toContainText('浏览器草稿目录');
   record('browser draft autosave, history, restore and destination folder work; native features explain their availability');
 
-  // 已有理解的三个子页：列表在，选一条，右侧跟着换；写信的信纸打得开也合得上。
   await go('/insights?it=line', 'insight');
   const items = page.locator('#main-content .lcol .li');
   const detailTitle = page.locator('#main-content .insight-cols h3');
@@ -232,7 +224,6 @@ validation:
   await expect(page.locator('.talk-dock .context-agent-composer textarea')).toBeVisible();
   record('insight selection and filter, timeline selection, letter composer and topic conversation open');
 
-  // 整理文件：连一个外面的文件夹，只移除入口，不删磁盘上的文件。
   await go('/sources/files', 'files');
   const expandFolders = page.getByRole('button', { name: '展开文件夹栏', exact: true });
   if (await expandFolders.isVisible()) await expandFolders.click();
@@ -259,7 +250,6 @@ validation:
   expect(await readFile(path.join(linkedRoot, '连接原文.md'), 'utf8')).toContain('匿名外部文件夹');
   record('folder menu matches App: open original folder, remove list entry and preserve original files');
 
-  // App 的原生菜单管 Cmd/Ctrl+O；网页里按下去开的是同一个导入对话框，一次，不弹选文件夹。
   for (const modifier of ['Meta', 'Control']) {
     await go('/', 'now');
     let prompts = 0;
@@ -312,7 +302,6 @@ validation:
   expect(imported.some(batch => batch.channel === 'photos' && batch.files.length)).toBe(true);
   record('chat, Alipay CSV and photo imports complete through the real Web API without an AI service');
 
-  // 删除文件要点头确认，删的是磁盘上的那一份。
   await go('/sources/files?q=' + encodeURIComponent('浏览器样例'), 'files');
   const sampleRow = page.locator('.source-file-row').filter({ has: page.getByRole('button', { name: '浏览器样例.md', exact: true }) });
   await expect(sampleRow).toHaveCount(1);
@@ -322,7 +311,6 @@ validation:
   await expect.poll(() => readFile(samplePath, 'utf8').then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error))).toBe(false);
   record('source search and confirmed file deletion update the underlying library');
 
-  // 知识库在偏好设置的「笔记本」里：新建、换过去、换回来、删掉；每个库的草稿各管各的。
   await go('/', 'now');
   await openPreferences();
   await page.getByRole('button', { name: '新建一个知识库', exact: true }).click();
@@ -359,7 +347,6 @@ validation:
   failure = error;
 }
 
-// 没过也要收干净：浏览器、服务、端口和匿名工作区。
 const cleanup = await Promise.allSettled([browser?.close(), stopServer()]);
 const leftover = cleanup.filter(result => result.status === 'rejected').map(result => String(result.reason));
 if (server?.pid) { let alive = true; try { process.kill(server.pid, 0); } catch { alive = false; } if (alive) leftover.push('Verification server is still running'); }

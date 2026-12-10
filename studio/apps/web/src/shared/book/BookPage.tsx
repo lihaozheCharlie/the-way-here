@@ -9,23 +9,17 @@ export type BookPageProps = {
   page: BookPageId;
   title?: ReactNode;
   sub?: ReactNode;
-  /** 标题行右侧：一句小注，或几项操作。 */
   tools?: ReactNode;
-  /** 分栏阅读的页面：页脚出现上一页、下一页和页码。 */
   pager?: ColumnPager;
   /** 翻到头再翻时的去处：上一篇、下一篇；没有对应的一篇就不翻。 */
   neighbors?: { previous?: () => void; next?: () => void };
-  /** 上一级因内容而异的页面（读的是理解还是记录）自己给出；不给就用页面上登记的那个。 */
   back?: { label: string; to: string };
   children?: ReactNode;
-  /** 盖在这一页上的纸片：阅读原文、往期话题这类不打断翻书的操作。 */
   overlay?: ReactNode;
 };
 
-/** 这一刻要让人知道的系统消息（文件还在同步、用的是演示库），放在每一页的最上面。 */
 export const BookNotices = createContext<ReactNode>(null);
 
-/** 页边的一行系统小注（演示库、iCloud 还在同步）：写在页眉的位置，不占正文的地方。 */
 export function BookNoticeRow() {
   return <div className="notices">{useContext(BookNotices)}</div>;
 }
@@ -34,7 +28,6 @@ const editable = "input, textarea, select, [contenteditable]:not([contenteditabl
 
 type FooterProps = { page: BookPageId; pager?: ColumnPager; neighbors?: BookPageProps["neighbors"] };
 
-/** 页脚：页码；分栏阅读的页面还有上一页、下一页。 */
 export function BookFooter({ page, pager, neighbors }: FooterProps) {
   const { t } = useI18n();
   const def = bookPageById(page);
@@ -64,7 +57,6 @@ export function BookFooter({ page, pager, neighbors }: FooterProps) {
   </div>;
 }
 
-/** 左右方向键翻页；正在输入、或有弹层在用方向键时不打扰。 */
 export function usePageKeys(flip?: (direction: 1 | -1) => void) {
   useEffect(() => {
     if (!flip) return;
@@ -81,7 +73,6 @@ export function usePageKeys(flip?: (direction: 1 | -1) => void) {
   });
 }
 
-/** 一页手记的骨架：左上角的返回、标题、正文，页脚的页码。 */
 export function BookPage({ page, title, sub, tools, pager, neighbors, back, overlay, children }: BookPageProps) {
   const { t } = useI18n();
   const def = bookPageById(page);
@@ -103,7 +94,6 @@ export function BookPage({ page, title, sub, tools, pager, neighbors, back, over
   </>;
 }
 
-/** 分栏底部的「接下页」：还有下一栏时才出现。 */
 export function PagerMore({ pager, className = "" }: { pager: ColumnPager; className?: string }) {
   const { t } = useI18n();
   const turn = useBookTurn();

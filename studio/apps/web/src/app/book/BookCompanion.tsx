@@ -9,32 +9,24 @@ import { recordLink } from "../../features/sources/BookRecords";
 import { bubbleRetired, companionTip, offerBubble, setBubbleHovered, useCompanionBubble, withdrawBubble, type CompanionBubble } from "./companion-bubble";
 
 type BookCompanionProps = {
-  /** 书合着的时候是封面。 */
   closed: boolean;
   page: BookPageDef | undefined;
   diary: DiaryRunState;
   draftLength: number;
-  /** 右上角的对话面板开着。 */
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
   quiet: boolean;
   setQuiet: (quiet: boolean) => void;
-  /** 对话面板合上之后，焦点回到小狗身上。 */
   triggerRef: RefObject<HTMLButtonElement | null>;
   children: ReactNode;
 };
 
-/**
- * 小柴：住在书桌右上角。点它摊开一张便签纸说话；它偶尔冒一句气泡，
- * 一页最多一次，说的都是页面上真做得到的事。
- */
 export function BookCompanion({ closed, page, diary, draftLength, panelOpen, setPanelOpen, quiet, setQuiet, triggerRef, children }: BookCompanionProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const turn = useBookTurn();
   const bubble = useCompanionBubble();
   const pageKey = closed ? "cover" : page?.id ?? "";
-  // 这一页已经有人说过「先不用」，换个页面才重新开口。
   const [dismissed, setDismissed] = useState("");
   const [farewell, setFarewell] = useState("");
   const farewellHere = farewell === pageKey && pageKey !== "";
@@ -110,7 +102,6 @@ function CompanionNote({ bubble, dismiss, hush, act }: { bubble: CompanionBubble
   </div>;
 }
 
-/** 便签纸上的称呼和按钮文字跟着界面语言走。 */
 export function companionPaperStyle(t: (key: string) => string): CSSProperties {
   return { "--who-me": `"${t("我")}"`, "--who-chai": `"${t("小柴")}"`, "--send-label": `"${t("说")}"`, "--stop-label": `"${t("停一下")}"` } as CSSProperties;
 }

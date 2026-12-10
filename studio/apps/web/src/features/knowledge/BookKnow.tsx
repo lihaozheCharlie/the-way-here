@@ -11,7 +11,6 @@ import { insightCardDetail, insightExcerpt, insightSectionText, mentalModelPanel
 import { shownTags } from "./BookInsight";
 import { resolveThinkingModels } from "./thinking-models";
 
-/** 循环的一段：箭头前后的文字各取第一句，避免把解释整段塞进流程里。 */
 function firstSentence(text: string): string {
   return text.split("。")[0]?.trim() || text.trim();
 }
@@ -25,7 +24,6 @@ function cycleFlow(cycle: StructuredCard): { segments: string[]; note: string } 
   return { segments, note: rest.startsWith("。") ? rest.slice(1).trim() : rest };
 }
 
-/** 循环展开后的四行：触发和惯性反应从循环段里来，代价与中断来自各自的 section。 */
 function cycleRows(cycle: StructuredCard): Array<[string, string]> {
   const { segments } = cycleFlow(cycle);
   const missing = "还没有从记录里整理出这一段。";
@@ -37,7 +35,6 @@ function cycleRows(cycle: StructuredCard): Array<[string, string]> {
   ];
 }
 
-/** 已有理解的总览页：个人操作系统的摘要，加上四个子目录和最近更新。 */
 export function BookKnow({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -174,7 +171,6 @@ export function BookKnow({ revision }: { revision: number }) {
   </>;
 };
 
-/** 一组标签：先放三个（总览页放两个），余下的折起来点开看。 */
 export function TagSummary({ tags, limit = 3 }: { tags: string[]; limit?: number }) {
   const demo = useDemoLabels();
   const uniqueTags = shownTags([...new Set(tags)]);

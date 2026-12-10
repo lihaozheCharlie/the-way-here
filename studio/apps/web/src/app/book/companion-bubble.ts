@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { BookTabId } from "../../shared/book/registry";
 
-/** 小柴想多说的一句话。动作只是一个名字，由摆件按当时所在的页面换成真正要做的事。 */
 export type CompanionBubble = {
   /** 一页一次、一次任务一次，认的都是它。 */
   key: string;
@@ -33,7 +32,6 @@ export function companionTip({ page, tab, draftLength, organizing, news, t }: {
   // 这两页自己就在讲这件事，不多说。
   if (page === "organize" || page === "talk") return undefined;
   if (page === "now") {
-    // 整理只在真的写了东西、且没有一次正在跑的时候才提。
     return draftLength >= 12 && !organizing
       ? { key: "now-draft", text: t("写完了？我可以帮你把这段整理成今天的日记。"), action: { id: "organize", label: t("整理成日记") } }
       : { key: "now", text: t("不知道写什么？说给我听也行。") };
@@ -46,7 +44,6 @@ export function companionTip({ page, tab, draftLength, organizing, news, t }: {
 
 const LINGER = 9000;
 const GAP = 120000;
-/** 这次会话里哪些话已经说过；换过页面也不重复。只放在内存里。 */
 const shown = new Set<string>();
 /** 已经收起的话：任务的结果提示收起之后，页面自己的那句话才有机会说。 */
 const retired = new Set<string>();
@@ -69,9 +66,7 @@ function arm(ms: number) {
   timer = setTimeout(() => { if (hovered) arm(3000); else withdrawBubble(); }, ms);
 }
 
-/** 把这一页想说的话交给小柴。被挡住、说过、或者离上一句太近，就不出声。 */
 export function offerBubble(bubble: CompanionBubble | undefined, blocked: boolean) {
-  // 同一句正在说或者正要说，不要打断它。
   if (bubble && !blocked && pending?.key === bubble.key) return;
   withdrawBubble();
   if (!bubble || blocked || shown.has(bubble.key) || (!bubble.eager && Date.now() - lastShownAt < GAP)) return;

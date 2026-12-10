@@ -1,5 +1,3 @@
-/* 已有理解：总览页（个人操作系统）。 */
-/* know */
 .book-stage .kn { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; padding-right: 100px; margin-top: 6px; }
 .book-stage .kn button { display: block; text-align: left; padding: 8px 0 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 50%, transparent); }
 .book-stage .kn .l { display: flex; align-items: baseline; gap: 10px; }
@@ -15,7 +13,6 @@
  background: linear-gradient(transparent 58%,color-mix(in srgb, var(--book-highlighter-2) 55%, transparent) 58% 90%,transparent 90%);
  padding: 0 6px;
 }
-/* 已有理解 */
 .book-stage .osx { font-size: 13.5px; color: var(--ink-2); margin: 6px 0 12px; }
 .book-stage .kcol { display: flex; gap: 44px; position: absolute; left: 0; right: 0; top: 78px; bottom: 0; }
 .book-stage .kl { width: 340px; flex: none; position: relative; display: flex; flex-direction: column; }

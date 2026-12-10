@@ -14,7 +14,6 @@ export function recordKindFrom(value: string | null | undefined): RecordKind {
   return recordKinds.find((kind) => kind === value) ?? "all";
 }
 
-/** 按日子从近到远排；同一天按标题。 */
 export function bookRecords(pages: WikiPageSummary[] | undefined): BookRecord[] {
   return (pages ?? [])
     .filter((page) => page.externalSource?.status !== "unavailable")
@@ -32,7 +31,6 @@ export function recordTitle(title: string): string {
   return title.replace(/^\d{4}-\d{2}-\d{2}\s*/, "").trim() || title;
 }
 
-/** 分栏阅读放不下长文：按段累计到约 45 行为止，其余交给「展开全文」。 */
 export function readingExcerpt(markdown: string, maxLines = 45): { text: string; omitted: number } {
   const blocks = markdown.split(/\n\s*\n/).filter((block) => block.trim());
   const kept: string[] = [];

@@ -11,7 +11,6 @@ import { LifeScenarios } from "./LifeScenarios";
 import { TextArea } from "../../shared/form-controls";
 import { demoJsonText, overlayDemoJson, useI18n } from "../../shared/i18n";
 
-/** 看见未来的正文：锁定页、准备页或预测报告，共用同一张方格纸。 */
 export function PredictionContent({ view, refresh, busy, scan }: { view: PredictionView; refresh: (thoughts: string, kind: PredictionThoughtKind) => void; busy: boolean; scan?: () => void }) {
   const locked = !view.understanding.unlocked;
   const [thoughts, setThoughts] = useState(view.thoughts || "");

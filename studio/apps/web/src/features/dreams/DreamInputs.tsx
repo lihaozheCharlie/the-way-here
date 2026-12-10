@@ -4,7 +4,6 @@ import { BookPage } from "../../shared/book/BookPage";
 import { dateRange } from "./dream-model";
 import { useI18n } from "../../shared/i18n";
 
-/** 描述那一刻：从你记得的那个时刻说起，右边一栏实时看这个梦能拿到多少环境。 */
 export function DescribeDream({ initial, initialDate, scenario, busy, save, alert }: {
   initial: string; initialDate?: string; scenario?: string; busy: boolean; save: (description: DreamPointDescription, enter: boolean) => void; alert?: React.ReactNode;
 }) {
@@ -53,7 +52,6 @@ export function DescribeDream({ initial, initialDate, scenario, busy, save, aler
 
 type Alternative = { text: string; chosen: boolean; from: string };
 
-/** 入梦准备：确认时间、实际选择、想梦见的假如、梦多远，最后补充你记得的。 */
 export function PrepareDream({ point, initial, environment, busy, start, inspect, recommend, correcting, alert, cancel }: {
   point: DreamPointCandidate; initial?: DreamPointInput; environment?: DreamEnvironment; busy: boolean; correcting?: boolean;
   start: (input: DreamPointInput) => void; inspect: (input: DreamPointInput) => Promise<DreamEnvironment>;

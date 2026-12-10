@@ -21,7 +21,6 @@ import "./life-record-capture.css";
 export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { knowledgeBaseId: string; standalone?: boolean }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
-  // 链接带上 ?source=photo 时直接落在「找照片」。
   const [params] = useSearchParams();
   const [source, setSource] = useState<"write" | "photo">(params.get("source") === "photo" ? "photo" : "write");
   const [photoCount, setPhotoCount] = useState(0);

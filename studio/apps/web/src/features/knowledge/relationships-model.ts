@@ -44,7 +44,6 @@ export function formatRelationshipDate(value?: string, now = new Date()) {
   return parsed.toLocaleDateString(uiDateLocale(), { year: "numeric", month: "short", day: "numeric" });
 }
 
-/** 关系网络上，人围着角色的那圈线：横向和纵向的半径，以及纸上两个点之间至少留的空隙。 */
 export const LEAF_RING = { x: 152, y: 128 };
 export const LEAF_GAP = 34;
 

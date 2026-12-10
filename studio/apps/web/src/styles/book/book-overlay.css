@@ -1,5 +1,3 @@
-/* 页内浮层：合上的纸片，用于阅读原文、写信等不打断翻书的操作。 */
-/* 页内浮层 */
 .book-stage .ovl {
  position: absolute;
  left: -10px;

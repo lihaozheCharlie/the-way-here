@@ -105,6 +105,7 @@
 .book-stage .toc-l { width: 350px; position: relative; display: flex; flex-direction: column; padding-top: 8px; }
 .book-stage .big { font-family: var(--hand); font-weight: 400; font-size: 76px; line-height: 1.08; margin-top: 14px; letter-spacing: .02em; white-space: nowrap; }
 .book-stage .lede { font-size: 14px; line-height: 1.9; color: var(--ink-2); margin-top: 10px; max-width: 290px; }
+/* 拍立得的位置和大小在 book-cover.css 里（与设计稿 extra.css 一致）；这里是纸和照片本身。 */
 .book-stage .polaroid { background: var(--book-photo); box-shadow: 0 3px 6px color-mix(in srgb, var(--black) 30%, transparent),0 12px 20px color-mix(in srgb, var(--black) 18%, transparent); }
 .book-stage .polaroid img { display: block; width: 100%; object-fit: cover; filter: sepia(.18) saturate(.9); }
 .book-stage .toc-find { width: 270px; margin-top: 16px; }
@@ -147,10 +148,11 @@
 .book-stage .lk { border-bottom: 1.5px solid color-mix(in srgb, var(--stamp) 60%, transparent); color: var(--ink); }
 .book-stage .lk:hover { color: var(--stamp); }
 .book-stage .btn { white-space: nowrap; }
+/* 页面里的标题与段落不带走浏览器默认外边距；同样用零特异性，让既有组件自己的排版优先。 */
 :where(.book-stage .in) :where(h1, h2, h3, h4, h5, p, ul, ol, figure, blockquote, dl, dd) { margin: 0; }
+/* 胶囊标签：原稿在 extra.css 里把 index.html 的方角标签改成了胶囊，这里合成一条。 */
 .book-stage .chip { display: inline-block; font-family: inherit; font-size: 14px; letter-spacing: .06em; padding: 5px 14px; border: 1.5px solid color-mix(in srgb, var(--book-rule-sheet) 40%, transparent); border-radius: 99px; background: none; color: var(--ink-2); margin: 2px 4px 2px 0; cursor: pointer; }
 .book-stage .chip:hover { border-color: var(--ink); }
 .book-stage button.chip:hover { background: var(--ink); color: var(--book-on-ink); }
 .book-stage .chip.on { background: var(--ink); color: var(--book-sheet); border-color: var(--ink); }
 .book-stage :is(.sx, .ask, .rp, .flds, .pki, .fr) :is(input, textarea), .book-stage textarea.ruled, .book-stage .inl { font-family: var(--hand); color: var(--ink); background: transparent; border: 0; outline: 0; resize: none; width: 100%; }
-

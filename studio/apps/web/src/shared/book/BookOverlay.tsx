@@ -2,19 +2,15 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 
 type BookOverlayProps = {
-  /** 标题上方的一行小注。 */
   note?: ReactNode;
   title: ReactNode;
   onClose: () => void;
   /** 正文；长内容由调用方用 useColumnPager 分栏。 */
   children?: ReactNode;
-  /** 底部的一行字或几个操作。 */
   footer?: ReactNode;
-  /** 追加到浮层上的类名，用来给它一个专门的版式。 */
   className?: string;
 };
 
-/** 盖在这一页上的一张纸：阅读原文、往期话题这类不打断翻书的操作。合上后焦点回到原处。 */
 export function BookOverlay({ note, title, onClose, children, footer, className = "" }: BookOverlayProps) {
   const { t } = useI18n();
   const heading = useId();

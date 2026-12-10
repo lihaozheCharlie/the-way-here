@@ -294,7 +294,6 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
   const state = agent.loading ? tr("正在读取设置…")
     : codexSelected ? (agent.codexRuntime.available ? tr("已就绪") : tr("不可用"))
     : agent.apiKey ? tr("待保存") : agent.configuredApiKey ? tr("已配置") : tr("未配置");
-  // 改动自己会存下去，这里只说一声存到哪一步了。
   const saved = agent.loading ? "" : agent.saving ? tr("正在保存…") : agent.error ? tr("保存失败")
     : agent.apiKey ? tr("密钥输入完成后点击保存密钥") : agent.dirty ? tr("更改将自动保存") : agent.saved ? tr("已保存，所有对话生效") : "";
   const keyState = agent.apiKey ? tr("待保存") : agent.configuredApiKey ? tr("已保存") : tr("未配置");

@@ -52,7 +52,7 @@ function submitAgentFormOnEnter(event: React.KeyboardEvent<HTMLTextAreaElement>)
   event.currentTarget.form?.requestSubmit();
 }
 
-export function AgentDock({ revision, context, initialRunId = "", initialRequest, embedded = false, composePlaceholder, companionName }: { revision: number; context: AgentContext; initialRunId?: string; /** 页面自带对话区时，打开这一页就带上这个话题。 */ initialRequest?: OpenContextAgentRequest; embedded?: boolean; /** 页面自带对话区时，输入框里的那句提示。 */ composePlaceholder?: string; /** 对话有名字的主人时（小柴），抬头写它的名字和它正在看什么。 */ companionName?: string }) {
+export function AgentDock({ revision, context, initialRunId = "", initialRequest, embedded = false, composePlaceholder, companionName }: { revision: number; context: AgentContext; initialRunId?: string; initialRequest?: OpenContextAgentRequest; embedded?: boolean; composePlaceholder?: string; companionName?: string }) {
   const { data: vault, loading: vaultLoading } = useApi<VaultInfo>("/api/vault", revision);
   const [runListRevision, setRunListRevision] = useState(0);
   const { data: runList, loading: runsLoading, error: runsError } = useApi<WikiRun[]>("/api/runs", revision + runListRevision);

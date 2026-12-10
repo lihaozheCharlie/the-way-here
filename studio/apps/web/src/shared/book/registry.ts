@@ -24,6 +24,7 @@ export type BookPageId =
 export type BookPageDef = {
   id: BookPageId;
   label: string;
+  /** 页脚上的页码，与设计稿一致。 */
   folio: number;
   paper: BookPaper;
   tab?: BookTabId;
@@ -92,6 +93,7 @@ export function bookTurnDirection(from: BookPageDef, to: BookPageDef): TurnDirec
 
 export function isRecordPath(pathname: string, search = ""): boolean {
   if (!pathname.startsWith("/page/")) return false;
+  // 带上 read 是从单篇页「展开全文」去的完整文档，算另一页。
   if (new URLSearchParams(search).has("read")) return false;
   const id = pathname.slice("/page/".length);
   if (id === "sources" || id.startsWith("sources/")) return true;

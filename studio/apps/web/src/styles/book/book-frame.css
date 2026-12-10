@@ -26,7 +26,6 @@
 }
 .book-viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 .book-stage { width: 1240px; height: 800px; position: relative; flex: none; }
-/* book */
 .book-stage .book { position: absolute; inset: 0; perspective: 2800px; transform-style: preserve-3d; transition: transform 1.3s cubic-bezier(.55,.05,.2,1); transform-origin: 50% 50%; }
 .book-stage .book.closed { transform: translate(-30px,10px) scale(.68) rotate(-3deg); }
 .book-stage .bshadow {
@@ -147,7 +146,6 @@
 }
 .book-stage .hint { pointer-events: none; }
 .book-viewport.is-open .book-stage .hint { opacity: 0; }
-/* open parts */
 .book-stage .spine { position: absolute; left: 20px; top: 40px; width: 54px; height: 720px; z-index: 3; opacity: 0; transition: opacity .5s .7s; }
 .book-stage .book:not(.closed) .spine { opacity: 1; }
 .book-stage .cord {
@@ -302,4 +300,3 @@
 /* 页签永远在最上层：小柴、气泡、翻页层都压不住它。原稿 z-index 为 11。 */
 /* 舞台里的按钮先回到零样式；零特异性重置不会压过既有组件里带类名的规则。 */
 :where(.book-stage) :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-

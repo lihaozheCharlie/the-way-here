@@ -45,7 +45,6 @@ function reducedMotion(): boolean {
 }
 
 type PageLeaf = {
-  /** 正页，也就是书的右手边这一页。 */
   base: RefObject<HTMLElement | null>;
   /** 页面有变化就重新留一份。 */
   keep: () => void;

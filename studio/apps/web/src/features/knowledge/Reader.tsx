@@ -55,7 +55,6 @@ export function Reader({ revision }: { revision: number }) {
         <button className="context-back" onClick={goBack}><Icon name="back" size={16} />{t(returnContext?.returnLabel || (page.isSource ? "返回生活记录" : "返回已有理解"))}</button>
         <div className="reader-meta"><span>{t(graphCategoryNames[page.category] || (page.isSource ? "生活记录" : page.category))}</span><time>{page.end || page.start || ""}</time></div>
         {new URLSearchParams(location.search).has("detached") ? <ReadOnlyDocument readOnlyReason={tr("此页面已与原文件断开")} relations={relations} page={page} id={page.id} markdown={page.renderedMarkdown} /> : <EditableDocument relations={relations} page={page} onRenamed={(renamed) => {
-          // 改名后留在新名字的这一页；正在编辑的话也还接着编辑。
           const next = new URLSearchParams(page.isSource ? { from: "source" } : {});
           if (new URLSearchParams(location.search).has("edit")) next.set("edit", "1");
           const search = next.toString();

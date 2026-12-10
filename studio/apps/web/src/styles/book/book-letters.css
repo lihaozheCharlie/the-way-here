@@ -1,5 +1,3 @@
-/* 已有理解 · 近况回信。 */
-/* letters */
 .book-stage .lt { display: flex; gap: 26px; margin-top: 2px; }
 .book-stage .lt button { font-family: var(--hand); font-size: 25px; color: var(--pencil); padding-bottom: 2px; border-bottom: 2px solid transparent; }
 .book-stage .lt button.on { color: var(--ink); border-color: var(--stamp); }
@@ -9,7 +7,6 @@
 .book-stage .ltr h3 { font-family: var(--hand); font-weight: 400; font-size: 38px; margin: 6px 0 10px; }
 .book-stage .ltr p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
 .book-stage .sg { text-align: right; font-family: var(--hand); font-size: 30px; margin-top: 10px; padding-right: 20px; }
-/* 近况回信 */
 .book-stage .lv2 { display: flex; align-items: baseline; gap: 20px; height: 32px; }
 .book-stage .flt { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 2px 0; }
 .book-stage .flt .chip { cursor: pointer; }
@@ -39,7 +36,6 @@
 .book-stage .gl { position: absolute; left: 0; bottom: 0; font-size: 13px; }
 .book-stage .lp { height: 100%; }
 .book-stage .lp.cols p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
-/* 近况回信：左列回信列表，右边一封信分栏读；写信浮层与菜单都是书页语言。 */
 .book-stage .letters-page .lcol { top: 76px; width: 300px; }
 .book-stage .letters-page .dcol { left: 330px; top: 76px; display: flex; flex-direction: column; }
 .book-stage .letters-page .pgs.g2 { position: relative; flex: 1; min-height: 0; left: 0; right: auto; bottom: auto; }

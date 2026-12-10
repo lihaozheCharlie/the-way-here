@@ -17,7 +17,6 @@ function todayLabel(): string {
     : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-/** 一个阶段的一段关系：可折叠，收起状态记在这一个阶段名下。 */
 function StageGroup({ label, pages, collapsed, toggle, onLeaf, heading }: {
   label: string;
   pages: WikiPageSummary[];
@@ -35,7 +34,6 @@ function StageGroup({ label, pages, collapsed, toggle, onLeaf, heading }: {
   </div>;
 }
 
-/** 已有理解 · 人生轨迹：左边阶段列表（现在在最上），右边这一段的细节，方格纸。 */
 export function BookTimeline({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

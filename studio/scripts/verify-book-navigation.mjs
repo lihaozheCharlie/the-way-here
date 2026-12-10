@@ -17,7 +17,6 @@ const errors = [], passed = [], skipped = [];
 const record = name => { passed.push(name); console.log(`PASS: ${name}`); };
 
 const tabs = [['now', 'now'], ['talks', 'talks'], ['logs', 'logs'], ['know', 'know'], ['dream', 'dream']];
-// 页签首页：页签，页面 id，页签首页上的子页入口
 const click = (selector, page) => ({ selector, page });
 const type = (selector, page, input, text) => ({ selector, page, input, text });
 const toPoints = [click('[data-to="/dreams/points"]', 'dpoints')];
@@ -27,7 +26,6 @@ const subpages = [
   ['logs', [['log', 'logs', [click('[data-to^="/page/"]', 'log')], true], ['files', 'logs', [click('[data-to="/sources/files"]', 'files')], false]]],
   ['know', [
     ...['insight', 'timeline', 'letters', 'people'].map(id => [id, 'know', [click(`[data-to="${{ insight: '/insights', people: '/relationships' }[id] ?? `/${id}`}"]`, id)], false]),
-    // 人物页里点「打开人物页」是阅读页：正文分栏读，上一级回到已有理解。
     ['read', 'know', toPeople.concat([click('.pcr .pr', 'people'), click('.pd .lk.sm', 'read')]), true],
   ]],
   ['dream', [
@@ -105,7 +103,6 @@ validation:
 
   const stage = () => page.locator('.book-stage');
   const tabButton = tab => page.locator(`#main-navigation [data-tab="${tab}"]`);
-  // 翻页的时候旧的一页会留在翻页层上，等它翻完再继续；这期间页签照样能点。
   const settled = async id => {
     await expect(stage()).toHaveAttribute('data-book-page', id);
     await page.waitForTimeout(120);
@@ -113,7 +110,6 @@ validation:
   };
   const openTab = async tab => { await tabButton(tab).click(); await settled(tab); };
   const toDirectory = async () => { await page.locator('#main-content .top .home').first().click(); await settled('toc'); };
-  // 从页签首页一路点进来；靠数据长出来的入口等一会儿，演示库里没有就返回 false。
   const reach = async (tab, steps, needsData) => {
     await openTab(tab);
     for (const step of steps) {
@@ -126,7 +122,6 @@ validation:
     return true;
   };
 
-  // 合着的笔记先见封面，翻开是目录；目录里的条目点得进去，回得回来。
   await page.goto(`${origin}/`);
   await expect(page.locator('.model-onboarding-dialog')).toBeVisible();
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
@@ -147,7 +142,6 @@ validation:
     record(`页签「${tab}」点得到，落在 ${homeId}`);
   }
 
-  // 翻页还没翻完就点下一个页签：直接落到那一页。
   await page.waitForTimeout(500);
   await tabButton('talks').click();
   await expect(page.locator('.turn-sheet')).toHaveCount(1);
@@ -162,11 +156,9 @@ validation:
         continue;
       }
       record(`从「${tab}」点到了 ${id}`);
-      // 子页上页签仍然能点。
       const next = tabs[(tabs.findIndex(([name]) => name === tab) + 1) % tabs.length];
       await tabButton(next[0]).click();
       await settled(next[1]);
-      // 回到上一级。
       await reach(tab, steps, needsData);
       await page.locator('#main-content .top .home').last().click();
       await settled(parent);
@@ -174,7 +166,6 @@ validation:
     }
   }
 
-  // 目录上的找一找：写一个词，结果点得进去（读的是理解还是记录由内容决定），也回得来。
   await page.locator('.ribbon').click();
   await settled('toc');
   await page.locator('#main-content .toc-find input').fill('杭州');
@@ -193,7 +184,6 @@ validation:
     record('从找到的那一页能回到上一级');
   } else skipped.push('search → result');
 
-  // 键盘：页签按回车能到，子页上的返回按回车能回上一级；书签带子从任何一页回目录。
   await tabButton('dream').focus();
   await page.keyboard.press('Enter');
   await settled('dream');
@@ -213,7 +203,6 @@ validation:
   failure = error;
 }
 
-// 走查没过也要收干净：浏览器、服务、端口和匿名状态。
 const cleaned = await Promise.allSettled([browser?.close(), stopServer()]);
 const leftover = cleaned.filter(result => result.status === 'rejected').map(result => String(result.reason));
 if (server?.pid) { let alive = true; try { process.kill(server.pid, 0); } catch { alive = false; } if (alive) leftover.push('Verification server is still running'); }

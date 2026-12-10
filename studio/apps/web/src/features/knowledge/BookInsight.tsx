@@ -22,7 +22,6 @@ const KINDS: Array<{ id: InsightKind; name: string; source: string }> = [
 
 const UNSOLVED = "还没有从记录里整理出这一段。";
 
-/** 一条理解里牵出的线索：从正文的页面链接里来。 */
 function cardLinks(card: StructuredCard): Array<{ id: string; label: string }> {
   const seen = new Set<string>();
   const links: Array<{ id: string; label: string }> = [];
@@ -42,7 +41,6 @@ function cardLinks(card: StructuredCard): Array<{ id: string; label: string }> {
   return links;
 }
 
-/** 一段正文里的行内写法：指向笔记的链接点开原文的浮层，其余链接、粗体和代码照排。 */
 function inline(text: string, open: (id: string) => void): ReactNode {
   const nodes: ReactNode[] = [];
   let last = 0;
@@ -84,7 +82,6 @@ function cycleFlowParts(cycle: StructuredCard): string[] {
   return parts.map((part, index) => index === parts.length - 1 ? (part.split("。")[0]?.trim() || part) : part);
 }
 
-/** 已有理解 · 理解自己：主线、循环、系统与模型在同一页，左列条目、右侧分栏读。 */
 export function BookInsight({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

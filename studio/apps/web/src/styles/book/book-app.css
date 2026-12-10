@@ -1,3 +1,4 @@
+/* 手记与工程的接缝：桌面、翻页时垫在下面的旧页，以及暂时还放在书里的旧页面。桌面的取值来自设计稿的 body 规则。 */
 body {
   background-color: var(--book-desk);
   background-image:
@@ -8,6 +9,7 @@ body {
   background-position: 0 0, 0 0, -55px -97px;
 }
 .app-shell.book-app { display: block; height: auto; min-height: 100dvh; background: transparent; }
+/* 旧界面给整个应用定了 14px、行高 1.55，还给标题定了字号字重；书页按设计稿用浏览器的默认值。 */
 .book-stage { font: 16px/normal var(--serif); font-weight: 400; font-synthesis: weight; color: var(--ink); }
 .book-stage :is(h1, h2, h3, h4, h5, h6) { font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; }
 .book-viewport { -webkit-app-region: drag; }
@@ -23,4 +25,5 @@ body {
 .book-stage .pg:focus-visible { outline: 3px solid var(--book-focus); outline-offset: -8px; }
 .book-stage .in.toc { flex-direction: row; gap: 20px; }
 .book-stage .book-legacy-body { flex: 1; min-height: 0; overflow-y: auto; font-size: 14px; line-height: 1.55; }
+/* 小狗就是对话的入口，右下角那个「回到对话」不再需要。 */
 .app-shell .book-stage .agent-relaunch { display: none; }

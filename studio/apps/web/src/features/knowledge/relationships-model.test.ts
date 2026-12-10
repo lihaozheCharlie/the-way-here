@@ -35,13 +35,11 @@ describe("relationships model", () => {
 
   it("关系网络上角度相同的两个人会错开，每个点都点得到", () => {
     const gap = (a: number, b: number) => Math.hypot((Math.cos(a) - Math.cos(b)) * LEAF_RING.x, (Math.sin(a) - Math.sin(b)) * LEAF_RING.y);
-    // 六个角色时，「贵人与支持者」扇形里最边上的一位和「反面样本」的唯一一位，落在线上同一个角度。
     const same = -Math.PI / 2;
     expect(leafAngle(same, [])).toBe(same);
     const moved = leafAngle(same, [same]);
     expect(moved).not.toBe(same);
     expect(gap(moved, same)).toBeGreaterThanOrEqual(LEAF_GAP);
-    // 一圈都摆满之后再来一位，也能找到空位。
     const ring = Array.from({ length: 12 }, (_, index) => -Math.PI / 2 + (index * 2 * Math.PI) / 12);
     const late = leafAngle(ring[3]!, ring);
     expect(ring.every((angle) => gap(late, angle) >= LEAF_GAP)).toBe(true);

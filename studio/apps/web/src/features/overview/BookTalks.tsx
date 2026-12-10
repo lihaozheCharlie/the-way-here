@@ -17,7 +17,6 @@ export function topicTitle(demo: ReturnType<typeof useDemoLabels>, topic: TalkTo
   return demo.title(topic.question?.question ?? topic.title);
 }
 
-/** 值得聊聊：从记录里长出来的问题，像目录一样列着，写不下就翻页。 */
 export function BookTalks({ revision, libraryId }: { revision: number; libraryId: string | null }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -88,7 +87,6 @@ export function BookTalks({ revision, libraryId }: { revision: number; libraryId
       </div>
       {historyOpen ? <TopicHistory topics={topics.history} close={() => setHistoryOpen(false)} pick={(topic) => {
         setHistoryOpen(false);
-        // 聊过几句又收起的话题，翻出来接着聊时也重新放回列表。
       if (topics.isClosed(topic.id)) topics.reopen(topic.id);
         open(talkPath(topic.id));
       }} /> : null}
@@ -101,7 +99,6 @@ function statusLabel(status: TalkTopic["status"], t: (key: string) => string): s
   return t(status === "built" ? "已整理" : status === "closed" ? "已关闭" : "聊到一半");
 }
 
-/** 往期话题：聊完的、聊到一半的、收起过的；一页放不下就翻页。 */
 function TopicHistory({ topics, close, pick }: { topics: TalkTopic[]; close: () => void; pick: (topic: TalkTopic) => void }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

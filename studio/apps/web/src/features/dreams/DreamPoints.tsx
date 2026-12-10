@@ -9,7 +9,6 @@ import { pointKey } from "./dream-model";
 
 type Tab = "stages" | "mine" | "saved" | "ignored";
 
-/** 入梦点：人生里有分岔的时刻，梦从这里开始。按阶段分组，写不下翻页。 */
 export function DreamPoints({ points, described, runs, fresh, discovering, discovery, choose, describe, discover, preferences, busy, loading, prefer, inspect, alert, initialTab }: {
   points: DreamPointCandidate[]; described: DreamPointCandidate[]; runs: DreamRunListItem[]; fresh: string[];
   discovering: boolean; discovery?: number; choose: (point: DreamPointCandidate) => void; describe: () => void; discover: () => void;
@@ -27,7 +26,6 @@ export function DreamPoints({ points, described, runs, fresh, discovering, disco
   const all = [...points, ...described];
   const shown = tab === "stages" ? points.filter(point => preferences[pointKey(point.source)] !== "ignored")
     : tab === "mine" ? described : all.filter(point => preferences[pointKey(point.source)] === tab);
-  // 按人生阶段分组：阶段本身也是可入梦的一个点，排在组首行；具体决策跟在它后面。近的阶段在前。
   const groups: Array<{ title?: string; points: DreamPointCandidate[] }> = [];
   if (tab === "stages") {
     const stageRows = new Map<string, DreamPointCandidate[]>();
@@ -56,7 +54,6 @@ export function DreamPoints({ points, described, runs, fresh, discovering, disco
   function toggle(point: DreamPointCandidate, event: React.ToggleEvent<HTMLDetailsElement>) {
     const key = pointKey(point.source);
     setOpen(event.currentTarget.open ? key : undefined);
-    // 展开时才去数这个时点之后有多少条有日期的记录，一条只数一次。
     if (event.currentTarget.open && point.suggestedDecisionAt && !inspecting.current.has(key)) {
       inspecting.current.add(key);
       void inspect({ ...point.source, decisionAt: point.suggestedDecisionAt }).then(

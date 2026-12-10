@@ -23,7 +23,6 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-/** 每个用例都从一张没说过话的嘴开始。 */
 async function bubbles() {
   vi.resetModules();
   vi.useFakeTimers();
@@ -119,16 +118,13 @@ describe("companion bubbles", () => {
     expect(tip("cover")).toEqual({ key: "cover", text: "翻开笔记，或者先跟我说说话。" });
     expect(tip("now")).toEqual({ key: "now", text: "不知道写什么？说给我听也行。" });
     expect(tip("now", { draftLength: 30 })).toMatchObject({ key: "now-draft", action: { id: "organize" } });
-    // 整理已经在跑了，就不再劝人再整理一次。
     expect(tip("now", { draftLength: 30, organizing: true })).toMatchObject({ key: "now" });
-    // 这两页自己就在讲这件事。
     expect(tip("organize")).toBeUndefined();
     expect(tip("talk")).toBeUndefined();
     expect(tip("talks")).toMatchObject({ action: { id: "ask" } });
     expect(tip("insight", { tab: "know" })).toMatchObject({ action: { id: "ask" } });
     expect(tip("ddetail", { tab: "dream" })).toMatchObject({ action: { id: "ask" } });
     expect(tip("toc")).toEqual({ key: "toc", text: "有什么想记的，或者想弄明白的，找我。" });
-    // 任务有了结果，压过页面自己的那句话。
     const news = { key: "diary:r1", text: "日记整理好了。", eager: true };
     expect(tip("toc", { news })).toBe(news);
     expect(tip("cover", { news })).toBe(news);
@@ -144,7 +140,6 @@ describe("the companion on the desk", () => {
   it("is a button that opens the conversation, and says whether it is open", () => {
     expect(markup()).toMatch(/<button type="button" class="cbot"[^>]*aria-label="和小柴说话"[^>]*aria-expanded="false"/);
     expect(markup({ panelOpen: true })).toMatch(/aria-expanded="true"/);
-    // 「值得聊聊」的单页自带对话区：那里点小狗只是把光标送过去。
     expect(markup({ panelOpen: true, page: bookPageById("talk") })).toMatch(/aria-expanded="false"/);
     expect(markup({ diary: { runId: "r1" } })).toMatch(/<div class="pal work">/);
   });

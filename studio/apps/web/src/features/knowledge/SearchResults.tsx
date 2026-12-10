@@ -16,7 +16,6 @@ export function searchShown(demo: ReturnType<typeof useDemoLabels>, page: Pick<W
   return shownDemoRecord(libraryId === undefined ? demo.libraryId : libraryId, demo.locale, page);
 }
 
-/** 一条找一找的输入线：写在纸的一条横线上，回车去找。 */
 export function SearchLine({ initial, submit }: { initial: string; submit: (value: string) => void }) {
   const { t } = useI18n();
   const [value, setValue] = useState(initial);
@@ -25,7 +24,6 @@ export function SearchLine({ initial, submit }: { initial: string; submit: (valu
   </form>;
 }
 
-/** 找一找：在整理出来的理解和生活记录里找。结果像目录一样按类列着，写不下就翻页。 */
 export function SearchResults({ revision, libraryId }: { revision: number; libraryId?: string | null }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

@@ -9,7 +9,7 @@ const DEFAULT_WIDTH = 380;
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 760;
 
-export function FloatingAgentPanel({ open, triggerRef, children, style }: { open: boolean; triggerRef: RefObject<HTMLButtonElement | null>; children: ReactNode; /** 这张纸自己的文字（称呼、按钮）跟着界面语言走。 */ style?: CSSProperties }) {
+export function FloatingAgentPanel({ open, triggerRef, children, style }: { open: boolean; triggerRef: RefObject<HTMLButtonElement | null>; children: ReactNode; style?: CSSProperties }) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLElement>(null);
   useDismissLayer(open, reason => { window.dispatchEvent(new Event("hide-inspector")); if (reason === "escape") triggerRef.current?.focus(); }, { priority: 0, element: panelRef, outside: true, ignore: triggerRef });

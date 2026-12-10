@@ -11,12 +11,10 @@ import { useDemoLabels, useI18n } from "../../shared/i18n";
 type BookPageReaderProps = {
   pageId: string;
   revision: number;
-  /** 标题上方的一行小注：这条线索是从哪里点开的。 */
   note?: string;
   onClose: () => void;
 };
 
-/** 页内浮层里读一篇 wiki 原文：正文像书页一样分栏，底部给一个打开完整页面的入口。 */
 export function BookPageReader({ pageId, revision, note, onClose }: BookPageReaderProps) {
   const { t } = useI18n();
   const demo = useDemoLabels();

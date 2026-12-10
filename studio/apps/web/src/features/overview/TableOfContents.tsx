@@ -33,7 +33,6 @@ export function TableOfContents({ revision }: { revision: number }) {
   const { data: records } = useApi<WikiPageSummary[]>("/api/pages?sources=true", revision);
   const navigate = useNavigate();
   const turn = useBookTurn();
-  // 拍立得上贴最近一次带进来的照片。
   const { data: batches } = useApi<SourceImportBatch[]>("/api/imports", revision);
   const latest = batches?.filter((batch) => batch.channel === "photos" && batch.files.length).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const photoRecord = latest ? records?.find((item) => item.relativePath.endsWith(latest.files[0]!.storedPath)) : undefined;

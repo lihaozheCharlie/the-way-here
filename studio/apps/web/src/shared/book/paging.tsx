@@ -11,7 +11,6 @@ export type ColumnRefs = [React.RefObject<HTMLDivElement | null>, React.RefObjec
 
 const single = { page: 0, count: 1 };
 
-/** 一页写不下时像书一样分栏。resetKey 变了（换了筛选或换了一篇）回到第一栏。 */
 export function useColumnPager(resetKey?: unknown): [...ColumnRefs, ColumnPager] {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const colsRef = useRef<HTMLDivElement | null>(null);

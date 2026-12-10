@@ -19,7 +19,6 @@ export type LetterRequestStage = {
 };
 export type LetterRequest = { stage?: LetterRequestStage; lens?: { name: string; attention?: string }; focus?: string; description?: string };
 
-/** 「理查德·费曼」这类名字按姓称呼。 */
 export function lensSurname(displayName: string): string {
   const segments = displayName.split("·");
   return segments.length > 1 ? segments.at(-1)!.trim() : displayName;
@@ -34,7 +33,6 @@ function lensSummary(lens: ReasoningLens): string {
   return tr(lens.attention).split(/[。；;.]/)[0]?.replace(/。$/, "") ?? "";
 }
 
-/** 主动写一封：一张盖在页面上的信纸，填空引导或自由描述，交给写信任务去写。 */
 export function BookLetterComposer({ stages, lenses, onClose, onSubmit }: {
   stages: LifeStageView[];
   lenses: ReasoningLens[];

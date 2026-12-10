@@ -14,7 +14,6 @@ const verdicts: Record<DreamFinding["verdict"], string> = { supported: "已印�
 const colors = ["var(--book-tab-know)", "var(--stamp)", "var(--book-tab-logs)", "var(--book-tab-talks)"];
 const evidenceKey = (cite: DreamCitation) => JSON.stringify([cite.pageId, cite.line, cite.quote]);
 
-/** 分岔示意图：实线是现实，虚线是假如。 */
 export function DreamFork({ count = 3, animate = false }: { count?: number; animate?: boolean }) {
   const paths = Math.max(1, Math.min(count, 4));
   return <svg className={`dfork${animate ? " live" : ""}`} viewBox="0 0 700 150" aria-hidden="true">
@@ -31,7 +30,6 @@ function FindingBadge({ verdict }: { verdict: DreamFinding["verdict"] }) {
   return <span className={`vd ${verdict}`}>{tr(verdicts[verdict])}</span>;
 }
 
-/** 依据引用：真实 wiki 页在页内浮层里读；自己的自述没有页面，只显示引文。 */
 function Evidence({ items, onPeek }: { items: DreamCitation[]; onPeek: (pageId: string) => void }) {
   const { t } = useI18n();
   if (!items.length) return null;
@@ -177,7 +175,6 @@ function PathExplorer({ run, fork, correct, onPeek }: { run: DreamRun; fork: (no
   </div>;
 }
 
-/** 折叠块：查看原始设定、与上一版的差别这类补充说明。 */
 function Toggle({ label, children }: { label: string; children: React.ReactNode }) {
   return <details className="dtd"><summary className="lk sm">{label}</summary><div className="dtb">{children}</div></details>;
 }

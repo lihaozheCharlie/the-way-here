@@ -61,7 +61,6 @@ validation:
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
   await page.getByRole('checkbox', { name: '不再提醒我', exact: true }).check();
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
-  // 主窗口是一本手记：从目录进书，再翻到各页，页签一直在。
   const stage = page.locator('.book-stage');
   for (const [route, id] of [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/predict-self', 'future'], ['/dreams', 'dream']]) {
     await page.goto(`${origin}/toc`);

@@ -11,7 +11,6 @@ import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { bookRecords, readingExcerpt, recordDateLabel, recordKindFrom, recordKindNames, recordKinds, recordThreads, recordTitle, type BookRecord, type RecordKind } from "./book-records";
 
-/** 页边一栏放得下的线索数；再多就翻着看。 */
 const threadsPerPage = 4;
 
 function pageIdFromPath(pathname: string): string {
@@ -25,7 +24,6 @@ export function recordLink(id: string, kind: RecordKind): string {
   return `${pageHref(id)}?${new URLSearchParams({ from: "source", kind })}`;
 }
 
-/** 生活记录的列表：像目录一样按日子排，按类型分文件夹，写不下就翻到下一栏。 */
 export function BookRecords({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -70,7 +68,6 @@ export function BookRecords({ revision }: { revision: number }) {
   </>;
 }
 
-/** 单篇生活记录：日子、标题，正文像手记一样分栏读；右边是它牵出的线索。 */
 export function BookRecordPage({ revision, knowledgeBaseId }: { revision: number; knowledgeBaseId: string }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -111,7 +108,6 @@ export function BookRecordPage({ revision, knowledgeBaseId }: { revision: number
   const shownThreads = threads.slice(threadPage * threadsPerPage, threadPage * threadsPerPage + threadsPerPage);
   const threadPages = Math.ceil(threads.length / threadsPerPage);
   const returnContext: ReturnContext = { returnTo: `${location.pathname}${location.search}`, returnLabel: t("返回这篇记录") };
-  // 照片记忆和账单记忆各自来自一次导入：翻出它的那批导入，就有了照片和小票。
   const batch = batches?.find((item) => item.files.some((file) => page.relativePath.endsWith(file.storedPath)));
   const memoryId = batch?.channel === "photos" ? batch.id : undefined;
   const journey = batch?.channel === "alipay" ? batch.journey : undefined;
@@ -155,7 +151,6 @@ export function BookRecordPage({ revision, knowledgeBaseId }: { revision: number
   </>;
 }
 
-/** 照片记忆：第一张照片贴成一张拍立得。 */
 function RecordPhoto({ memoryId, knowledgeBaseId, revision, title }: { memoryId: string; knowledgeBaseId: string; revision: number; title: string }) {
   const { data } = useApi<PhotoMemory>(`/api/photo-memories/${encodeURIComponent(memoryId)}?knowledgeBaseId=${encodeURIComponent(knowledgeBaseId)}`, revision);
   const photo = data?.photos[0];

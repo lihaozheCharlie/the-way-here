@@ -8,7 +8,6 @@ import { apiPageHref, pageHref, type ReturnContext } from "../../shared/routing"
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 
-/** 在页内浮层里读一条依据的原始页面：正文照原样渲染，底部留打开完整页面的入口。 */
 export function PagePeek({ pageId, returnTo, onClose }: { pageId: string; returnTo?: ReturnContext; onClose: () => void }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

@@ -1,5 +1,3 @@
-/* 此刻：记一笔，以及整理成日记的进度页。 */
-/* now + dream */
 .book-stage .dl { height: 68px; display: flex; align-items: flex-end; gap: 16px; padding-bottom: 0; }
 .book-stage .dl b { font-family: var(--hand); font-weight: 400; font-size: 44px; line-height: 1.1; }
 .book-stage .dl span { font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .12em; padding-bottom: 6px; }
@@ -13,7 +11,6 @@
 .book-stage .rec time { font-family: var(--type); font-size: 11px; color: var(--pencil); }
 .book-stage .rec b { font-family: var(--hand); font-weight: 400; font-size: 21px; }
 .book-stage .rec button:hover b { color: var(--stamp); }
-/* 整理页 */
 .book-stage .bgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; padding-right: 100px; margin-top: 10px; }
 .book-stage .bq { position: relative; min-height: 440px; }
 .book-stage .bq .cols { margin-top: 6px; }

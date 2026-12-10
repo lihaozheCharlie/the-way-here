@@ -1,26 +1,23 @@
-/* 「旅人手记」色板。唯一允许出现颜色字面量的文件；组件只消费这里的角色。
-   第一段是设计稿原值（墨、纸、皮革、桌面与五个页签色），第二段是既有组件沿用的语义角色，全部取自第一段。 */
 :root {
   color-scheme: light;
 
-  /* ── 墨与纸 ── */
   --ink: #26304e;
   --ink-2: #4a5373;
   --pencil: #77726a;
   --stamp: #b0392b;
-  --rule: #3c4664;            /* 点线、虚线用的墨 */
-  --book-rule-sheet: #26304e; /* 活页纸里的墨线 */
+  --rule: #3c4664;
+  --book-rule-sheet: #26304e;
   --book-placeholder: #5a5f78;
   --book-axis: #283250;
-  --book-line-blue: #486896;  /* 横线、点阵、方格 */
-  --book-gutter: #462d0a;     /* 书脊一侧的阴影 */
-  --book-thumb: #503c1e;      /* 细滚动条 */
-  --paper: #fbf6e6;           /* 便签、卡片、对话框 */
-  --paper-page: #f3ead4;      /* 书页 */
+  --book-line-blue: #486896;
+  --book-gutter: #462d0a;
+  --book-thumb: #503c1e;
+  --paper: #fbf6e6;
+  --paper-page: #f3ead4;
   --book-paper-cream: #f1e6c8;
   --book-paper-blank: #eadfc4;
-  --book-sheet: #f7efdb;      /* 偏好设置的活页纸 */
-  --book-photo: #fbf7ea;      /* 拍立得相纸 */
+  --book-sheet: #f7efdb;
+  --book-photo: #fbf7ea;
   --book-paper-tab: #e6d8b6;
   --book-on-ink: #f7efd9;
   --book-on-stamp: #fff7ea;
@@ -56,13 +53,12 @@
   --book-highlighter: #d4a046;
   --book-highlighter-2: #e2b046;
   --book-highlighter-green: #96b982;
-  --book-note-line: #50648c;  /* 小柴便签的横线 */
-  --book-sheet-line: #6e82aa; /* 偏好设置活页的横线 */
+  --book-note-line: #50648c;
+  --book-sheet-line: #6e82aa;
   --book-dot: #c9b48a;
   --book-receipt-ink: #444;
   --book-muted-warm: #8a7a62;
 
-  /* ── 皮革、书架与书桌 ── */
   --book-leather: #5b3320;
   --book-leather-dark: #4a2a18;
   --book-leather-light: #ecd2a8;
@@ -79,9 +75,9 @@
   --book-ribbon: #c04b38;
   --book-ribbon-dark: #8a2a1f;
   --book-desk: #c99d6b;
-  --book-desk-light: #ffeec8;  /* 桌面左上的一束光 */
+  --book-desk-light: #ffeec8;
   --book-desk-glow: #ffd696;
-  --book-desk-shade: #46260e;  /* 桌面四周的暗角 */
+  --book-desk-shade: #46260e;
   --book-focus: #f0c987;
   --book-shelf-text: #e8cfa2;
   --book-shelf-add: #d9bd90;
@@ -91,19 +87,16 @@
   --book-cover-5: #4a3b2a;
   --book-cover-6: #3b2f45;
 
-  /* ── 五个页签的固定色 ── */
   --book-tab-now: #a8553a;
   --book-tab-talks: #b98a2e;
   --book-tab-logs: #6b8a5a;
   --book-tab-know: #3f5a86;
   --book-tab-dream: #56606f;
 
-  /* ── 状态 ── */
   --book-good: #4f7a43;
   --book-good-dot: #5c8a55;
   --book-watch: #a9801f;
 
-  /* ── 阴影与光 ── */
   --black: #000;
   --white: #fff;
   --book-shadow-warm: #3c1e08;
@@ -128,17 +121,14 @@
   --tint-ffeccd: #ffeccd;
   --tint-ffeec8: #ffeec8;
 
-  /* ── 字体：衬线写正文，手写体写标题和用户的话，打字机体写小注 ── */
   --serif: "Noto Serif SC Variable", "Songti SC", "Noto Serif SC", serif;
   --hand: "Ma Shan Zheng", "Kaiti SC", cursive;
   --type: "Special Elite", "Courier New", "Noto Serif SC Variable", monospace;
-  /* 旧组件沿用这三个名字；手记里只有上面三套字体。 */
   --font-ui: var(--serif);
   --font-display: var(--serif);
   --font-mono: var(--type);
   --ease: cubic-bezier(.22,.61,.36,1);
 
-  /* ── 以下角色被既有组件（对话框、编辑器、对话面板）沿用，取值换成手记色板 ── */
   --canvas: var(--paper-page);
   --record-canvas: var(--paper-page);
   --record-sidebar: var(--book-paper-cream);

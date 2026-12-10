@@ -12,7 +12,6 @@ import { PageAgentContext } from "../desktop/InspectorContext";
 import { recordTitle } from "../sources/book-records";
 import { usePublishReaderLocation } from "./reader-location";
 
-/** 阅读：一篇整理出来的理解、人物，或一份原始材料。正文像书页一样分栏读，末尾的线索能回到原始记录。 */
 export function BookReadPage({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

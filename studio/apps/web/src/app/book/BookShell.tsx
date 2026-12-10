@@ -12,7 +12,6 @@ const STAGE_HEIGHT = 800;
 export type BookLibrary = { id: string; name: string };
 
 export type BookShellProps = {
-  /** 合上的笔记本：封皮朝上，书架露出来。 */
   closed: boolean;
   libraries: readonly BookLibrary[];
   activeLibraryId?: string;
@@ -22,7 +21,6 @@ export type BookShellProps = {
   onSettings: () => void;
   onSelectLibrary: (id: string) => void;
   onCreateLibrary: () => void;
-  /** 摊在书页上方、但压不住页签的东西：小柴、通知。 */
   floating?: ReactNode;
   children: ReactNode;
 };
@@ -33,7 +31,6 @@ function fitScale(): number {
   return Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT) * 0.98;
 }
 
-/** 窗口多大多小，书都保持比例、居中放在桌上。 */
 function useStageScale() {
   const [scale, setScale] = useState(fitScale);
   useEffect(() => {
@@ -103,7 +100,6 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
   </div>;
 }
 
-/** 书脊上只放得下几个字。 */
 function spineLabel(name: string): string {
   const characters = Array.from(name.trim());
   return characters.length > 4 ? `${characters.slice(0, 3).join("")}…` : characters.join("");

@@ -4,7 +4,6 @@ import { SheetHeading } from "../desktop/sheet-controls";
 
 type KnowledgeBaseSummary = VaultInfo["knowledgeBases"][number];
 
-/** 偏好设置里的笔记本：书架上有哪些，正在翻哪一本。可以换一本、新建，或者删掉不要的。 */
 export function NotebookList({ vault, disabled, onSwitch, onCreate, onOpenExisting, onDelete }: {
   vault: VaultInfo; disabled: boolean; onSwitch: (id: string) => void; onCreate: () => void; onOpenExisting?: () => void; onDelete: (knowledgeBase: KnowledgeBaseSummary) => void;
 }) {

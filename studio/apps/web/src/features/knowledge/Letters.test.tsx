@@ -109,7 +109,6 @@ describe("letter reader", () => {
     expect(sheet).toContain("选择一个阶段");
     expect(sheet).toContain("自动选择视角");
     expect(sheet).toContain("生成回信");
-    // 引导模式下不出现整段自由描述输入框。
     expect(sheet).not.toContain("<textarea");
   });
 

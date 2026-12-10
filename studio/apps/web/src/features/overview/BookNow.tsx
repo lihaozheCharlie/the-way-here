@@ -27,7 +27,6 @@ function todayLabel(): string {
     : `${now.getMonth() + 1}月${now.getDate()}日\u3000周${weekdays[now.getDay()]}`;
 }
 
-/** 此刻：随手记一笔。可以先聊聊、暂存、只存原文，或者整理成当天的日记。 */
 export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowledgeBaseId: string }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -60,7 +59,6 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
   const questionCount = today ? talkingQuestions(today, batches?.find((batch) => batch.journey)?.journey).length : 0;
   const pendingCount = capture.history.filter((entry) => entry.status === "draft" || entry.text !== (entry.originalText ?? entry.content)).length;
 
-  /** 暂存过的草稿和照片记忆在「历史记录」里。 */
   function openHistory() {
     if (busy || !capture.ready) return;
     void capture.flush().then(() => capture.refresh()).then(() => setDialog("history")).catch(capture.fail);
@@ -119,7 +117,6 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
     return () => window.removeEventListener("organize-draft", listener);
   }, []);
 
-  /** 说一段、找照片这些记录方式在随手记窗口里。 */
   function openCapture(source?: "photo") {
     const route = source ? `/capture?source=${source}` : "/capture";
     if (window.desktop) void openDesktopWindow(route, "capture"); else navigate(route);

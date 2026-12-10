@@ -10,7 +10,6 @@ export type TopicStatus = "built" | "paused" | "closed";
 
 export type TalkTopic = { id: string; title: string; question?: TalkingQuestion; latest?: WikiRun; turns: WikiRun[]; status?: TopicStatus };
 
-/** 每个话题聊过的轮次：同一话题号下的对话，不算事后建议和「收入 Wiki」的构建。 */
 export function topicTurns(runs: WikiRun[] | undefined, libraryId: string | null | undefined): Map<string, WikiRun[]> {
   const turns = new Map<string, WikiRun[]>();
   for (const run of runs ?? []) {
@@ -27,7 +26,6 @@ function topicStatus(id: string, turns: Map<string, WikiRun[]>, built: Set<strin
   return closedIds.includes(id) ? "closed" : undefined;
 }
 
-/** 「值得聊聊」要用的全部材料：眼下的问题、每个话题聊了几轮、聊过或收起过的话题。 */
 export function useTalkTopics(revision: number, libraryId: string | null | undefined) {
   const { data: today, loading, error } = useApi<TodayView>("/api/views/today", revision);
   const { data: batches } = useApi<SourceImportBatch[]>("/api/imports", revision);

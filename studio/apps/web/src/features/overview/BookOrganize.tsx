@@ -19,7 +19,6 @@ const steps = [
   { title: "牵出人与阶段", note: "把日记里提到的人物和阶段连起来" },
 ] as const;
 
-/** 进度：0 还在读，1 在写，2 在连人与阶段，3 都做完了。 */
 function diaryStep(run: WikiRun | undefined): number {
   if (!run) return 0;
   if (run.result?.outputSavedAt) return steps.length;
@@ -27,7 +26,6 @@ function diaryStep(run: WikiRun | undefined): number {
   return run.events.some((event) => event.kind === "agent" && event.method === "turn.started") || run.status !== "preparing" ? 1 : 0;
 }
 
-/** 整理成日记的进度与结果：左边是原话，右边是这件事做到了哪一步。 */
 export function BookOrganize({ revision, knowledgeBaseId }: { revision: number; knowledgeBaseId: string }) {
   const { t } = useI18n();
   const demo = useDemoLabels();

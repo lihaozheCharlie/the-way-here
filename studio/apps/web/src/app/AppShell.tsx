@@ -58,7 +58,6 @@ import { LegacyBookPage } from "./book/LegacyBookPage";
 type KnowledgeBaseSummary = VaultInfo["knowledgeBases"][number];
 
 const libraryLabelKey = "the-way-here.library-label";
-/** 翻开过的本子换知识库、刷新之后还是翻开的。 */
 const bookOpenKey = "the-way-here.book-open";
 const utilityRoutes = ["/capture", "/preferences", "/privacy", "/conversation"];
 
@@ -96,7 +95,6 @@ export function AppShell({ revision }: { revision: number }) {
   const detached = new URLSearchParams(location.search).has("detached");
   // 随手记、偏好设置这些是单独的小窗口；从正文里摘出来的页面也是一张纸，不放进书里。
   const plain = utilityWindow || detached;
-  /** 合上的时候只露出封皮和书架。刚打开、停在这一页时先合着，等人来翻。 */
   const [closed, setClosed] = useState(() => !plain && location.pathname === "/" && !readBookOpen());
   const openedBefore = useRef(!closed);
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
@@ -111,13 +109,11 @@ export function AppShell({ revision }: { revision: number }) {
   const [companionQuiet, setCompanionQuiet] = usePanelPreference("the-way-here.companion-quiet", false);
   const diary = useDiaryRunState(vault?.knowledgeBaseId ?? "");
   const draftLength = useDraftLength();
-  // 上次没看完的整理任务，换了页面、刷新之后也接着看。
   useEffect(() => { resumeDiaryRun(vault?.knowledgeBaseId ?? ""); }, [vault?.knowledgeBaseId]);
   const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const openPreferences = () => {
-    // 摊在书上，合上就回到原来那一页；只有随手记这类独立小窗口才需要另开设置窗口。
     if (!plain) { setSettingsOpen(true); return; }
     if (window.desktop) void openDesktopWindow("/preferences", "settings"); else navigate("/preferences");
   };
@@ -146,7 +142,6 @@ export function AppShell({ revision }: { revision: number }) {
   }
 
   useEffect(() => {
-    // 对话面板自己请求开合（例如从生活记录里「先聊聊这段」）。
     const show = () => setAgentOpen(true);
     const hide = () => setAgentOpen(false);
     window.addEventListener("show-inspector", show); window.addEventListener("hide-inspector", hide);

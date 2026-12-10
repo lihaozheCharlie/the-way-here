@@ -32,7 +32,6 @@ describe("shared conversation model settings", () => {
     const html = renderToStaticMarkup(<MemoryRouter><ContextualRunPanel agent={agent} runId="demo-run" revision={0} runList={[]} onRunId={() => {}} onNew={() => {}} onClose={() => {}} /></MemoryRouter>);
     expect(html).toContain('aria-label="AI 设置"');
   });
-  // 对话进行中只允许当前这一种运行方式；改模型和深度从下一轮才生效。
   it("offers model and depth inside the conversation, with the next-turn notice", () => {
     const html = renderToStaticMarkup(<AiConfiguration id="demo-run" agent={agent} runtimeId="codex" />);
     expect(html).toContain('aria-label="选择 Agent 运行方式"');

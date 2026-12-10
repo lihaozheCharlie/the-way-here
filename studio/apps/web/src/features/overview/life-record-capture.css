@@ -102,7 +102,6 @@
 .capture-history-text.is-organized a { color:var(--accent-primary); text-underline-offset:3px; }
 /* Override the legacy inline voice toolbar: this capture has a full-width strip and action row. */
 .life-record-capture .capture-voice { display:block; }
-/* 手记里的历史记录与保存位置：和偏好设置一样是桌上的一张纸，里面还是原来的两栏与表单。 */
 .sbd .capture-sheet .sbody { display:flex; flex-direction:column; min-height:0; }
 .sbd .capture-sheet:not(.is-narrow) .sbody { flex:1; }
 .sbd .capture-history-layout { display:grid; grid-template-columns:260px minmax(0,1fr); flex:1; min-height:420px; }
@@ -125,7 +124,6 @@
 .sbd .capture-history-meta > span { display:flex; gap:6px; align-items:center; overflow-wrap:anywhere; }
 .sbd .capture-delete { display:flex; align-items:center; gap:5px; flex:none; padding:2px 0; border:0; background:transparent; color:var(--pencil); font-family:var(--serif); font-size:13px; }
 .sbd .capture-delete:hover:not(:disabled) { color:var(--stamp); }
-/* 自己的原话用手写体，整理后的那篇用正文宋体。 */
 .sbd .capture-history-text { flex:1; min-height:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--hand); font-size:21px; line-height:1.9; padding:14px 4px 14px 0; color:var(--ink); }
 .sbd .capture-history-text.is-organized { font-family:var(--serif); font-size:15.5px; line-height:2; color:var(--ink-2); }
 .sbd .capture-sheet footer { display:flex; align-items:center; justify-content:flex-end; gap:12px; padding:12px 0 0; border-top:1.5px solid var(--ink); }

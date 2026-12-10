@@ -4,14 +4,12 @@ import { api } from "../../api";
 import { tr } from "../../shared/i18n";
 
 export type DiaryRunState = {
-  /** 还在跑的那一个。 */
   runId: string;
   run?: WikiRun;
   /** 暂时读不到进度这类会自己好的问题。 */
   problem?: string;
   /** 整理完的那一篇，留到用户说「再记一笔」为止。 */
   finished?: WikiRun;
-  /** 没整理完的那一次，原因留在 run 上。 */
   failed?: WikiRun;
 };
 
@@ -79,7 +77,6 @@ async function poll(knowledgeBaseId: string) {
   schedule(knowledgeBaseId);
 }
 
-/** 应用一打开就接着看上次没看完的整理任务：换到别的页、甚至刷新之后，进度和完成提示都还在。 */
 export function resumeDiaryRun(knowledgeBaseId: string) {
   if (!knowledgeBaseId || pollers.has(knowledgeBaseId)) return;
   const stored = storedRun(knowledgeBaseId);
@@ -95,7 +92,6 @@ export function diaryInProgress(state: DiaryRunState): boolean {
   return Boolean(state.runId) && (!state.run || !isTerminalRunStatus(state.run.status));
 }
 
-/** 「整理成日记」的后台任务：发起之后由这里统一盯着，人在哪一页都能接着看到它的进度。 */
 export function useDiaryRun(knowledgeBaseId: string, onFinished?: (run: WikiRun) => void) {
   const state = useDiaryRunState(knowledgeBaseId);
   const [starting, setStarting] = useState(false);
@@ -130,7 +126,6 @@ export function useDiaryRun(knowledgeBaseId: string, onFinished?: (run: WikiRun)
     }
   }
 
-  /** 看完结果之后放下它。 */
   function dismiss() { publish(knowledgeBaseId, { finished: undefined, failed: undefined, problem: undefined }); setError(""); }
 
   return {

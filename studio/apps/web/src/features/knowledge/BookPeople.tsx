@@ -13,7 +13,6 @@ import { BookPageReader } from "./BookPageReader";
 const TILTS = ["-5deg", "3deg", "-3deg", "4deg", "-2deg"];
 const CENTER = { x: 190, y: 150 };
 
-/** 关系网络上的一个点：鼠标和键盘都能点。 */
 function GraphNode({ x, y, label, pressed, hint, onPick, children }: { x: number; y: number; label: string; pressed: boolean; hint: string; onPick: () => void; children: ReactNode }) {
   return <g className="gn" role="button" tabIndex={0} aria-pressed={pressed} aria-label={hint} transform={`translate(${x} ${y})`}
     onClick={onPick} onKeyDown={(event: KeyboardEvent<SVGGElement>) => {
@@ -23,7 +22,6 @@ function GraphNode({ x, y, label, pressed, hint, onPick, children }: { x: number
     }}>{children}<title>{label}</title></g>;
 }
 
-/** 已有理解 · 人与世界：左边是关系网络和住过的城市，右边是人物，点开一个就在行内展开。点阵纸。 */
 export function BookPeople({ revision }: { revision: number }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -52,14 +50,12 @@ export function BookPeople({ revision }: { revision: number }) {
     return <BookPage page="people" title={t("人与世界")} sub={t("记下出现在你世界里的人。")}><div className="wr"><p className="book-note" role="alert">{error ? t(error) : t("暂时读不出人物。")}</p></div></BookPage>;
   }
 
-  // 城市章：各阶段里出现过的地点，取名字（冒号前面的那一段）。
   const cities = new Map<string, WikiPageSummary>();
   for (const stage of lifeMap?.stages ?? []) for (const place of stage.relatedPlaces) {
     const name = heading(place).split(/[：:]/)[0]?.trim();
     if (name && !cities.has(name)) cities.set(name, place);
   }
 
-  // 网络只画前几个角色和被提到最多的人：角色围着「我」，人围着各自的主要角色。
   const slots = roles.slice(0, 6).map((role, index, all) => {
     const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(all.length, 1);
     return { role, angle, x: CENTER.x + Math.cos(angle) * 86, y: CENTER.y + Math.sin(angle) * 74 };

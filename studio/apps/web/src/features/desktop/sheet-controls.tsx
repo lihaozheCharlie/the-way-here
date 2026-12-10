@@ -3,10 +3,6 @@ import { createPortal } from "react-dom";
 import { Icon } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
 
-/**
- * 活页纸：摊在桌上的一张纸。开着的时候焦点留在纸里；有可以合上的叉时，
- * 点纸外面或者按 Esc 合上，一次 Esc 只合这一张纸，合上后焦点回到原来的地方。
- */
 export function Sheet({ title, description, closeLabel, onClose, priority = 3, narrow = false, className = "", children }: {
   title: string; description?: string; closeLabel?: string; onClose?: () => void; priority?: number; narrow?: boolean; className?: string; children: ReactNode;
 }) {
@@ -58,17 +54,14 @@ const marks = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
 };
 
-/** 活页纸上的小图标：一根细线画出来的，和纸上其它线条一样粗细。 */
 export function SheetIcon({ kind, size = 20 }: { kind: keyof typeof marks; size?: number }) {
   return <svg className="si" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[kind]}</svg>;
 }
 
-/** 活页纸上一组的小标题：图标、手写的标题和一句说明。 */
 export function SheetHeading({ kind, id, title, description }: { kind: keyof typeof marks; id: string; title: string; description: string }) {
   return <div className="sg-h"><SheetIcon kind={kind} /><div><h3 id={id}>{title}</h3><p>{description}</p></div></div>;
 }
 
-/** 活页纸上的开关。按下去才换边，不用原生复选框的样子。 */
 export function SheetSwitch({ checked, label, onChange, disabled }: { checked: boolean; label: string; onChange: (next: boolean) => void; disabled?: boolean }) {
   return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className={`sw${checked ? " on" : ""}`} onClick={() => onChange(!checked)}><i /></button>;
 }
@@ -79,14 +72,12 @@ function choose<T extends string>(options: readonly Option<T>[], value: T): Opti
   return options.find((option) => option.value === value) ?? options[0]!;
 }
 
-/** 活页纸上二选一、三选一的那一格。 */
 export function SheetSegmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly Option<T>[]; onChange: (next: T) => void }) {
   return <div className="seg" role="radiogroup" aria-label={label}>
     {options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={option.value === value} className={option.value === value ? " on" : ""} onClick={() => onChange(option.value)}>{option.label}</button>)}
   </div>;
 }
 
-/** 活页纸上的胶囊选项：选中的那颗涂满墨。选项多了自己换行。 */
 export function SheetChips<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: readonly Option<T>[]; onChange: (next: T) => void; disabled?: boolean }) {
   const selected = choose(options, value);
   return <div className="sps-chips" role="radiogroup" aria-label={label}>
@@ -94,7 +85,6 @@ export function SheetChips<T extends string>({ label, value, options, onChange, 
   </div>;
 }
 
-/** 思考深度：一排圆点，选到哪一颗，前面的一起涂满。 */
 export function SheetDepth({ label, value, options, onChange, disabled }: { label: string; value: string; options: readonly Option<string>[]; onChange: (next: string) => void; disabled?: boolean }) {
   const selected = choose(options, value);
   const at = options.indexOf(selected);

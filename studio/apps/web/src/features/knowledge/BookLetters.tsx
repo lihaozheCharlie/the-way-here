@@ -130,6 +130,7 @@ export function Letters({ revision }: { revision: number }) {
       ? demo.englishDocument(originalBody.data.relativePath, originalBody.data.markdown, originalBody.data.outgoingLinks) ?? originalBody.data.markdown
       : "";
   const [bodyRoot, bodyCols, pager] = useColumnPager(`${selected?.page.id}:${activeVersion?.id}`);
+  // 没有可用的视角清单时，只能看不能重读；有清单才打开菜单。
   const canReread = Boolean(lenses?.length);
 
   const requestedRuns = (runList || []).filter(run => run.sourceModule === "近况回信" && run.displayPrompt?.startsWith(REQUEST_LABEL));

@@ -21,7 +21,6 @@ type Workspace = { knowledgeBaseId: string; decisions: DreamPointCandidate[]; de
 const emptyCollection: DreamCollection = { favorites: [], insights: [] };
 type Preparation = { point: DreamPointCandidate; environment?: DreamEnvironment; initial?: DreamPointInput; previousRunId?: string; nonce: number; correcting?: boolean };
 
-/** 梦境页签：首页、入梦点、描述、准备、进度、详情与洞察，一本手记里的几页。 */
 export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const { "*": path = "" } = useParams();
   const go = useNavigate();
@@ -95,7 +94,6 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const post = <T,>(url: string, body?: unknown) => api<T>(url, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
   const inspect = (point: DreamPointInput) => post<DreamEnvironment>("/api/dreams/environment", { knowledgeBaseId, point });
 
-  /** 翻页动画里换地址；不在书里（单独窗口）时直接换。 */
   function navigate(to: string) {
     if (turn) turn("forward", () => go(to)); else go(to);
   }
@@ -195,7 +193,6 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   </>;
 }
 
-/** 只有提示行的一页：加载中、打开失败这类占位。 */
 function DreamPageFrame({ page, children }: { page: "dprep" | "ddetail"; children?: React.ReactNode }) {
   return <BookPage page={page}><div className="wr">{children}</div></BookPage>;
 }
@@ -207,7 +204,6 @@ type HomeProps = {
   prepare: (point: DreamPointCandidate) => void; navigate: (to: string) => void; onDelete: (run: DreamRunListItem) => void;
 };
 
-/** 梦境首页：今晚在哪里入梦，加上已有的梦，像目录一样翻着看。 */
 function DreamHome({ runs, points, collection, preferences, filter, setFilter, entry, setEntry, busy, loading, alert, prepare, navigate, onDelete }: HomeProps) {
   const { t } = useI18n();
   const [listRoot, listCols, pager] = useColumnPager(filter);
@@ -267,7 +263,6 @@ function cardStatus(item: DreamRunListItem, t: (key: string, params?: Record<str
   return base + (dreamActive(item) && item.progress ? t(" · ${finished}/${total} 条", { finished: item.progress.finished, total: item.progress.total }) : "");
 }
 
-/** 已收藏的洞察：从梦里带回来的话，一页页翻。 */
 function Insights({ collection, alert, navigate }: { collection: DreamCollection; alert?: React.ReactNode; navigate: (to: string) => void }) {
   const { t } = useI18n();
   const [listRoot, listCols, pager] = useColumnPager(collection.insights.length);

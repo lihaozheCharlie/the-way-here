@@ -9,7 +9,6 @@ import type { AgentContext, OpenContextAgentRequest } from "../collaboration/mod
 import { generatedRequest, readGeneratedTopics, useTalkTopics } from "./book-talks";
 import { talkPath, topicTitle } from "./BookTalks";
 
-/** 一个值得聊聊的问题：上面是问题和它的依据，下面是和小柴就它说过的话。 */
 export function BookTalk({ revision, libraryId }: { revision: number; libraryId: string | null }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
@@ -24,7 +23,6 @@ export function BookTalk({ revision, libraryId }: { revision: number; libraryId:
   const generated = useMemo(() => readGeneratedTopics(libraryId).find((topic) => topic.id === topicId), [libraryId, topicId]);
 
   const title = question ? demo.title(question.question) : past ? topicTitle(demo, past) : generated?.question;
-  // 打开这一页就带上话题：有聊过的就接着那次，没聊过就从这个问题开始。
   const request: OpenContextAgentRequest | undefined = generated ? generatedRequest(generated)
     : question ? { mode: "auto", attachedContext: { topicId: question.id, title: question.question, currentUnderstanding: question.currentUnderstanding, reason: question.reason } }
     : past?.latest ? { runId: past.latest.id }
