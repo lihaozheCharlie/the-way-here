@@ -207,6 +207,7 @@
  pointer-events: none;
 }
 .book-stage .gear { left: 0; }
+.book-stage .gear .update-dot { position: absolute; right: 6px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--stamp); box-shadow: 0 0 0 2px var(--book-focus); }
 .book-stage .shut { left: 56px; }
 .book-stage .gear:hover, .book-stage .shut:hover { transform: translateY(-7px); filter: none; }
 .book-stage .gear:focus-visible, .book-stage .shut:focus-visible { outline: 2px solid var(--book-focus); outline-offset: 3px; }

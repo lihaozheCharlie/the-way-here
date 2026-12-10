@@ -4,6 +4,7 @@ import { bookPageAt, bookTabFor, bookTabs, type BookTabId } from "../../shared/b
 import { currentLocale, useI18n } from "../../shared/i18n";
 import { leatherFor, volumeLabel } from "../../shared/book/volume";
 import { PageTurnHost, usePageLeaf } from "./PageTurn";
+import { updateNotice, useUpdates } from "../../features/desktop/AppUpdates";
 
 /** 设计稿的舞台尺寸：书按它排版，再整体缩放到窗口里。 */
 const STAGE_WIDTH = 1240;
@@ -55,6 +56,8 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
   const index = Math.max(0, libraries.findIndex((library) => library.id === activeLibraryId));
   const library = libraries[index];
   const stageStyle = { transform: `scale(${scale})`, "--lc": leatherFor(index) } as CSSProperties;
+  const { state: updateState, actionError: updateFailed } = useUpdates();
+  const update = updateNotice(updateState, updateFailed, t);
 
   const openWithKeyboard = useCallback((event: ReactKeyboardEvent) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(); }
@@ -65,7 +68,8 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
       <div className={`book${closed ? " closed" : ""}`} onClickCapture={keepPage}>
         <div className="bshadow" aria-hidden="true" />
         <div className="ltabs">
-          <button type="button" className="gear" aria-label={t("偏好设置")} title={t("偏好设置")} onClick={onSettings}>{gearIcon}</button>
+          {/* 桌面端有更新时在齿轮上点一个红点，说明挂在它的名字上；点开就是偏好设置里的「应用更新」。 */}
+          <button type="button" className="gear" aria-label={update ? `${t("偏好设置")} · ${update}` : t("偏好设置")} title={update ? `${t("偏好设置")} · ${update}` : t("偏好设置")} onClick={onSettings}>{gearIcon}{update ? <i className="update-dot" aria-hidden="true" /> : null}</button>
           <button type="button" className="shut" aria-label={t("合上笔记本")} title={t("合上笔记本")} inert={closed || undefined} onClick={onClose}>{shutIcon}</button>
         </div>
         <div className="board" aria-hidden="true"><i className="leather" /></div>

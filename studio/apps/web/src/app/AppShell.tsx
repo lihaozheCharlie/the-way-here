@@ -311,7 +311,9 @@ export function AppShell({ revision }: { revision: number }) {
   const libraries: BookLibrary[] = (vault?.knowledgeBases ?? []).map((item) => ({ id: item.id, name: demoLibraryLabel(item.id, locale, item.name) }));
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-    <Route path="/preferences" element={<SheetOnDesk onClose={() => undefined}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"}
+    // 浏览器里偏好设置占了整页，合上它就回手记；桌面端它自己是单独的窗口，合上归窗口管。
+    <Route path="/preferences" element={<SheetOnDesk onClose={() => { if (!window.desktop) navigate("/"); }}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"}
+      onClose={window.desktop ? undefined : () => navigate("/")}
       notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget}
         onOpenExisting={canOpenExisting ? () => void openExistingKnowledgeBase() : undefined} /> : undefined} /></SheetOnDesk>} />
     <Route path="/privacy" element={<Privacy />} />
@@ -375,6 +377,8 @@ export function AppShell({ revision }: { revision: number }) {
         <header className="desktop-titlebar">
           <div className="desktop-window-space" aria-hidden="true" />
           <span className="desktop-window-title">{windowTitle}</span>
+          {/* 桌面端的小窗口各有自己的去处；浏览器里随手记、偏好设置占了整页，给一条回手记的路。 */}
+          {!window.desktop ? <button className="desktop-icon" aria-label={t("回到手记")} title={t("回到手记")} onClick={() => navigate("/")}><Icon name="back" size={17} /></button> : null}
           {!utilityWindow ? <button className="desktop-icon" aria-label={t("搜索与命令")} title={t("搜索与命令 ⌘K")} onClick={searchWindow.show}><Icon name="search" size={17} /></button> : null}
         </header>
         <main className="main-area" id="main-content" tabIndex={-1}>

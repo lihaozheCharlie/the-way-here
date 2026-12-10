@@ -3,7 +3,7 @@ import { useI18n } from '../../shared/i18n';
 import { SheetHeading } from './sheet-controls';
 import type { DesktopUpdateState } from './bridge';
 
-function useUpdates() {
+export function useUpdates() {
   const [state, setState] = useState<DesktopUpdateState>();
   const [actionError, setActionError] = useState(false);
   useEffect(() => {
@@ -54,6 +54,13 @@ export function AppUpdatePreferences() {
     <small className="fine app-update-hint">{t('下载后自动重启安装；录音、保存或任务进行中时，会等待完成。')}</small>
   </section>;
 }
+/** 有新版、下载中、等着安装或者失败时给一句话，别的时候不出声。给书外面的提示用，偏好设置里的那一组自己写。 */
+export function updateNotice(state: DesktopUpdateState | undefined, actionError: boolean, t: ReturnType<typeof useI18n>['t']): string {
+  if (!state || !['available','downloading','ready','installing','download-error','install-error'].includes(state.status)) return '';
+  if (actionError || ['download-error','install-error'].includes(state.status)) return t('更新失败，请点击重试。');
+  return [updateLabel(state, t), state.status === 'available' ? t('下载完成后将自动重启并安装更新。') : ''].filter(Boolean).join(' ');
+}
+
 function updateLabel(state: DesktopUpdateState, t: ReturnType<typeof useI18n>['t']) {
   if (state.status === 'downloading') return t('下载中 ${percent}%', {percent:Math.floor(state.progress || 0)});
   if (state.status === 'ready') return t('已下载，等待空闲安装');

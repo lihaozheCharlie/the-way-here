@@ -118,7 +118,6 @@ button.desktop-primary { color:var(--paper); background:var(--accent-primary); b
 .desktop-shell .demo-kb-notice { padding:10px 14px; margin-bottom:20px; background:var(--surface-subtle); border-color:var(--line); color:var(--ink-soft); }
 .desktop-shell .demo-kb-notice strong { font-size:13px; }
 .desktop-shell .demo-kb-notice button { padding:6px 10px; font-size:13px; background:var(--accent-primary); }
-.utility-window .desktop-titlebar > button:last-child { display:none; }
 .utility-window:has(.quick-capture) .page-frame { padding:24px; }
 @media(max-width:800px) { html:has(.utility-window),body:has(.utility-window),#root:has(.utility-window) { min-width:480px; } }
 .desktop-shell .page-frame:has(.conversation-window) { padding:0; height:100%; }
