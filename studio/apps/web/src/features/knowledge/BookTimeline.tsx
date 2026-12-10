@@ -83,7 +83,8 @@ export function BookTimeline({ revision }: { revision: number }) {
   }
 
   return <>
-    <BookPage page="timeline" title={t("人生轨迹")} sub={t("${count} 个阶段与转折", { count: data.stages.length + data.events.length })} pager={pager}>
+    <BookPage page="timeline" title={t("人生轨迹")} sub={t("${count} 个阶段与转折", { count: data.stages.length + data.events.length })} pager={pager}
+      overlay={reading ? <BookPageReader pageId={reading} revision={revision} note={t("从人生轨迹里点开的原文")} onClose={() => setReading("")} /> : undefined}>
       <div className="wr timeline-page">
         <div className="tlist">
           <button type="button" className="tn now" onClick={() => goTo("/")}>
@@ -139,7 +140,6 @@ export function BookTimeline({ revision }: { revision: number }) {
         </> : null}
       </div>
     </BookPage>
-    {reading ? <BookPageReader pageId={reading} revision={revision} note={t("从人生轨迹里点开的原文")} onClose={() => setReading("")} /> : null}
     <PageAgentContext context={{
       scope: t("人生轨迹"),
       title: selected ? demo.title(selected.page.title) : t("人生阶段"),

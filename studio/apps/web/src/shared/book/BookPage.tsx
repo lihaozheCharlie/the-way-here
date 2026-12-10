@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { bookPageById, bookParent, type BookPageId } from "./registry";
@@ -77,9 +78,13 @@ export function BookPage({ page, title, sub, tools, pager, neighbors, back, over
   const { t } = useI18n();
   const def = bookPageById(page);
   const parent = back ?? (def ? bookParent(def) : undefined);
+  const inner = useRef<HTMLDivElement>(null);
+  // 浮层是正文区里的一张纸，只盖住标题以下。正文区的节点由各页自己渲染，打开浮层时找到它再送进去。
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { if (overlay) setBody(inner.current?.querySelector<HTMLElement>(":scope > .wr") ?? null); }, [overlay]);
 
   return <>
-    <div className="in">
+    <div className="in" ref={inner}>
       <BookNoticeRow />
       <div className="top">
         <Link className="home" to="/toc">‹ {t("回到目录")}</Link>
@@ -88,7 +93,7 @@ export function BookPage({ page, title, sub, tools, pager, neighbors, back, over
       </div>
       {title ? <div className="ph"><h2 className="h1">{title}</h2>{sub ? <div className="sub">{sub}</div> : null}</div> : null}
       {children}
-      {overlay}
+      {overlay ? (body ? createPortal(overlay, body) : overlay) : null}
     </div>
     <BookFooter page={page} pager={pager} neighbors={neighbors} />
   </>;
