@@ -19,3 +19,16 @@
  display: inline-block;
 }
 .book-stage .two p { font-size: 13.5px; line-height: 1.9; color: var(--ink-2); margin-top: 2px; }
+/* 理解自己：分类页签之下，左列条目、右侧分栏读详情。 */
+.book-stage .insight-page .lt { height: 30px; }
+.book-stage .insight-page .lcol { top: 48px; width: 270px; }
+.book-stage .insight-page .pgs.g { left: 304px; top: 48px; }
+.book-stage .insight-page .insight-count { margin: 6px 0; }
+.book-stage .insight-cols .kv span { white-space: pre-wrap; }
+.book-stage .insight-cols .kv i { padding-top: 2px; }
+.book-stage .insight-cols .brk { margin-top: 8px; }
+.book-stage .insight-cols .cyc { font-size: 20px; }
+.book-stage .insight-links-note { margin: 12px 0 2px; }
+/* 左列条目的次要行只占一行，多出的信息省略号收尾。 */
+.book-stage .insight-page .li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-stage .insight-page .li b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

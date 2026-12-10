@@ -39,3 +39,15 @@
 .book-stage .gl { position: absolute; left: 0; bottom: 0; font-size: 13px; }
 .book-stage .lp { height: 100%; }
 .book-stage .lp.cols p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
+/* 近况回信：左列回信列表，右边一封信分栏读；写信浮层与菜单都是书页语言。 */
+.book-stage .letters-page .lcol { top: 76px; width: 300px; }
+.book-stage .letters-page .dcol { left: 330px; top: 76px; display: flex; flex-direction: column; }
+.book-stage .letters-page .pgs.g2 { position: relative; flex: 1; min-height: 0; left: 0; right: auto; bottom: auto; }
+.book-stage .letters-page .more.g2 { position: static; width: auto; align-self: flex-end; }
+.book-stage .letters-page .gl { position: static; align-self: flex-start; margin-top: 2px; }
+.book-stage .letters-page .letters-empty { margin-top: 12px; }
+.book-stage .letters-page .dcol > .book-note { margin-top: 20px; }
+.book-stage .blank.unfilled { color: var(--pencil); }
+.book-stage .ovl.cmp .pkg .mi span { min-width: 0; }
+.book-stage .ovl.cmp .fr textarea { border-bottom: 1.5px solid var(--ink); font-size: 20px; min-height: 96px; }
+.book-stage .menu { font-size: 13px; }

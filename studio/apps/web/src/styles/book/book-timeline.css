@@ -53,3 +53,7 @@
 .book-stage .evr b { font-family: var(--hand); font-weight: 400; font-size: 21px; }
 .book-stage .evr span { display: block; font-size: 12.5px; color: var(--ink-2); }
 .book-stage .evr:hover b { color: var(--stamp); }
+/* 人生轨迹：左边阶段列表，右边这一段的细节，与设计稿同位。 */
+.book-stage .timeline-page .pgs.g { left: 350px; top: 0; }
+.book-stage .timeline-note { margin: 14px 0 2px; }
+.book-stage .timeline-cols .tree { margin-bottom: 4px; }

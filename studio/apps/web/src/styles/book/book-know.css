@@ -39,3 +39,41 @@
 .book-stage .kcol { top: 70px; }
 .book-stage .dgt { font-size: 22px; }
 .book-stage .dg { padding-bottom: 6px; margin-bottom: 6px; }
+/* 总览页：四块摘要各占一行摘要，刚好排满一页，不出滚动条。 */
+.book-stage .know-home .dgx { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.book-stage .know-home .dgt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-stage .know-home .kl .pencil-note { margin-bottom: 4px; }
+.book-stage .digest-tags summary { list-style: none; cursor: pointer; }
+.book-stage .digest-tags summary::-webkit-details-marker { display: none; }
+.book-stage .digest-tags details { display: inline-block; }
+/* 行高收紧：总览页一页要放下四块摘要，不出滚动条。 */
+.book-stage .know-home .dgh { height: 20px; line-height: 1.4; }
+.book-stage .know-home .dgt { font-size: 20px; }
+.book-stage .know-home .dg { padding-bottom: 4px; margin-bottom: 4px; }
+.book-stage .know-home .dgx { margin: 0 0 2px; }
+.book-stage .know-home .lk.sm { margin: 0 10px 0 0; }
+.book-stage .know-home .mtab { margin: 0 0 2px; }
+.book-stage .know-home .mtab button { line-height: 1.4; }
+.book-stage .know-home .chip { font-size: 12px; padding: 2px 10px; margin: 2px 6px 0 0; }
+.book-stage .know-home .dgt { line-height: 1.2; }
+.book-stage .know-home .dgx { line-height: 1.6; }
+/* 展开后的循环四段并成两列，每段一行，展开也不把页面撑出滚动条。 */
+.book-stage .know-home .loop-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+.book-stage .know-home .loop-rows .kv { font-size: 13px; line-height: 1.6; }
+.book-stage .know-home .loop-rows .kv i { width: 62px; }
+.book-stage .know-home .loop-rows .kv span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.book-stage .know-home .loop-rows .kv { padding: 1px 0; }
+.book-stage .know-home .loop-rows .kv i { padding-top: 0; }
+/* 应用里按钮保留了浏览器默认内边距，总览页这两处要压平。 */
+.book-stage .know-home .lk.sm { padding: 0; }
+.book-stage .know-home .mtab button { padding: 0; }
+.book-stage .know-home .lk.sm { display: inline-block; line-height: 1.5; }
+.book-stage .know-home .mtab button { display: inline-block; }
+.book-stage .know-home .lk.sm { height: 20px; overflow: visible; }
+.book-stage .know-home .mtab button { height: 18px; overflow: visible; }
+.book-stage .know-home .lk.sm { display: block; text-align: left; width: fit-content; }
+.book-stage .know-home .mtab button { display: block; width: fit-content; }
+.book-stage .know-home .mtab { display: flex; gap: 14px; }
+/* 全局给按钮留了 28px 的最小高度，总览页这两处按设计稿压回一行。 */
+.book-stage .know-home .lk.sm,
+.book-stage .know-home .mtab button { min-height: 0; }
