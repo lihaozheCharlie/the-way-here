@@ -7,7 +7,7 @@ import { pageHref } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { filterAndSortPeople, formatRelationshipDate, personRoleIds, primaryPersonRole, rolePersonCount, type RelationshipPerson, type RelationshipSort } from "./relationships-model";
+import { LEAF_RING, filterAndSortPeople, formatRelationshipDate, leafAngle, personRoleIds, primaryPersonRole, rolePersonCount, type RelationshipPerson, type RelationshipSort } from "./relationships-model";
 import { BookPageReader } from "./BookPageReader";
 
 const TILTS = ["-5deg", "3deg", "-3deg", "4deg", "-2deg"];
@@ -67,6 +67,7 @@ export function BookPeople({ revision }: { revision: number }) {
   const slotOf = new Map(slots.map((slot) => [slot.role.id, slot]));
   const inRole = (role: StructuredCard) => people.filter(({ person }) => primaryPersonRole(person, roles)?.id === role.id);
   const placed = new Map<string, number>();
+  const angles: number[] = [];
   const network = people
     .filter(({ person }) => slotOf.has(primaryPersonRole(person, roles)?.id ?? ""))
     .sort((a, b) => b.person.mentionCount - a.person.mentionCount).slice(0, 12)
@@ -74,8 +75,9 @@ export function BookPeople({ revision }: { revision: number }) {
       const slot = slotOf.get(primaryPersonRole(item.person, roles)!.id)!;
       const index = placed.get(slot.role.id) ?? 0;
       placed.set(slot.role.id, index + 1);
-      const angle = slot.angle + (index - (inRole(slot.role).length - 1) / 2) * 0.42;
-      return { ...item, x: CENTER.x + Math.cos(angle) * 152, y: CENTER.y + Math.sin(angle) * 128 };
+      const angle = leafAngle(slot.angle + (index - (inRole(slot.role).length - 1) / 2) * 0.42, angles);
+      angles.push(angle);
+      return { ...item, x: CENTER.x + Math.cos(angle) * LEAF_RING.x, y: CENTER.y + Math.sin(angle) * LEAF_RING.y };
     });
   const selected = filtered.find(({ person }) => person.id === openId);
 

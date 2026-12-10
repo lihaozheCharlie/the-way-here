@@ -1,9 +1,8 @@
-import { useContext } from "react";
 import { Link } from "react-router-dom";
 import type { VaultInfo, WikiPageSummary } from "@the-way-here/shared";
 import { useApi } from "../../shared/use-api";
 import { useI18n } from "../../shared/i18n";
-import { BookFooter, BookNotices } from "../../shared/book/BookPage";
+import { BookFooter, BookNoticeRow } from "../../shared/book/BookPage";
 import { bookPageById, type BookPageId } from "../../shared/book/registry";
 import { volumeLabel } from "../../shared/book/volume";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -31,7 +30,7 @@ export function TableOfContents({ revision }: { revision: number }) {
   const index = Math.max(0, libraries.findIndex((item) => item.id === vault?.knowledgeBaseId));
   return <>
     <div className="in toc">
-      {useContext(BookNotices)}
+      <BookNoticeRow />
       <div className="toc-l">
         <div className="eyebrow">THE WAY HERE · {volumeLabel(index)}</div>
         <h1 className="big">{t("我的")}<br />{t("人生笔记")}</h1>

@@ -10,13 +10,15 @@ export function DemoKnowledgeBaseNotice({ hasPersonalKnowledgeBase, onCreate, on
   onOpenPersonal: () => void;
 }) {
   const { t } = useI18n();
+  const sentence = hasPersonalKnowledgeBase
+    ? t("这里是匿名故事，适合随便逛逛。你自己的空间与它完全分开。")
+    : t("这里是一段匿名故事。准备好之后，可以建立只属于你的空间；你说过的话不会和演示内容混在一起。");
   return <section className={`demo-kb-notice${hasPersonalKnowledgeBase ? " is-established" : ""}`} aria-labelledby="demo-kb-notice-title">
     <div className="demo-kb-notice-mark"><Icon name="library" size={19} /></div>
     <div>
       <strong id="demo-kb-notice-title">{t("先看看我会怎样记住一段生活")}</strong>
-      <p>{hasPersonalKnowledgeBase
-        ? t("这里是匿名故事，适合随便逛逛。你自己的空间与它完全分开。")
-        : t("这里是一段匿名故事。准备好之后，可以建立只属于你的空间；你说过的话不会和演示内容混在一起。")}</p>
+      {/* 手记里只占页眉的一行，写不下时省略，全文放在 title 里。 */}
+      <p title={sentence}>{sentence}</p>
     </div>
     <button type="button" className={hasPersonalKnowledgeBase ? "secondary-action" : "primary-action"} onClick={hasPersonalKnowledgeBase ? onOpenPersonal : onCreate}>
       {hasPersonalKnowledgeBase ? t("回到我的空间") : t("开始我的空间")}<Icon name="arrow" size={15} />

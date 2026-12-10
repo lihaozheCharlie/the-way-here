@@ -145,6 +145,7 @@
  letter-spacing: .12em;
  transition: opacity .5s;
 }
+.book-stage .hint { pointer-events: none; }
 .book-viewport.is-open .book-stage .hint { opacity: 0; }
 /* open parts */
 .book-stage .spine { position: absolute; left: 20px; top: 40px; width: 54px; height: 720px; z-index: 3; opacity: 0; transition: opacity .5s .7s; }

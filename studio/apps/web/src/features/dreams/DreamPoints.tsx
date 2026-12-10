@@ -98,7 +98,7 @@ export function DreamPoints({ points, described, runs, fresh, discovering, disco
                 const isOpen = open === key;
                 return <details key={key} className="dpt" open={isOpen} onToggle={event => toggle(point, event)}>
                   <summary className={`pt${isOpen ? " on" : ""}`}>
-                    <span><b>{point.title}</b><small>{point.suggestedDecisionAt?.earliest ?? t("时间待确认")}{point.reason ? " · " + point.reason : ""}</small></span>
+                    <span><b>{point.title}</b><small title={point.reason}>{point.suggestedDecisionAt?.earliest ?? t("时间待确认")}{point.reason ? " · " + point.reason : ""}</small></span>
                     <span className="dst">{newlyFound ? t("新发现") : count ? t("梦过 ${count} 次", { count }) : point.source.kind === "self-described" ? t("你的自述") : t("人生记录")}</span>
                   </summary>
                   <div className="pb fade">

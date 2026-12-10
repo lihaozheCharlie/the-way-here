@@ -23,6 +23,11 @@ export type BookPageProps = {
 /** 这一刻要让人知道的系统消息（文件还在同步、用的是演示库），放在每一页的最上面。 */
 export const BookNotices = createContext<ReactNode>(null);
 
+/** 页边的一行系统小注（演示库、iCloud 还在同步）：写在页眉的位置，不占正文的地方。 */
+export function BookNoticeRow() {
+  return <div className="notices">{useContext(BookNotices)}</div>;
+}
+
 const editable = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
 type FooterProps = { page: BookPageId; pager?: ColumnPager; neighbors?: BookPageProps["neighbors"] };
@@ -82,7 +87,7 @@ export function BookPage({ page, title, sub, tools, pager, neighbors, overlay, c
 
   return <>
     <div className="in">
-      {useContext(BookNotices)}
+      <BookNoticeRow />
       <div className="top">
         <Link className="home" to="/toc">‹ {t("回到目录")}</Link>
         {parent ? <Link className="home" to={parent.to}>‹ {t(parent.label)}</Link> : null}

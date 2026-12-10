@@ -1,6 +1,6 @@
-import { useContext, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BookFooter, BookNotices } from "../../shared/book/BookPage";
+import { BookFooter, BookNoticeRow } from "../../shared/book/BookPage";
 import { bookPageAt, bookParent } from "../../shared/book/registry";
 import { useI18n } from "../../shared/i18n";
 
@@ -12,7 +12,7 @@ export function LegacyBookPage({ children }: { children: ReactNode }) {
   const parent = page ? bookParent(page) : undefined;
   return <>
     <div className="in book-legacy">
-      {useContext(BookNotices)}
+      <BookNoticeRow />
       <div className="top">
         <Link className="home" to="/toc">‹ {t("回到目录")}</Link>
         {parent ? <Link className="home" to={parent.to}>‹ {t(parent.label)}</Link> : null}

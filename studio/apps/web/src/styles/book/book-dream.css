@@ -152,8 +152,10 @@
 .book-stage .dlist .dpt summary { list-style: none; }
 .book-stage .dlist .dpt summary::-webkit-details-marker { display: none; }
 .book-stage .dlist .pt b { display: block; font-family: var(--hand); font-weight: 400; font-size: 22px; }
-.book-stage .dlist .pt small { display: block; font-size: 12px; color: var(--pencil); }
-.book-stage .dlist .pt .dst { margin-top: 2px; }
+/* 发现依据有长有短，这一行只留一行，全文放在展开后的「发现依据」里。 */
+.book-stage .dlist .pt small { display: block; font-size: 12px; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-stage .dlist .pt > span:first-child { min-width: 0; }
+.book-stage .dlist .pt .dst { flex: none; margin-top: 2px; white-space: nowrap; }
 .book-stage .dempty .btn, .book-stage .dempty button { margin-top: 12px; }
 .book-stage .dempty p { font-size: 13px; color: var(--pencil); margin-top: 4px; }
 /* 梦境详情：整页分栏阅读。 */

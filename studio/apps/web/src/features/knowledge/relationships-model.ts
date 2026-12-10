@@ -43,3 +43,18 @@ export function formatRelationshipDate(value?: string, now = new Date()) {
   if (days < 365) return tr("${p0} 个月前", { "p0": Math.floor(days / 30) });
   return parsed.toLocaleDateString(uiDateLocale(), { year: "numeric", month: "short", day: "numeric" });
 }
+
+/** 关系网络上，人围着角色的那圈线：横向和纵向的半径，以及纸上两个点之间至少留的空隙。 */
+export const LEAF_RING = { x: 152, y: 128 };
+export const LEAF_GAP = 34;
+
+/** 一个人摆在这圈线上的角度：和先摆下的人撞上了，就左右各让一试，保证每个点都露在外面。 */
+export function leafAngle(base: number, taken: number[]): number {
+  const clear = (angle: number) => taken.every((other) => Math.hypot((Math.cos(angle) - Math.cos(other)) * LEAF_RING.x, (Math.sin(angle) - Math.sin(other)) * LEAF_RING.y) >= LEAF_GAP);
+  if (clear(base)) return base;
+  for (let step = 1; step < 40; step += 1) {
+    const aside = base + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * 0.06;
+    if (clear(aside)) return aside;
+  }
+  return base;
+}
