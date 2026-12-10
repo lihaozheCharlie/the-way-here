@@ -17,12 +17,14 @@
  50% { opacity: 1; }
 }
 /* 列表页：页身按设计稿定成固定高度，放不下时标题区让出位置，列表紧跟着标题。 */
-.book-stage .in > .wr.talks { display: flex; flex: none; flex-direction: column; height: 540px; min-height: 0; padding: 30px 0 4px; }
+.book-stage .in > .wr.talks { display: flex; flex-direction: column; min-height: 0; padding: 30px 0 4px; }
+/* ============ 接进工程后的差异 ============ */
 .book-stage .wr.talks > .pgs.lsq { position: relative; inset: auto; flex: 1; min-height: 0; width: auto; }
 .book-stage .sx { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 4px; }
 .book-stage .sx input { flex: 1; min-width: 0; }
 .book-stage .wr.talks > .book-note { flex: none; padding: 0 0 8px; }
 .book-stage .book-note.undo .lk { margin-left: 8px; }
+/* 往期话题：盖在页面上的一张纸，放不下就翻页，不套滚动条。 */
 .book-stage .ovl.history { display: flex; flex-direction: column; overflow: hidden; }
 .book-stage .ovl.history .ovb { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; }
 .book-stage .pgs.ovp { position: relative; flex: 1; min-height: 0; width: 100%; }
@@ -39,6 +41,7 @@
 .book-stage :is(.talk-dock, .floating-agent-panel) :is(.context-agent-compose, .context-run) { padding: 0; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-topic-strip { padding: 0; border: 0; background: none; justify-content: flex-end; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-topic-strip > span { display: none; }
+/* 还没开口时「构建 Wiki」本来就用不上，不摆出来；聊过之后它退到右上角，不占誊写的地方。 */
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-agent-compose .agent-topic-strip { display: none; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run .agent-topic-strip { position: absolute; right: 10px; top: 0; z-index: 2; padding: 0; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-body { padding-top: 6px; }
@@ -59,6 +62,7 @@
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer strong { font-weight: 600; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer blockquote { margin: 6px 0 12px; padding: 4px 0 4px 14px; border: 0; border-left: 2px solid var(--rule); border-radius: 0; background: none; color: var(--ink-2); font-size: inherit; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .context-run-answer a { color: var(--stamp); border-bottom: 1px dashed currentColor; text-decoration: none; }
+/* 复制、重新生成、时间这些收起来，鼠标移上去或键盘走到才出现；「参考了几条记录」要一直看得见。 */
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-answer-actions { opacity: 1; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-answer-actions > :is(button:not(.agent-evidence-index), time) { opacity: 0; transition: opacity .15s ease; }
 .book-stage :is(.talk-dock, .floating-agent-panel) .agent-answer-actions:not(:has(.agent-evidence-index)) { opacity: 0; transition: opacity .15s ease; }

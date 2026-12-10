@@ -46,7 +46,7 @@ export function BookRecords({ revision }: { revision: number }) {
       </>}>
       <div className="wr">
         <div className="fold" role="group" aria-label={t("按类型筛选")}>
-          {(["all", ...recordKinds] as RecordKind[]).map((item) => <button key={item} type="button" className={item === kind ? "on" : ""} aria-pressed={item === kind} onClick={() => setParams(item === "all" ? {} : { kind: item })}>{t(item === "all" ? "全部" : recordKindNames[item])}<small>{records.length ? count(item) : ""}</small></button>)}
+          {(["all", ...recordKinds] as RecordKind[]).filter((item) => item === "all" || item === kind || !records.length || count(item) > 0).map((item) => <button key={item} type="button" className={item === kind ? "on" : ""} aria-pressed={item === kind} onClick={() => setParams(item === "all" ? {} : { kind: item })}>{t(item === "all" ? "全部" : recordKindNames[item])}<small>{records.length ? count(item) : ""}</small></button>)}
         </div>
         <div className="pgs lsl" ref={listRoot}><div className="cols" ref={listCols}>
           <div className="idx">
@@ -118,6 +118,7 @@ export function BookRecordPage({ revision, knowledgeBaseId }: { revision: number
 
   return <>
     <BookPage page="log" pager={pager}
+      back={{ label: t("生活记录"), to: kind === "all" ? "/sources" : `/sources?kind=${kind}` }}
       neighbors={{ previous: at > 0 ? () => go(-1) : undefined, next: at >= 0 && at < siblings.length - 1 ? () => go(1) : undefined }}
       tools={<>
         <span>{t(kindName)}</span>

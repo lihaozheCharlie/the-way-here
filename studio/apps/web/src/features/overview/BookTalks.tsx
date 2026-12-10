@@ -41,7 +41,7 @@ export function BookTalks({ revision, libraryId }: { revision: number; libraryId
       const question = topic.question!;
       const basis = question.basis.map(demo.title);
       return {
-        key: topic.id, topicId: topic.id, number: t("问 ${n}", { n: index + 1 }), title: demo.title(question.question), to: talkPath(topic.id),
+        key: topic.id, topicId: topic.id, number: t("问 ${n}", { n: fresh.length + index + 1 }), title: demo.title(question.question), to: talkPath(topic.id),
         basis: t("依据　${basis}　·　${status}", {
           basis: basis.length > 1 ? t("${title} 等 ${count} 条", { title: basis[0]!, count: basis.length }) : basis[0] ?? "",
           status: topic.turns.length ? t("已聊 ${count} 轮", { count: topic.turns.length }) : t("还没开口"),

@@ -262,6 +262,7 @@ export const enMessages: Record<string, string> = {
   "随手记一笔，看看今天的你": "Jot something down and see how you are today",
   "从你的记录里长出来的几个问题": "Questions that grew out of your notes",
   "日记、照片与账单，都是原始材料": "Diaries, photos and bills — the raw material",
+  "，都是原始材料": " — raw material",
   "整理出来的主线、阶段与人": "The threads, stages and people drawn out of them",
   "描述一个想重新选择的时刻，梦从这里开始": "Describe a moment you would choose again. Dreams start here.",
   "修改本机 CLI 的模型服务配置前请先撤回许可。": "Revoke permission before changing your CLI's model service.",

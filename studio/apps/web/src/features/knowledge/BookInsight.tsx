@@ -62,9 +62,9 @@ function inline(text: string, open: (id: string) => void): ReactNode {
   return nodes;
 }
 
-/** 页面上的标签：wiki/开头的是归类标记，分类名已经写在标题上面，不重复占一格。 */
+/** 页面上的标签：wiki/开头的是归类标记，分类名已经写在标题上面，不重复占一格；来源/、类型/开头的是页面的来历和种类，不是主题。 */
 export function shownTags(tags: string[]): string[] {
-  return tags.filter((tag) => !tag.startsWith("wiki/"));
+  return tags.filter((tag) => !/^(wiki|来源|类型)\//.test(tag));
 }
 
 /** 旧地址并进这一页：/cards/… 与 /mental-models 仍然可达，只是换到对应分类。 */
@@ -175,7 +175,7 @@ export function BookInsight({ revision }: { revision: number }) {
         {(full ? selected.sections : selected.sections.slice(0, 2)).map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{inline(section.body, setReading)}</span></div>)}
         {selected.sections.length > 2 ? <button type="button" className="lk sm" aria-expanded={full} onClick={() => setFull((value) => !value)}>{full ? t("收起完整模型") : t("阅读完整模型 ›")}</button> : null}
       </> : null}
-      {it === "line" || it === "sys" ? selected.sections.map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{inline(section.body, setReading)}</span></div>) : null}
+      {it === "line" || it === "sys" ? selected.sections.map((section) => <div key={section.heading} className="sec"><div className="pencil-note">{demo.sectionHeading(section.heading)}</div><p>{inline(section.body, setReading)}</p></div>) : null}
       {it === "line" && !selected.sections.length ? <p>{insightExcerpt(insightCardDetail(selected), 240)}</p> : null}
       {links.length ? <>
         <div className="pencil-note insight-links-note">{t("牵出的线索")}</div>
@@ -193,6 +193,7 @@ export function BookInsight({ revision }: { revision: number }) {
         previous: position > 0 ? () => move(-1) : undefined,
         next: position >= 0 && position < filtered.length - 1 ? () => move(1) : undefined,
       }}
+      overlay={reading ? <BookPageReader pageId={reading} revision={revision} note={t("从一条理解里牵出的原文")} onClose={() => setReading("")} /> : undefined}
       tools={<>
         <button type="button" disabled={position <= 0} onClick={() => move(-1)}>‹ {t("上一条")}</button>
         <span>{position >= 0 ? `${position + 1} / ${filtered.length}` : ""}</span>
@@ -213,12 +214,11 @@ export function BookInsight({ revision }: { revision: number }) {
           </button>) : <div className="pencil-note insight-count">{cards.length ? t("没有匹配的条目。换一个关键词试试。") : t("还没有形成这一类理解。")}</div>}
         </div>
         <div className="pgs g insight-dtl" ref={detailRoot}><div className="cols dtl insight-cols" ref={detailCols}>
-          {body || <p className="book-note">{t("还没有形成这一类理解。记下几段经历之后，这里会长出来。")}</p>}
+          {body || <p className="book-note">{cards.length ? t("没有匹配的条目。换一个关键词试试。") : t("还没有形成这一类理解。记下几段经历之后，这里会长出来。")}</p>}
         </div></div>
         <PagerMore pager={pager} className="g" />
       </div>
     </BookPage>
-    {reading ? <BookPageReader pageId={reading} revision={revision} note={t("从一条理解里牵出的原文")} onClose={() => setReading("")} /> : null}
     <PageAgentContext context={{
       scope: t("理解自己 · ${kind}", { kind: t(kindMeta.name) }),
       title: selected ? title(selected) : t(kindMeta.name),

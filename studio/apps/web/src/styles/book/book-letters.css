@@ -37,6 +37,8 @@
 .book-stage .lp { height: 100%; }
 .book-stage .lp.cols p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
 .book-stage .letters-page .lcol { top: 76px; width: 300px; }
+/* 生成的回信标题带着视角名，比设计稿里的长；列表里一行放不下就省略，完整的标题在信纸上。 */
+.book-stage .letters-page .li b, .book-stage .letters-page .li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .book-stage .letters-page .dcol { left: 330px; top: 76px; display: flex; flex-direction: column; }
 .book-stage .letters-page .pgs.g2 { position: relative; flex: 1; min-height: 0; left: 0; right: auto; bottom: auto; }
 .book-stage .letters-page .more.g2 { position: static; width: auto; align-self: flex-end; }

@@ -6,7 +6,7 @@ import { BookFooter, BookNoticeRow } from "../../shared/book/BookPage";
 import { useBookTurn } from "../../shared/book/turn";
 import { SearchLine } from "../knowledge/SearchResults";
 import { recordLink } from "../sources/BookRecords";
-import { recordTitle } from "../sources/book-records";
+import { bookRecords, recordKindNames, recordKinds, recordTitle } from "../sources/book-records";
 import { bookPageById, type BookPageId } from "../../shared/book/registry";
 import { volumeLabel } from "../../shared/book/volume";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -44,6 +44,13 @@ export function TableOfContents({ revision }: { revision: number }) {
     if (turn) turn("forward", () => navigate(to)); else navigate(to);
   }
   const index = Math.max(0, libraries.findIndex((item) => item.id === vault?.knowledgeBaseId));
+  // 目录里「生活记录」一行写各类各有几篇，和设计稿一样。
+  const counts: Partial<Record<(typeof recordKinds)[number], number>> = {};
+  for (const record of bookRecords(records)) counts[record.kind] = (counts[record.kind] ?? 0) + 1;
+  const shownKinds = recordKinds.filter((kind) => counts[kind]);
+  const logsNote = records && shownKinds.length
+    ? `${shownKinds.map((kind) => `${t(recordKindNames[kind])} ${counts[kind]}`).join(" · ")}${t("，都是原始材料")}`
+    : t("日记、照片与账单，都是原始材料");
   return <>
     <div className="in toc">
       <BookNoticeRow />
@@ -67,7 +74,7 @@ export function TableOfContents({ revision }: { revision: number }) {
           if (!page?.to) return null;
           return <Link key={entry.page} className={`ti${entry.small ? " s" : ""}`} to={page.to} data-toc={page.id}>
             <span className="l"><span className="nm">{t(entry.page === "dins" ? "已收藏的洞察" : page.label)}</span><span className="ld" aria-hidden="true" /><span className="pn">{page.folio}</span></span>
-            {entry.note ? <span className="ds">{t(entry.note)}</span> : null}
+            {entry.note || entry.page === "logs" ? <span className="ds">{entry.page === "logs" ? logsNote : t(entry.note ?? "")}</span> : null}
           </Link>;
         })}
       </nav>

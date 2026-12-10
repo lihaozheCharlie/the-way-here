@@ -24,7 +24,8 @@
 .book-stage .insight-cols .kv span { white-space: pre-wrap; }
 .book-stage .insight-cols .kv i { padding-top: 2px; }
 .book-stage .insight-cols .brk { margin-top: 8px; }
-.book-stage .insight-cols .cyc { font-size: 20px; }
+/* 主线和系统的正文按设计稿是通栏段落，小标题是段前的一行小注。 */
+.book-stage .insight-cols p { font-size: 14.5px; line-height: 1.95; color: var(--ink-2); margin: 0 0 6px; white-space: pre-wrap; }
 .book-stage .insight-links-note { margin: 12px 0 2px; }
 .book-stage .insight-page .li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .book-stage .insight-page .li b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
