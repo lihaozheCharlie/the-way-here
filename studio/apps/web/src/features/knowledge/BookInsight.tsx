@@ -118,6 +118,7 @@ export function BookInsight({ revision }: { revision: number }) {
 
   const stageIds = useMemo(() => new Set((lifeMap.data?.stages || []).map((stage) => stage.page.id)), [lifeMap.data]);
   const cards = byKind[it] || [];
+  const source = { line: lines, loop: cycles, sys: systems, model: modelCards }[it];
   const needle = query.trim().toLocaleLowerCase();
   const filtered = cards.filter((card) => !needle || `${card.title} ${card.excerpt} ${card.sections.map((section) => `${section.heading} ${section.body}`).join(" ")}`.toLocaleLowerCase().includes(needle));
   const selectedId = params.get("item");
@@ -205,10 +206,10 @@ export function BookInsight({ revision }: { revision: number }) {
           <div className="pencil-note insight-count">{t("共 ${count} 条", { count: filtered.length })}</div>
           {filtered.length ? filtered.map((card) => <button key={card.id} type="button" className={`li${selected?.id === card.id ? " on" : ""}`} onClick={() => selectItem(card.id)}>
             <b>{title(card)}</b><small>{small(card)}</small>
-          </button>) : <div className="pencil-note insight-count">{cards.length ? t("没有匹配的条目。换一个关键词试试。") : t("还没有形成这一类理解。")}</div>}
+          </button>) : <div className="pencil-note insight-count" role={source.error ? "alert" : undefined}>{source.error ? t("这一页暂时读不出来，请刷新重试。") : cards.length ? t("没有匹配的条目。换一个关键词试试。") : source.loading ? t("正在读取…") : t("还没有形成这一类理解。")}</div>}
         </div>
         <div className="pgs g insight-dtl" ref={detailRoot}><div className="cols dtl insight-cols" ref={detailCols}>
-          {body || <p className="book-note">{cards.length ? t("没有匹配的条目。换一个关键词试试。") : t("还没有形成这一类理解。记下几段经历之后，这里会长出来。")}</p>}
+          {body || <p className="book-note" role={source.error ? "alert" : "status"}>{source.error ? t("这一页暂时读不出来，请刷新重试。") : cards.length ? t("没有匹配的条目。换一个关键词试试。") : source.loading ? t("正在读取…") : t("还没有形成这一类理解。记下几段经历之后，这里会长出来。")}</p>}
         </div></div>
         <PagerMore pager={pager} className="g" />
       </div>

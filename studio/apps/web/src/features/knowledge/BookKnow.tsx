@@ -65,7 +65,7 @@ export function BookKnow({ revision }: { revision: number }) {
   }
   if (error || !vault) {
     return <BookPage page="know" title={t("已有理解")} sub={t("整理出来的主线、阶段与人")}>
-      <div className="wr"><p className="book-note" role="alert">{error ? t(error) : t("暂时无法读取知识库，请刷新重试。")}</p></div>
+      <div className="wr"><p className="book-note" role="alert">{error ? t("这一页暂时读不出来，请刷新重试。") : t("暂时无法读取知识库，请刷新重试。")}</p></div>
     </BookPage>;
   }
 

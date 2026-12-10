@@ -47,7 +47,7 @@ export function BookPeople({ revision }: { revision: number }) {
     return <BookPage page="people" title={t("人与世界")} sub={t("记下出现在你世界里的人。")}><div className="wr"><p className="book-note" role="status">{t("正在整理人物与关系…")}</p></div></BookPage>;
   }
   if (error || !data) {
-    return <BookPage page="people" title={t("人与世界")} sub={t("记下出现在你世界里的人。")}><div className="wr"><p className="book-note" role="alert">{error ? t(error) : t("暂时读不出人物。")}</p></div></BookPage>;
+    return <BookPage page="people" title={t("人与世界")} sub={t("记下出现在你世界里的人。")}><div className="wr"><p className="book-note" role="alert">{error ? t("这一页暂时读不出来，请刷新重试。") : t("暂时读不出人物。")}</p></div></BookPage>;
   }
 
   const cities = new Map<string, WikiPageSummary>();

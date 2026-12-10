@@ -58,7 +58,7 @@ export function BookTimeline({ revision }: { revision: number }) {
   }
   if (error || !data) {
     return <BookPage page="timeline" title={t("人生轨迹")} sub={t("沿着阶段与转折回看一路走来的变化。")}>
-      <div className="wr"><p className="book-note" role="alert">{error ? t(error) : t("暂无人生阶段")}</p></div>
+      <div className="wr"><p className="book-note" role="alert">{error ? t("这一页暂时读不出来，请刷新重试。") : t("暂无人生阶段")}</p></div>
     </BookPage>;
   }
 

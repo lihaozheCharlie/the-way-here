@@ -234,7 +234,7 @@ export function Letters({ revision }: { revision: number }) {
         <span>{t("${count} 封回信", { count: data?.letters.length || 0 })}</span>
       </>}>
       <div className="wr letters-page">
-        {letters.error ? <p className="book-note" role="alert">{t(letters.error)}</p> : null}
+        {letters.error ? <p className="book-note" role="alert">{t("回信暂时无法读取，请刷新重试。")}</p> : null}
         {(runsError || runsRefreshError || lensesError || lensesRefreshError) ? <p className="book-note" role="status">{t("历史版本或视角暂时无法读取，当前显示原始回信。")}</p> : null}
         <div className="lv2">
           <div className="lt sm" role="group" aria-label={t("回信阅读方式")}>
@@ -254,7 +254,7 @@ export function Letters({ revision }: { revision: number }) {
             <b>{demo.heading(letter.page.relativePath, letter.page.excerpt) || demo.title(letter.page.title)}</b>
             <small>{letter.letterDate} · {letter.lens ? t("${name}视角", { name: lensShort(letter.lens) }) : t("默认视角")}{wasRequested(letter) ? <span className="rq">{t("由你请求")}</span> : null}</small>
           </button>)}
-          {!filtered.length ? <div className="pencil-note letters-empty">{t("当前范围暂无回信，可以切换筛选查看。")}</div> : null}
+          {!filtered.length ? <div className="pencil-note letters-empty" role={letters.loading ? "status" : undefined}>{letters.loading ? t("正在读取…") : t("当前范围暂无回信，可以切换筛选查看。")}</div> : null}
         </div>
         {letterSheet || <div className="dcol"><p className="book-note">{t("当前范围暂无回信，可以切换筛选查看。")}</p></div>}
       </div>
