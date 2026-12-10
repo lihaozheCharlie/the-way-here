@@ -156,6 +156,9 @@ validation:
   await nameInput.press('Enter');
   await expect.poll(() => readFile(samplePath.replace('浏览器样例.md', '浏览器样例改名.md'), 'utf8').catch(() => ''), { timeout: 15000 }).toContain('浏览器自动保存验证。');
   await expect(page.locator('.document-file-name input')).toHaveValue('浏览器样例改名');
+  // 改名只换地址里的那一页，展开全文和正在编辑都还在。
+  expect(new URL(page.url()).searchParams.get('read')).toBe('1');
+  await expect(page.locator('[data-document-editor]')).toBeVisible();
   await page.locator('.document-file-name input').fill('浏览器样例');
   await page.locator('.document-file-name input').press('Enter');
   await expect.poll(() => readFile(samplePath, 'utf8').catch(() => ''), { timeout: 15000 }).toContain('浏览器自动保存验证。');
@@ -384,6 +387,19 @@ validation:
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await importFile('照片', { name: 'web-photo.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') }, '开始认人物');
+  // 记忆工作台开着的时候不出屏幕，五个页签都点得到。
+  const workbench = page.getByRole('dialog', { name: '照片记忆', exact: true });
+  await expect(workbench).toBeVisible();
+  const [workbenchBox, tabsBox] = await Promise.all([workbench.boundingBox(), page.locator('#main-navigation').boundingBox()]);
+  expect(workbenchBox.x).toBeGreaterThanOrEqual(0);
+  expect(workbenchBox.x + workbenchBox.width).toBeLessThanOrEqual(tabsBox.x);
+  expect(workbenchBox.y + workbenchBox.height).toBeLessThanOrEqual(900);
+  for (const tab of ['now', 'talks', 'logs', 'know', 'dream']) {
+    expect(await page.locator(`#main-navigation [data-tab="${tab}"]`).evaluate(element => { const box = element.getBoundingClientRect(); const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return element.contains(hit); })).toBe(true);
+  }
+  await page.getByRole('button', { name: '关闭照片记忆', exact: true }).click();
+  await expect(workbench).toHaveCount(0);
+  record('the memory workbench stays on screen and leaves every tab clickable');
   imported = await fetch(`${origin}/api/imports`).then(response => response.json());
   expect(imported.some(batch => batch.channel === 'photos' && batch.files.length)).toBe(true);
   record('chat, Alipay CSV and photo imports complete through the real Web API without an AI service');
