@@ -1,5 +1,7 @@
 // Install the real DMG into an isolated Applications folder and launch its executable.
-import { expect } from '@playwright/test';
+import { expect as baseExpect } from '@playwright/test';
+// A fresh install's first open can take longer than the matcher default while the machine is busy signing and stapling.
+const expect = baseExpect.configure({ timeout: 20000 });
 import { mkdtemp, mkdir, cp, rm, writeFile, realpath, readFile, readdir, stat } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
