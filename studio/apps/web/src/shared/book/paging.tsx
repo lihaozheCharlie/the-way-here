@@ -57,7 +57,14 @@ export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"):
       const target = event.target;
       const width = element.clientWidth;
       if (!(target instanceof HTMLElement) || !width) return;
-      const column = Math.round((target.getBoundingClientRect().left - element.getBoundingClientRect().left + element.scrollLeft) / width);
+      const box = target.getBoundingClientRect();
+      const frame = element.getBoundingClientRect();
+      // 书页是缩放过的：getBoundingClientRect 量的是屏幕上的像素，scrollLeft 和 clientWidth 是元素自己的像素，先折算到同一种。
+      const scale = element.offsetWidth ? frame.width / element.offsetWidth : 0;
+      if (!scale || !box.width) return;
+      // 比一栏还宽的东西（编辑区、整段文字）跨在几栏上，不拿它判断；别的按左边缘算在第几栏，栏里靠右的小按钮不会被算到下一栏。
+      if (box.width > width * scale) return;
+      const column = Math.floor(((box.left - frame.left) / scale + element.scrollLeft + 0.5) / width);
       if (column !== wanted.current) setPage(column);
     };
     element.addEventListener("focusin", follow);

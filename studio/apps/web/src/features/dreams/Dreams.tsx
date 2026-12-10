@@ -179,9 +179,9 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
       favorite={() => void act(() => post(`/api/dreams/${run.id}/favorite${query}`, { on: !collection.favorites.includes(run.id) }))}
       rerun={() => rerun(run)} save={key => void act(() => post(`/api/dreams/${run.id}/insights${query}`, { key }))}
       correct={node => rerun(run, node, true)} fork={node => forkFrom(run, node)} />;
-  else if (path) content = detail.error ? <DreamPageFrame page="ddetail"><div className="dempty"><b>{tr("无法打开这个梦境")}</b><p>{tr(detail.error)}</p>
+  else if (path) content = detail.error ? <DreamPageFrame page={mode === "progress" ? "dprog" : "ddetail"}><div className="dempty"><b>{tr("无法打开这个梦境")}</b><p>{tr(detail.error)}</p>
     <button type="button" className="btn" onClick={() => navigate("/dreams")}>{tr("返回梦境")}</button></div></DreamPageFrame>
-    : <DreamPageFrame page="ddetail"><p className="book-note" role="status">{tr("正在打开梦境…")}</p></DreamPageFrame>;
+    : <DreamPageFrame page={mode === "progress" ? "dprog" : "ddetail"}><p className="book-note" role="status">{tr("正在打开梦境…")}</p></DreamPageFrame>;
   else content = <DreamHome runs={runs} points={points} collection={collection} preferences={preferences} filter={filter} setFilter={setFilter}
     entry={entry} setEntry={setEntry} busy={busy} loading={history.loading && !runs.length} alert={alertLine} prepare={prepare} navigate={navigate} onDelete={setDeleteTarget}
     overlay={deleteTarget ? <DreamDeleteSheet run={deleteTarget} onClose={() => setDeleteTarget(undefined)} onConfirm={async () => {
@@ -196,7 +196,7 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   </>;
 }
 
-function DreamPageFrame({ page, children }: { page: "dprep" | "ddetail"; children?: React.ReactNode }) {
+function DreamPageFrame({ page, children }: { page: "dprep" | "ddetail" | "dprog"; children?: React.ReactNode }) {
   return <BookPage page={page}><div className="wr">{children}</div></BookPage>;
 }
 
