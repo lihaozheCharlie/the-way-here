@@ -7,33 +7,9 @@ import { bookPageById } from "../../shared/book/registry";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { insightCardDetail, insightExcerpt, insightSectionText, mentalModelPanels } from "../../features/overview/insights-model";
+import { insightCardDetail, insightExcerpt, insightSectionText, cycleRows, cycleSegments, mentalModelPanels } from "../../features/overview/insights-model";
 import { shownTags } from "./BookInsight";
 import { resolveThinkingModels } from "./thinking-models";
-
-function firstSentence(text: string): string {
-  return text.split("。")[0]?.trim() || text.trim();
-}
-
-function cycleFlow(cycle: StructuredCard): { segments: string[]; note: string } {
-  const body = insightSectionText(cycle, "循环");
-  const parts = body.split("→").map((part) => part.trim()).filter(Boolean);
-  const segments = parts.map((part, index) => index === parts.length - 1 ? firstSentence(part) : part);
-  const tail = parts.at(-1) ?? "";
-  const rest = tail.slice(firstSentence(tail).length).trim();
-  return { segments, note: rest.startsWith("。") ? rest.slice(1).trim() : rest };
-}
-
-function cycleRows(cycle: StructuredCard): Array<[string, string]> {
-  const { segments } = cycleFlow(cycle);
-  const missing = "还没有从记录里整理出这一段。";
-  return [
-    ["触发", segments[0] ?? missing],
-    ["惯性反应", segments.slice(1).join(" → ") || missing],
-    ["代价", insightSectionText(cycle, "代价") || missing],
-    ["有效中断", insightSectionText(cycle, "中断") || missing],
-  ];
-}
 
 export function BookKnow({ revision }: { revision: number }) {
   const { t } = useI18n();
@@ -123,7 +99,7 @@ export function BookKnow({ revision }: { revision: number }) {
               {line ? <>
                 <div className="dgt">{digestTitle(line)}</div>
                 <p className="dgx">{insightExcerpt(insightCardDetail(line, ["核心判断"]), 110)}</p>
-                {linePage?.tags?.length ? <TagSummary tags={linePage.tags} limit={2} /> : null}
+                {linePage?.tags?.length ? <TagSummary tags={linePage.tags} title={line.title} limit={2} /> : null}
               </> : <p className="dgx">{lines.loading ? t("正在读取…") : t("还没有形成个人主线。记下几段经历之后，这里会长出来。")}</p>}
             </div>
             <div className="dg">
@@ -134,7 +110,7 @@ export function BookKnow({ revision }: { revision: number }) {
                 <button type="button" className="lk sm" aria-expanded={loopOpen} onClick={() => setLoopOpen((value) => !value)}>{loopOpen ? t("收起循环") : t("展开循环")}</button>
                 {loopOpen
                   ? <div className="loop-rows">{cycleRows(cycle).map(([label, text]) => <div key={label} className="kv"><i>{t(label)}</i><span>{text}</span></div>)}</div>
-                  : <p className="dgx">{t("${flow}", { flow: cycleFlow(cycle).segments.join(" → ") })}</p>}
+                  : <p className="dgx">{t("${flow}", { flow: cycleSegments(cycle).join(" → ") })}</p>}
               </> : <p className="dgx">{cycles.loading ? t("正在读取…") : t("还没有形成反复循环。")}</p>}
             </div>
             <div className="dg">
@@ -171,9 +147,9 @@ export function BookKnow({ revision }: { revision: number }) {
   </>;
 };
 
-export function TagSummary({ tags, limit = 3 }: { tags: string[]; limit?: number }) {
+export function TagSummary({ tags, title = "", limit = 3 }: { tags: string[]; title?: string; limit?: number }) {
   const demo = useDemoLabels();
-  const uniqueTags = shownTags([...new Set(tags)]);
+  const uniqueTags = shownTags([...new Set(tags)], title);
   return <div className="digest-tags">
     {uniqueTags.slice(0, limit).map((tag) => <span key={tag} className="chip">{demo.tag(tag)}</span>)}
     {uniqueTags.length > limit && <details>

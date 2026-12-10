@@ -7,7 +7,7 @@ import { useBookTurn } from "../../shared/book/turn";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { insightCardDetail, insightExcerpt, insightSectionText } from "../../features/overview/insights-model";
+import { cycleRows, cycleSegments, insightCardDetail, insightExcerpt } from "../../features/overview/insights-model";
 import { resolveThinkingModels } from "./thinking-models";
 import { BookPageReader } from "./BookPageReader";
 
@@ -19,8 +19,6 @@ const KINDS: Array<{ id: InsightKind; name: string; source: string }> = [
   { id: "sys", name: "现实系统", source: "/api/views/cards/systems" },
   { id: "model", name: "思维模型", source: "/api/views/cards/mental-models" },
 ];
-
-const UNSOLVED = "还没有从记录里整理出这一段。";
 
 function cardLinks(card: StructuredCard): Array<{ id: string; label: string }> {
   const seen = new Set<string>();
@@ -62,9 +60,12 @@ function inline(text: string, open: (id: string) => void): ReactNode {
   return nodes;
 }
 
-/** 页面上的标签：wiki/开头的是归类标记，分类名已经写在标题上面，不重复占一格；来源/、类型/开头的是页面的来历和种类，不是主题。 */
-export function shownTags(tags: string[]): string[] {
-  return tags.filter((tag) => !/^(wiki|来源|类型)\//.test(tag));
+/**
+ * 页面上摆出来的主题标签。wiki/ 开头的是归类标记，分类名已经写在标题上面；来源/、类型/ 开头的是页面的来历和种类；
+ * 「分类/本页标题」只是这一页自己的归类。这三种都不是主题，不占格子。
+ */
+export function shownTags(tags: string[], title = ""): string[] {
+  return tags.filter((tag) => !/^(wiki|来源|类型)\//.test(tag) && tag.slice(tag.lastIndexOf("/") + 1) !== title);
 }
 
 /** 旧地址并进这一页：/cards/… 与 /mental-models 仍然可达，只是换到对应分类。 */
@@ -74,12 +75,6 @@ export function InsightRedirect({ kind, param = "item" }: { kind: InsightKind; p
   const search = new URLSearchParams({ it: kind });
   if (carried) search.set("item", carried);
   return <Navigate replace to={`/insights?${search}`} />;
-}
-
-function cycleFlowParts(cycle: StructuredCard): string[] {
-  const body = insightSectionText(cycle, "循环");
-  const parts = body.split("→").map((part) => part.trim()).filter(Boolean);
-  return parts.map((part, index) => index === parts.length - 1 ? (part.split("。")[0]?.trim() || part) : part);
 }
 
 export function BookInsight({ revision }: { revision: number }) {
@@ -128,7 +123,7 @@ export function BookInsight({ revision }: { revision: number }) {
   const selectedId = params.get("item");
   const selected = filtered.find((card) => card.id === selectedId) || filtered[0];
   const position = selected ? filtered.findIndex((card) => card.id === selected.id) : -1;
-  const pageTags = (card?: StructuredCard) => shownTags(pages?.find((page) => page.id === card?.id)?.tags || []);
+  const pageTags = (card?: StructuredCard) => shownTags(pages?.find((page) => page.id === card?.id)?.tags || [], card?.title);
   const [detailRoot, detailCols, pager] = useColumnPager(`${it}:${selected?.id}:${needle}`, pagerStart(useLocation().state));
 
   function selectItem(id: string, state?: { pager: "end" }) {
@@ -154,9 +149,8 @@ export function BookInsight({ revision }: { revision: number }) {
   const title = (card: StructuredCard) => demo.heading(card.id, card.excerpt) || demo.title(card.title);
   const small = (card: StructuredCard) => {
     const tags = pageTags(card);
-    if (tags.length) return tags.slice(0, 3).map((tag) => demo.tag(tag)).join(" · ");
-    const heading = card.sections[0]?.heading;
-    return card.updatedAt || (heading ? demo.sectionHeading(heading) : "");
+    // 没有主题标签时写更新日期；第一个小节名每条都一样，不拿来凑第二行。
+    return tags.length ? tags.slice(0, 3).map((tag) => demo.tag(tag)).join(" · ") : card.updatedAt || "";
   };
 
   let body: ReactNode = null;
@@ -167,9 +161,9 @@ export function BookInsight({ revision }: { revision: number }) {
       <h3>{title(selected)}</h3>
       {pageTags(selected).length ? <div className="tgs">{pageTags(selected).slice(0, 4).map((tag) => <span key={tag} className="chip">{demo.tag(tag)}</span>)}</div> : null}
       {it === "loop" ? <>
-        <div className="cyc">{cycleFlowParts(selected).flatMap((part, index) => index ? [<i key={`a${index}`}>→</i>, <span key={`p${index}`} className="p">{part}</span>] : [<span key={`p${index}`} className="p">{part}</span>])}<i>↺</i><em>{t("又回到开头")}</em></div>
-        <div>{([["循环定义", insightSectionText(selected, "循环")], ["代价", insightSectionText(selected, "代价")]] as Array<[string, string]>).map(([label, text]) => text ? <div key={label} className="kv"><i>{t(label)}</i><span>{text}</span></div> : null)}</div>
-        <div className="brk">✎ {t("有效中断")}<small>{inline(insightSectionText(selected, "中断") || t(UNSOLVED), setReading)}</small></div>
+        <div className="cyc">{cycleSegments(selected).flatMap((part, index) => index ? [<i key={`a${index}`}>→</i>, <span key={`p${index}`} className="p">{part}</span>] : [<span key={`p${index}`} className="p">{part}</span>])}<i>↺</i><em>{t("又回到开头")}</em></div>
+        {cycleRows(selected).slice(0, 3).map(([label, text]) => <div key={label} className="kv"><i>{t(label)}</i><span>{inline(text, setReading)}</span></div>)}
+        <div className="brk">✎ {t("有效中断")}<small>{inline(cycleRows(selected)[3]![1], setReading)}</small></div>
       </> : null}
       {it === "model" ? <>
         {(full ? selected.sections : selected.sections.slice(0, 2)).map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{inline(section.body, setReading)}</span></div>)}

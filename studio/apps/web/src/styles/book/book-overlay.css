@@ -13,7 +13,7 @@
 .book-stage .ovh { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .book-stage .ovh h3 { font-family: var(--hand); font-weight: 400; font-size: 34px; line-height: 1.25; }
 .book-stage .ovb { margin-top: 8px; }
-.book-stage .ovb p { font-size: 15px; line-height: 2; color: var(--ink-2); }
+.book-stage .ovb p:not(.mh) { font-size: 15px; line-height: 2; color: var(--ink-2); }
 .book-stage .ovf { display: flex; justify-content: flex-end; gap: 12px; margin-top: 14px; }
 .book-stage .btn:disabled { opacity: .35; pointer-events: none; }
 .book-stage .sent { font-family: var(--hand); font-size: 25px; line-height: 2.1; margin-top: 12px; }

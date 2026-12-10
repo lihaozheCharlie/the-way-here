@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { StructuredCard } from "@the-way-here/shared";
-import { insightCardDetail, insightCoreJudgment, insightExcerpt, mentalModelPanels, plainInsightText } from "./insights-model";
+import { cycleRows, cycleSegments, insightCardDetail, insightCoreJudgment, insightExcerpt, mentalModelPanels, plainInsightText } from "./insights-model";
 
 const card: StructuredCard = {
   id: "line",
@@ -35,5 +35,25 @@ describe("insights display model", () => {
   test("separates model guidance from its calibration", () => {
     expect(mentalModelPanels("先观察现实证据。这个方法不适用于重大不可逆决定。"))
       .toEqual({ summary: "先观察现实证据。", calibration: "这个方法不适用于重大不可逆决定。" });
+  });
+
+  test("lays out a cycle as trigger, habit, cost and break", () => {
+    const cycle: StructuredCard = { id: "loop", title: "一个循环", excerpt: "", sections: [
+      { heading: "循环", body: "被评价 → 急着证明 → 熬夜赶工。身体撑不住。" },
+      { heading: "代价", body: "睡眠越来越少。" },
+    ] };
+    expect(cycleSegments(cycle)).toEqual(["被评价", "急着证明", "熬夜赶工"]);
+    expect(cycleRows(cycle)).toEqual([
+      ["触发", "被评价"],
+      ["惯性反应", "急着证明 → 熬夜赶工"],
+      ["代价", "睡眠越来越少。"],
+      ["有效中断", "还没有从记录里整理出这一段。"],
+    ]);
+    expect(cycleRows({ ...cycle, sections: [] }).map(([label, text]) => [label, text])).toEqual([
+      ["触发", "还没有从记录里整理出这一段。"],
+      ["惯性反应", "还没有从记录里整理出这一段。"],
+      ["代价", "还没有从记录里整理出这一段。"],
+      ["有效中断", "还没有从记录里整理出这一段。"],
+    ]);
   });
 });
