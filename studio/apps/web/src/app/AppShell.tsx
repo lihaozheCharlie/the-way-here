@@ -5,6 +5,7 @@ import { ConversationWindow } from "../features/desktop/ConversationWindow";
 import { useDesktopNotifications } from "../features/desktop/use-desktop-notifications";
 import { CommandPalette } from "../features/desktop/CommandPalette";
 import { Preferences } from "../features/desktop/Preferences";
+import { SheetOnDesk } from "../features/desktop/sheet-controls";
 import { Privacy } from "../features/desktop/Privacy";
 import { useUpdatePreparation } from "../shared/update-readiness";
 import { ModelOnboarding } from "../features/desktop/ModelOnboarding";
@@ -114,7 +115,13 @@ export function AppShell({ revision }: { revision: number }) {
   useEffect(() => { resumeDiaryRun(vault?.knowledgeBaseId ?? ""); }, [vault?.knowledgeBaseId]);
   const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
-  const openPreferences = () => window.desktop ? void openDesktopWindow("/preferences", "settings") : navigate("/preferences");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openPreferences = () => {
+    // 摊在书上，合上就回到原来那一页；只有随手记这类独立小窗口才需要另开设置窗口。
+    if (!plain) { setSettingsOpen(true); return; }
+    if (window.desktop) void openDesktopWindow("/preferences", "settings"); else navigate("/preferences");
+  };
+  const closePreferences = () => { setSettingsOpen(false); document.querySelector<HTMLButtonElement>(".ltabs .gear")?.focus(); };
   const [knowledgeBaseSwitching, setKnowledgeBaseSwitching] = useState(false);
   const [switchingKnowledgeBaseName, setSwitchingKnowledgeBaseName] = useState("");
   const [knowledgeBaseError, setKnowledgeBaseError] = useState("");
@@ -316,7 +323,7 @@ export function AppShell({ revision }: { revision: number }) {
   const libraries: BookLibrary[] = (vault?.knowledgeBases ?? []).map((item) => ({ id: item.id, name: demoLibraryLabel(item.id, locale, item.name) }));
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-    <Route path="/preferences" element={<Preferences revision={revision} />} />
+    <Route path="/preferences" element={<SheetOnDesk onClose={() => undefined}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"} /></SheetOnDesk>} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
     <Route path="/" element={vault ? <BookNow key={vault.knowledgeBaseId} revision={revision} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
@@ -431,6 +438,7 @@ export function AppShell({ revision }: { revision: number }) {
           onConfirm={deleteKnowledgeBase}
         />;
       })() : null}
+      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><Preferences revision={revision} onClose={closePreferences} /></SheetOnDesk> : null}
       <TruncatedTextTooltip />
     </div></ActiveLibraryProvider></ReaderLocationProvider>
   );

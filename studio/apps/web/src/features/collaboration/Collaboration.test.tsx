@@ -31,9 +31,14 @@ describe("shared conversation model settings", () => {
     mocks.useApi.mockReturnValue({ data: fixture(status), loading: false });
     const html = renderToStaticMarkup(<MemoryRouter><ContextualRunPanel agent={agent} runId="demo-run" revision={0} runList={[]} onRunId={() => {}} onNew={() => {}} onClose={() => {}} /></MemoryRouter>);
     expect(html).toContain('aria-label="AI 设置"');
-    expect(html).toContain('context-reply-ai-demo-run-codex-model');
-    expect(html).toContain('context-reply-ai-demo-run-codex-effort');
+  });
+  // 对话进行中只允许当前这一种运行方式；改模型和深度从下一轮才生效。
+  it("offers model and depth inside the conversation, with the next-turn notice", () => {
+    const html = renderToStaticMarkup(<AiConfiguration id="demo-run" agent={agent} runtimeId="codex" />);
+    expect(html).toContain('aria-label="选择 Agent 运行方式"');
+    expect(html).toContain('aria-label="思考深度"');
     expect(html).toContain("调整从下一轮生效");
+    expect(html).toContain('role="radio" disabled');
   });
   it("also exposes settings during source dialogue", () => {
     mocks.useApi.mockReturnValue({ data: fixture("completed", { kind: "journey-report", importId: "demo", storedPath: "demo/report.md", label: "匿名旅程" }), loading: false });
@@ -85,8 +90,9 @@ describe("shared conversation model settings", () => {
   it("uses the same settings control for new chats without a runtime restriction", () => {
     const html = renderToStaticMarkup(<MemoryRouter><AgentComposerSettings id="new-chat" agent={agent} /></MemoryRouter>);
     expect(html).toContain('aria-label="AI 设置"');
-    expect(html).toContain('new-chat-codex-model');
-    expect(html).not.toContain('role="radio" disabled');
+    const sheet = renderToStaticMarkup(<AiConfiguration id="new-chat" agent={agent} />);
+    expect(sheet).toContain('aria-label="选择 Agent 运行方式"');
+    expect(sheet).not.toContain('role="radio" disabled');
   });
   it("keeps model settings compact and hides the saved key editor until requested", () => {
     const thirdParty = {

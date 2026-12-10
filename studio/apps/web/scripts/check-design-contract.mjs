@@ -48,8 +48,8 @@ assert(["features/knowledge/Cards.tsx", "features/knowledge/MentalModels.tsx", "
 }), "indexed document views must share the file workspace and document renderer");
 assert(/function PageAgentContext/.test(source) && [...source.matchAll(/<PageAgentContext\b/g)].length >= 12, "pages must publish context to the shared inspector");
 assert(/\/api\/agent-settings/.test(source) && /"agent-settings"/.test(source) && /window\.setTimeout\(\(\) => \{ void save\(false\)/.test(source) && !/className="ai-config-footer"/.test(source), "Agent settings must autosave globally without an apply footer and refresh every entry");
-assert(/agent-settings\.css/.test(read(join(sourceRoot, "features/collaboration/AgentSettings.tsx"))) && !/\.ai-(?:runtime|config-fields|model|key)|\.agent-key-/.test(read(join(sourceRoot, "features/desktop/preferences.css"))) && !/\.agent-settings-dialog \.ai-(?:runtime|config-fields|model|key)|\.agent-settings-dialog \.agent-key-/.test(read(join(sourceRoot, "styles/agent-conversation.css"))), "AI settings controls must use one shared stylesheet in preferences and the conversation dialog");
-assert(/\/api\/agent-provider-presets/.test(source) && /模型厂商/.test(source) && /模型与思考/.test(source) && /selectedProvider/.test(source), "third-party Agent settings must use the shared vendor catalog without asking for an endpoint");
+assert(/SheetChips/.test(read(join(sourceRoot, "features/collaboration/AgentSettings.tsx"))) && /book-settings\.css/.test(read(join(sourceRoot, "main.tsx"))), "AI settings must use the loose-leaf sheet controls shared by preferences and the conversation dialog");
+assert(/\/api\/agent-provider-presets/.test(source) && /模型厂商/.test(source) && /selectedProvider/.test(source), "third-party Agent settings must use the shared vendor catalog without asking for an endpoint");
 
 console.log(`Design contract passed across ${files.length} modular source files.`);
 

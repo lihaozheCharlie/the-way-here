@@ -6,6 +6,9 @@
  * A missing key falls back to the Chinese source string.
  */
 export const enMessages: Record<string, string> = {
+  "关闭偏好设置": "Close preferences",
+  "小柴主动提示": "Chai’s hints",
+  "小柴在右上角偶尔冒出的提示。关闭后只在你找它时说话。": "The occasional hints in the top-right corner. Off means Chai only speaks when you call.",
   "整本笔记的目录，按页码排着。": "The table of contents, in page order.",
   "日记整理好了。": "Your diary entry is ready.",
   "去读读": "Read it",

@@ -1,6 +1,5 @@
-/* 偏好设置：像放在桌上的一张活页纸。 */
-/* 偏好设置：像放在桌上的一张活页纸 */
-.sbd { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: transparent; transition: background .25s; padding: 18px; }
+/* 偏好设置：像放在桌上的一张活页纸。主窗口里它盖在书上，合上就回到原来那一页。 */
+.sbd { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 18px; background: transparent; transition: background .25s; color: var(--ink); font-family: var(--serif); }
 .sbd[hidden] { display: none; }
 .sbd.show { background: color-mix(in srgb, var(--book-dim) 38%, transparent); }
 .sbd .sps-sheet {
@@ -13,13 +12,17 @@
  background-image: repeating-linear-gradient(0deg,transparent 0 31px,color-mix(in srgb, var(--book-sheet-line) 16%, transparent) 31px 32px);
  border-radius: 3px;
  box-shadow: 0 2px 3px color-mix(in srgb, var(--book-shadow-warm) 25%, transparent),0 28px 60px color-mix(in srgb, var(--book-shadow-deep) 40%, transparent);
- transform: translateY(24px) rotate(-1.2deg);
- opacity: 0;
- transition: transform .32s cubic-bezier(.2,.9,.3,1.1),opacity .25s;
- color: var(--ink);
- font-family: var(--serif);
+ transform: rotate(-.4deg);
+ animation: sheet-in .32s cubic-bezier(.2,.9,.3,1.1) both;
+ outline: 0;
 }
-.sbd.show .sps-sheet { transform: rotate(-.4deg); opacity: 1; }
+/* 对话里「切换模型与思考深度」的那张纸窄一些。 */
+.sbd .sps-sheet.is-narrow { width: min(560px,100%); }
+@keyframes sheet-in {
+ from { opacity: 0; transform: translateY(24px) rotate(-1.2deg); }
+ to { opacity: 1; transform: rotate(-.4deg); }
+}
+@media(prefers-reduced-motion:reduce) { .sbd .sps-sheet { animation: none; } }
 .sbd .sps-sheet::before { content: ""; position: absolute; left: 44px; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--stamp) 35%, transparent); pointer-events: none; }
 .sbd .sps-tape {
  position: absolute;
@@ -32,11 +35,12 @@
  transform: rotate(2deg);
  box-shadow: 0 1px 2px color-mix(in srgb, var(--black) 18%, transparent);
 }
-.sbd .sps-sheet header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 30px 30px 6px 64px; }
+.sbd .sps-sheet > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 30px 30px 6px 64px; }
+.sbd .sps-sheet > header > div { flex: 1; min-width: 0; }
 .sbd .sps-sheet h2 { margin: 0; font-family: var(--hand); font-weight: 400; font-size: 40px; line-height: 1.1; letter-spacing: .06em; }
-.sbd .sps-sheet header p { margin: 4px 0 0; font-size: 14px; color: var(--pencil); }
-.sbd .sps-close { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--pencil); cursor: pointer; display: grid; place-items: center; }
-.sbd .sps-close:hover { background: color-mix(in srgb, var(--book-shadow-warm) 8%, transparent); color: var(--ink); }
+.sbd .sps-sheet > header p { margin: 4px 0 0; font-size: 14px; color: var(--pencil); }
+.sbd .sps-close { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--pencil); cursor: pointer; }
+.sbd .sps-close:hover { color: var(--ink); }
 .sbd .stabs { display: flex; gap: 6px; padding: 12px 30px 0 64px; }
 .sbd .stab {
  font: inherit;
@@ -54,19 +58,23 @@
 .sbd .stab:hover { color: var(--ink); }
 .sbd .stab.on { color: var(--stamp); border-color: var(--stamp); transform: rotate(-1.2deg); }
 .sbd .sbody { overflow: auto; padding: 14px 30px 28px 64px; border-top: 1px solid color-mix(in srgb, var(--book-rule-sheet) 20%, transparent); margin-top: -1px; }
-.sbd .sps-group { padding: 12px 0 8px; }
-.sbd .sps-group+.sps-group { border-top: 1px dashed color-mix(in srgb, var(--book-rule-sheet) 22%, transparent); margin-top: 6px; }
+.sbd .sps-group { margin: 0; padding: 12px 0 8px; border: 0; }
+.sbd .ai-configuration { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sbd .agent-settings-body { padding: 0; }
+.sbd .sps-group + .sps-group { border-top: 1px dashed color-mix(in srgb, var(--book-rule-sheet) 22%, transparent); margin-top: 6px; }
 .sbd .sg-h { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
+.sbd .sg-h > div { flex: 1; min-width: 0; }
 .sbd .sg-h .si { margin-top: 5px; color: var(--ink-2); flex: none; }
 .sbd .sg-h h3 { margin: 0; font-family: var(--hand); font-weight: 400; font-size: 25px; letter-spacing: .06em; line-height: 1.25; }
 .sbd .sg-h p { margin: 1px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--pencil); }
-.sbd .srow { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 0 8px 32px; }
+.sbd .srow { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 0 8px 32px; margin: 0; }
+.sbd .srow > span, .sbd .srow > .storage-text { flex: 1; min-width: 0; }
 .sbd .srow b { display: block; font-weight: 600; font-size: 15px; }
 .sbd .srow small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--pencil); }
 .sbd .sps-path { font-family: var(--type); }
 .sbd .seg { display: flex; border: 1.5px solid var(--ink-2); border-radius: 3px; overflow: hidden; flex: none; }
 .sbd .seg button { font: inherit; font-size: 14px; padding: 5px 16px; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
-.sbd .seg button+button { border-left: 1.5px solid var(--ink-2); }
+.sbd .seg button + button { border-left: 1.5px solid var(--ink-2); }
 .sbd .seg button.on { background: var(--ink); color: var(--book-sheet); }
 .sbd .sw {
  flex: none;
@@ -100,19 +108,25 @@
  border-radius: 5px;
  color: var(--ink);
 }
-.sbd .sbtn { flex: none; font: inherit; font-size: 14px; padding: 5px 15px; background: none; border: 1.5px solid var(--ink-2); color: var(--ink-2); border-radius: 3px; cursor: pointer; transition: all .15s; }
-.sbd .sbtn:hover { background: var(--ink); color: var(--book-sheet); }
+.sbd .sbtn { flex: none; font: inherit; font-size: 14px; padding: 5px 15px; min-height: 0; background: none; border: 1.5px solid var(--ink-2); color: var(--ink-2); border-radius: 3px; cursor: pointer; transition: all .15s; }
+.sbd .sbtn:hover:not(:disabled) { background: var(--ink); color: var(--book-sheet); }
+.sbd .sbtn:disabled { opacity: .45; cursor: default; }
 .sbd .sbtn.hot { border-color: var(--stamp); color: var(--stamp); }
-.sbd .sbtn.hot:hover { background: var(--stamp); color: var(--book-on-stamp-soft); }
-.sbd .sfoot { display: flex; gap: 9px; align-items: flex-start; margin: 10px 0 0 0; font-size: 13px; line-height: 1.6; color: var(--pencil); }
+.sbd .sbtn.hot:hover:not(:disabled) { background: var(--stamp); color: var(--book-on-stamp-soft); }
+/* 同一行里的几个按钮挨着放，不跟着两端对齐散开。 */
+.sbd .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; margin-left: 32px; }
+.sbd .srow .acts, .sbd .agent-key-editor .acts { margin-left: 0; }
+.sbd .sfoot { display: flex; gap: 9px; align-items: flex-start; margin: 10px 0 0; padding: 0; background: none; font-size: 13px; line-height: 1.6; color: var(--pencil); }
 .sbd .sfoot .si { flex: none; margin-top: 3px; }
-.sbd .sfoot a { color: var(--stamp); margin-left: 6px; }
-.sbd .sps-label { margin: 14px 0 6px 32px; font-family: var(--hand); font-size: 19px; letter-spacing: .06em; }
+.sbd .sfoot a, .sbd .sps-link { color: var(--stamp); margin-left: 6px; font-family: var(--serif); font-size: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
+.sbd .sps-link { display: inline-block; margin: 10px 0 0 32px; font-size: 13px; }
+.sbd .sps-label { display: block; margin: 16px 0 6px 32px; font-family: var(--hand); font-size: 19px; letter-spacing: .06em; }
 .sbd .sps-label em { font-style: normal; font-family: var(--serif); font-size: 12.5px; color: var(--pencil); margin-left: 10px; letter-spacing: 0; }
 .sbd .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-left: 32px; }
 .sbd .card {
  font: inherit;
  text-align: left;
+ position: relative;
  padding: 12px 14px;
  background: color-mix(in srgb, var(--paper) 70%, transparent);
  border: 1.5px solid color-mix(in srgb, var(--book-rule-sheet) 35%, transparent);
@@ -122,11 +136,20 @@
  transition: all .15s;
 }
 .sbd .card b { display: block; font-size: 15px; margin-bottom: 3px; }
-.sbd .card small { font-size: 12.5px; color: var(--pencil); line-height: 1.5; }
-.sbd .card:hover { border-color: var(--ink-2); }
+.sbd .card small { display: block; font-size: 12.5px; color: var(--pencil); line-height: 1.5; }
+/* 卡片右下角的那一句是真实状态：已就绪、不可用、待配置。 */
+.sbd .card i { position: absolute; right: 12px; top: 13px; font-style: normal; font-size: 12px; color: var(--pencil); }
+.sbd .card i[data-state=good] { color: var(--ink-2); }
+.sbd .card:hover:not(:disabled) { border-color: var(--ink-2); }
 .sbd .card.on { border-color: var(--stamp); box-shadow: inset 0 0 0 1px var(--stamp); background: var(--paper); }
+.sbd .card:disabled { cursor: default; opacity: .6; }
 .sbd .sps-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 32px; }
-.sbd .keyrow { display: flex; gap: 10px; margin-left: 32px; }
+.sbd .chip { font: inherit; font-size: 14px; padding: 5px 14px; border-radius: 99px; border: 1.5px solid color-mix(in srgb, var(--book-rule-sheet) 40%, transparent); background: none; color: var(--ink-2); cursor: pointer; }
+.sbd .chip:hover:not(:disabled) { border-color: var(--ink); }
+.sbd .chip.on { background: var(--ink); color: var(--book-sheet); border-color: var(--ink); }
+.sbd .chip:disabled { cursor: default; opacity: .7; }
+.sbd .agent-key-editor { margin-left: 32px; }
+.sbd .keyrow { display: flex; gap: 10px; }
 .sbd .keyrow input {
  flex: 1;
  min-width: 0;
@@ -137,6 +160,7 @@
  background: color-mix(in srgb, var(--paper) 80%, transparent);
  border: 0;
  border-bottom: 1.5px solid var(--ink-2);
+ border-radius: 0;
  color: var(--ink);
  outline: 0;
 }
@@ -149,33 +173,28 @@
 .sbd .depth .on i { background: var(--stamp); border-color: var(--stamp); box-shadow: 0 0 0 4px color-mix(in srgb, var(--stamp) 20%, transparent); }
 .sbd .depth span { font-size: 13px; }
 .sbd .depth .on span { color: var(--stamp); font-weight: 600; }
-.sbd .sstat { margin: 16px 0 0 32px; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); }
-.sbd span.dot, .sbd i.dot, .sbd b.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--book-dot); }
-.sbd span.dot.ok, .sbd i.dot.ok, .sbd b.dot.ok { background: var(--book-good-dot); }
+.sbd .sstat { margin: 16px 0 0 32px; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); min-height: 0; }
+.sbd .sstat.key-state { margin: 0; }
+.sbd .sstat button { padding: 0; border: 0; background: none; font: inherit; color: var(--stamp); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sbd .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--book-dot); flex: none; }
+.sbd .dot.ok { background: var(--book-good-dot); }
 .sbd .auto { margin-left: 10px; color: var(--pencil); font-size: 12.5px; }
-.sbd .consent { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 0 32px; font-size: 14.5px; line-height: 1.6; cursor: pointer; }
-.sbd .consent input { margin-top: 5px; accent-color: var(--stamp); width: 16px; height: 16px; flex: none; }
+.sbd .agent-settings-notice { margin: 0 0 6px 32px; font-size: 13px; line-height: 1.6; color: var(--pencil); }
+.sbd .share-note { margin: 8px 0 0 32px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.sbd .consent { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0 32px; font-size: 14.5px; line-height: 1.6; cursor: pointer; }
+.sbd .consent input { margin: 5px 0 0; accent-color: var(--stamp); width: 16px; height: 16px; flex: none; }
 .sbd .fine { display: block; margin: 6px 0 0 32px; font-size: 12.5px; line-height: 1.6; color: var(--pencil); }
-.sbd .sps-sheet button:focus-visible, .sbd .sps-sheet input:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+.sbd .ai-config-warning, .sbd .ai-config-error { color: var(--stamp); font-size: 13px; }
+.sbd .app-update-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sbd button { min-height: 0; }
+.sbd .sps-sheet button:focus-visible, .sbd .sps-sheet input:focus-visible, .sbd .sps-sheet a:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
 @media(max-width:640px) {
  .sbd .cards { grid-template-columns: 1fr; }
  .sbd .sps-sheet::before { left: 22px; }
- .sbd .sps-sheet header, .sbd .stabs, .sbd .sbody { padding-left: 40px; padding-right: 18px; }
+ .sbd .sps-sheet > header, .sbd .stabs, .sbd .sbody { padding-left: 40px; padding-right: 18px; }
 }
 .sbd .sps-sheet, .sbd .sps-sheet * { text-align: left; letter-spacing: normal; }
-.sbd .sps-sheet b, .sbd .sps-sheet small, .sbd .sps-sheet p, .sbd .sps-sheet span, .sbd .sps-sheet dt, .sbd .sps-sheet label, .sbd .sps-sheet button, .sbd .sps-sheet input, .sbd .sps-sheet em {
- font-family: var(--serif);
-}
+.sbd .sps-sheet :is(b, small, p, span, dt, dd, label, button, input, em, a, li, legend) { font-family: var(--serif); }
 .sbd .sps-sheet b { font-weight: 600; }
-.sbd .sps-sheet .sps-label, .sbd .sps-sheet h2, .sbd .sps-sheet h3, .sbd .sps-sheet .stab { font-family: var(--hand); letter-spacing: .06em; font-weight: 400; }
-.sbd .sps-sheet .sps-path, .sbd .sps-sheet kbd, .sbd .sps-sheet input#skey { font-family: var(--type); }
-.sbd .sg-h>div { flex: 1; min-width: 0; }
-.sbd .srow>span { flex: 1; min-width: 0; }
-.sbd .sps-sheet .sps-label { display: block; margin: 16px 0 6px 32px; }
-.sbd .sps-sheet .sps-label em { font-family: var(--serif); letter-spacing: 0; }
-.sbd .sps-sheet .sfoot span { font-size: 13px; }
-.sbd .sps-sheet .stab { font-size: 21px; }
-.sbd .sps-sheet .seg button, .sbd .sps-sheet .chip, .sbd .sps-sheet .sbtn { font-size: 14px; }
-.sbd .sps-sheet .depth span { font-size: 13px; }
-.sbd .sps-sheet .card b { font-size: 15px; }
-.sbd .sps-sheet .sstat { font-family: var(--serif); }
+.sbd .sps-sheet :is(.sps-label, h2, h3, .stab) { font-family: var(--hand); letter-spacing: .06em; font-weight: 400; }
+.sbd .sps-sheet :is(.sps-path, kbd), .sbd .keyrow input { font-family: var(--type); }

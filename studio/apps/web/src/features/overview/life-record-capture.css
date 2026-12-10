@@ -102,3 +102,63 @@
 .capture-history-text.is-organized a { color:var(--accent-primary); text-underline-offset:3px; }
 /* Override the legacy inline voice toolbar: this capture has a full-width strip and action row. */
 .life-record-capture .capture-voice { display:block; }
+/* 手记里的历史记录与保存位置：和偏好设置一样是桌上的一张纸，里面还是原来的两栏与表单。 */
+.sbd .capture-sheet .sbody { display:flex; flex-direction:column; min-height:0; }
+.sbd .capture-sheet:not(.is-narrow) .sbody { flex:1; }
+.sbd .capture-history-layout { display:grid; grid-template-columns:260px minmax(0,1fr); flex:1; min-height:420px; }
+.sbd .capture-history-layout > aside { min-height:0; display:flex; flex-direction:column; padding:4px 16px 0 0; border-right:1px dashed color-mix(in srgb,var(--book-rule-sheet) 35%,transparent); }
+.sbd .capture-history-search { display:flex; align-items:center; gap:8px; padding:6px 0; color:var(--pencil); border-bottom:1.5px solid var(--ink-2); }
+.sbd .capture-history-search input { width:100%; border:0; background:transparent; outline:0; color:var(--ink); font-family:var(--hand); font-size:18px; }
+.sbd .capture-history-search input::placeholder,.sbd .capture-new-folder input::placeholder { color:color-mix(in srgb,var(--book-placeholder) 55%,transparent); }
+.sbd .capture-filters,.sbd .capture-tabs { display:flex; gap:14px; padding:10px 0; }
+.sbd .capture-filters button,.sbd .capture-tabs button { border:0; border-bottom:1px dashed transparent; background:transparent; color:var(--pencil); padding:2px 0; font-family:var(--serif); font-size:13px; }
+.sbd .capture-filters button[aria-pressed=true],.sbd .capture-tabs button[aria-pressed=true] { color:var(--stamp); border-bottom-color:var(--stamp); }
+.sbd .capture-history-list { min-height:0; overflow:auto; padding-bottom:12px; }
+.sbd .capture-history-list > button { display:block; width:100%; padding:12px 10px 12px 12px; border:0; border-left:2px solid transparent; background:transparent; text-align:left; color:var(--ink); margin-bottom:2px; }
+.sbd .capture-history-list > button[aria-pressed=true] { border-left-color:var(--stamp); background:color-mix(in srgb,var(--paper) 60%,transparent); }
+.sbd .capture-history-list > button > span { display:flex; justify-content:space-between; align-items:center; gap:5px; font-size:12px; color:var(--pencil); }
+.sbd .capture-history-list small { font-size:12px; }
+.sbd .capture-history-list strong { display:block; font-family:var(--serif); font-size:15px; line-height:1.6; margin:6px 0 2px; font-weight:600; overflow-wrap:anywhere; }
+.sbd .capture-history-list p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:0; font-size:13px; line-height:1.6; color:var(--pencil); overflow-wrap:anywhere; }
+.sbd .capture-history-detail { display:flex; min-height:0; min-width:0; flex-direction:column; padding:4px 6px 0 24px; }
+.sbd .capture-history-meta { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; color:var(--pencil); }
+.sbd .capture-history-meta > span { display:flex; gap:6px; align-items:center; overflow-wrap:anywhere; }
+.sbd .capture-delete { display:flex; align-items:center; gap:5px; flex:none; padding:2px 0; border:0; background:transparent; color:var(--pencil); font-family:var(--serif); font-size:13px; }
+.sbd .capture-delete:hover:not(:disabled) { color:var(--stamp); }
+/* 自己的原话用手写体，整理后的那篇用正文宋体。 */
+.sbd .capture-history-text { flex:1; min-height:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--hand); font-size:21px; line-height:1.9; padding:14px 4px 14px 0; color:var(--ink); }
+.sbd .capture-history-text.is-organized { font-family:var(--serif); font-size:15.5px; line-height:2; color:var(--ink-2); }
+.sbd .capture-sheet footer { display:flex; align-items:center; justify-content:flex-end; gap:12px; padding:12px 0 0; border-top:1.5px solid var(--ink); }
+.sbd .capture-sheet footer a { display:inline-flex; align-items:center; gap:6px; margin-right:auto; color:var(--stamp); font-family:var(--serif); font-size:13px; text-decoration:none; border-bottom:1px dashed currentColor; }
+.sbd .capture-sheet footer button,.sbd .capture-delete-confirm button { min-height:0; border:1.5px solid var(--ink-2); border-radius:3px; background:none; color:var(--ink-2); padding:5px 15px; font-family:var(--serif); font-size:14px; }
+.sbd .capture-sheet footer button:hover:not(:disabled) { background:var(--ink); color:var(--book-sheet); }
+.sbd .capture-sheet footer .desktop-primary { border-color:var(--stamp); color:var(--stamp); }
+.sbd .capture-sheet footer .desktop-primary:hover:not(:disabled) { background:var(--stamp); color:var(--book-on-stamp); }
+.sbd .capture-sheet footer .capture-folder-cancel { border:0; background:transparent; color:var(--pencil); }
+.sbd .capture-sheet footer .capture-danger { border-color:var(--stamp); color:var(--stamp); }
+.sbd .capture-delete-confirm { width:100%; text-align:right; }
+.sbd .capture-delete-confirm p { margin:0 0 10px; font-size:13.5px; line-height:1.6; }
+.sbd .capture-delete-confirm button + button { margin-left:8px; }
+.sbd .capture-empty { margin:auto; padding:24px 8px; color:var(--pencil); font-size:14px; line-height:1.7; text-align:center; }
+.sbd .capture-dialog-error { color:var(--stamp); font-size:13px; line-height:1.6; }
+.sbd .capture-photo-history { margin-bottom:6px; color:var(--pencil); font-size:13px; }
+.sbd .capture-photo-history button { font-family:var(--serif); font-size:13px; }
+.sbd .capture-sheet button:disabled { opacity:.45; cursor:default; }
+.sbd .capture-folder-content { padding:0; }
+.sbd .capture-folder-caption { display:flex; align-items:center; gap:10px; margin:0 0 10px; color:var(--pencil); font-size:13px; }
+.sbd .capture-folder-list { display:grid; gap:0; max-height:280px; overflow:auto; margin:0; padding:0; border:0; min-width:0; }
+.sbd .capture-folder-option { display:flex; align-items:center; gap:12px; min-height:38px; padding:6px 8px; border-radius:0; color:var(--ink); cursor:pointer; border-bottom:1px dotted color-mix(in srgb,var(--book-rule-sheet) 25%,transparent); }
+.sbd .capture-folder-option:has(input:checked) { color:var(--stamp); background:none; }
+.sbd .capture-folder-option:hover { background:none; }
+.sbd .capture-folder-option:has(input:disabled) { cursor:default; opacity:.6; }
+.sbd .capture-folder-option input,.sbd .capture-default-folder input { appearance:auto; flex:none; width:15px; height:15px; margin:0; accent-color:var(--stamp); }
+.sbd .capture-folder-option > .icon { flex:none; margin:0; }
+.sbd .capture-folder-name { flex:1; min-width:0; overflow-wrap:anywhere; font-size:15px; line-height:1.5; }
+.sbd .capture-folder-default { flex:none; margin-left:auto; color:var(--pencil); font-size:12px; }
+.sbd .capture-new-folder { display:flex; gap:8px; margin:16px 0 14px; }
+.sbd .capture-new-folder input { flex:1; min-width:0; height:auto; padding:7px 10px; border:0; border-bottom:1.5px solid var(--ink-2); border-radius:0; background:none; color:var(--ink); font-family:var(--hand); font-size:18px; }
+.sbd .capture-new-folder button { display:grid; place-items:center; flex:none; width:40px; padding:0; border:1.5px solid var(--ink-2); border-radius:3px; background:none; color:var(--ink-2); }
+.sbd .capture-default-folder { display:flex; align-items:center; gap:9px; margin:0; color:var(--ink-2); font-size:14px; line-height:1.5; }
+.sbd .capture-sheet .capture-folder-content + footer { margin-top:14px; }
+.sbd .capture-folder-content > .capture-dialog-error { margin:12px 0 0; }
+.sbd .capture-folder-loading { margin:10px 0; color:var(--pencil); font-size:13px; }
