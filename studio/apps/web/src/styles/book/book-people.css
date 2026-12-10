@@ -53,3 +53,34 @@
 .book-stage .pd p { font-size: 14px; line-height: 1.9; color: var(--ink-2); }
 .book-stage .phl { display: flex; align-items: center; gap: 12px; margin: 6px 0; font-size: 12.5px; color: var(--ink-2); }
 .book-stage .phl img { width: 84px; height: 56px; object-fit: cover; filter: sepia(.18); }
+/* 关系网络：线和点都用纸上的墨色，选中的人涂成印章色。 */
+.book-stage .net line.spoke { stroke: color-mix(in srgb, var(--ink-2) 40%, transparent); stroke-dasharray: 3 4; }
+.book-stage .net line.leaf-line { stroke: color-mix(in srgb, var(--ink-2) 28%, transparent); }
+.book-stage .net .gn rect { fill: var(--book-sheet); stroke: var(--ink); }
+.book-stage .net .gn text { font-size: 11px; fill: var(--ink); }
+.book-stage .net .gn[aria-pressed=true] rect { fill: var(--ink); }
+.book-stage .net .gn[aria-pressed=true] text { fill: var(--book-sheet); }
+.book-stage .net .gn circle { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.5; }
+.book-stage .net .gn:focus-visible { outline: none; }
+.book-stage .net .gn:focus-visible :is(rect, circle) { stroke: var(--stamp); stroke-width: 2; }
+.book-stage .net .gn[aria-pressed=true] circle { fill: var(--stamp); stroke: var(--stamp); }
+.book-stage .net .gn[aria-pressed=true] circle + text { fill: var(--book-on-stamp); }
+.book-stage .net .me circle { fill: var(--ink); }
+.book-stage .net .me text { font-size: 15px; fill: var(--book-sheet); }
+.book-stage .cities-note { margin: 6px 0 4px; }
+.book-stage .cities button { min-height: 0; background: none; cursor: pointer; }
+.book-stage .cities button:hover { opacity: 1; }
+.book-stage .pcr .pbar .sx { flex: 1; display: block; border-bottom: 1.5px dashed var(--ink-2); }
+.book-stage .pcr .pbar .sx input { width: 100%; border: 0; background: none; outline: 0; font-family: var(--hand); font-size: 19px; line-height: 1.4; color: var(--ink); padding: 2px 0; }
+.book-stage .pcr .pbar .sx input::placeholder { color: color-mix(in srgb, var(--book-placeholder) 55%, transparent); }
+.book-stage .pcr .pbar select { min-height: 0; padding: 0 0 2px; }
+.book-stage .pl2 { overflow-y: auto; }
+.book-stage .pl2 .lk.sm { display: inline-block; min-height: 0; margin: 10px 0 6px; }
+.book-stage .pd .pl { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.book-stage .pd .pl .chip { min-height: 0; cursor: pointer; }
+.book-stage .phl-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.book-stage .phl { min-height: 0; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: var(--ink-2); }
+.book-stage .phl:hover { color: var(--stamp); }
+.book-stage .pr .av.big { flex: none; overflow: hidden; }
+.book-stage .pr .av.big img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.book-stage .people-empty { margin-top: 10px; }

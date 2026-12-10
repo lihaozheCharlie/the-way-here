@@ -41,7 +41,7 @@ assert(/aria-current=/.test(source) && /addEventListener\("scroll"/.test(source)
 assert(/function EditableDocument/.test(source) && /setTimeout\(\(\) => void persist\(draft\), 800\)/.test(source), "Markdown editing must keep one shared autosave implementation");
 assert(/shouldEnterDocumentEditMode/.test(source) && /onClick=\{requestEditing\}/.test(source), "shared Markdown editing must activate on a single click");
 assert(/\.record-document-scroll[^}]*overflow:\s*auto/.test(css) && /\.document-surface\.outline-pinned/.test(css), "all documents must share a scrolling reading column and docked outline");
-assert(!/function CollapsibleIndexPane/.test(source) && /relationships-person-detail/.test(source), "document browsers share the current list while relationships keep their inline detail");
+assert(!/function CollapsibleIndexPane/.test(source) && /function BookPeople\(/.test(source), "document browsers share the current list while people keep their inline detail");
 assert(["features/sources/Sources.tsx"].every(file => {
   const component = read(join(sourceRoot, file));
   return /<FileBrowserWorkspace\b/.test(component) && /<FileBrowserPane\b/.test(component) && /<(DocumentPreview|ReadOnlyDocument)\b/.test(component);

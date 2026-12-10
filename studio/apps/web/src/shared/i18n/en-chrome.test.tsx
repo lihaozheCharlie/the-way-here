@@ -10,7 +10,7 @@ import { FileMenu } from "../FileMenu";
 import { demoSeedExcerpts } from "./demo-excerpt-data";
 import { SearchResults } from "../../features/knowledge/SearchResults";
 import { BookInsight } from "../../features/knowledge/BookInsight";
-import { Relationships } from "../../features/knowledge/Relationships";
+import { BookPeople } from "../../features/knowledge/BookPeople";
 import { BookTalks } from "../../features/overview/BookTalks";
 import { BookKnow, TagSummary } from "../../features/knowledge/BookKnow";
 import { SourceProperties } from "../DocumentProperties";
@@ -278,7 +278,7 @@ describe("English chrome", () => {
     expect(insight).toContain("Model definition");
     expect(insight).toContain("What it explains");
     expect(insight).not.toMatch(CJK);
-    const people = chromeText(renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><Relationships revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+    const people = chromeText(renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><BookPeople revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
     expect(people).toContain("Aning");
     expect(people).toContain("Counterexamples");
     expect(people).toContain("Long term partner");
