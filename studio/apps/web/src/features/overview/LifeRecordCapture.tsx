@@ -164,7 +164,7 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
       const pageId = wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)!;
       return <NavLink key={change.path} to={pageHref(pageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("理解有更新")}</NavLink>;
     })}</p>}
-    {dialog === "history" && <CaptureHistoryDialog photoHistory={!standalone ? <PhotoCaptureHistory knowledgeBaseId={knowledgeBaseId} closeHistory={() => setDialog(null)} /> : undefined} entries={capture.history} restore={capture.restore} remove={capture.remove} close={() => setDialog(null)} />}
+    {dialog === "history" && <CaptureHistoryDialog photoHistory={photosBridge ? <PhotoCaptureHistory knowledgeBaseId={knowledgeBaseId} closeHistory={() => setDialog(null)} /> : undefined} entries={capture.history} restore={capture.restore} remove={capture.remove} close={() => setDialog(null)} />}
     {dialog === "photo-folder" && <CaptureFolderDialog knowledgeBaseId={knowledgeBaseId} folder={photoFolder} defaultFolder={photoDefaultFolder} choose={async (folder, makeDefault) => { setPhotoFolder(folder); if (makeDefault) { writePreference(photoFolderKey, folder); setPhotoDefaultFolder(folder); } }} close={() => setDialog(null)} />}
     {dialog === "folder" && <CaptureFolderDialog knowledgeBaseId={knowledgeBaseId} folder={draft.folder} defaultFolder={capture.defaultFolder} choose={capture.chooseFolder} close={() => setDialog(null)} />}
   </section>;

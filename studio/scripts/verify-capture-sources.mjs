@@ -111,6 +111,8 @@ validation:
   await page.getByRole('button',{name:'稍后配置',exact:true}).click();
   await page.getByRole('checkbox',{name:'不再提醒我',exact:true}).check();
   await page.getByRole('button',{name:'稍后配置',exact:true}).click();
+  // 「找照片」从此刻页搬进了随手记窗口：两个页签和照片面板都在 /capture 里。
+  await go('/capture');
   const button=(name)=>page.getByRole('button',{name,exact:true});
   const tab=(name)=>page.getByRole('tab',{name});
   const draft=page.getByRole('textbox',{name:'此刻的记录',exact:true});
@@ -194,7 +196,7 @@ validation:
   await page.getByRole('dialog',{name:'照片记忆',exact:true}).getByRole('button',{name:'关闭',exact:true}).click();
   await boxes.nth(3).click();
   await page.locator('.capture-history-trigger').click();await page.getByText(`照片记忆 · ${initialPhotoCount+1} 段`,{exact:true}).click();
-  await page.locator('.capture-history-dialog').getByRole('button',{name:/匿名照片流程验收/}).click();await expect(page.getByLabel('故事',{exact:true})).toHaveValue('这是一段匿名故事，不调用真实模型。');
+  await page.getByRole('dialog',{name:'历史记录',exact:true}).getByRole('button',{name:/匿名照片流程验收/}).click();await expect(page.getByLabel('故事',{exact:true})).toHaveValue('这是一段匿名故事，不调用真实模型。');
 
   const batches = await fetch(origin+'/api/photo-memories?knowledgeBaseId=demo').then(r=>r.json());
   const imported = batches.find(b=>b.files[0]?.originalName.includes('匿名照片流程验收'));
@@ -230,7 +232,7 @@ validation:
   await page.keyboard.press('Escape');
   finishBuild=true;delayPendingLookups=true;
   await page.locator('.capture-history-trigger').click();await page.getByText(`照片记忆 · ${initialPhotoCount+1} 段`,{exact:true}).click();
-  await page.locator('.capture-history-dialog').getByRole('button',{name:/匿名照片流程验收/}).click();
+  await page.getByRole('dialog',{name:'历史记录',exact:true}).getByRole('button',{name:/匿名照片流程验收/}).click();
   await expect(page.getByRole('dialog',{name:'照片记忆',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'AI 帮你写',exact:true})).toBeDisabled();
   await expect(page.getByText('正在恢复上次任务，请稍候…',{exact:true})).toBeVisible();
@@ -246,7 +248,7 @@ validation:
   await expect(completedLink).toHaveAttribute('href','/page/'+recordId.split('/').map(encodeURIComponent).join('/'));
   expect((await fetch(origin+'/api/pages/'+recordId.split('/').map(encodeURIComponent).join('/'))).status).toBe(200);
   await page.locator('.capture-history-trigger').click();await page.getByText(`照片记忆 · ${initialPhotoCount+1} 段`,{exact:true}).click();
-  await page.locator('.capture-history-dialog').getByRole('button',{name:/匿名照片流程验收/}).click();
+  await page.getByRole('dialog',{name:'历史记录',exact:true}).getByRole('button',{name:/匿名照片流程验收/}).click();
   await expect(page.getByRole('dialog',{name:'照片记忆',exact:true})).toBeVisible();
   await expect(button('已收进理解')).toBeDisabled();
   await page.getByRole('dialog',{name:'照片记忆',exact:true}).getByRole('button',{name:'关闭',exact:true}).click();await page.keyboard.press('Escape');
