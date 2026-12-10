@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LettersView, PersonInsight, ReasoningLens, RelationshipsView, StructuredCard, VaultInfo, WikiPage, WikiPageSummary } from "@the-way-here/shared";
 import { ActiveLibraryProvider } from "./locale";
 import { BookNow } from "../../features/overview/BookNow";
-import { Letters } from "../../features/knowledge/Letters";
-import { LetterLensChoices } from "../../features/knowledge/LetterLensPicker";
+import { Letters, LensMenu } from "../../features/knowledge/BookLetters";
 import { FileBrowserItem } from "../FileBrowser";
 import { FileMenu } from "../FileMenu";
 import { demoSeedExcerpts } from "./demo-excerpt-data";
@@ -16,7 +15,6 @@ import { BookTalks } from "../../features/overview/BookTalks";
 import { BookKnow, TagSummary } from "../../features/knowledge/BookKnow";
 import { SourceProperties } from "../DocumentProperties";
 import { SourceKnowledgeConnections } from "../../features/sources/Sources";
-import { LetterLensPicker } from "../../features/knowledge/LetterLensPicker";
 import { AiConfiguration } from "../../features/collaboration/AgentSettings";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
@@ -149,7 +147,7 @@ describe("English chrome", () => {
       ["yanni", "雅尼", "场景里的感受、内在声音、并存情绪和非功利价值", "补充被遗漏的感受、非功利价值或创作自由", ["音乐"]],
       ["zeng-guofan", "曾国藩", "立志是否真、功夫断在哪里、言与行的落差", "校验一处功夫间断或立志只停在口头", ["立志与中断", "日记复盘"]],
     ].map(([id, displayName, attention, helperUse, signals]) => ({ id, displayName, attention, helperUse, signals, relativePath: `lenses/${id}.md` })) as ReasoningLens[];
-    const html = renderToStaticMarkup(<LetterLensChoices lenses={lenses} onSelect={() => undefined} />);
+    const html = renderToStaticMarkup(<LensMenu lenses={lenses} currentName="" onPick={() => undefined} />);
     expect(html).toContain("Albert Einstein");
     expect(html).toContain("Elon Musk");
     expect(html).toContain("Charlie Munger");
@@ -188,15 +186,15 @@ describe("English chrome", () => {
   });
 
   it("names the current lens in English on the reread control", () => {
-    const lens = { id: "charlie-munger", displayName: "查理·芒格", attention: "机制、激励、重复模式和可避免的大错", helperUse: "校验一个机制盲点、反例或严重下行", signals: ["复杂决策"], relativePath: "lenses/charlie-munger.md" } as ReasoningLens;
-    const other = { ...lens, id: "yanni", displayName: "雅尼", attention: "场景里的感受、内在声音、并存情绪和非功利价值", helperUse: "补充被遗漏的感受、非功利价值或创作自由", signals: ["音乐"], relativePath: "lenses/yanni.md" } as ReasoningLens;
-    const unrecorded = renderToStaticMarkup(<LetterLensPicker lenses={[lens, other]} onSelect={() => undefined} />);
-    expect(unrecorded).toContain('aria-label="Default lens. Choose a lens to reread this letter"');
-    expect(chromeText(unrecorded)).toContain("Default lens");
+    const lens = { id: "charlie-munger", displayName: "Charlie Munger", attention: "Mechanisms, incentives, repeated patterns", helperUse: "", signals: [], relativePath: "lenses/charlie-munger.md" } as ReasoningLens;
+    const other = { ...lens, id: "yanni", displayName: "Yanni", attention: "Feelings in the scene", helperUse: "", signals: [], relativePath: "lenses/yanni.md" } as ReasoningLens;
+    const unrecorded = renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><LensMenu lenses={[lens, other]} currentName="" onPick={() => undefined} /></ActiveLibraryProvider></MemoryRouter>);
+    expect(chromeText(unrecorded)).toContain("No lens is recorded for this letter");
+    expect(chromeText(unrecorded)).toContain("Charlie Munger");
     expect(chromeText(unrecorded)).not.toMatch(CJK);
-    const current = renderToStaticMarkup(<LetterLensPicker lenses={[lens, other]} current={{ id: "charlie-munger" }} onSelect={() => undefined} />);
-    expect(current).toContain('aria-label="Charlie Munger lens. Choose another lens to reread this letter"');
-    expect(chromeText(current)).toContain("Charlie Munger lens");
+    const current = renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><LensMenu lenses={[lens, other]} currentName="Charlie Munger" onPick={() => undefined} /></ActiveLibraryProvider></MemoryRouter>);
+    expect(chromeText(current)).toContain("Current lens: Charlie Munger");
+    expect(chromeText(current)).toContain("(current)");
     expect(chromeText(current)).not.toMatch(CJK);
   });
 

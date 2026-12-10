@@ -37,7 +37,7 @@ import { BookTalks } from "../features/overview/BookTalks";
 import { TableOfContents } from "../features/overview/TableOfContents";
 import { BookNow } from "../features/overview/BookNow";
 import { BookOrganize } from "../features/overview/BookOrganize";
-import { Letters } from "../features/knowledge/Letters";
+import { Letters } from "../features/knowledge/BookLetters";
 import { Reader } from "../features/knowledge/Reader";
 import { Relationships } from "../features/knowledge/Relationships";
 import { SearchResults } from "../features/knowledge/SearchResults";
@@ -332,7 +332,7 @@ export function AppShell({ revision }: { revision: number }) {
     <Route path="/cards/personal-lines" element={<InsightRedirect kind="line" />} />
     <Route path="/cards/cycles" element={<InsightRedirect kind="loop" />} />
     <Route path="/cards/systems" element={<InsightRedirect kind="sys" />} />
-    <Route path="/letters" element={<LegacyBookPage><Letters revision={revision} /></LegacyBookPage>} />
+    <Route path="/letters" element={<Letters key={vault?.knowledgeBaseId} revision={revision} />} />
     <Route path="/mental-models" element={<InsightRedirect kind="model" param="model" />} />
     <Route path="/search" element={<LegacyBookPage><SearchResults revision={revision} libraryId={vault?.knowledgeBaseId} /></LegacyBookPage>} />
     <Route path="/page/*" element={isRecordPath(location.pathname, location.search) ? <BookRecordPage key={vault?.knowledgeBaseId} revision={revision} knowledgeBaseId={vault?.knowledgeBaseId ?? ""} /> : <LegacyBookPage><Reader key={vault?.knowledgeBaseId} revision={revision} /></LegacyBookPage>} />

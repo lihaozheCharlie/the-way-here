@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LettersView, WikiPage, WikiPageSummary, WikiRun } from "@the-way-here/shared";
-import { Letters, letterRequestContext, perspectiveLetterRequest, requestPrompt } from "./Letters";
-import { LetterLensChoices } from "./LetterLensPicker";
+import { Letters, letterRequestContext, perspectiveLetterRequest, requestPrompt } from "./BookLetters";
+import { BookLetterComposer } from "./BookLetterComposer";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
 vi.mock("../../shared/use-api", () => ({ useApi: mocks.useApi }));
@@ -38,12 +38,17 @@ beforeEach(() => {
     if (url === "/api/views/letters") return { data: lettersError ? undefined : view, loading: false, error: lettersError };
     if (url === "/api/runs") return { data: runs, loading: false, error: runsError };
     if (url === "/api/lenses") return { data: [{ id: "lens", displayName: "示例", attention: "关注证据" }], loading: false, refreshError: lensesRefreshError };
+    if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
     return { data: document, loading: false };
   });
 });
 
 function render(search = "") {
   return renderToStaticMarkup(<MemoryRouter initialEntries={[`/letters${search}`]}><Letters revision={0} /></MemoryRouter>);
+}
+
+function composer() {
+  return renderToStaticMarkup(<MemoryRouter><BookLetterComposer stages={[]} lenses={[{ id: "lens", displayName: "示例", attention: "关注证据", signals: [], helperUse: "", relativePath: "" }]} onClose={() => {}} onSubmit={() => {}} /></MemoryRouter>);
 }
 
 describe("letter reader", () => {
@@ -97,14 +102,15 @@ describe("letter reader", () => {
     expect(request.prompt).toContain("只返回回信正文和依据，由系统保存");
   });
 
-  it("shares the reread lens cards with the active letter composer", () => {
-    const cards = renderToStaticMarkup(<LetterLensChoices lenses={[{ id: "lens", displayName: "示例", attention: "关注证据", signals: [], helperUse: "", relativePath: "" }]} onSelect={() => {}} />);
-    expect(cards).toContain('class="letter-lens-grid"');
-    expect(cards).toContain('class="letter-lens-choice"');
-    expect(cards).toContain("关注证据");
-    const withAuto = renderToStaticMarkup(<LetterLensChoices lenses={[]} onSelect={() => {}} onAutoSelect={() => {}} autoSelected />);
-    expect(withAuto).toContain("自动选择");
-    expect(withAuto).toContain('aria-pressed="true"');
+  it("offers guided blanks with the lens cards and a free-description mode", () => {
+    const sheet = composer();
+    expect(sheet).toContain("填空引导");
+    expect(sheet).toContain("自由描述");
+    expect(sheet).toContain("选择一个阶段");
+    expect(sheet).toContain("自动选择视角");
+    expect(sheet).toContain("生成回信");
+    // 引导模式下不出现整段自由描述输入框。
+    expect(sheet).not.toContain("<textarea");
   });
 
   it("shows request progress and labels only letters changed by a completed request", () => {
@@ -115,35 +121,30 @@ describe("letter reader", () => {
     expect(html).toContain("由你请求");
     expect(html).not.toContain("正在写信：转折阶段");
   });
-  it("uses the shared file list with complete filenames and excerpts in descending order", () => {
+
+  it("lists letters from newest to oldest in the book index", () => {
     const html = render();
-    const index = html.slice(html.indexOf('<section class="source-file-pane"'), html.indexOf("</section>"));
-    expect(html).toContain('class="timeline-filter"');
+    const index = html.slice(html.indexOf('class="lcol"'), html.indexOf('class="lcol"') + 4000);
     expect(index.indexOf("给自己的信")).toBeLessThan(index.indexOf("较早的回信"));
-    expect(index).toContain("2026-02-20 给自己的信.md");
-    expect(index).toContain(page.excerpt);
-    expect(index).not.toContain("<time");
-    expect(index).not.toContain("家庭");
-    expect(html).not.toContain("letter-origin-facts");
-    expect(html).not.toContain("letter-version-switcher");
-    expect(html).not.toContain('aria-label="历史版本"');
+    expect(index).toContain("2026-02-20");
     expect(html).toContain("原始回信正文。");
+    expect(html).toContain("class=\"pgs g2 letters-body\"");
+    expect(html).toContain("—— 一位朋友");
   });
 
-  it("keeps overflow themes accessible and reread explanations closed initially", () => {
+  it("keeps overflow themes behind a toggle and the reread menu closed initially", () => {
     const html = render();
-    expect(html).toContain('aria-label="另外 2 个主题"');
-    expect(html).toContain("创作");
-    expect(html).toContain("关系");
-    expect(html).toContain("默认视角");
-    expect(html).toContain('aria-label="默认视角。点击选择一个视角重读"');
+    expect(html).toContain("工作");
+    expect(html).toContain("家庭");
+    expect(html).toContain("+2");
+    expect(html).not.toContain("创作");
     expect(html).not.toContain("选择重读视角");
+    expect(html).toContain("默认视角");
   });
 
   it("names the lens that wrote the letter on the reread control", () => {
     view = { ...data, letters: [data.letters[0]!, { ...data.letters[1]!, lens: { id: "lens", name: "旧称呼" } }] };
     expect(render()).toContain("示例视角");
-    expect(render()).toContain('aria-label="示例视角。点击换一个视角重读"');
     view = { ...data, letters: [data.letters[0]!, { ...data.letters[1]!, lens: { name: "导师" } }] };
     expect(render()).toContain("导师视角");
     view = { ...data, letters: [data.letters[0]!, { ...data.letters[1]!, lens: { id: "missing", name: "旧人物" } }] };
@@ -157,12 +158,12 @@ describe("letter reader", () => {
       if (url === "/api/lenses") return { data: [], loading: false, error: "unavailable" };
       if (url === "/api/views/letters") return { data: view, loading: false, error: undefined };
       if (url === "/api/runs") return { data: [], loading: false, error: undefined };
+      if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
       return { data: document, loading: false };
     });
     const html = render();
     expect(html).toContain("导师视角");
     expect(html).toContain('aria-disabled="true"');
-    expect(html).not.toContain("点击换一个视角重读");
   });
 
   it("follows the version on screen and marks the lens being read as current", () => {
@@ -172,19 +173,17 @@ describe("letter reader", () => {
       if (url === "/api/lenses") return { data: [{ id: "lens", displayName: "示例", attention: "关注证据" }, { id: "other", displayName: "另一位", attention: "关注安排" }], loading: false };
       if (url === "/api/views/letters") return { data: view, loading: false, error: undefined };
       if (url === "/api/runs") return { data: runs, loading: false, error: undefined };
+      if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
       return { data: document, loading: false };
     });
-    expect(render()).toContain('aria-label="示例视角。点击换一个视角重读"');
-    expect(render("?letter=letter-new&version=original")).toContain('aria-label="另一位视角。点击换一个视角重读"');
-    const cards = renderToStaticMarkup(<LetterLensChoices lenses={[{ id: "other", displayName: "另一位", attention: "关注安排", signals: [], helperUse: "", relativePath: "" }]} currentId="other" onSelect={() => {}} />);
-    expect(cards).toContain('aria-current="true"');
-    expect(cards).toContain("当前");
+    expect(render()).toContain("示例视角");
+    expect(render("?letter=letter-new&version=original")).toContain("另一位视角");
   });
 
   it("defaults to the latest completed version and retains original/version deep links", () => {
     runs = [version, { ...version, id: "version-2", createdAt: "2026-02-22T10:00:00Z", result: { ...version.result!, finalAnswer: "最新正文。" } }];
     expect(render()).toContain("最新正文。");
-    expect(render()).toContain('aria-label="历史版本"');
+    expect(render()).toContain("历史版本 · 2");
     expect(render()).toContain("查看生成对话");
     expect(render("?letter=letter-new&version=version-1")).toContain("这是新视角的回信正文。");
     expect(render("?letter=letter-new&version=original")).toContain("原始回信正文。");
@@ -193,58 +192,26 @@ describe("letter reader", () => {
   it("keeps history as the only version selector and retains the historical version banner", () => {
     runs = [version, { ...version, id: "version-2", createdAt: "2026-02-22T10:00:00Z", result: { ...version.result!, finalAnswer: "最新正文。" } }];
     const html = render();
-    expect(html).toContain('aria-label="历史版本"');
-    expect(html).toContain('class="letter-provenance"');
-    expect(html).not.toContain("letter-version-bar");
-    expect(html).not.toContain('aria-label="切换回信视角"');
-    expect(html).not.toContain('role="tab"');
+    expect(html).toContain("历史版本 ·");
+    expect(html).toContain('class="pv"');
     expect(html).not.toContain("你正在查看历史版本");
     const history = render("?letter=letter-new&version=version-1");
     expect(history).toContain("你正在查看历史版本");
     expect(history).toContain("回到最新版本");
-    expect(history).not.toContain("letter-version-document-meta");
-    expect(history).not.toContain("对比两个视角");
   });
 
   it("honors the selected letter instead of forcing the newest one", () => {
     expect(render("?letter=letter-old")).toContain('dateTime="2024-01-01"');
-    expect(render("?letter=letter-old")).not.toContain('class="letter-more-themes"');
+    expect(render("?letter=letter-old")).not.toContain("+2");
   });
 
-  it("uses the standard editor order instead of a letter-only compact layout", () => {
+  it("reads like a letter, not an editor", () => {
     const html = render();
-    expect(html).not.toContain("editable-document-properties-disclosure");
-    expect(html).toMatch(/class="editable-document [^"]*document-surface[^"]*has-outline/);
-    expect(html.indexOf('class="editable-document-identity')).toBeLessThan(html.indexOf('class="editable-document-body'));
-    expect(html).not.toContain('class="document-meta-row"');
-    expect(html).not.toContain('class="editable-document-properties"');
-    expect(html).toContain("正文，单击后编辑");
-    expect(html).not.toContain("展开全部属性");
-    expect(html).not.toContain('aria-label="文档模式"');
-    expect(html).not.toContain('class="document-mode-switch"');
-    expect(html).not.toContain('aria-label="阅读或编辑"');
-    expect(html).not.toContain('class="document-mode-bar"');
-  });
-
-  it("uses the file identity and editor shared with life records", () => {
-    const html = render();
-    expect(html).toContain('class="source-preview"');
-    expect(html).toContain('class="source-file-row active file-browser-item"');
-    expect(html).toContain('class="document-file-name"');
-    expect(html).not.toContain('letter-index');
-    expect(html).not.toContain('letter-reading');
-    expect(html).not.toContain('embedded-page');
-  });
-
-  it("uses the shared document layout and outline for immutable generated versions", () => {
-    runs = [{ ...version, result: { ...version.result!, finalAnswer: "# 新视角\n\n## 这段时间\n\n回信内容。\n\n## 往后\n\n后续想法。" } }];
-    const html = render();
-    expect(html).toMatch(/class="editable-document [^"]*document-surface[^"]*has-outline/);
-    expect(html).toContain('class="document-outline');
-    expect(html).not.toContain("editable-document-activate");
     expect(html).not.toContain("<textarea");
-    expect(html).not.toContain("单击正文开始修改");
-    expect(html).toContain("查看生成对话");
+    expect(html).not.toContain("editable-document");
+    expect(html).not.toContain("document-mode-switch");
+    expect(html).toContain("写于 ");
+    expect(html).toContain("依据 2026-01-01 至 2026-02-18 的材料");
   });
 
   it("shows empty/error feedback instead of loading forever", () => {
@@ -252,19 +219,18 @@ describe("letter reader", () => {
     expect(render()).toContain("当前范围暂无回信");
     lettersError = "暂时无法连接";
     expect(render()).toContain("暂时无法连接");
-    expect(render()).not.toContain("正在整理回信");
   });
 
   it("keeps original reading available when version history fails", () => {
     runsError = "历史读取失败";
-    expect(render()).toContain("历史版本暂时无法读取");
+    expect(render()).toContain("历史版本或视角暂时无法读取");
     expect(render()).toContain("原始回信正文。");
   });
 
   it("still warns when the reread lenses stop refreshing", () => {
     lensesRefreshError = "网络中断";
     const html = render();
-    expect(html).toContain("重读视角暂时无法读取");
+    expect(html).toContain("历史版本或视角暂时无法读取");
     expect(html).toContain("原始回信正文。");
     expect(html).not.toContain("网络中断");
   });
