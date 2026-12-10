@@ -1,11 +1,20 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { DreamEnvironment, DreamHorizon, DreamPointCandidate, DreamPointDescription, DreamPointInput } from "@the-way-here/shared";
 import { BookPage } from "../../shared/book/BookPage";
 import { dateRange } from "./dream-model";
 import { useI18n } from "../../shared/i18n";
 
-export function DescribeDream({ initial, initialDate, scenario, busy, save, alert }: {
-  initial: string; initialDate?: string; scenario?: string; busy: boolean; save: (description: DreamPointDescription, enter: boolean) => void; alert?: React.ReactNode;
+/** 服务器拒绝时的那句话，和可以接着做的事（例如「聊聊这段」）。 */
+export type Failure = { message: string; action?: React.ReactNode };
+
+/** 错误句排在操作按钮上方。表单比看得见的范围长时，一有错误就滚到表单末尾，错误句和按钮一起露出来。 */
+function useScrollToFailure(form: React.RefObject<HTMLFormElement | null>, error: string, failure?: Failure) {
+  const failed = Boolean(error || failure);
+  useLayoutEffect(() => { if (failed) form.current?.scrollTo({ top: form.current.scrollHeight }); }, [form, failed]);
+}
+
+export function DescribeDream({ initial, initialDate, scenario, busy, save, failure }: {
+  initial: string; initialDate?: string; scenario?: string; busy: boolean; save: (description: DreamPointDescription, enter: boolean) => void; failure?: Failure;
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(initial);
@@ -15,6 +24,8 @@ export function DescribeDream({ initial, initialDate, scenario, busy, save, aler
   const [situation, setSituation] = useState("");
   const [error, setError] = useState("");
   const decisionAt = dateRange(when);
+  const form = useRef<HTMLFormElement>(null);
+  useScrollToFailure(form, error, failure);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (when.trim() && !decisionAt) { setError("请填写年份、年月、日期或有效的日期区间。"); return; }
@@ -25,16 +36,15 @@ export function DescribeDream({ initial, initialDate, scenario, busy, save, aler
   }
   return <BookPage page="ddesc" title={t("描述一个入梦点")} sub={t("从你记得的那个时刻说起。下面三个问题，答得出来就答。")}>
     <div className="wr">
-      {alert}
       <div className="fcols">
-        <form className="flds scroll" onSubmit={submit}>
+        <form className="flds scroll" onSubmit={submit} ref={form}>
           {scenario && <p className="note">{t("承接上一版的假设情境。")}{scenario}</p>}
           <label>{t("你想回到哪个时刻？")}<textarea required rows={2} maxLength={300} value={title} onChange={e => setTitle(e.target.value)} placeholder={t("例如：大四那年，我放弃了保研，直接去工作")} /></label>
           <label>{t("1 · 大概是什么时候？")}<input value={when} onChange={e => setWhen(e.target.value)} placeholder={t("例如：2018-06 至 2018-08")} /><small>{t("记得年月就可以，入梦前再确认时间。")}</small></label>
           <label>{t("2 · 你当时实际选了什么？")}<input maxLength={1200} value={actualChoice} onChange={e => setActualChoice(e.target.value)} /></label>
           <label>{t("3 · 之后发生了哪些大事？")}<textarea rows={2} maxLength={2400} value={aftermath} onChange={e => setAftermath(e.target.value)} placeholder={t("可以写下年份和发生的事")} /></label>
           <label>{t("当时的处境（可选）")}<textarea rows={2} maxLength={2400} value={situation} onChange={e => setSituation(e.target.value)} /></label>
-          {error && <p className="err" role="alert">{t(error)}</p>}
+          {error ? <p className="err" role="alert">{t(error)}</p> : failure && <p className="err" role="alert">{failure.message}{failure.action}</p>}
           <div className="dact"><button type="submit" className="btn" disabled={busy}>{t("保存为入梦点")}</button>
             <button type="submit" className="btn red" value="enter" disabled={busy}>{t("保存并入梦")}</button></div>
         </form>
@@ -52,10 +62,10 @@ export function DescribeDream({ initial, initialDate, scenario, busy, save, aler
 
 type Alternative = { text: string; chosen: boolean; from: string };
 
-export function PrepareDream({ point, initial, environment, busy, start, inspect, recommend, correcting, alert, cancel }: {
+export function PrepareDream({ point, initial, environment, busy, start, inspect, recommend, correcting, failure, cancel }: {
   point: DreamPointCandidate; initial?: DreamPointInput; environment?: DreamEnvironment; busy: boolean; correcting?: boolean;
   start: (input: DreamPointInput) => void; inspect: (input: DreamPointInput) => Promise<DreamEnvironment>;
-  recommend: (input: DreamPointInput, signal: AbortSignal) => Promise<string[]>; alert?: React.ReactNode; cancel: () => void;
+  recommend: (input: DreamPointInput, signal: AbortSignal) => Promise<string[]>; failure?: Failure; cancel: () => void;
 }) {
   const { t } = useI18n();
   const initialDate = initial?.decisionAt ?? point.suggestedDecisionAt;
@@ -72,6 +82,9 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
   const [options, setOptions] = useState<Alternative[]>(base.map(text => ({ text, chosen: true, from: initial ? "上一版梦境" : "入梦点提供的线索" })));
   const [added, setAdded] = useState("");
   const [automatic, setAutomatic] = useState(!initial?.alternatives?.length && base.length < 2);
+  // 错误跟着引起它的操作走：推荐的挨着「推荐几个假如」，添加的挨着「添加」，其余（入梦前的确认、服务器拒绝）在操作按钮上方。
+  const [recommendError, setRecommendError] = useState("");
+  const [addError, setAddError] = useState("");
   const [error, setError] = useState("");
   const [recommending, setRecommending] = useState(false);
   const [recommendationStatus, setRecommendationStatus] = useState("");
@@ -81,6 +94,8 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
   const inspectRef = useRef(inspect);
   const recommendation = useRef<AbortController | undefined>(undefined);
   const supplementInput = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useScrollToFailure(form, error, failure);
   inspectRef.current = inspect;
   useEffect(() => {
     const end = latest || earliest;
@@ -107,12 +122,12 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
   });
 
   async function suggest() {
-    if (!decisionAt) { setEditing(true); setError("请先确认入梦时间。"); return; }
+    if (!decisionAt) { setEditing(true); setRecommendError("请先确认入梦时间。"); return; }
     const controller = new AbortController();
     recommendation.current = controller;
     setRecommending(true);
     setRecommendationStatus("");
-    setError("");
+    setRecommendError("");
     try {
       const suggestions = await recommend(input(), controller.signal);
       if (controller.signal.aborted) return;
@@ -124,7 +139,7 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
       if (suggestions.length) setAutomatic(false);
       setRecommendationStatus(suggestions.length ? "可以勾选想梦见的假如。" : "这次没有找到可推荐的备选，可以自己添加。");
     } catch (reason) {
-      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
+      if (!controller.signal.aborted) setRecommendError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       if (recommendation.current === controller) setRecommending(false);
     }
@@ -133,21 +148,22 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
   function add() {
     const text = added.trim();
     if (!text) return;
-    if (options.some(option => option.text === text)) { setError("已经添加了这个假如。"); return; }
+    if (options.some(option => option.text === text)) { setAddError("已经添加了这个假如。"); return; }
+    setAddError("");
     setOptions(current => [...current, { text, chosen: count < 3, from: "你添加的" }]);
-    setAutomatic(false); setAdded(""); setError("");
+    setAutomatic(false); setAdded("");
   }
   function submit(event: FormEvent) {
     event.preventDefault();
+    setError("");
     if (!decisionAt) { setError("请确认入梦时间。"); setEditing(true); return; }
     if (!count && !automatic) { setError("至少选一个假如，或让梦境建议。"); return; }
     start({ ...input(), alternatives: automatic ? undefined : picked.map(option => option.text) });
   }
   return <BookPage page="dprep" title={t("入梦准备")} sub={point.title}>
     <div className="wr">
-      {alert}
       <div className="fcols">
-        <form className="flds scroll" onSubmit={submit}>
+        <form className="flds scroll" onSubmit={submit} ref={form}>
           <section>
             <h4><span>1</span>{t("入梦点 T")} <small>{decisionAt?.earliest ?? t("待确认")}{decisionAt && decisionAt.latest !== decisionAt.earliest ? " " + t("至 ${date}", { date: decisionAt.latest }) : ""}</small></h4>
             {!editing && situation && <p>{situation}</p>}
@@ -178,10 +194,12 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
               <button type="button" className="btn" disabled={recommending || busy} onClick={() => void suggest()}>{recommending ? t("正在寻找备选…") : t("推荐几个假如")}</button>
               <label><input type="checkbox" checked={automatic} onChange={e => setAutomatic(e.target.checked)} /> {t("入梦时自动规划")}</label>
             </div>
+            {recommendError && <p className="err" role="alert">{t(recommendError)}</p>}
             {recommendationStatus && <p className="note" role="status">{t(recommendationStatus)}</p>}
             <div className="addr"><input aria-label={t("自己加一个假如")} placeholder={t("自己加一个：如果当时……")} value={added} maxLength={240}
               onChange={e => setAdded(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
               <button type="button" className="btn" disabled={!added.trim()} onClick={add}>{t("添加")}</button></div>
+            {addError && <p className="err" role="alert">{t(addError)}</p>}
           </section>
           <section>
             <h4><span>4</span>{t("梦多远")}</h4>
@@ -195,7 +213,7 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
             <textarea ref={supplementInput} aria-label={t("补充你记得的")} rows={3} maxLength={2400} value={supplement} onChange={e => setSupplement(e.target.value)} placeholder={t("当时的顾虑、想补充或纠正的地方……")} />
             <label>{t("后来实际发生的事")}<textarea rows={2} maxLength={2400} value={aftermath} onChange={e => setAftermath(e.target.value)} placeholder={t("记得日期的话，可以一起填上")} /></label>
           </section>
-          {error && <p className="err" role="alert">{t(error)}</p>}
+          {error ? <p className="err" role="alert">{t(error)}</p> : failure && <p className="err" role="alert">{failure.message}{failure.action}</p>}
           <div className="dact sticky">
             {confidence === "中低" && <button type="button" className="lk sm" onClick={() => supplementInput.current?.focus()}>{t("补充你记得的")}</button>}
             <small>{t("可以离开，醒来后会通知你")}</small>

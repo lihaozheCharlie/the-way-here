@@ -22,7 +22,7 @@ export function PagePeek({ pageId, returnTo, onClose }: { pageId: string; return
       <span className="pencil-note">{t("原文在这里，梦境的推演引用了它。")}</span>
       <Link className="btn" to={pageHref(pageId)} state={returnTo}>{t("打开完整页面")}</Link>
     </> : undefined}>
-    {error ? <p className="book-note" role="alert">{t(error)}</p> : loading || !page ? <p className="book-note" role="status">{t("正在打开原始依据…")}</p> :
+    {error ? <p className="book-note" role="alert">{t("这一页暂时读不出来，请刷新重试。")}</p> : loading || !page ? <p className="book-note" role="status">{t("正在打开原始依据…")}</p> :
       <>
         <div className="pgs ovp" ref={bodyRoot} aria-label={title}><div className="cols" ref={bodyCols}>
           <MarkdownBody headingPrefix={documentHeadingPrefix(page.id)}>{body}</MarkdownBody>

@@ -62,6 +62,32 @@ export function dateRange(value: string): DreamDateRange | undefined {
   if (!extra && first && last && first.earliest <= last.latest) return { earliest: first.earliest, latest: last.latest };
 }
 
+/** 梦入梦、醒来那一刻所在的本地日历日，写成 2026-09-22。 */
+export function dreamDay(instant?: string): string | undefined {
+  if (!instant) return undefined;
+  const date = new Date(instant);
+  if (Number.isNaN(date.valueOf())) return instant.slice(0, 10);
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
+/** 「按人生阶段」的一组：阶段本身是标题，它也是一个能入梦的点；组里的行是阶段里的分岔。 */
+export type DreamPointGroup = { key: string; title: string; stage?: DreamPointCandidate; points: DreamPointCandidate[] };
+
+export function dreamPointGroups(points: DreamPointCandidate[]): DreamPointGroup[] {
+  const groups = new Map<string, DreamPointGroup>();
+  const other: DreamPointGroup = { key: "other", title: tr("其他时刻"), points: [] };
+  for (const point of points) {
+    const key = point.source.kind === "life-stage" ? point.source.pageId : point.stageId;
+    if (!key) { other.points.push(point); continue; }
+    let group = groups.get(key);
+    if (!group) { group = { key, title: "", points: [] }; groups.set(key, group); }
+    if (point.source.kind === "life-stage") { group.stage = point; group.title = point.title; }
+    else { group.title ||= point.stageTitle || point.title; group.points.push(point); }
+  }
+  const end = (group: DreamPointGroup) => group.stage?.stageEnd ?? group.points[0]?.stageEnd ?? group.points[0]?.stageStart ?? "";
+  return [...groups.values()].sort((a, b) => end(b).localeCompare(end(a))).concat(other.points.length ? [other] : []);
+}
+
 export function pointInput(run: DreamRun): DreamPointInput {
   const { source, title: _title, stageStart: _start, ...settings } = run.point;
   return { ...source, ...settings };
@@ -70,6 +96,16 @@ export function pointInput(run: DreamRun): DreamPointInput {
 type Hypothesis = DreamReport["branches"][number]["timeline"][number];
 export type PathNode = { id: string; year?: number; label: string; text: string; entry?: Hypothesis; date?: string; evidence?: DreamReport["actualPath"]["evidence"]; };
 export type DreamLane = { id: string; title: string; nodes: PathNode[] };
+
+/** 重新核对时提示要看的那一处。现实路径上的节点名字就是日期，这时只写一次。 */
+export function focusHint(node: PathNode): string {
+  return [...new Set([node.date, node.label].filter(Boolean))].join(" · ").slice(0, 300);
+}
+
+/** 分岔时存进入梦点的情境：推演要用整句。页面上只在它前面写「承接上一版的假设情境。」，再说一遍这句就重复了。 */
+export function forkScenario(text: string): string {
+  return `承接上一份梦境中的假设情境：${text}`.slice(0, 2400);
+}
 
 export function dreamLanes(run: DreamRun, report: DreamReport): DreamLane[] {
   const start = run.point.decisionAt.earliest;

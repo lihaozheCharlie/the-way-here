@@ -32,6 +32,10 @@ export function useDesktopNotifications(pathname: string, knowledgeBaseId?: stri
           const route = dreamNotificationRoute(run);
           deletedDreams.add(route);
           setNotice(current => current?.route === route ? undefined : current);
+        } else if (!run.point && run.finishedAt && run.id && run.knowledgeBaseId) {
+          // 梦醒的广播里只有状态和完成时间，梦的名字要回头读一次；读不到就照旧通知，只是不带名字。
+          void api<DreamRun>(`/api/dreams/${encodeURIComponent(run.id)}?knowledgeBaseId=${encodeURIComponent(run.knowledgeBaseId)}`)
+            .then(detail => tracker.observeDream({ ...detail, status: run.status, finishedAt: run.finishedAt }), () => tracker.observeDream(run));
         } else tracker.observeDream(run);
       } catch { /* Ignore malformed events. */ }
     };

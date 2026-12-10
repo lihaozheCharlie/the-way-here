@@ -1,4 +1,4 @@
-import type { DreamRun, WikiRun } from "@the-way-here/shared";
+import { dreamTitle, type DreamRun, type WikiRun } from "@the-way-here/shared";
 import { currentLocale, translate, translateInterpolated } from "../../shared/i18n";
 
 const tr = (message: string, params?: Record<string, string | number | null | undefined>) => translate(currentLocale(), message, params);
@@ -60,14 +60,15 @@ export class AgentNotificationTracker {
     for (const run of runs) this.observeRun(run);
   }
 
-  observeDream(run: Pick<DreamRun, "id" | "knowledgeBaseId" | "status" | "finishedAt">): void {
+  /** 梦的名字随通知一起说；广播里只带状态时由调用方回头读一次再交进来。 */
+  observeDream(run: Pick<DreamRun, "id" | "knowledgeBaseId" | "status" | "finishedAt"> & Partial<Pick<DreamRun, "point" | "title">>): void {
     if (!run?.id || !run.knowledgeBaseId || !run.finishedAt || Date.parse(run.finishedAt) < this.startedAt) return;
     if (!["ready", "partial", "insufficient", "failed"].includes(run.status)) return;
     const key = run.knowledgeBaseId + ":" + run.id;
     if (this.dreams.get(key) === run.finishedAt) return;
     this.dreams.set(key, run.finishedAt);
     this.notify({
-      title: tr(run.status === "failed" ? "梦境未完成" : "梦境已醒来"),
+      title: run.status === "failed" ? tr("梦境未完成") : `${tr("梦醒了：")}${run.point ? dreamTitle({ point: run.point, title: run.title }) : ""}`,
       body: tr(run.status === "failed" ? "点击查看原因并重试。" : "点击查看结果。"),
       route: dreamNotificationRoute(run),
     });

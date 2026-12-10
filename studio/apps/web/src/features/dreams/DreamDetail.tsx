@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { DreamCitation, DreamCollection, DreamFinding, DreamRun } from "@the-way-here/shared";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { BookPage } from "../../shared/book/BookPage";
+import { BookPage, PagerMore } from "../../shared/book/BookPage";
 import { useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { openContextAgent } from "../collaboration/model";
 import { tr, useI18n } from "../../shared/i18n";
 import { PagePeek } from "./PagePeek";
-import { dreamLanes, dreamParagraphs, dreamTitle, pointKey, spaceDreamNodes, type PathNode } from "./dream-model";
+import { dreamDay, dreamLanes, dreamParagraphs, dreamTitle, pointKey, spaceDreamNodes, type PathNode } from "./dream-model";
 
 const verdicts: Record<DreamFinding["verdict"], string> = { supported: "已印证", partial: "部分印证", unknown: "无法验证", contradicted: "被现实纠正" };
 // 设计稿里的路径颜色：现实与三条梦各占一色，取自页签色与印色。
@@ -222,9 +222,8 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
   const talk = (text: string) => openContextAgent({ mode: "read", attachedContext: { topicId: `dream-${run.id}`, title,
     currentUnderstanding: text, reason: "这是从梦境带回来的推演，想结合我的实际情况继续聊。" } });
   const returnContext = { returnTo: `/dreams/${run.id}${location.search}`, returnLabel: t("返回梦境") };
-  const peekOverlay = peek ? <PagePeek pageId={peek} returnTo={returnContext} onClose={() => setPeek(undefined)} /> : null;
   return <>
-    <BookPage page="ddetail" pager={pager}
+    <BookPage page="ddetail" pager={pager} overlay={peek ? <PagePeek pageId={peek} returnTo={returnContext} onClose={() => setPeek(undefined)} /> : undefined}
       tools={<>
         <button type="button" disabled={busy} aria-pressed={saved} onClick={favorite}>{saved ? t("已收藏") : t("收藏")}</button>
         <button type="button" onClick={rerun}>{t("再梦一次")}</button>
@@ -239,7 +238,7 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
             {run.until && <span className="dst">{t("梦到 ${date}", { date: run.until })}</span>}
             {nodes.length > 0 && <span className="dst">{t("现实与 ${count} 条假如", { count: report.branches.filter(branch => branch.timeline.length > 0).length })}</span>}
             {!validated && nodes.length > 0 && <span className="dst">{t("未核对的梦")}</span>}
-            {run.finishedAt && <time dateTime={run.finishedAt}>{t("${time} 醒来", { time: new Date(run.finishedAt).toLocaleString() })}</time>}
+            {run.finishedAt && <time dateTime={run.finishedAt}>{t("${time} 醒来", { time: dreamDay(run.finishedAt) })}</time>}
             {run.previousRunId && (previousMissing ? <small>{t("关联梦境已删除")}</small> :
               <Link className="lk sm" to={`/dreams/${run.previousRunId}`}>{isFork ? t("查看来源梦境") : t("查看上一版")}</Link>)}
           </div>
@@ -301,8 +300,8 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
             {takeaways.map((text, key) => {
               const isSaved = collection.insights.some(item => item.runId === run.id && item.key === key && item.text === text);
               return <div className="tk" key={key}><p>{text}</p>
-                <div className="dact"><button type="button" className="lk sm" onClick={() => talk(text)}>{t("以此聊聊")}</button>
-                  <button type="button" className="lk sm" disabled={isSaved || busy} onClick={() => setConfirm(key)}>{isSaved ? t("已收藏为洞察") : t("收藏为洞察")}</button></div>
+                <div className="dact"><button type="button" className="lk sm" disabled={isSaved || busy} onClick={() => setConfirm(key)}>{isSaved ? t("已收藏洞察") : t("收藏这条洞察")}</button>
+                  <button type="button" className="lk sm" onClick={() => talk(text)}>{t("聊聊这个")}</button></div>
                 {confirm === key && !isSaved && <div className="note" role="group" aria-label={t("确认收藏洞察")}>{t("以梦境启示的身份保存到「已有理解」。")}
                   <div className="dact"><button type="button" className="btn" disabled={busy} onClick={() => save(key)}>{t("确认收藏")}</button>
                     <button type="button" className="btn" onClick={() => setConfirm(undefined)}>{t("取消")}</button></div></div>}
@@ -315,8 +314,8 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
             </div>
           </section>
         </div></div>
+        <PagerMore pager={pager} className="dtl" />
       </div>
     </BookPage>
-    {peekOverlay}
   </>;
 }

@@ -126,7 +126,7 @@ describe("English dreams chrome", () => {
     // Keys that reach tr() through a lookup table or form state rather than as a literal argument.
     const tabled = ["等待入梦", "部分完成", "依据较少", "钉住 T，封存当时的资料", "规划不同的选择", "推演各条路径", "沿实际选择盲推，用于回测", "回到真实时间线核对并整理结果", "整理未核对的推演",
       "已印证", "部分印证", "无法验证", "被现实纠正", "中低", "中", "较高", "上一版梦境", "入梦点提供的线索", "根据入梦时的资料推荐", "你添加的", "到 T 之后 1 年", "到 T 之后 3 年", "一直到现在",
-      "还没有梦", "还没有收藏的梦", "这个分类里暂时没有梦", "还没有可自动发现的入梦点", "你还没有描述过入梦点", "还没有收藏的入梦点", "还没有忽略的入梦点",
+      "还没有梦", "还没有收藏的梦", "这个分类下还没有梦。", "还没有可自动发现的入梦点", "你还没有描述过入梦点", "还没有收藏的入梦点", "还没有忽略的入梦点",
       "这次推演会停止，梦境档案将从本机删除。", "梦境档案将从本机删除。", "描述了这个时刻", "给出了入梦时间", "知道你当时选了什么", "有后续的真实时间点", "已补充", "待核对",
       "请填写年份、年月、日期或有效的日期区间。", "请先确认入梦时间。", "请确认入梦时间。", "已经添加了这个假如。", "至少选一个假如，或让梦境建议。", "可以勾选想梦见的假如。", "这次没有找到可推荐的备选，可以自己添加。"];
     const literal = ["Dreams.tsx", "DreamInputs.tsx", "DreamDetail.tsx", "DreamPoints.tsx", "DreamProgress.tsx", "PagePeek.tsx", "dream-model.ts"].flatMap(file => [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/\b(?:t|tr)\(\s*"((?:[^"\\\n]|\\.)*)"/g)].map(match => match[1]!));
@@ -154,8 +154,8 @@ describe("English dreams chrome", () => {
     serve({ ...full, failure: "Offline" });
     const failed = page("/dreams");
     expect(failed).toContain('role="alert"');
-    expect(failed).toContain("Offline");
-    expect(failed).toContain("Refresh");
+    expect(failed).toContain("Couldn’t refresh the library just now");
+    expect(failed).not.toContain("Offline");
   });
 
   it("renders entry points, describing one, and preparing one in English", () => {

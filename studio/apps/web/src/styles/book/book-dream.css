@@ -44,6 +44,8 @@
 .book-stage .flds label { display: block; font-family: var(--hand); font-size: 21px; margin-top: 8px; }
 .book-stage .flds label small, .book-stage .flds small { display: block; font-family: var(--serif); font-size: 12px; color: var(--pencil); }
 .book-stage .flds input, .book-stage .flds textarea { font-size: 20px; line-height: 28px; border-bottom: 1.5px solid var(--ink); }
+/* 输入框不带浏览器默认的内边距（设计稿清成 0）：一行 28 高，两行 56 高，表单底下的按钮才露得出来。 */
+.book-stage .flds :is(input:not([type=date]):not([type=checkbox]), textarea) { padding: 0; min-height: 0; }
 .book-stage .flds input[type=date] { width: auto; font-family: var(--serif); font-size: 15px; }
 .book-stage .flds input[type=checkbox] { width: auto; accent-color: var(--stamp); }
 .book-stage .flds section { margin-bottom: 12px; }
@@ -79,7 +81,7 @@
 .book-stage .err { color: var(--stamp)!important; font-size: 13px; }
 .book-stage .conf b { color: var(--stamp); }
 .book-stage .prog { max-width: 640px; }
-.book-stage .phs { list-style: none; margin: 6px 0; }
+.book-stage .phs { list-style: none; margin: 6px 0; padding: 0; }
 .book-stage .phs li { display: flex; gap: 12px; padding: 4px 0; font-size: 14px; color: var(--pencil); }
 .book-stage .phs li span { width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; margin-top: 5px; flex: none; }
 .book-stage .phs li[data-s=done] { color: var(--ink-2); }
@@ -104,7 +106,9 @@
 .book-stage .dchart .cap { font-size: 11px; fill: var(--ink-2); font-family: var(--serif); }
 .book-stage .dchart text { font-family: var(--serif); font-size: 11px; fill: var(--ink-2); }
 .book-stage .yrs { margin: 4px 0; }
-.book-stage .slices>b { font-family: var(--hand); font-weight: 400; font-size: 22px; }
+/* 设计稿给 .path 设了打字机体（extra.css:443），年份胶囊跟着是打字机体。 */
+.book-stage .yrs .chip { font-family: var(--type); }
+.book-stage .slices>b { display: block; font-family: var(--hand); font-weight: 400; font-size: 22px; }
 .book-stage .sl { padding: 3px 0; font-size: 13px; }
 .book-stage .sl strong { font-family: var(--hand); font-weight: 400; font-size: 18px; display: block; }
 .book-stage .sl small { color: var(--pencil); }
@@ -143,8 +147,10 @@
 .book-stage .ask-note { margin: 8px 0 2px; }
 /* 入梦点与洞察列表：分栏翻页，不再整页滚动。 */
 .book-stage .pgs.dpts { top: 46px; bottom: 4px; left: 0; right: 0; width: auto; }
-.book-stage .pgs.dinsl { top: 8px; bottom: 4px; left: 0; right: 0; width: auto; }
-.book-stage .pgs .dlist .pt, .book-stage .pgs .dlist .pb, .book-stage .pgs .dlist .ins, .book-stage .pgs .dlist .dempty, .book-stage .pgs .dlist .dpt { break-inside: avoid; }
+.book-stage .pgs.dinsl { top: 46px; bottom: 4px; left: 0; right: 0; width: auto; }
+/* 标题行不拆开。展开后的内容可以跨栏接着排（整块 .dpt 和 .pb 不设 avoid），标题留在原处；里面每一行、每一组按钮自己不拆。 */
+.book-stage .pgs .dlist .pt, .book-stage .pgs .dlist .ins, .book-stage .pgs .dlist .dempty { break-inside: avoid; }
+.book-stage .pgs .dlist .pb :is(.kv, .dact, .dm) { break-inside: avoid; }
 .book-stage .dlist .dpt[open] > .pt b { color: var(--stamp); }
 .book-stage .dlist .dpt summary { list-style: none; }
 .book-stage .dlist .dpt summary::-webkit-details-marker { display: none; }
@@ -153,10 +159,20 @@
 .book-stage .dlist .pt small { display: block; font-size: 12px; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .book-stage .dlist .pt > span:first-child { min-width: 0; }
 .book-stage .dlist .pt .dst { flex: none; margin-top: 2px; white-space: nowrap; }
+/* 阶段是这一组的标题：手写的阶段名，25 高。它本身也是能入梦的点，点开和别的行一样；没点开时不和下一行分开。 */
+.book-stage .dlist .dpt.stage > summary.gh { display: flex; justify-content: space-between; align-items: center; gap: 16px; line-height: 25px; cursor: pointer; }
+.book-stage .dlist .dpt.stage > summary.gh:hover, .book-stage .dlist .dpt.stage[open] > summary.gh { color: var(--stamp); }
+.book-stage .dlist .dpt.stage:not([open]) { break-after: avoid; }
 .book-stage .dempty .btn, .book-stage .dempty button { margin-top: 12px; }
 .book-stage .dempty p { font-size: 13px; color: var(--pencil); margin-top: 4px; }
+/* 首页筛选后为空：一行小字。操作按钮上方的错误句在按钮那一组里独占一行。 */
+.book-stage .dempty-line { margin-top: 12px; }
 .book-stage .pgs.ddtl { top: 0; bottom: 34px; left: 0; right: 0; width: auto; }
-.book-stage .pgs .ds, .book-stage .pgs .dtd, .book-stage .pgs .dh, .book-stage .pgs .dm { break-inside: avoid; }
+.book-stage .more.dtl { right: 4px; bottom: 0; width: auto; }
+/* 章节接着排到下一栏，不整节挪走；标题后面要跟着内容，表格的一行、路径图里的一块自己不拆。 */
+.book-stage .pgs .dtd, .book-stage .pgs .dh, .book-stage .pgs .dm { break-inside: avoid; }
+.book-stage .pgs .ds h3, .book-stage .pgs .slices > b { break-after: avoid; }
+.book-stage .pgs :is(.dtab tr, .sl, .rc, .yrs) { break-inside: avoid; }
 .book-stage .dtd summary { list-style: none; cursor: pointer; display: inline-block; }
 .book-stage .dtd summary::-webkit-details-marker { display: none; }
 .book-stage .dtd summary::before { content: "＋"; font-family: var(--type); font-size: 11px; color: var(--pencil); margin-right: 6px; }
@@ -167,11 +183,14 @@
 /* 看见未来：设计稿没有这一页，沿用现有版式，但内容在一页手记里翻看。 */
 .book-stage .wr.fut-body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent; padding-right: 8px; }
 .book-stage .prediction-head-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-/* 梦醒的通知浮条：原 dreams.css 里搬来，样式不变，层级仍低于页签。 */
+/* 梦醒的通知：像设计稿的 toast，一条纸色横幅落在书页下沿正中，手写体写着哪个梦醒了。层级仍低于页签（70）。 */
 .dream-notice {
-  position: fixed; z-index: 30; inset: auto 18px 18px auto; max-width: calc(100vw - 36px);
-  display: flex; gap: 12px; align-items: center; padding: 10px 13px; border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control); background: var(--surface-raised); box-shadow: var(--shadow-panel);
+  position: fixed; z-index: 30; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: 900px;
+  display: flex; align-items: baseline; gap: 4px 16px; padding: 10px 14px 10px 22px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 8px 18px color-mix(in srgb, var(--black) 50%, transparent);
 }
-.dream-notice a { color: var(--accent-ink); }
-.dream-notice button { border: none; background: none; color: var(--ink-soft); font-size: 20px; cursor: pointer; }
+.dream-notice strong { min-width: 0; font-family: var(--hand); font-weight: 400; font-size: 22px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dream-notice a { flex: none; font-size: 13px; color: var(--ink-2); border-bottom: 1px dashed currentColor; white-space: nowrap; }
+.dream-notice a:hover { color: var(--stamp); }
+.dream-notice button { flex: none; border: none; background: none; color: var(--pencil); font-size: 20px; line-height: 1; cursor: pointer; }
+.dream-notice button:hover { color: var(--stamp); }

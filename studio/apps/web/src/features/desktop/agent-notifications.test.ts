@@ -58,4 +58,20 @@ it("inserts a space before English prediction status words", () => {
   }
 });
 
+it("names the dream that woke up, and says it once", () => {
+  const notify = vi.fn();
+  const tracker = new AgentNotificationTracker(notify);
+  const finished = { id: "dream-1", knowledgeBaseId: "demo", status: "ready" as const, finishedAt: new Date(Date.now() + 1000).toISOString(),
+    point: { source: { kind: "self-described" as const, pointId: "point-own" }, title: "如果我留在南京", decisionAt: { earliest: "2022-01-10", latest: "2022-01-31" } } };
+  tracker.observeDream(finished);
+  tracker.observeDream(finished);
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(notify).toHaveBeenCalledWith({ title: "梦醒了：如果2022年1月，我留在南京", body: "点击查看结果。", route: "/dreams/dream-1?knowledgeBaseId=demo" });
+  // 广播里没带梦的名字：通知照发，只是不带名字。
+  tracker.observeDream({ ...finished, id: "dream-2", point: undefined });
+  expect(notify.mock.calls[1]?.[0]?.title).toBe("梦醒了：");
+  tracker.observeDream({ ...finished, id: "dream-3", status: "failed" });
+  expect(notify.mock.calls[2]?.[0]?.title).toBe("梦境未完成");
+});
+
 afterEach(() => vi.unstubAllGlobals());
