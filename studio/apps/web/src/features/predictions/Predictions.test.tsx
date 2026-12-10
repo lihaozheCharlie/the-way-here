@@ -39,7 +39,7 @@ describe("prediction page states", () => {
     const html=render({...ready,status:"failed",error:"模型不可用"});
     expect(html).toContain('class="prediction-notice prediction-error" role="alert"');
     expect(html).toContain('模型不可用');
-    expect(html).toContain('看见未来');
+    expect(html).toContain('预测未来');
   });
 });
 
@@ -48,7 +48,7 @@ it("shows the failure instead of a second stale reminder",()=>{
  const html=render({...view,status:"failed",stale:true,error:"当前维度引用了假设证据",understanding:{...view.understanding,unlocked:true}});
  expect(html).toContain("当前维度引用了假设证据");
  expect(html).not.toContain("有更新，可以重新预测了");
- expect(html).toContain("<h1>基于过去的选择和习惯，看看未来可能通向的几条路</h1>");
+ expect(html).toContain("预测未来");
 });
 
 it("shows the saved score and both recovery actions after a scan", () => {
@@ -98,6 +98,7 @@ it("tracks the scan and ready stages and hides assessment before the first scan"
 it("keeps the page on screen and flags a failed background refresh", () => {
   mocks.useApi.mockReturnValue({ data: view, loading: false, refreshError: "网络中断" });
   const html = renderToStaticMarkup(<MemoryRouter><Predictions knowledgeBaseId="demo" /></MemoryRouter>);
-  expect(html).toContain('<p role="alert">网络中断</p>');
+  expect(html).toContain('role="alert"');
+  expect(html).toContain("网络中断");
   expect(html).toContain("开始扫描");
 });

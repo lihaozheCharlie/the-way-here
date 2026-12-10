@@ -6,6 +6,16 @@
  * A missing key falls back to the Chinese source string.
  */
 export const enMessages: Record<string, string> = {
+  "正在入梦": "Entering the dream",
+  "已收藏的洞察 ${count}": "Saved insights (${count})",
+  "看见未来 ›": "See the future ›",
+  "全部入梦点 · 重新发现 ›": "All entry points · Discover again ›",
+  "读「${title}」的原文": "Read the source page “${title}”",
+  "入梦点 ${date}": "Entry point ${date}",
+  "原始依据": "Source",
+  "原文在这里，梦境的推演引用了它。": "The dream cited this page; read it here to double-check.",
+  "打开完整页面": "Open the full page",
+  "正在打开原始依据…": "Opening the source…",
   "关闭偏好设置": "Close preferences",
   "小柴主动提示": "Chai’s hints",
   "小柴在右上角偶尔冒出的提示。关闭后只在你找它时说话。": "The occasional hints in the top-right corner. Off means Chai only speaks when you call.",
@@ -789,7 +799,6 @@ export const enMessages: Record<string, string> = {
   "从梦境带回的洞察": "Insights from dreams",
   "查看已收藏的洞察": "View saved insights",
   "　": " ",
-  "梦境导航": "Dream navigation",
   "梦境筛选": "Filter dreams",
   "刷新": "Refresh",
   "取消收藏入梦点": "Unsave entry point",
@@ -854,7 +863,6 @@ export const enMessages: Record<string, string> = {
   "还没有收藏的梦": "No saved dreams yet",
   "这个分类里暂时没有梦": "No dreams in this category yet",
   "选一个入梦点，第一个梦会出现在这里。": "Choose an entry point. Your first dream will show up here.",
-  "查看已收藏的洞察 →": "View saved insights →",
   "聊聊这段": "Talk about this",
   "删除这个梦境？": "Delete this dream?",
   "这次推演会停止，梦境档案将从本机删除。": "This exploration will stop, and the dream will be deleted from this Mac.",

@@ -1,141 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import type { DreamCollection, DreamEnvironment, DreamPointCandidate, DreamPointDescription, DreamPointInput, DreamRun, DreamRunListItem } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
-import { pageHref } from "../../shared/routing";
-import { ConfirmDeleteDialog } from "../../shared/ConfirmDeleteDialog";
-import { Icon } from "../../shared/ui";
+import { useBookTurn } from "../../shared/book/turn";
+import { BookPage } from "../../shared/book/BookPage";
+import { useColumnPager } from "../../shared/book/paging";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { openContextAgent } from "../collaboration/model";
-import { DescribeDream, DreamCrumb, DreamEmpty, DreamHeading, PrepareDream } from "./DreamInputs";
+import { ConfirmDeleteDialog } from "../../shared/ConfirmDeleteDialog";
+import { tr, useI18n } from "../../shared/i18n";
+import { DescribeDream, PrepareDream } from "./DreamInputs";
+import { DreamPoints } from "./DreamPoints";
+import { DreamProgress } from "./DreamProgress";
 import { DreamDetail, DreamFork } from "./DreamDetail";
-import { dreamActive, dreamFinished, dreamTitle, pointInput, pointKey, type PathNode } from "./dream-model";
-import { tr } from "../../shared/i18n";
-import "./dreams.css";
+import { dreamActive, dreamFinished, dreamStatuses, dreamTitle, pointInput, pointKey, type PathNode } from "./dream-model";
 
 type Workspace = { knowledgeBaseId: string; decisions: DreamPointCandidate[]; described: DreamPointCandidate[]; collection: DreamCollection };
 const emptyCollection: DreamCollection = { favorites: [], insights: [] };
-const statuses: Record<DreamRun["status"], string> = { queued: "等待入梦", running: "做梦中", ready: "已醒来", partial: "部分完成", insufficient: "依据较少", failed: "核对未完成", cancelled: "已停止" };
-const phases = [["ground", "钉住 T，封存当时的资料"], ["plan", "规划不同的选择"], ["analyze", "推演各条路径"], ["calibrate", "沿实际选择盲推，用于回测"], ["review", "回到真实时间线核对并整理结果"]] as const;
 type Preparation = { point: DreamPointCandidate; environment?: DreamEnvironment; initial?: DreamPointInput; previousRunId?: string; nonce: number; correcting?: boolean };
 
-function Progress({ run, busy, cancel, resume, again }: { run: DreamRun; busy: boolean; cancel: () => void; resume: () => void; again: () => void }) {
-  const steps = phases.filter(([phase]) => phase !== "calibrate" || !!run.point.actualChoice && run.environment?.after !== 0)
-    .map(([phase, label]) => [phase, phase === "review" && run.environment?.after === 0 ? "整理未核对的推演" : label] as const);
-  const index = steps.findIndex(([phase]) => run.phase === phase);
-  return <>
-    <DreamCrumb label={tr(statuses[run.status])} />
-    <section className="dream-progress">
-      <span className={`dream-status ${dreamActive(run) ? "supported" : ""}`}>{tr(statuses[run.status])}</span>
-      <h1>{dreamTitle(run)}</h1>
-      {dreamActive(run) && <p className="dream-progress-intro dream-muted">{run.progress?.total
-        ? tr("推演 ${total} 条假如，再核对能查到的记录。", { total: run.progress.total }) : tr("正在还原当时的处境。")}</p>}
-      <DreamFork animate={dreamActive(run)} count={(run.progress?.total ?? run.point.alternatives?.length ?? 2) + 1} />
-      <ol className="dream-phase-list" aria-label={tr("入梦进度")}>{steps.map(([phase, label], i) => <li key={phase}
-        aria-current={i === index && dreamActive(run) ? "step" : undefined}
-        data-state={i === index && dreamActive(run) ? "active" : i < index || dreamFinished(run) ? "done" : "waiting"}><span aria-hidden="true" /><div>{tr(label)}
-        {phase === "ground" && run.environment && <small>{tr("${count} 条入梦前资料", { count: run.environment.before })}</small>}
-        {phase === "review" && !!run.environment?.after && <small>{tr("${count} 条入梦后资料可供核对", { count: run.environment.after })}</small>}
-        {phase === "analyze" && run.progress && <small>{tr("已完成 ${finished} / ${total} 条", { finished: run.progress.finished, total: run.progress.total })}</small>}</div></li>)}</ol>
-      {run.error && <p className="dream-progress-feed" role="status">{tr(run.error)}</p>}
-      {!!run.updates?.length && <details className="dream-progress-updates"><summary>{tr("梦的片段")}</summary>
-        <ul>{run.updates.map(({ label, text }, i) => <li key={i}><b>{label}</b>{tr("　")}{text}</li>)}</ul>
-      </details>}
-      <div className="dream-actions">
-        <Link className="dream-button" to="/dreams">{dreamActive(run) ? tr("离开去做别的，醒了通知我") : tr("返回梦境")}</Link>
-        {dreamActive(run) && <button disabled={busy} onClick={cancel}>{tr("停止做梦")}</button>}
-        {run.resumable && <button disabled={busy} className="dream-primary" onClick={resume}>{tr("继续核对")}</button>}
-        {!dreamActive(run) && !run.report && <button disabled={busy} onClick={again}>{tr("重新入梦")}</button>}
-        {!dreamActive(run) && run.report && <Link className="dream-button dream-primary" to={`/dreams/${run.id}`}>{tr("醒来")}</Link>}
-      </div>
-    </section>
-  </>;
-}
-
-function Points({ points, described, runs, fresh, discovering, discovery, choose, discover, preferences, prefer, busy, inspect }: {
-  points: DreamPointCandidate[]; described: DreamPointCandidate[]; runs: DreamRun[]; fresh: string[];
-  discovering: boolean; discovery?: number; choose: (point: DreamPointCandidate) => void; discover: () => void;
-  preferences: NonNullable<DreamCollection["pointPreferences"]>; busy: boolean;
-  prefer: (key: string, preference: "saved" | "ignored" | null) => void;
-  inspect: (point: DreamPointInput) => Promise<DreamEnvironment>;
-}) {
-  const { search } = useLocation();
-  const [tab, setTab] = useState<"stages" | "mine" | "saved" | "ignored">(() => new URLSearchParams(search).get("tab") === "mine" ? "mine" : "stages");
-  const [coverage, setCoverage] = useState<Record<string, number | null>>({});
-  const inspecting = useRef(new Set<string>());
-  const all = [...points, ...described];
-  const shown = tab === "stages" ? points.filter(point => preferences[pointKey(point.source)] !== "ignored")
-    : tab === "mine" ? described : all.filter(point => preferences[pointKey(point.source)] === tab);
-  const groups = new Map<string, { title?: string; points: DreamPointCandidate[] }>();
-  if (tab === "stages") {
-    for (const point of points) {
-      if (point.source.kind === "life-stage") groups.set(point.source.pageId, { title: point.title, points: [] });
-    }
-    const other = { title: tr("其他时刻"), points: [] as DreamPointCandidate[] };
-    for (const point of shown) {
-      const stageId = point.source.kind === "life-stage" ? point.source.pageId : point.stageId;
-      const group = stageId ? groups.get(stageId) : undefined;
-      (group ?? other).points.push(point);
-    }
-    groups.set("other", other);
-  } else {
-    groups.set(tab, { points: shown.sort((a, b) => (a.stageStart ?? a.suggestedDecisionAt?.earliest ?? "9999")
-      .localeCompare(b.stageStart ?? b.suggestedDecisionAt?.earliest ?? "9999")) });
-  }
-  const visibleGroups = [...groups].filter(([, group]) => group.points.length > 0);
-  return <>
-    <DreamCrumb label={tr("入梦点")} />
-    <DreamHeading title={tr("入梦点")} description={tr("人生里有分岔的时刻，梦从这里开始。")}>
-      <button disabled={discovering} onClick={discover}>{discovering ? tr("正在重新发现…") : tr("重新发现")}</button>
-      <Link className="dream-button dream-primary" to="/dreams/describe">{tr("＋ 描述我的入梦点")}</Link>
-    </DreamHeading>
-    <div className="dream-segment" aria-label={tr("入梦点来源")}>
-      {([["stages", tr("按人生阶段")], ["mine", tr("我描述的 ${count}", { count: described.length })], ["saved", tr("已收藏")], ["ignored", tr("已忽略")]] as const).map(([key, label]) =>
-        <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
-    </div>
-    {discovering && <p className="dream-note" role="status">{tr("正在查找有日期的决策和生活记录…")}</p>}
-    {discovery !== undefined && !discovering && <p className="dream-note" role="status">{discovery ? tr("新发现 ${count} 个入梦点", { count: discovery }) : tr("这次没有找到新的入梦点。")}</p>}
-    {!visibleGroups.length && <DreamEmpty title={tr({ stages: "还没有可自动发现的入梦点", mine: "你还没有描述过入梦点", saved: "还没有收藏的入梦点", ignored: "还没有忽略的入梦点" }[tab])}>
-      {tab === "stages" || tab === "mine" ? <Link className="dream-button dream-primary" to="/dreams/describe">{tr("描述一个入梦点")}</Link> : null}</DreamEmpty>}
-    {visibleGroups.map(([id, group]) => <section key={id} className="dream-section dream-point-group">{group.title && <h2>{group.title}</h2>}
-      {group.points.map(point => {
-        const key = pointKey(point.source);
-        const count = runs.filter(run => pointKey(run.point.source) === key).length;
-        const preference = preferences[key];
-        const newlyFound = point.fresh || fresh.includes(key);
-        return <details className={`dream-point ${newlyFound ? "fresh" : ""}`} key={key} onToggle={event => {
-          if (!event.currentTarget.open || !point.suggestedDecisionAt || inspecting.current.has(key)) return;
-          inspecting.current.add(key);
-          void inspect({ ...point.source, decisionAt: point.suggestedDecisionAt }).then(
-            result => setCoverage(current => ({ ...current, [key]: result.after })),
-            () => setCoverage(current => ({ ...current, [key]: null })),
-          );
-        }}>
-          <summary><span><b>{point.title}</b><small>{point.suggestedDecisionAt?.earliest ?? tr("时间待确认")}{point.reason ? " · " + point.reason : ""}</small></span>
-            <span className="dream-status">{newlyFound ? tr("新发现") : count ? tr("梦过 ${count} 次", { count }) : point.source.kind === "self-described" ? tr("你的自述") : tr("人生记录")}</span></summary>
-          <div className="dream-point-body">{point.notes?.actualChoice && <p>{tr("实际选择")} · {point.notes.actualChoice}</p>}
-            {point.notes?.aftermath && <p>{tr("后来")} · {point.notes.aftermath}</p>}
-            {point.reason && <p><b>{tr("发现依据")}</b>{tr("　")}{point.reason}</p>}
-            {typeof coverage[key] === "number" && <p><b>{tr("可核对程度")}</b>{tr("　")}{coverage[key] ? tr("入梦后有 ${count} 条有日期的记录", { count: coverage[key] }) : tr("入梦后暂无有日期的记录")}</p>}
-            <div className="dream-actions"><button className="dream-primary" onClick={() => choose(point)}>{tr("从这里入梦")}</button>
-              {preference === "ignored" ? <button disabled={busy} onClick={() => prefer(key, null)}>{tr("恢复入梦点")}</button> : <>
-                <button disabled={busy} aria-pressed={preference === "saved"} onClick={() => prefer(key, preference === "saved" ? null : "saved")}>{preference === "saved" ? tr("取消收藏入梦点") : tr("收藏入梦点")}</button>
-                {point.source.kind !== "self-described" && <button disabled={busy} onClick={() => prefer(key, "ignored")}>{tr("这不是分岔，忽略")}</button>}
-              </>}
-              {"pageId" in point.source && <Link className="dream-button" to={pageHref(point.source.pageId)} state={{returnTo:"/dreams/points",returnLabel: tr("返回入梦点")}}>{tr("查看原始依据")}</Link>}{point.source.kind === "conversation" && <Link className="dream-button" to={`/conversation?detached=true&run=${point.source.pointId}`}>{tr("查看原对话")}</Link>}</div>
-          </div>
-        </details>;
-      })}
-    </section>)}
-  </>;
-}
-
+/** 梦境页签：首页、入梦点、描述、准备、进度、详情与洞察，一本手记里的几页。 */
 export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const { "*": path = "" } = useParams();
   const go = useNavigate();
   const location = useLocation();
+  const turn = useBookTurn();
   const query = "?knowledgeBaseId=" + encodeURIComponent(knowledgeBaseId);
   const [revision, refresh] = useState(0);
   const [filter, setFilter] = useState<"all" | "live" | "done" | "star">("all");
@@ -156,8 +47,7 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const history = useApi<{ runs: DreamRunListItem[] }>("/api/dreams" + query, revision);
   const [runId, mode] = path.split("/");
   const detail = useApi<DreamRun>(runId && !["points", "describe", "prepare", "insights"].includes(runId) ? `/api/dreams/${encodeURIComponent(runId)}${query}` : "", revision);
-  // A failed background refresh keeps the last good snapshot on screen; only a real
-  // miss (unknown id or deletion announced over SSE) replaces the view with an error.
+  // 后台刷新失败时先留在上一份快照上；只有真的不存在（或 SSE 通知删除）才换成错误页。
   const run = runId && detail.data?.id === runId && detail.data?.knowledgeBaseId === knowledgeBaseId && !deletedRuns.includes(runId) ? detail.data : undefined;
   const runs = history.data?.runs ?? [];
   const previousAvailable = !!run?.previousRunId && runs.some(item => item.id === run.previousRunId);
@@ -177,7 +67,7 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
       update();
     } catch {} };
     events.addEventListener("dream", dream);
-    // A dream another device finished or deleted arrives as a change in the content.
+    // 另一台设备完成或删除的梦，会随内容变化一起到达。
     events.addEventListener("library", event => { try {
       const payload = JSON.parse((event as MessageEvent).data) as { knowledgeBaseId?: string; part?: string };
       if (payload.knowledgeBaseId === knowledgeBaseId && payload.part === "dreams") update();
@@ -193,7 +83,7 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
     return () => window.clearInterval(timer);
   }, [pending]);
   useEffect(() => { setError(""); }, [path]);
-  // A fork abandoned mid-description must not leak into an unrelated later description.
+  // 描述到一半丢下的分岔，不能漏到之后某一次描述里。
   useEffect(() => { if (path !== "describe") setFork(undefined); }, [path]);
 
   async function act<T>(operation: () => Promise<T>, done?: (value: T) => void) {
@@ -205,10 +95,15 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const post = <T,>(url: string, body?: unknown) => api<T>(url, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
   const inspect = (point: DreamPointInput) => post<DreamEnvironment>("/api/dreams/environment", { knowledgeBaseId, point });
 
+  /** 翻页动画里换地址；不在书里（单独窗口）时直接换。 */
+  function navigate(to: string) {
+    if (turn) turn("forward", () => go(to)); else go(to);
+  }
+
   function prepare(point: DreamPointCandidate, initial?: DreamPointInput, previousRunId?: string, correcting?: boolean) {
     const nonce = ++prepSequence.current;
     setPreparation({ point, initial, previousRunId, nonce, correcting });
-    go("/dreams/prepare");
+    navigate("/dreams/prepare");
     if (initial?.decisionAt || point.suggestedDecisionAt) {
       setLoadingPoint(true);
       void inspect({ ...point.source, decisionAt: initial?.decisionAt ?? point.suggestedDecisionAt })
@@ -221,13 +116,13 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   function saveDescription(description: DreamPointDescription, enter: boolean) {
     const proposed = { ...description, scenario: fork?.scenario };
     void act(() => post<DreamPointCandidate>("/api/dreams/points" + query, proposed), point => {
-      if (enter) prepare(point, undefined, fork?.sourceRunId); else go("/dreams/points?tab=mine");
+      if (enter) prepare(point, undefined, fork?.sourceRunId); else navigate("/dreams/points?tab=mine");
       setEntry(""); setFork(undefined);
     });
   }
   function start(point: DreamPointInput) {
     void act(() => post<DreamRun>("/api/dreams", { knowledgeBaseId, point, previousRunId: preparation?.previousRunId }),
-      result => go(`/dreams/${result.id}/progress`));
+      result => navigate(`/dreams/${result.id}/progress`));
   }
   function discover() {
     setDiscovering(true); setDiscovery(undefined); setError("");
@@ -244,74 +139,48 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
     setFork({ title: tr("如果在「${label}」再选一次", { label: node.label }), sourceRunId: current.id, date: node.date ?? (node.year ? String(node.year) : undefined),
       scenario: `承接上一份梦境中的假设情境：${node.text}`.slice(0, 2400) });
     setEntry("");
-    go("/dreams/describe");
+    navigate("/dreams/describe");
   }
 
+  const alert = error || (["", "points", "insights"].includes(path) ? history.error || history.refreshError || data.error || data.refreshError || candidates.error || candidates.refreshError : undefined);
+  const alertLine = alert ? <p className="book-note" role="alert">{tr(alert)}
+    <button type="button" className="lk" onClick={() => { setError(""); update(); }}>{tr("刷新")}</button>
+    {alert.includes("更适合聊聊") && <button type="button" className="lk" onClick={() => openContextAgent({ mode: "read", attachedContext: preparation ? {
+      topicId: `dream-point-${pointKey(preparation.point.source)}`, title: preparation.point.title,
+      currentUnderstanding: preparation.point.notes?.situation ?? preparation.point.title,
+      reason: "用户想聊聊这个时刻的经历和感受。",
+    } : undefined })}>{tr("聊聊这段")}</button>}</p> : null;
+
   let content;
-  if (path === "points") content = (data.loading && !known) || (candidates.loading && !candidates.data) ? <p role="status">{tr("正在查找入梦点…")}</p> :
-    <Points key={location.search} points={points} described={known?.described ?? []} runs={runs} fresh={fresh}
-    discovering={discovering} discovery={discovery} choose={prepare} discover={discover} preferences={preferences} busy={busy} inspect={inspect}
-    prefer={(key, preference) => void act(() => post("/api/dreams/points/preference" + query, { key, preference }))} />;
-  else if (path === "describe") content = <DescribeDream initial={fork?.title ?? entry} initialDate={fork?.date} scenario={fork?.scenario} busy={busy} save={saveDescription} />;
-  else if (path === "prepare") content = preparation ? loadingPoint ? <p role="status">{tr("正在查看入梦环境…")}</p> :
-    <PrepareDream key={preparation.nonce} {...preparation} busy={busy} start={start} inspect={inspect}
+  if (path === "points") content = <DreamPoints key={location.search} points={points} described={known?.described ?? []} runs={runs} fresh={fresh}
+    discovering={discovering} discovery={discovery} choose={prepare} describe={() => navigate("/dreams/describe")} discover={discover}
+    preferences={preferences} busy={busy} loading={(data.loading && !known) || (candidates.loading && !candidates.data)}
+    alert={alertLine} initialTab={new URLSearchParams(location.search).get("tab") ?? undefined}
+    prefer={(key, preference) => void act(() => post("/api/dreams/points/preference" + query, { key, preference }))} inspect={inspect} />;
+  else if (path === "describe") content = <DescribeDream initial={fork?.title ?? entry} initialDate={fork?.date} scenario={fork?.scenario} busy={busy} save={saveDescription} alert={alertLine} />;
+  else if (path === "prepare") content = preparation ? loadingPoint ? <DreamPageFrame page="dprep"><p className="book-note" role="status">{tr("正在查看入梦环境…")}</p></DreamPageFrame> :
+    <PrepareDream key={preparation.nonce} {...preparation} busy={busy} start={start} inspect={inspect} alert={alertLine} cancel={() => navigate("/dreams/points")}
       recommend={async (point, signal) => (await api<{ suggestions: string[] }>("/api/dreams/suggestions", {
         method: "POST", body: JSON.stringify({ knowledgeBaseId, point }), signal,
       })).suggestions} /> :
-    <DreamEmpty title={tr("先选择一个入梦点")}><Link to="/dreams/points">{tr("浏览入梦点")}</Link></DreamEmpty>;
-  else if (path === "insights") content = <><DreamCrumb label={tr("已收藏的洞察")} /><DreamHeading title={tr("从梦境带回的洞察")} />
-    {collection.insights.length ? collection.insights.map(item => <article className="dream-panel" key={item.runId + item.key + item.savedAt}><p>{item.text}</p>
-      {item.sourceDeleted ? <small>{tr("来源梦境已删除")}</small> : <Link to={`/dreams/${item.runId}`}>{tr("回到梦境")}</Link>}</article>) :
-      <DreamEmpty title={tr("还没有收藏的洞察")}><Link to="/dreams">{tr("返回梦境")}</Link></DreamEmpty>}</>;
-  else if (run) content = dreamActive(run) || mode === "progress" || !run.report ? <Progress run={run} busy={busy}
+    <DreamPageFrame page="dprep"><div className="dempty"><b>{tr("先选择一个入梦点")}</b>
+      <button type="button" className="btn" onClick={() => navigate("/dreams/points")}>{tr("浏览入梦点")}</button></div></DreamPageFrame>;
+  else if (path === "insights") content = <Insights collection={collection} alert={alertLine} navigate={navigate} />;
+  else if (run) content = dreamActive(run) || mode === "progress" || !run.report ? <DreamProgress run={run} busy={busy} alert={alertLine}
     cancel={() => void act(() => post(`/api/dreams/${run.id}/cancel${query}`))}
-    resume={() => void act(() => post(`/api/dreams/${run.id}/resume${query}`))} again={() => rerun(run)} /> :
+    resume={() => void act(() => post(`/api/dreams/${run.id}/resume${query}`))} again={() => rerun(run)} navigate={navigate} /> :
     <DreamDetail key={run.id} run={run} previous={previousAvailable && !previous.error && previous.data?.id === run.previousRunId ? previous.data : undefined}
-      previousMissing={!!history.data && !previousAvailable} collection={collection} busy={busy}
+      previousMissing={!!history.data && !previousAvailable} collection={collection} busy={busy} alert={alertLine}
       favorite={() => void act(() => post(`/api/dreams/${run.id}/favorite${query}`, { on: !collection.favorites.includes(run.id) }))}
       rerun={() => rerun(run)} save={key => void act(() => post(`/api/dreams/${run.id}/insights${query}`, { key }))}
       correct={node => rerun(run, node, true)} fork={node => forkFrom(run, node)} />;
-  else if (path) content = detail.error ? <DreamEmpty title={tr("无法打开这个梦境")} text={tr(detail.error)}><Link to="/dreams">{tr("返回梦境")}</Link></DreamEmpty> : <p role="status">{tr("正在打开梦境…")}</p>;
-  else {
-    const shown = runs.filter(item => filter === "all" || filter === "live" && dreamActive(item) || filter === "done" && dreamFinished(item) || filter === "star" && collection.favorites.includes(item.id));
-    const suggestions = points.filter(point => preferences[pointKey(point.source)] !== "ignored").slice(0, 3);
-    content = <>
-      <header className="dream-entry"><h1>{tr("今晚，在哪里入梦？")}</h1><p>{tr("描述一个你想重新选择的时刻，或者从人生阶段里挑一个。")}</p>
-        <form className="dream-ask" onSubmit={event => { event.preventDefault(); if (entry.trim()) { setFork(undefined); go("/dreams/describe"); } }}>
-          <input aria-label={tr("描述入梦点")} placeholder={tr("例如：如果当年我选了另一个专业……")} value={entry} maxLength={300} onChange={event => setEntry(event.target.value)} />
-          <button className="dream-primary" disabled={!entry.trim()}>{tr("描述并入梦")}</button>
-        </form>
-        <p className="dream-entry-hint">{suggestions.length ? tr("或从人生阶段里挑") : tr("可以从这样的假如说起")}</p>
-        <div className="dream-chips">
-          {suggestions.length ? suggestions.map(point => <button key={pointKey(point.source)} onClick={() => prepare(point)}>{point.title} <small>{point.suggestedDecisionAt?.earliest.slice(0,7)}</small></button>) :
-            [tr("如果大学选了另一个专业"), tr("如果毕业时没有留在这座城市"), tr("如果当年接受了那个 offer")].map(text => <button key={text} onClick={() => { setEntry(text); document.querySelector<HTMLInputElement>(".dream-ask input")?.focus(); }}>{text}</button>)}
-          <Link className="dream-button" to="/dreams/points">{tr("全部入梦点 · 重新发现")}</Link>
-        </div>
-      </header>
-      <div className="dream-library-head"><h2>{tr("我的梦境")} <small>{tr("${count} 个梦", { count: runs.length })}</small></h2>
-        <div className="dream-segment" aria-label={tr("梦境筛选")}>{([["all", tr("全部")],["live", tr("做梦中")],["done", tr("已醒来")],["star", tr("已收藏")]] as const).map(([key,label]) => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}</div>
-      </div>
-      {history.loading && !history.data ? <p role="status">{tr("正在打开梦境…")}</p> : shown.length ? <div className="dream-grid">{shown.map(item => <article className="dream-card-frame" key={item.id}>
-        <Link className="dream-card" to={`/dreams/${item.id}${dreamActive(item) ? "/progress" : ""}`}>
-        <span className={`dream-status ${dreamActive(item) ? "supported" : ""}`}>{item.status === "ready" && item.verification === "unreviewed" ? tr("未核对的梦") : item.status === "partial" && item.resumable ? tr("核对未完成") : tr(statuses[item.status])}{dreamActive(item) && item.progress ? tr(" · ${finished}/${total} 条", { finished: item.progress.finished, total: item.progress.total }) : ""}</span>
-        <h3>{dreamTitle(item)}</h3>
-        <p>{(dreamActive(item) && item.updates?.at(-1)?.text) || item.point.decisionAt.earliest}</p>
-        <DreamFork count={(item.branchCount ?? item.progress?.total ?? item.point.alternatives?.length ?? 2) + 1} />
-        <div className="dream-card-foot">{item.finishedAt ? new Date(item.finishedAt).toLocaleDateString() : item.point.decisionAt.earliest}{collection.favorites.includes(item.id) ? tr(" · 已收藏") : ""}<span>{tr("打开梦境 →")}</span></div>
-        </Link>
-        <button className="dream-card-delete" type="button" title={tr("删除梦境")} aria-label={tr("删除梦境「${title}」", { title: dreamTitle(item) })} onClick={() => setDeleteTarget(item)}><Icon name="trash" size={17} /></button>
-      </article>)}</div> : <DreamEmpty title={tr(filter === "all" ? "还没有梦" : filter === "star" ? "还没有收藏的梦" : "这个分类里暂时没有梦")} text={filter === "all" ? tr("选一个入梦点，第一个梦会出现在这里。") : undefined} />}
-      {!!collection.insights.length && <Link className="dream-insights-link" to="/dreams/insights">{tr("查看已收藏的洞察 →")}</Link>}
-    </>;
-  }
-  const alert = error || (["", "points", "insights"].includes(path) ? history.error || history.refreshError || data.error || data.refreshError || candidates.error || candidates.refreshError : undefined);
-  return <div className="dream-page">
-    {alert && <div className="dream-error" role="alert">{tr(alert)} <button className="dream-ghost" onClick={() => { setError(""); update(); }}>{tr("刷新")}</button>
-      {alert.includes("更适合聊聊") && <button onClick={() => openContextAgent({ mode: "read", attachedContext: preparation ? {
-        topicId: `dream-point-${pointKey(preparation.point.source)}`, title: preparation.point.title,
-        currentUnderstanding: preparation.point.notes?.situation ?? preparation.point.title,
-        reason: "用户想聊聊这个时刻的经历和感受。",
-      } : undefined })}>{tr("聊聊这段")}</button>}</div>}
+  else if (path) content = detail.error ? <DreamPageFrame page="ddetail"><div className="dempty"><b>{tr("无法打开这个梦境")}</b><p>{tr(detail.error)}</p>
+    <button type="button" className="btn" onClick={() => navigate("/dreams")}>{tr("返回梦境")}</button></div></DreamPageFrame>
+    : <DreamPageFrame page="ddetail"><p className="book-note" role="status">{tr("正在打开梦境…")}</p></DreamPageFrame>;
+  else content = <DreamHome runs={runs} points={points} collection={collection} preferences={preferences} filter={filter} setFilter={setFilter}
+    entry={entry} setEntry={setEntry} busy={busy} loading={history.loading && !runs.length} alert={alertLine} prepare={prepare} navigate={navigate} onDelete={setDeleteTarget} />;
+
+  return <>
     {content}
     {deleteTarget && createPortal(<ConfirmDeleteDialog title={tr("删除这个梦境？")}
       description={tr(dreamActive(deleteTarget) ? "这次推演会停止，梦境档案将从本机删除。" : "梦境档案将从本机删除。")}
@@ -323,5 +192,100 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
       }} />, document.body)}
     <PageAgentContext context={{ scope: tr("梦境"), title: run ? dreamTitle(run) : tr("聊聊另一个选择"), summary: run?.report?.summary,
       defaultMode: "read", suggestions: [tr("这段推演用了哪些依据？"), tr("我想补充当时的处境。")] }} />
-  </div>;
+  </>;
+}
+
+/** 只有提示行的一页：加载中、打开失败这类占位。 */
+function DreamPageFrame({ page, children }: { page: "dprep" | "ddetail"; children?: React.ReactNode }) {
+  return <BookPage page={page}><div className="wr">{children}</div></BookPage>;
+}
+
+type HomeProps = {
+  runs: DreamRunListItem[]; points: DreamPointCandidate[]; collection: DreamCollection;
+  preferences: NonNullable<DreamCollection["pointPreferences"]>; filter: "all" | "live" | "done" | "star"; setFilter: (value: "all" | "live" | "done" | "star") => void;
+  entry: string; setEntry: (value: string) => void; busy: boolean; loading: boolean; alert?: React.ReactNode;
+  prepare: (point: DreamPointCandidate) => void; navigate: (to: string) => void; onDelete: (run: DreamRunListItem) => void;
+};
+
+/** 梦境首页：今晚在哪里入梦，加上已有的梦，像目录一样翻着看。 */
+function DreamHome({ runs, points, collection, preferences, filter, setFilter, entry, setEntry, busy, loading, alert, prepare, navigate, onDelete }: HomeProps) {
+  const { t } = useI18n();
+  const [listRoot, listCols, pager] = useColumnPager(filter);
+  const shown = runs.filter(item => filter === "all" || filter === "live" && dreamActive(item) || filter === "done" && dreamFinished(item) || filter === "star" && collection.favorites.includes(item.id));
+  const suggestions = points.filter(point => preferences[pointKey(point.source)] !== "ignored").slice(0, 3);
+  return <BookPage page="dream" title={t("今晚，在哪里入梦？")} sub={t("描述一个你想重新选择的时刻，或者从人生阶段里挑一个。")} pager={pager}
+    tools={<>
+      <button type="button" onClick={() => navigate("/dreams/points")}>{t("入梦点")}</button>
+      <button type="button" onClick={() => navigate("/dreams/insights")}>{t("已收藏的洞察 ${count}", { count: collection.insights.length })}</button>
+      <button type="button" onClick={() => navigate("/predict-self")}>{t("看见未来 ›")}</button>
+    </>}>
+    <div className="wr">
+      {alert}
+      <form className="ask" onSubmit={event => { event.preventDefault(); if (entry.trim()) navigate("/dreams/describe"); }}>
+        <input aria-label={t("描述入梦点")} placeholder={t("例如：如果当年我选了另一个专业……")} value={entry} maxLength={300} onChange={event => setEntry(event.target.value)} />
+        <button className="btn red" disabled={!entry.trim() || busy}>{t("描述并入梦")}</button>
+      </form>
+      <p className="pencil-note ask-note">{suggestions.length ? t("或从人生阶段里挑") : t("可以从这样的假如说起")}</p>
+      <div className="flt">
+        {suggestions.length ? suggestions.map(point => <button type="button" key={pointKey(point.source)} className="chip" onClick={() => prepare(point)}>
+          {point.title} <small>{point.suggestedDecisionAt?.earliest.slice(0, 7)}</small></button>) :
+          [t("如果大学选了另一个专业"), t("如果毕业时没有留在这座城市"), t("如果当年接受了那个 offer")].map(text =>
+            <button type="button" key={text} className="chip" onClick={() => { setEntry(text); document.querySelector<HTMLInputElement>(".ask input")?.focus(); }}>{text}</button>)}
+        <button type="button" className="lk sm" onClick={() => navigate("/dreams/points")}>{t("全部入梦点 · 重新发现 ›")}</button>
+      </div>
+      <div className="lh2"><span className="h2">{t("我的梦境")} <small>{t("${count} 个梦", { count: runs.length })}</small></span>
+        <div className="lt sm" role="group" aria-label={t("梦境筛选")}>
+          {([["all", t("全部")], ["live", t("做梦中")], ["done", t("已醒来")], ["star", t("已收藏")]] as const).map(([key, label]) =>
+            <button type="button" key={key} className={filter === key ? "on" : ""} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+        </div>
+      </div>
+      <div className="pgs dpg" ref={listRoot} aria-label={t("我的梦境")}><div className="cols" ref={listCols}>
+        <div className="dgrid2">
+          {loading ? <p className="book-note" role="status">{t("正在打开梦境…")}</p> :
+            shown.length ? shown.map(item => <article className="dcard" key={item.id}>
+              <button type="button" className="dc" onClick={() => navigate(`/dreams/${item.id}${dreamActive(item) ? "/progress" : ""}`)}>
+                <span className={`dst${dreamActive(item) ? " live" : ""}`}>{cardStatus(item, t)}</span>
+                <b>{dreamTitle(item)}</b>
+                <em>{(dreamActive(item) && item.updates?.at(-1)?.text) || item.point.decisionAt.earliest}</em>
+                <DreamFork count={(item.branchCount ?? item.progress?.total ?? item.point.alternatives?.length ?? 2) + 1} />
+                <small><span>{item.finishedAt ? new Date(item.finishedAt).toLocaleDateString() : item.point.decisionAt.earliest}{collection.favorites.includes(item.id) ? t(" · 已收藏") : ""}</span>
+                  <span>{t("打开梦境 →")}</span></small>
+              </button>
+              <button type="button" className="dx" title={t("删除梦境")} aria-label={t("删除梦境「${title}」", { title: dreamTitle(item) })} onClick={() => onDelete(item)}>×</button>
+            </article>) :
+            <div className="dempty">{t(filter === "all" ? "还没有梦" : filter === "star" ? "还没有收藏的梦" : "这个分类里暂时没有梦")}
+              {filter === "all" ? <p>{t("选一个入梦点，第一个梦会出现在这里。")}</p> : null}</div>}
+        </div>
+      </div></div>
+    </div>
+  </BookPage>;
+}
+
+function cardStatus(item: DreamRunListItem, t: (key: string, params?: Record<string, string | number>) => string): string {
+  const base = item.status === "ready" && item.verification === "unreviewed" ? t("未核对的梦")
+    : item.status === "partial" && item.resumable ? t("核对未完成") : t(dreamStatuses[item.status]);
+  return base + (dreamActive(item) && item.progress ? t(" · ${finished}/${total} 条", { finished: item.progress.finished, total: item.progress.total }) : "");
+}
+
+/** 已收藏的洞察：从梦里带回来的话，一页页翻。 */
+function Insights({ collection, alert, navigate }: { collection: DreamCollection; alert?: React.ReactNode; navigate: (to: string) => void }) {
+  const { t } = useI18n();
+  const [listRoot, listCols, pager] = useColumnPager(collection.insights.length);
+  return <BookPage page="dins" title={t("从梦境带回的洞察")} sub={t("已收藏的洞察")} pager={pager}
+    tools={collection.insights.length ? <button type="button" onClick={() => navigate("/dreams")}>{t("返回梦境")}</button> : undefined}>
+    <div className="wr">
+      {alert}
+      <div className="pgs dinsl" ref={listRoot} aria-label={t("已收藏的洞察")}><div className="cols" ref={listCols}>
+        <div className="dlist">
+          {collection.insights.length ? collection.insights.map(item => <div className="ins" key={item.runId + item.key + item.savedAt}>
+            <p>{item.text}</p>
+            {item.sourceDeleted ? <small>{t("来源梦境已删除")}</small> :
+              <button type="button" className="lk sm" onClick={() => navigate(`/dreams/${item.runId}`)}>{t("回到梦境")}</button>}
+          </div>) :
+          <div className="dempty"><b>{t("还没有收藏的洞察")}</b>
+            <button type="button" className="btn" onClick={() => navigate("/dreams")}>{t("返回梦境")}</button></div>}
+        </div>
+      </div></div>
+    </div>
+  </BookPage>;
 }

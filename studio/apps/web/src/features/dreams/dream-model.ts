@@ -4,6 +4,7 @@ export { dreamTitle } from "@the-way-here/shared";
 
 export const dreamActive = (run: DreamRun) => run.status === "queued" || run.status === "running";
 export const dreamFinished = (run: DreamRun) => ["ready", "partial", "insufficient"].includes(run.status);
+export const dreamStatuses: Record<DreamRun["status"], string> = { queued: "等待入梦", running: "做梦中", ready: "已醒来", partial: "部分完成", insufficient: "依据较少", failed: "核对未完成", cancelled: "已停止" };
 export const pointKey = (source: DreamPointCandidate["source"]) => source.kind + ":" + ("pageId" in source ? source.pageId : source.pointId);
 
 export function dreamParagraphs(text: string): string[] {
