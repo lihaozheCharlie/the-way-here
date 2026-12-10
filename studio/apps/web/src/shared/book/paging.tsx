@@ -11,7 +11,12 @@ export type ColumnRefs = [React.RefObject<HTMLDivElement | null>, React.RefObjec
 
 const single = { page: 0, count: 1 };
 
-export function useColumnPager(resetKey?: unknown): [...ColumnRefs, ColumnPager] {
+/** 新打开的分栏从哪一头看起。往回翻到上一篇时落在它的最后一栏，这个要求放在路由状态里带过去。 */
+export type PagerStart = "start" | "end";
+export const pagerFromEnd = { pager: "end" } as const;
+export const pagerStart = (state: unknown): PagerStart => ((state as { pager?: unknown } | null)?.pager === "end" ? "end" : "start");
+
+export function useColumnPager(resetKey?: unknown, start: PagerStart = "start"): [...ColumnRefs, ColumnPager] {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const colsRef = useRef<HTMLDivElement | null>(null);
   const wanted = useRef(0);
@@ -19,19 +24,20 @@ export function useColumnPager(resetKey?: unknown): [...ColumnRefs, ColumnPager]
 
   const settle = useCallback(() => {
     const element = colsRef.current;
-    if (!element) { wanted.current = 0; setState(single); return; }
+    if (!element) { if (Number.isFinite(wanted.current)) wanted.current = 0; setState(single); return; }
     const width = element.clientWidth;
     if (!width) return;
     element.style.columnWidth = `${width}px`;
     const count = Math.max(1, Math.round(element.scrollWidth / width));
     const page = Math.max(0, Math.min(wanted.current, count - 1));
-    wanted.current = page;
+    // 要求落在最后一栏时先留着它：内容到齐之前量不出最后一栏，到了再落。
+    if (Number.isFinite(wanted.current)) wanted.current = page;
     element.scrollLeft = page * width;
     if (rootRef.current) rootRef.current.dataset.n = String(count);
     setState((current) => current.page === page && current.count === count ? current : { page, count });
   }, []);
 
-  useLayoutEffect(() => { wanted.current = 0; }, [resetKey]);
+  useLayoutEffect(() => { wanted.current = start === "end" ? Number.POSITIVE_INFINITY : 0; }, [resetKey, start]);
   // 每次渲染后都量一遍：分栏可能这时才挂上（数据到了才出现），内容也会增减。
   useLayoutEffect(() => { settle(); });
   useEffect(() => {

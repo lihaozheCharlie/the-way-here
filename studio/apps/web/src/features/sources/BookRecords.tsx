@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { photoAssetUrl, type PhotoMemory, type SourceImportBatch, type WikiPage, type WikiPageSummary } from "@the-way-here/shared";
 import { BookPage, PagerMore } from "../../shared/book/BookPage";
-import { useColumnPager } from "../../shared/book/paging";
+import { pagerFromEnd, pagerStart, useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { documentHeadingPrefix, MarkdownBody, markdownWithoutSourceRelations, editableMarkdownDocument } from "../../shared/markdown";
 import { apiPageHref, pageHref, type ReturnContext } from "../../shared/routing";
@@ -82,15 +82,17 @@ export function BookRecordPage({ revision, knowledgeBaseId }: { revision: number
   const siblings = useMemo(() => bookRecords(list).filter((record) => kind === "all" || record.kind === kind), [list, kind]);
   const at = siblings.findIndex((record) => record.page.id === id);
   const record: BookRecord | undefined = siblings[at];
-  const [bodyRoot, bodyCols, pager] = useColumnPager(id);
+  const [bodyRoot, bodyCols, pager] = useColumnPager(id, pagerStart(location.state));
   const [threadSheet, setThreadSheet] = useState({ id, page: 0 });
 
   function go(direction: 1 | -1) {
     const target = siblings[at + direction];
     if (!target) return;
     const to = recordLink(target.page.id, kind);
-    if (turn) turn(direction > 0 ? "forward" : "backward", () => navigate(to));
-    else navigate(to);
+    // 往回翻到上一篇时落在它的最后一栏，接着往回翻。
+    const state = direction < 0 ? pagerFromEnd : undefined;
+    if (turn) turn(direction > 0 ? "forward" : "backward", () => navigate(to, { state }));
+    else navigate(to, { state });
   }
 
   if (!loading && !page) return <BookPage page="log" tools={<span>{t(recordKindNames[record?.kind ?? "notes"])}</span>}>

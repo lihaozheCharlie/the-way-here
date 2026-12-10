@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import type { LifeMapView, SectionedPageView, StructuredCard, WikiPageSummary } from "@the-way-here/shared";
 import { BookPage, PagerMore } from "../../shared/book/BookPage";
-import { useColumnPager } from "../../shared/book/paging";
+import { pagerFromEnd, pagerStart, useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
@@ -129,16 +129,18 @@ export function BookInsight({ revision }: { revision: number }) {
   const selected = filtered.find((card) => card.id === selectedId) || filtered[0];
   const position = selected ? filtered.findIndex((card) => card.id === selected.id) : -1;
   const pageTags = (card?: StructuredCard) => shownTags(pages?.find((page) => page.id === card?.id)?.tags || []);
-  const [detailRoot, detailCols, pager] = useColumnPager(`${it}:${selected?.id}:${needle}`);
+  const [detailRoot, detailCols, pager] = useColumnPager(`${it}:${selected?.id}:${needle}`, pagerStart(useLocation().state));
 
-  function selectItem(id: string) {
-    setParams((current) => { const next = new URLSearchParams(current); next.set("it", it); next.set("item", id); return next; });
+  function selectItem(id: string, state?: { pager: "end" }) {
+    const next = new URLSearchParams(params); next.set("it", it); next.set("item", id);
+    navigate({ search: `?${next}` }, state ? { state } : undefined);
     setFull(false);
   }
   function move(delta: 1 | -1) {
     const next = filtered[position + delta];
     if (!next) return;
-    const go = () => selectItem(next.id);
+    // 往回翻到上一条时落在它的最后一栏，接着往回翻。
+    const go = () => selectItem(next.id, delta < 0 ? pagerFromEnd : undefined);
     if (turn) turn(delta > 0 ? "forward" : "backward", go);
     else go();
   }

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
  * 设计稿对照：同一视口下，把设计稿的每一页和实现里的对应页各截一张，并排存成一张图；
  * 再量两边的页面骨架（.in 里面同签名元素的位置和大小，换算成舞台坐标）。
  * 内容本来就不同（设计稿是演示数据），所以这不是像素 diff，看的是骨架对不对得上。
+ * 封面、小柴面板、偏好设置这三个状态只截图不量骨架（两边的类名对不上）。
  * 只量不判：差异列出来给人看，退出码永远是 0。
  * 用法：先起好应用和设计稿的静态服务，再
  *   node scripts/verify-book-parity.mjs --mockup http://127.0.0.1:43901/index.html --app http://127.0.0.1:43921
@@ -21,7 +22,11 @@ const [width, height] = (arg('--viewport', '1280x800')).split('x').map(Number);
 const TOLERANCE = 3, TURN_MS = 1500;
 
 const turnTo = (page, route) => page.evaluate(to => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
+// 设计稿的页面函数是全局的，在它的页面里求值。
+const run = source => mockup.evaluate(code => (0, eval)(code), source);
 const click = selector => async page => { await page.locator(`#main-content ${selector}`).first().click(); };
+// 小柴一直在呼吸，Playwright 等不到它停下，按坐标点。
+const clickCentre = async (page, selector) => { const box = await page.locator(selector).first().boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
 // [设计稿页面, 实现里的入口路由, 进去之后再点什么]
 const pages = [
   ['toc', '/toc'], ['now', '/'], ['talks', '/questions'], ['logs', '/sources'], ['know', '/knowledge'],
@@ -37,8 +42,13 @@ const mockupGo = {
   talk: "S.q=0; go(idx('talk'))", log: "S.e=0; go(idx('log'))",
   ddesc: "go(idx('ddesc'))", dprep: "go(idx('dpoints'))",
 };
+// [状态名, 设计稿怎么摆到这个状态, 实现怎么摆到这个状态]
+const states = [
+  ['cover', () => run('closeBook()'), () => app.goto(`${appUrl}/`)],
+  ['companion', () => run("openBook(); go(idx('now')); openPal()"), async () => { await app.locator('.cover').click(); await app.waitForTimeout(TURN_MS); await turnTo(app, '/'); await app.waitForTimeout(TURN_MS); await clickCentre(app, 'button.cbot'); }],
+  ['settings', () => run('closePal(); openPrefs()'), async () => { await app.keyboard.press('Escape'); await app.waitForTimeout(600); await app.locator('.ltabs .gear').click(); }],
+];
 
-/** 页面骨架：.in 里每个带类名的元素，签名是「标签.类名」加同签名第几个；位置和大小换算到舞台坐标。 */
 function skeleton(root) {
   const stage = root.closest('.book-stage') || root.closest('#stage');
   const stageBox = stage.getBoundingClientRect();
@@ -69,13 +79,22 @@ const context = await browser.newContext({ viewport: { width, height } });
 await context.addInitScript(() => localStorage.setItem("the-way-here.model-onboarding.dismissed", "true"));
 const [mockup, app, sheet] = await Promise.all([context.newPage(), context.newPage(), context.newPage()]);
 const report = {};
+
+async function sideBySide(name, leftLabel, rightLabel) {
+  const [leftShot, rightShot] = await Promise.all([mockup.screenshot({ clip: await stageClip(mockup) }), app.screenshot({ clip: await stageClip(app) })]);
+  const figure = (shot, caption) => `<figure style="margin:0"><img src="data:image/png;base64,${shot.toString('base64')}"><figcaption style="color:#eee;font:14px system-ui;padding:6px 10px">${caption}</figcaption></figure>`;
+  await sheet.setContent(`<body style="margin:0;display:flex;gap:16px;background:#1d1a17">${figure(leftShot, leftLabel)}${figure(rightShot, rightLabel)}</body>`);
+  await sheet.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
+}
+
 try {
   await mockup.goto(mockupUrl);
-  await mockup.evaluate(() => window.openBook());
+  await run('openBook()');
   await app.goto(`${appUrl}/toc`);
   await app.locator('.book-stage[data-book-closed="false"]').waitFor({ timeout: 8000 });
+
   for (const [id, route, step] of pages) {
-    await mockup.evaluate(code => { (0, eval)(code); }, mockupGo[id] ?? `go(idx('${id}'))`);
+    await run(mockupGo[id] ?? `go(idx('${id}'))`);
     await mockup.waitForTimeout(TURN_MS);
     if (id === 'dprep') {
       await mockup.locator('#base summary').first().click().catch(() => undefined);
@@ -92,10 +111,15 @@ try {
       .map(key => ({ key, mockup: leftBoxes[key], app: rightBoxes[key] }));
     report[id] = { page: await app.locator('.book-stage').getAttribute('data-book-page'), shared: shared.length, mockup: Object.keys(leftBoxes).length, app: Object.keys(rightBoxes).length, deltas };
 
-    const [leftShot, rightShot] = await Promise.all([mockup.screenshot({ clip: await stageClip(mockup) }), app.screenshot({ clip: await stageClip(app) })]);
-    await sheet.setContent(`<body style="margin:0;display:flex;gap:16px;background:#1d1a17"><figure style="margin:0"><img src="data:image/png;base64,${leftShot.toString('base64')}"><figcaption style="color:#eee;font:14px system-ui;padding:6px 10px">设计稿 · ${id}</figcaption></figure><figure style="margin:0"><img src="data:image/png;base64,${rightShot.toString('base64')}"><figcaption style="color:#eee;font:14px system-ui;padding:6px 10px">实现 · ${route}</figcaption></figure></body>`);
-    await sheet.screenshot({ path: path.join(out, `${id}.png`), fullPage: true });
+    await sideBySide(id, `设计稿 · ${id}`, `实现 · ${route}`);
     console.log(`${id.padEnd(9)} ${String(report[id].page).padEnd(9)} 骨架元素 ${String(shared.length).padStart(3)}（设计稿 ${String(report[id].mockup).padStart(3)}，实现 ${String(report[id].app).padStart(3)}）  偏差>${TOLERANCE}：${String(deltas.length).padStart(2)}${deltas.length ? '  ' + deltas.slice(0, 5).map(item => `${item.key} ${item.mockup.join(',')} → ${item.app.join(',')}`).join(' | ') : ''}`);
+  }
+
+  for (const [id, showMockup, showApp] of states) {
+    await showMockup();
+    await showApp();
+    await Promise.all([mockup.waitForTimeout(TURN_MS), app.waitForTimeout(TURN_MS)]);
+    await sideBySide(`state-${id}`, `设计稿 · ${id}`, `实现 · ${id}`);
   }
 } finally {
   await writeFile(path.join(out, 'report.json'), `${JSON.stringify(report, null, 1)}\n`);

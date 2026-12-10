@@ -39,7 +39,7 @@ export function BookReadPage({ revision }: { revision: number }) {
   }
 
   return <>
-    <BookPage page="read" title={page ? demo.title(page.title) : t("阅读")} sub={page ? `${category}${date ? `\u3000${date}` : ""}` : undefined} back={back}
+    <BookPage page="read" title={page ? demo.title(page.title) : t("阅读")} sub={page ? `${category}${date ? `\u3000${date}` : ""}` : undefined} back={back} pager={pager}
       tools={page ? <Link to={editHref} state={{ returnTo: here, returnLabel: t("回到这一页") }}>{t("编辑这一页")} ›</Link> : undefined}>
       <div className="wr read-page">
         <div className="pgs ovp" ref={root}><div className="cols rdr" ref={cols}>

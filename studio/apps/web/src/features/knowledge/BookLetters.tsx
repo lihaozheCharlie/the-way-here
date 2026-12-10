@@ -5,6 +5,7 @@ import { BookPage, PagerMore } from "../../shared/book/BookPage";
 import { useColumnPager } from "../../shared/book/paging";
 import { documentHeadingPrefix, MarkdownBody } from "../../shared/markdown";
 import { apiPageHref } from "../../shared/routing";
+import { editableMarkdownDocument } from "../../shared/document-model";
 import { useApi } from "../../shared/use-api";
 import { tr, uiDateLocale, useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -124,10 +125,11 @@ export function Letters({ revision }: { revision: number }) {
   const knownLens = Boolean(activeLensName);
 
   const originalBody = useApi<WikiPage>(selected && (!activeVersion || activeVersion.id === "original") ? apiPageHref(selected.page.id) : "", revision);
+  // 信的标题已经写在信纸上了；正文读服务端转好的版本，「依据」里的双链才是能点回记录的链接。
   const bodyMarkdown = activeVersion && activeVersion.id !== "original"
     ? activeVersion.markdown
     : originalBody.data
-      ? demo.englishDocument(originalBody.data.relativePath, originalBody.data.markdown, originalBody.data.outgoingLinks) ?? originalBody.data.markdown
+      ? editableMarkdownDocument(demo.englishDocument(originalBody.data.relativePath, originalBody.data.markdown, originalBody.data.outgoingLinks) ?? originalBody.data.renderedMarkdown, true).body
       : "";
   const [bodyRoot, bodyCols, pager] = useColumnPager(`${selected?.page.id}:${activeVersion?.id}`);
   // 没有可用的视角清单时，只能看不能重读；有清单才打开菜单。
