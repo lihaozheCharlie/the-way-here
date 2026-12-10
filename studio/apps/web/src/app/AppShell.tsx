@@ -48,6 +48,7 @@ import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/
 import { NotebookList } from "../features/knowledge-bases/NotebookList";
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
 import { bookPageAt, isRecordPath, type BookPageDef } from "../shared/book/registry";
+import { bookStartsClosed, readBookState, rememberBookState } from "../shared/book/book-state";
 import { BookNotices } from "../shared/book/BookPage";
 import { BookCompanion, companionPaperStyle } from "./book/BookCompanion";
 import { resumeDiaryRun, useDiaryRunState } from "../features/overview/useDiaryRun";
@@ -58,19 +59,10 @@ import { LegacyBookPage } from "./book/LegacyBookPage";
 type KnowledgeBaseSummary = VaultInfo["knowledgeBases"][number];
 
 const libraryLabelKey = "the-way-here.library-label";
-const bookOpenKey = "the-way-here.book-open";
 const utilityRoutes = ["/capture", "/preferences", "/privacy", "/conversation"];
 
 function readRememberedLibraryLabel() {
   try { return sessionStorage.getItem(libraryLabelKey) || ""; } catch { return ""; }
-}
-
-function rememberBookOpen(open: boolean) {
-  try { if (open) sessionStorage.setItem(bookOpenKey, "1"); else sessionStorage.removeItem(bookOpenKey); } catch { /* The book still opens for this session. */ }
-}
-
-function readBookOpen() {
-  try { return sessionStorage.getItem(bookOpenKey) === "1"; } catch { return false; }
 }
 
 export function AppShell({ revision }: { revision: number }) {
@@ -95,11 +87,11 @@ export function AppShell({ revision }: { revision: number }) {
   const detached = new URLSearchParams(location.search).has("detached");
   // 随手记、偏好设置这些是单独的小窗口；从正文里摘出来的页面也是一张纸，不放进书里。
   const plain = utilityWindow || detached;
-  const [closed, setClosed] = useState(() => !plain && location.pathname === "/" && !readBookOpen());
+  const [closed, setClosed] = useState(() => !plain && bookStartsClosed(location.pathname, readBookState()));
   const openedBefore = useRef(!closed);
-  // 书开着就记下来：刷新之后还开着，不管是点开封皮进来的，还是从别的页直接进来的。
+  // 书合上还是翻开都记下来：刷新之后照上次的样子，不管是点封皮进来的，还是从别的页直接进来的。
   // 随手记这类不放在书里的小窗口不算合上，不动这个记号。
-  useEffect(() => { if (!plain) rememberBookOpen(!closed); }, [closed, plain]);
+  useEffect(() => { if (!plain) rememberBookState(closed ? "closed" : "open"); }, [closed, plain]);
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
   const readerReturnContext = location.state as ReturnContext | null;
   const [readerLocation, setReaderLocation] = useState<LoadedReader>();
@@ -191,7 +183,8 @@ export function AppShell({ revision }: { revision: number }) {
     } catch (reason: any) {
       explicitKnowledgeBaseNavigation.current = false;
       setKnowledgeBaseSwitching(false);
-      setKnowledgeBaseError(reason.message);
+      // 连不上服务时浏览器只给一句「Failed to fetch」，照原样摆出来没人看得懂。
+      setKnowledgeBaseError(reason instanceof Error && reason.message === "Failed to fetch" ? t("没能连上服务，没有切换。请确认应用还在运行，再试一次。") : String(reason?.message ?? reason));
     }
   }
 
@@ -319,7 +312,8 @@ export function AppShell({ revision }: { revision: number }) {
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
     <Route path="/preferences" element={<SheetOnDesk onClose={() => undefined}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"}
-      notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget} /> : undefined} /></SheetOnDesk>} />
+      notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget}
+        onOpenExisting={canOpenExisting ? () => void openExistingKnowledgeBase() : undefined} /> : undefined} /></SheetOnDesk>} />
     <Route path="/privacy" element={<Privacy />} />
     <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
     <Route path="/" element={vault ? <BookNow key={vault.knowledgeBaseId} revision={revision} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />

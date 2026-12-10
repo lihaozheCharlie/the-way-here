@@ -649,6 +649,7 @@ export const enMessages: Record<string, string> = {
   "截屏": "Screenshots",
   "所选生活情景": "Selected life scenario",
   "所选空间": "Selected library",
+  "没能连上服务，没有切换。请确认应用还在运行，再试一次。": "The service could not be reached, so nothing was switched. Check that the app is still running and try again.",
   "打开Agent对话": "Open Agent chat",
   "打开偏好设置": "Open Preferences",
   "打开分类，回到完整理解与来源。": "Open the category and go back to the full understanding and its sources.",
