@@ -1,0 +1,25 @@
+/* 阅读：一篇整理出来的理解、人物或原始材料。正文像书页一样分栏读，小标题用手写体。 */
+.book-stage .wr.read-page { display: flex; flex-direction: column; }
+.book-stage .cols.rdr p { font-size: 15px; line-height: 2; color: var(--ink-2); margin: 0 0 4px; }
+.book-stage .cols.rdr :is(h2, h3, h4) { font-family: var(--hand); font-weight: 400; font-size: 26px; line-height: 1.3; margin: 12px 0 4px; break-after: avoid; }
+.book-stage .cols.rdr :is(ul, ol) { margin: 4px 0; padding-left: 1.4em; font-size: 15px; line-height: 1.9; color: var(--ink-2); }
+.book-stage .cols.rdr li { margin: 0; }
+.book-stage .cols.rdr a { color: var(--stamp); border-bottom: 1px solid color-mix(in srgb, var(--stamp) 60%, transparent); }
+.book-stage .cols.rdr blockquote { margin: 6px 0; padding-left: 14px; border-left: 2px solid color-mix(in srgb, var(--stamp) 45%, transparent); color: var(--ink-2); }
+.book-stage .cols.rdr :is(pre, table) { font-size: 13px; line-height: 1.6; }
+/* 正文读完是它牵出的线索：来源和引用它的页面，点开就能回去核对。 */
+.book-stage .cols.rdr .rtr { margin-top: 14px; padding-top: 8px; border-top: 1.5px dashed color-mix(in srgb, var(--rule) 40%, transparent); break-inside: avoid; }
+.book-stage .rtr .rt { display: flex; gap: 10px; margin-top: 6px; font-size: 12.5px; color: var(--pencil); }
+.book-stage .rtr .rt i { font-family: var(--type); font-style: normal; letter-spacing: .14em; flex: none; padding-top: 5px; }
+.book-stage .rtr .rt span { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 找一找：结果像目录一样按类列着，一条是题目加一句摘录，写不下就翻页。 */
+.book-stage .srow { padding-right: 100px; margin-top: 10px; }
+.book-stage .srow button { display: block; width: 100%; text-align: left; padding: 7px 0 6px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 45%, transparent); }
+.book-stage .srow .l { display: flex; align-items: baseline; gap: 10px; }
+.book-stage .srow .k { font-family: var(--type); font-size: 11px; color: var(--ink-2); border: 1px solid currentColor; padding: 0 7px; border-radius: 2px; flex: none; }
+.book-stage .srow .t { font-family: var(--hand); font-size: 24px; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-stage .srow .ld { flex: 1; min-width: 20px; border-bottom: 2px dotted color-mix(in srgb, var(--rule) 45%, transparent); transform: translateY(-5px); }
+.book-stage .srow .x { display: block; font-size: 12.5px; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-stage .srow button:hover .t { color: var(--stamp); }
+.book-stage .srow .sgh { margin-top: 14px; }

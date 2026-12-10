@@ -6,6 +6,18 @@
  * A missing key falls back to the Chinese source string.
  */
 export const enMessages: Record<string, string> = {
+  "回到这一页": "Back to this page",
+  "编辑这一页": "Edit this page",
+  "在笔记里找": "Search the notebook",
+  "想找什么？": "What are you looking for?",
+  "找一找": "Look it up",
+  "“${query}”　找到 ${count} 项": "“${query}” · ${count} found",
+  "记过的、想明白的，都在这里找。": "Anything you wrote or worked out can be found here.",
+  "想找什么，就写在上面的线上。": "Write what you're looking for on the line above.",
+  "正在找…": "Looking…",
+  "没有找到。换一个词试试。": "Nothing found. Try another word.",
+  "在整理出来的理解和生活记录里找。": "Search the understandings and the life records.",
+  "最近的照片：${title}": "Latest photo: ${title}",
   "记下出现在你世界里的人。": "The people who appear in your world.",
   "正在整理人物与关系…": "Gathering people and relationships…",
   "暂时读不出人物。": "People can’t be read right now.",

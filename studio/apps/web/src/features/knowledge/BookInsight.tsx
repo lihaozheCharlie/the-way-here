@@ -42,6 +42,33 @@ function cardLinks(card: StructuredCard): Array<{ id: string; label: string }> {
   return links;
 }
 
+/** 一段正文里的行内写法：指向笔记的链接点开原文的浮层，其余链接、粗体和代码照排。 */
+function inline(text: string, open: (id: string) => void): ReactNode {
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g)) {
+    const at = match.index;
+    if (at > last) nodes.push(text.slice(last, at));
+    if (match[1]) {
+      const href = match[2]!;
+      let id = "";
+      if (href.startsWith("/page/")) { try { id = decodeURIComponent(href.slice("/page/".length)); } catch { id = ""; } }
+      nodes.push(id
+        ? <button key={at} type="button" className="lk" onClick={() => open(id)}>{match[1]}</button>
+        : <a key={at} href={href} target="_blank" rel="noreferrer">{match[1]}</a>);
+    } else if (match[3]) nodes.push(<strong key={at}>{match[3]}</strong>);
+    else nodes.push(<code key={at}>{match[4]}</code>);
+    last = at + match[0].length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+/** 页面上的标签：wiki/开头的是归类标记，分类名已经写在标题上面，不重复占一格。 */
+export function shownTags(tags: string[]): string[] {
+  return tags.filter((tag) => !tag.startsWith("wiki/"));
+}
+
 /** 旧地址并进这一页：/cards/… 与 /mental-models 仍然可达，只是换到对应分类。 */
 export function InsightRedirect({ kind, param = "item" }: { kind: InsightKind; param?: string }) {
   const [params] = useSearchParams();
@@ -104,7 +131,7 @@ export function BookInsight({ revision }: { revision: number }) {
   const selectedId = params.get("item");
   const selected = filtered.find((card) => card.id === selectedId) || filtered[0];
   const position = selected ? filtered.findIndex((card) => card.id === selected.id) : -1;
-  const pageTags = (card?: StructuredCard) => pages?.find((page) => page.id === card?.id)?.tags || [];
+  const pageTags = (card?: StructuredCard) => shownTags(pages?.find((page) => page.id === card?.id)?.tags || []);
   const [detailRoot, detailCols, pager] = useColumnPager(`${it}:${selected?.id}:${needle}`);
 
   function selectItem(id: string) {
@@ -143,13 +170,13 @@ export function BookInsight({ revision }: { revision: number }) {
       {it === "loop" ? <>
         <div className="cyc">{cycleFlowParts(selected).flatMap((part, index) => index ? [<i key={`a${index}`}>→</i>, <span key={`p${index}`} className="p">{part}</span>] : [<span key={`p${index}`} className="p">{part}</span>])}<i>↺</i><em>{t("又回到开头")}</em></div>
         <div>{([["循环定义", insightSectionText(selected, "循环")], ["代价", insightSectionText(selected, "代价")]] as Array<[string, string]>).map(([label, text]) => text ? <div key={label} className="kv"><i>{t(label)}</i><span>{text}</span></div> : null)}</div>
-        <div className="brk">✎ {t("有效中断")}<small>{insightSectionText(selected, "中断") || t(UNSOLVED)}</small></div>
+        <div className="brk">✎ {t("有效中断")}<small>{inline(insightSectionText(selected, "中断") || t(UNSOLVED), setReading)}</small></div>
       </> : null}
       {it === "model" ? <>
-        {(full ? selected.sections : selected.sections.slice(0, 2)).map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{section.body}</span></div>)}
+        {(full ? selected.sections : selected.sections.slice(0, 2)).map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{inline(section.body, setReading)}</span></div>)}
         {selected.sections.length > 2 ? <button type="button" className="lk sm" aria-expanded={full} onClick={() => setFull((value) => !value)}>{full ? t("收起完整模型") : t("阅读完整模型 ›")}</button> : null}
       </> : null}
-      {it === "line" || it === "sys" ? selected.sections.map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{section.body}</span></div>) : null}
+      {it === "line" || it === "sys" ? selected.sections.map((section) => <div key={section.heading} className="kv"><i>{demo.sectionHeading(section.heading)}</i><span>{inline(section.body, setReading)}</span></div>) : null}
       {it === "line" && !selected.sections.length ? <p>{insightExcerpt(insightCardDetail(selected), 240)}</p> : null}
       {links.length ? <>
         <div className="pencil-note insight-links-note">{t("牵出的线索")}</div>

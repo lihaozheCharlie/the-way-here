@@ -1,8 +1,12 @@
-import { Link } from "react-router-dom";
-import type { VaultInfo, WikiPageSummary } from "@the-way-here/shared";
+import { Link, useNavigate } from "react-router-dom";
+import { photoAssetUrl, type PhotoMemory, type SourceImportBatch, type VaultInfo, type WikiPageSummary } from "@the-way-here/shared";
 import { useApi } from "../../shared/use-api";
-import { useI18n } from "../../shared/i18n";
+import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { BookFooter, BookNoticeRow } from "../../shared/book/BookPage";
+import { useBookTurn } from "../../shared/book/turn";
+import { SearchLine } from "../knowledge/SearchResults";
+import { recordLink } from "../sources/BookRecords";
+import { recordTitle } from "../sources/book-records";
 import { bookPageById, type BookPageId } from "../../shared/book/registry";
 import { volumeLabel } from "../../shared/book/volume";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -24,9 +28,22 @@ const entries: ReadonlyArray<{ page: BookPageId; note?: string; small?: boolean 
 
 export function TableOfContents({ revision }: { revision: number }) {
   const { t } = useI18n();
+  const demo = useDemoLabels();
   const { data: vault } = useApi<VaultInfo>("/api/vault", revision);
   const { data: records } = useApi<WikiPageSummary[]>("/api/pages?sources=true", revision);
+  const navigate = useNavigate();
+  const turn = useBookTurn();
+  // 拍立得上贴最近一次带进来的照片。
+  const { data: batches } = useApi<SourceImportBatch[]>("/api/imports", revision);
+  const latest = batches?.filter((batch) => batch.channel === "photos" && batch.files.length).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const photoRecord = latest ? records?.find((item) => item.relativePath.endsWith(latest.files[0]!.storedPath)) : undefined;
+  const photoId = photoRecord?.id;
+  const { data: memory } = useApi<PhotoMemory>(latest && vault ? `/api/photo-memories/${encodeURIComponent(latest.id)}?knowledgeBaseId=${encodeURIComponent(vault.knowledgeBaseId)}` : "", revision);
   const libraries = vault?.knowledgeBases ?? [];
+  const photo = memory?.photos[0];
+  function go(to: string) {
+    if (turn) turn("forward", () => navigate(to)); else navigate(to);
+  }
   const index = Math.max(0, libraries.findIndex((item) => item.id === vault?.knowledgeBaseId));
   return <>
     <div className="in toc">
@@ -36,6 +53,12 @@ export function TableOfContents({ revision }: { revision: number }) {
         <h1 className="big">{t("我的")}<br />{t("人生笔记")}</h1>
         <i className="rule" aria-hidden="true" />
         <p className="lede">{t("把每天的生活记下来，替你记住，也帮你慢慢读懂自己。")}</p>
+        <div className="toc-find"><SearchLine initial="" submit={(value) => { if (value) go(`/search?q=${encodeURIComponent(value)}`); }} /></div>
+        {photo && vault && photoId ? <Link className="polaroid" to={recordLink(photoId, "photos")} aria-label={t("最近的照片：${title}", { title: photoRecord ? recordTitle(demo.title(photoRecord.title)) : "" })}>
+          <span className="tape b" aria-hidden="true" />
+          <img src={photoAssetUrl(vault.knowledgeBaseId, memory!.id, photo.id)} alt={photoRecord ? recordTitle(demo.title(photoRecord.title)) : ""} />
+          {photoRecord ? <figcaption>{recordTitle(demo.title(photoRecord.title))}</figcaption> : null}
+        </Link> : null}
         {records ? <div className="tally">{t("已记")}{"\u3000"}<b>{records.length}</b>{"\u3000"}{t("篇")}</div> : null}
       </div>
       <nav className="toc-r" aria-label={t("目录")}>

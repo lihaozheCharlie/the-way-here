@@ -46,6 +46,7 @@ import "./styles/book/book-timeline.css";
 import "./styles/book/book-letters.css";
 import "./styles/book/book-overlay.css";
 import "./styles/book/book-people.css";
+import "./styles/book/book-read.css";
 import "./styles/book/book-dream.css";
 import "./styles/book/book-companion.css";
 import "./styles/book/book-settings.css";

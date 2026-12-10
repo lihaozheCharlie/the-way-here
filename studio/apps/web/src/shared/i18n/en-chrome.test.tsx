@@ -200,7 +200,9 @@ describe("English chrome", () => {
 
   it("translates digest tags and search excerpts from demo payloads", () => {
     const tags = renderToStaticMarkup(<ActiveLibraryProvider id="demo"><TagSummary tags={["wiki/个人主线", "主线/从证明自己到建设选择权", "来源/wiki", "类型/wiki", "循环/立志中断后又重新开始", "系统/家庭系统", "思维模型/把评价当信息，不当判决"]} /></ActiveLibraryProvider>);
-    expect(chromeText(tags)).toContain("Wiki/Personal thread");
+    // wiki/ 开头是归类标记，手记里不占标签格。
+    expect(chromeText(tags)).not.toContain("Personal thread");
+    expect(chromeText(tags)).toContain("Thread/");
     expect(chromeText(tags)).toContain("System/Family system");
     expect(chromeText(tags)).not.toMatch(CJK);
     const stored = "sources/照片记忆/一张新城市餐桌的照片.md";

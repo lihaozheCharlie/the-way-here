@@ -8,6 +8,7 @@ import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { insightCardDetail, insightExcerpt, insightSectionText, mentalModelPanels } from "../../features/overview/insights-model";
+import { shownTags } from "./BookInsight";
 import { resolveThinkingModels } from "./thinking-models";
 
 /** 循环的一段：箭头前后的文字各取第一句，避免把解释整段塞进流程里。 */
@@ -176,7 +177,7 @@ export function BookKnow({ revision }: { revision: number }) {
 /** 一组标签：先放三个（总览页放两个），余下的折起来点开看。 */
 export function TagSummary({ tags, limit = 3 }: { tags: string[]; limit?: number }) {
   const demo = useDemoLabels();
-  const uniqueTags = [...new Set(tags)];
+  const uniqueTags = shownTags([...new Set(tags)]);
   return <div className="digest-tags">
     {uniqueTags.slice(0, limit).map((tag) => <span key={tag} className="chip">{demo.tag(tag)}</span>)}
     {uniqueTags.length > limit && <details>

@@ -106,19 +106,13 @@
 .book-stage .toc-l { width: 350px; position: relative; display: flex; flex-direction: column; padding-top: 8px; }
 .book-stage .big { font-family: var(--hand); font-weight: 400; font-size: 76px; line-height: 1.08; margin-top: 14px; letter-spacing: .02em; white-space: nowrap; }
 .book-stage .lede { font-size: 14px; line-height: 1.9; color: var(--ink-2); margin-top: 10px; max-width: 290px; }
-.book-stage .polaroid {
- position: absolute;
- left: 28px;
- bottom: -6px;
- width: 210px;
- background: var(--book-photo);
- padding: 12px 12px 10px;
- transform: rotate(-3.5deg);
- box-shadow: 0 3px 6px color-mix(in srgb, var(--black) 30%, transparent),0 12px 20px color-mix(in srgb, var(--black) 18%, transparent);
-}
-.book-stage .polaroid img { display: block; width: 100%; height: 150px; object-fit: cover; filter: sepia(.18) saturate(.9); }
-.book-stage .polaroid span { display: block; font-family: var(--hand); font-size: 20px; margin-top: 8px; text-align: center; }
-.book-stage .polaroid small { display: block; text-align: center; font-family: var(--type); font-size: 10px; color: var(--pencil); letter-spacing: .15em; }
+/* 拍立得的位置和大小在 book-cover.css 里（与设计稿 extra.css 一致）；这里是纸和照片本身。 */
+.book-stage .polaroid { background: var(--book-photo); box-shadow: 0 3px 6px color-mix(in srgb, var(--black) 30%, transparent),0 12px 20px color-mix(in srgb, var(--black) 18%, transparent); }
+.book-stage .polaroid img { display: block; width: 100%; object-fit: cover; filter: sepia(.18) saturate(.9); }
+/* 目录左栏：一条线可以找一找；拍立得上贴最近的照片，点开是那篇记录。 */
+.book-stage .toc-find { width: 270px; margin-top: 16px; }
+.book-stage .toc-l .polaroid { display: block; }
+.book-stage .toc-l .polaroid:hover figcaption { color: var(--stamp); }
 .book-stage .toc-r { flex: 1; padding-top: 12px; padding-right: 100px; }
 .book-stage .toc-r .cap { font-family: var(--type); letter-spacing: .5em; font-size: 14px; color: var(--pencil); padding-bottom: 8px; border-bottom: 2px solid var(--ink); margin-bottom: 10px; }
 .book-stage .ti { display: block; width: 100%; text-align: left; padding: 7px 0 6px; }

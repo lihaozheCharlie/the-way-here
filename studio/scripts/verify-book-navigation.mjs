@@ -21,10 +21,15 @@ const tabs = [['now', 'now'], ['talks', 'talks'], ['logs', 'logs'], ['know', 'kn
 const click = (selector, page) => ({ selector, page });
 const type = (selector, page, input, text) => ({ selector, page, input, text });
 const toPoints = [click('[data-to="/dreams/points"]', 'dpoints')];
+const toPeople = [click('[data-to="/relationships"]', 'people')];
 const subpages = [
   ['talks', [['talk', 'talks', [click('[data-to^="/focus/"]', 'talk')], true]]],
   ['logs', [['log', 'logs', [click('[data-to^="/page/"]', 'log')], true], ['files', 'logs', [click('[data-to="/sources/files"]', 'files')], false]]],
-  ['know', ['insight', 'timeline', 'letters', 'people'].map(id => [id, 'know', [click(`[data-to="${{ insight: '/insights', people: '/relationships' }[id] ?? `/${id}`}"]`, id)], false])],
+  ['know', [
+    ...['insight', 'timeline', 'letters', 'people'].map(id => [id, 'know', [click(`[data-to="${{ insight: '/insights', people: '/relationships' }[id] ?? `/${id}`}"]`, id)], false]),
+    // 人物页里点「打开人物页」是阅读页：正文分栏读，上一级回到已有理解。
+    ['read', 'know', toPeople.concat([click('.pcr .pr', 'people'), click('.pd .lk.sm', 'read')]), true],
+  ]],
   ['dream', [
     ['dpoints', 'dream', toPoints, false],
     ['dins', 'dream', [click('[data-to="/dreams/insights"]', 'dins')], false],
@@ -168,6 +173,25 @@ validation:
       record(`${id} 上页签能点，也能回到 ${parent}`);
     }
   }
+
+  // 目录上的找一找：写一个词，结果点得进去（读的是理解还是记录由内容决定），也回得来。
+  await page.locator('.ribbon').click();
+  await settled('toc');
+  await page.locator('#main-content .toc-find input').fill('杭州');
+  await page.keyboard.press('Enter');
+  await settled('search');
+  record('目录上写一个词，翻到找一找');
+  const found = page.locator('#main-content .srow [data-to]').first();
+  if (await found.waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false)) {
+    await found.click();
+    await expect(stage()).toHaveAttribute('data-book-page', /^(read|log)$/);
+    await page.waitForTimeout(120);
+    await expect(page.locator('.turn-sheet, .turn-under')).toHaveCount(0);
+    record('找一找的结果点得进去');
+    await page.locator('#main-content .top .home').last().click();
+    await settled(/^(know|logs)$/);
+    record('从找到的那一页能回到上一级');
+  } else skipped.push('search → result');
 
   // 键盘：页签按回车能到，子页上的返回按回车能回上一级；书签带子从任何一页回目录。
   await tabButton('dream').focus();
