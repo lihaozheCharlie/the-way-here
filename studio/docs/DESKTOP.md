@@ -74,7 +74,7 @@ pnpm desktop:package
 
 点击照片可在结果上方查看大图；iCloud 照片默认不下载，需要点击“下载预览”。收起、离开、切换知识库后清除内存结果，不导入知识库、不发送给 AI、不修改原照片。拒绝授权时可打开系统设置并重新检查。浏览器与非 macOS 只提供不可用说明和原有导入路径。
 
-验证：`pnpm typecheck`、`pnpm test`、`pnpm build`，原生组件由 `pnpm desktop:native` 编译；`node scripts/verify-photo-library.mjs` 使用临时匿名 demo 和模拟照片 IPC 验证卡片交互与截图，不访问真实照片。发布前须用签名开发包在 macOS 15 和当前系统实测首次授权、拒绝/撤回、HEIC、iCloud、定位缺失、分页和图库切换，确认辅助程序继承沙盒与授权归属。当前工程接入不代表这些真实图库场景已经验收。
+验证：`pnpm typecheck`、`pnpm test`、`pnpm build`，原生组件由 `pnpm desktop:native` 编译；`node scripts/verify-photo-library.mjs` 先跑 `pnpm build`，使用临时匿名 demo 和模拟照片 IPC，从书里的「此刻 → 找照片」打开随手记窗口，验证授权、搜索、预览、撤回授权、重新打开窗口和知识库隔离，不访问真实照片。发布前须用签名开发包在 macOS 15 和当前系统实测首次授权、拒绝/撤回、HEIC、iCloud、定位缺失、分页和图库切换，确认辅助程序继承沙盒与授权归属。当前工程接入不代表这些真实图库场景已经验收。
 
 所有录音入口最多录制 20 分钟，可随时再次点击结束。原生识别每 45 秒换接一段请求，麦克风连续采集，按顺序汇总各段文字，避免单次系统识别的一分钟限制。
 

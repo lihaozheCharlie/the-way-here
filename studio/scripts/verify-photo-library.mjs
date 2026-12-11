@@ -45,6 +45,9 @@ try {
     handle('desktop:photos-authorize', () => state.status = 'authorized');
     handle('desktop:photos-close', () => { state.closes += 1; });
     handle('desktop:photos-settings', () => {});
+    handle('desktop:photos-cancel', () => {});
+    handle('desktop:photos-retain', (_event, input) => { state.retained = input; });
+    handle('desktop:photos-export', (_event, input) => ({ dataUrl: fixture, cloudOnly: false, assetId: input.assetId }));
     handle('desktop:photos-search', (_event, input) => {
       state.requests.push(input);
       if (state.scenario === 'error') throw new Error('匿名测试：照片库暂时不可用，请重试');
@@ -57,15 +60,33 @@ try {
       return input.assetId === 'cloud-photo' && !input.network ? { cloudOnly: true } : { dataUrl: fixture, cloudOnly: false };
     });
   }, fixture);
-  const card = page.locator('.photo-library-card');
-  await expect(card).toContainText('从一张照片想起');
-  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 1000));
-  await page.locator('.home-overview').screenshot({ path: path.join(captures, 'entry.png') });
-  await card.getByRole('button', { name: '找照片', exact: true }).click();
+  // 照片库的入口在「此刻」：点「找照片」打开随手记的小窗口，搜索就在那一扇窗口里。
+  const captureWindow = () => application.windows().find(window => /\/capture/.test(window.url()));
+  const openPhotos = async () => {
+    await page.locator('#main-navigation [data-tab="now"]').click();
+    await expect(page.locator('.book-stage')).toHaveAttribute('data-book-page', 'now');
+    const existing = captureWindow();
+    const opened = existing ? null : application.waitForEvent('window');
+    await page.getByRole('button', { name: '找照片', exact: true }).click();
+    const window = existing ?? await opened;
+    window.setDefaultTimeout(10000);
+    await expect(window.getByRole('tab', { name: '找照片', exact: true })).toBeVisible();
+    return window;
+  };
+  await page.locator('.cover').click();
+  await expect(page.locator('.book-stage')).toHaveAttribute('data-book-closed', 'false');
+  let capture = await openPhotos();
+  capture.on('pageerror', error => errors.push(error.message));
+  let card = capture.locator('.photo-library-search');
+  let tab = name => capture.getByRole('tab', { name, exact: true });
+  await expect(tab('找照片')).toHaveAttribute('aria-selected', 'true');
   await expect(card.getByRole('button', { name: '允许访问照片库' })).toBeVisible();
   expect(await application.evaluate(() => globalThis.photoTest.requests.length)).toBe(0);
   await card.screenshot({ path: path.join(captures, 'permission.png') });
   await card.getByRole('button', { name: '允许访问照片库' }).click();
+  await expect(card).toContainText('从一张照片想起');
+  // 相册、照片类型、收藏和日期依据收在「更多筛选」里。
+  await card.getByRole('button', { name: /更多筛选/ }).click();
   await expect(card.getByRole('combobox', { name: '相册', exact: true })).toBeEnabled();
   await card.getByLabel('时间（可选）', { exact: true }).fill('2024年5月');
   await card.getByRole('combobox', { name: '时间依据', exact: true }).selectOption('added');
@@ -86,22 +107,23 @@ try {
   expect(inputs[1]).toMatchObject({ dateBasis: 'added', albumId: 'anonymous-album', photoType: 'live', favoritesOnly: true, cursor: '00000000-0000-4000-8000-000000000000' });
   await expect(card.locator('.photo-library-grid img')).toHaveCount(3);
   await card.getByRole('button', { name: /放大照片/ }).first().click();
-  await expect(card.locator('.photo-library-full-image')).toBeVisible();
-  await card.getByRole('button', { name: '关闭大图' }).click();
-  for (const width of [1440, 1100]) {
-    await application.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setSize(width, 1000), width);
-    await card.scrollIntoViewIfNeeded();
-    await card.screenshot({ path: path.join(captures, `results-${width}.png`) });
-    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  }
-  await card.getByRole('button', { name: '清除筛选' }).click();
+  const preview = capture.locator('.photo-library-preview-dialog');
+  await expect(preview).toBeVisible();
+  await preview.locator('img').first().waitFor({ state: 'visible' });
+  await card.screenshot({ path: path.join(captures, 'preview.png') });
+  await capture.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await card.screenshot({ path: path.join(captures, 'results.png') });
+  // 窄窗口里搜索不出横向滚动条。
+  expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await card.getByRole('button', { name: '清除筛选' }).first().click();
   await expect(card.getByLabel('时间（可选）', { exact: true })).toHaveValue('');
   await expect(card.getByRole('combobox', { name: '相册', exact: true })).toHaveValue('');
   await expect(card.getByRole('combobox', { name: '照片类型', exact: true })).toHaveValue('all');
   await expect(card.getByRole('combobox', { name: '时间依据', exact: true })).toHaveValue('taken');
   await card.getByLabel('时间（可选）', { exact: true }).fill('去年');
   await card.getByLabel('拍摄地点（可选）', { exact: true }).fill('杭州富阳');
-  await card.getByRole('combobox', { name: '地点附近范围', exact: true }).selectOption('5');
+  await card.getByRole('group', { name: '地点附近范围', exact: true }).getByRole('button', { name: '5', exact: true }).click();
   await card.getByRole('button', { name: '搜索照片' }).click();
   await expect(card).toContainText('附近 5 公里');
   await expect(card).toContainText('浙江省 · 杭州市 · 富阳区');
@@ -110,32 +132,44 @@ try {
   await card.getByRole('button', { name: '搜索照片' }).click();
   await expect(card).toContainText('没有找到符合条件的照片');
   await application.evaluate(() => globalThis.photoTest.scenario = 'error');
-  await card.getByRole('button', { name: '搜索照片' }).click();
+  await card.getByRole('button', { name: '搜索照片' }).first().click();
   await expect(card.getByRole('alert')).toContainText('照片库暂时不可用');
   await application.evaluate(() => globalThis.photoTest.scenario = 'slow');
-  await card.getByRole('button', { name: '搜索照片' }).click();
+  await card.getByRole('button', { name: '搜索照片' }).first().click();
   await card.getByRole('button', { name: '取消查找' }).click();
   await application.evaluate(() => globalThis.photoTest.finishSearch({ photos: [{ id: 'late', name: '不应出现.jpg' }], summary: 'late' }));
   await expect(card).not.toContainText('不应出现');
   await application.evaluate(() => globalThis.photoTest.status = 'denied');
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await capture.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(card.getByRole('button', { name: '打开系统设置' })).toBeVisible();
   await expect(card.locator('img')).toHaveCount(0);
   await card.screenshot({ path: path.join(captures, 'denied.png') });
-  await card.getByRole('button', { name: '收起', exact: true }).click();
-  expect(await application.evaluate(() => globalThis.photoTest.closes)).toBeGreaterThan(1);
-  await expect(card.locator('input')).toHaveCount(0);
   await application.evaluate(() => { globalThis.photoTest.status = 'authorized'; globalThis.photoTest.scenario = 'results'; });
-  await card.getByRole('button', { name: '找照片', exact: true }).click();
+  await capture.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(card.getByRole('button', { name: '打开系统设置' })).toHaveCount(0);
+  // 切到「说或写」，照片那一栏藏起来；切回来接着用。
+  await tab('说或写').click();
+  await expect(card).toBeHidden();
+  await tab('找照片').click();
+  await expect(card.getByRole('button', { name: '搜索照片' })).toBeVisible();
   await card.getByRole('button', { name: '搜索照片' }).click();
   await expect(card.locator('.photo-library-grid img')).toHaveCount(1);
-  await page.locator('.global-kb-trigger').click();
-  await page.getByRole('menuitemradio', { name: /匿名第二空间/ }).click();
-  await expect(page.locator('.global-kb-trigger')).toContainText('匿名第二空间');
-  await expect(card.getByRole('button', { name: '找照片', exact: true })).toBeVisible();
+  // 合上这扇窗口，再从书里打开一扇新的：是一张白纸，搜得出来。
+  const closed = capture.waitForEvent('close').catch(() => undefined);
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(win => /\/capture/.test(win.webContents.getURL())).close());
+  await closed;
+  capture = await openPhotos();
+  capture.on('pageerror', error => errors.push(error.message));
+  card = capture.locator('.photo-library-search');
+  tab = name => capture.getByRole('tab', { name, exact: true });
+  // 换一个知识库：这一扇窗口里搜到的照片不跟过去。
+  await page.locator('.ltabs .gear').click();
+  await page.locator('.sbd.show [aria-labelledby="notebooks-heading"] .srow').filter({ hasText: '匿名第二空间' }).getByRole('button', { name: '打开', exact: true }).click();
   await expect(card.locator('img')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: '搜索照片' })).toBeVisible();
   expect(errors).toEqual([]);
-  console.log('Photo library UI verification passed: authorization, previews, cloud opt-in, pagination with frozen combined filters, reset, native album/type/favorites/date selection, place radius, empty/error, cancellation, revocation and knowledge-base isolation.');
+
+  console.log('Photo library UI verification passed: authorization, previews, cloud opt-in, pagination with frozen combined filters, reset, native album/type/favorites/date selection, place radius, empty/error, cancellation, revocation, tab switching, a reopened window and knowledge-base isolation, all through the capture window opened from the book.');
 } finally {
   if (application) {
     const child = application.process();
