@@ -295,3 +295,15 @@ export async function renamePersonalKnowledgeBase(vaultRoot: string, requestedId
   await commitRegistry(configPath, source, document);
   return { id, name };
 }
+
+/** Only a deliberate choice is written; an absent key already means “build iPhone records”. */
+export async function setPhoneCaptureAutoBuild(vaultRoot: string, requestedId: unknown, enabled: unknown): Promise<void> {
+  const id = typeof requestedId === "string" ? requestedId.trim() : "";
+  if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) throw new KnowledgeBaseRequestError(400, "知识库 ID 无效");
+  if (typeof enabled !== "boolean") throw new KnowledgeBaseRequestError(400, "自动构建设置无效");
+  const configPath = path.join(vaultRoot, "the-way-here.config.yaml");
+  const { source, document } = await readRegistry(configPath);
+  if (!document.hasIn(["knowledgeBases", id])) throw new KnowledgeBaseRequestError(404, "知识库不存在");
+  document.setIn(["knowledgeBases", id, "phoneCaptureAutoBuild"], enabled);
+  await commitRegistry(configPath, source, document);
+}

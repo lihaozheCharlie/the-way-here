@@ -39,3 +39,11 @@ test('desktop public metadata matches the iPhone container without adding signin
   const desktopEntitlements = plist('apps/desktop/build/entitlements.direct.plist');
   assert.ok(!Object.keys(desktopEntitlements).some(key => /^com\.apple\.developer\.(?:icloud|ubiquity)/.test(key)), 'Public document metadata must not add iCloud signing access to the desktop parent');
 });
+
+test('the move action, the server and the shared constant name the folder of that same container', async () => {
+  const folder = containerID.replaceAll('.', '~');
+  const [shared, main, server] = await Promise.all(['packages/shared/src/config.ts', 'apps/desktop/src/main.mjs', 'apps/server/src/runtime/phone-captures.ts'].map(file => readFile(new URL(file, studio), 'utf8')));
+  assert.ok(shared.includes(`IPHONE_ICLOUD_CONTAINER = "${containerID}"`));
+  assert.ok(main.includes(`'${folder}'`), 'the desktop move action must target the container the iPhone reads');
+  assert.ok(server.includes('IPHONE_ICLOUD_CONTAINER'), 'the server must derive the same folder from the shared constant');
+});

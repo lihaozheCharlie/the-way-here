@@ -20,7 +20,8 @@ def quote(value): return json.dumps(str(value), ensure_ascii=False)
 def refs(values): return '(' + ', '.join(values) + (',' if values else '') + ')'
 
 file_ids = {}
-for file in sorted(list((root / 'App').glob('*.swift')) + list((root / 'UITests').glob('*.swift')) + list((root / 'Extensions').rglob('*.swift')) + list((root / 'Resources').glob('*.json'))):
+# NativeTranslations.json is only the source of the .lproj tables and is not shipped.
+for file in sorted(list((root / 'App').glob('*.swift')) + list((root / 'UITests').glob('*.swift')) + list((root / 'Extensions').rglob('*.swift')) + [file for file in (root / 'Resources').glob('*.json') if file.name != 'NativeTranslations.json']):
     path = file.relative_to(root).as_posix()
     file_ids[path] = add('file:' + path, '{isa = PBXFileReference; lastKnownFileType = ' + ('sourcecode.swift' if file.suffix == '.swift' else 'text.json') + '; path = ' + quote(path) + '; sourceTree = "<group>"; }')
 for path in ['Resources/en.lproj', 'Resources/zh-Hans.lproj']:
@@ -41,7 +42,6 @@ for name in target_ids:
     app = name == 'TheWayHere'
     source_paths = [path for path in file_ids if path.endswith('.swift') and (path.startswith('App/') if app else path.startswith('UITests/') if name == 'UITests' else path.startswith('Extensions/' + name + '/'))]
     if app or name == 'Widgets': source_paths += [path for path in file_ids if path.startswith('Extensions/Shared/')]
-    if name == 'Share': source_paths += ['App/PhotoPreparation.swift', 'App/ShareImportCoordinator.swift']
     sources = [add('build:' + name + ':' + path, '{isa = PBXBuildFile; fileRef = ' + file_ids[path] + '; }') for path in source_paths]
     source_phase = add('sources:' + name, '{isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ' + refs(sources) + '; runOnlyForDeploymentPostprocessing = 0; }')
     resources = [add('resource:' + name + ':' + path, '{isa = PBXBuildFile; fileRef = ' + file_ids[path] + '; }') for path in file_ids if (app and path.startswith('Resources/')) or (name != 'UITests' and path.endswith('.lproj'))]

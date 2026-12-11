@@ -2,411 +2,328 @@ import SwiftUI
 import TWHCore
 import LocalAuthentication
 import Network
-import UserNotifications
+import UIKit
 import WidgetKit
-import BackgroundTasks
 
-struct BoundSpace: Sendable {
-    let store: SpaceStore
-    let manifest: SpaceManifest
-    let deviceId: String
-    let folder: String
-    @discardableResult func enqueue(_ kind: TaskKind, text: String, paths: [String] = [], context: String? = nil, options: [String: String] = [:]) async throws -> TaskRequest {
-        // Older links and restored view state must never recreate a Mac job.
-        throw MobileError.unavailable("手机仅保存输入与展示已有内容，此操作不再提供。")
-    }
-}
+/// The one knowledge base this phone captures into and reads from lives in the Mac's
+/// content folder inside the shared iCloud container; no model runs on this phone.
 @MainActor final class AppModel: ObservableObject {
-    struct Space: Identifiable { var id: String { manifest.id }; var manifest: SpaceManifest; var root: URL; var cloud: URL? }
-    @Published var spaces: [Space] = []
-    @Published var archivedSpaces: [Space] = []
-    private(set) var spaceRegistry = SpaceDiscoveryRegistry()
-    private var pendingAcceptanceURL: URL?
-    @Published var systemDestination: SystemDestination? { didSet { if systemDestination != nil { presented = nil } } }
-    @Published var latestSyncReport: SyncReport?
-    @Published var macHeartbeat: MacHeartbeat?
-    @Published var active: Space?
-    @Published var documents: [TWHCore.Document] = []
+    struct Located: Identifiable, Equatable, Sendable {
+        var library: DiscoveredLibrary
+        var base: KnowledgeBase
+        var id: String { base.id }
+    }
+    enum Modal: String, Identifiable { case recording, writing, history, libraries, settings, search, folder; var id: String { rawValue } }
+
+    @Published var libraries: [Located] = []
+    /// Folders in the container whose manifest could not be read.
+    @Published var unreadableLibraries: [String] = []
+    @Published var active: Located?
+    @Published var records: [RecordSummary] = []
     @Published var sourceFolders: [String] = []
-    @Published var readingPreferencesVersion = 0
     @Published var drafts: [Draft] = []
-    @Published var photos: [PhotoDraft] = []
-    @Published var tasks: [TaskRequest] = []
-    @Published var receipts: [TaskReceipt] = []
-    @Published var snapshot: MobileSnapshot?
+    @Published var trash: [TrashEntry] = []
     @Published var error: String?
     @Published var message: String?
-    @Published var syncing = false
-    @Published var syncCompleted = 0
-    @Published var syncTotal = 0
-    @Published var syncStatus: LocalizedStringKey = "仅保存在本机"
+    @Published var refreshing = false
     @Published var online = true
-    @Published private(set) var phoneModelAvailable = false
-    @Published var wifi = false
     @Published var locked = false
-    @Published var presented: Modal? { didSet { if presented != nil { systemDestination = nil } } }
+    @Published var presented: Modal?
     @Published var selectedTab = 0
     @Published var draftText = ""
     @Published var folder = "随手记"
     @Published var draftId = UUID().uuidString.lowercased()
-    struct RecordingUndo { var bound: BoundSpace; var draftId: String; var text: String; var expires: Date }
-    @Published var recordingUndo: RecordingUndo?
     @Published var onboarding = !UserDefaults.standard.bool(forKey: "onboarding.complete")
-    var store: SpaceStore?
-    var boundSpace: BoundSpace? { guard let store, let active else { return nil }; return BoundSpace(store: store, manifest: active.manifest, deviceId: deviceId, folder: folder) }
-    var macOnline: Bool { macHeartbeat?.online ?? false }
-    var compatibility: MacCompatibility? { snapshot.map { MacCompatibility(version:$0.macVersion,protocolVersion:$0.protocolVersion,capabilities:$0.capabilities) } }
-    var companionshipDays: Int { guard active?.manifest.readOnly != true, let value = snapshot?.companionshipStartedAt ?? active?.manifest.createdAt, let date = MobileProtocol.date(value) else { return 1 }; return max(1, (Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: date), to: Calendar.current.startOfDay(for: Date())).day ?? 0) + 1) }
-    var invalidAcceptanceConfiguration: Bool {
-        let env = ProcessInfo.processInfo.environment
-        return CommandLine.arguments.contains("--icloud-acceptance") && env["TWH_ICLOUD_TEST_RUN"].flatMap(UUID.init(uuidString:)) == nil || CommandLine.arguments.contains("--uitest") && env["TWH_UI_TEST_FIXTURE"].map(MobileProtocol.validID) != true
-    }
-    var acceptanceMode: Bool { CommandLine.arguments.contains("--uitest") || CommandLine.arguments.contains("--icloud-acceptance") }
-    var activeSpacePreferenceKey: String {
-        guard acceptanceMode else { return "active.space" }
-        return "acceptance.active.space." + (cloudAcceptanceRun ?? ProcessInfo.processInfo.environment["TWH_UI_TEST_FIXTURE"] ?? "invalid")
-    }
-    private var cloudConnectionPreferences: CloudConnectionPreferences {
-        let namespace: String?
-        if acceptanceMode {
-            namespace = cloudAcceptanceRun.map { "icloud-" + $0 } ?? "ui-" + (ProcessInfo.processInfo.environment["TWH_UI_TEST_FIXTURE"] ?? "invalid")
-        } else { namespace = nil }
-        return CloudConnectionPreferences(namespace: namespace)
-    }
-    var cloudAcceptanceRun: String? {
-        guard CommandLine.arguments.contains("--icloud-acceptance"), let run = ProcessInfo.processInfo.environment["TWH_ICLOUD_TEST_RUN"], UUID(uuidString:run) != nil else { return nil }
-        return run.lowercased()
-    }
-    let deviceId: String
-    let localRoot: URL
-    var cloudRoot: URL?
-    private let monitor = NWPathMonitor()
-    var notified: Set<String>
+    /// The Documents folder of the iCloud container shared with the Mac. Nil until iCloud is available here.
+    @Published var container: URL?
+    @Published var pendingUploads = 0
+    @Published var quotaExceeded = false
+    /// The text a recording was appended to, kept for a few seconds so joining it can be undone.
+    struct RecordingUndo { var knowledgeBaseId: String; var draftId: String; var text: String; var expires: Date }
+    @Published var recordingUndo: RecordingUndo?
+
+    /// Set by UI tests: a local folder stands in for the iCloud container.
+    let fixtureRoot: URL?
+    var accepting: Bool { CommandLine.arguments.contains("--uitest") }
+    var invalidAcceptanceConfiguration: Bool { accepting && fixtureRoot == nil }
+    var store: KnowledgeBaseStore?
+    var history: CaptureHistoryStore?
+    private var trashStore: TrashStore?
+    private var contents: [String: (modifiedAt: Date, record: Record)] = [:]
+    private var pendingURL: URL?
     private var backgroundAt: Date?
-    private var syncEngines: [String: FileSync] = [:]
-    private var activating = false
     private var bootstrapping = false
-    private var refreshing: Set<String> = []
-    private var syncTasks: [String: Task<SyncReport, Error>] = [:]
-    private var cloudObserver: CloudDirectoryObserver?
-    enum Modal: String, Identifiable { case recording, writing, photos, history, spaces, settings, search, tasks, folder, newSpace, permissions, letters, future, cloudConnection, importMaterials; var id: String { rawValue } }
+    private var refreshTask: Task<Bool, Never>?
+    private let monitor = NWPathMonitor()
+
     init() {
-        let defaults = UserDefaults.standard
-        let testing = CommandLine.arguments.contains("--uitest") || CommandLine.arguments.contains("--icloud-acceptance")
-        if testing { let run = ProcessInfo.processInfo.environment["TWH_ICLOUD_TEST_RUN"] ?? ProcessInfo.processInfo.environment["TWH_UI_TEST_FIXTURE"] ?? "invalid"; deviceId = "acceptance-" + String(MobileProtocol.hash(Data(run.utf8)).prefix(32)) }
-        else { deviceId = defaults.string(forKey:"device.id") ?? UUID().uuidString.lowercased(); defaults.set(deviceId,forKey:"device.id") }
-        notified = Set(defaults.stringArray(forKey: "notified.tasks") ?? [])
-        if CommandLine.arguments.contains("--uitest"), let id = ProcessInfo.processInfo.environment["TWH_UI_TEST_FIXTURE"], MobileProtocol.validID(id) { localRoot = FileManager.default.temporaryDirectory.appendingPathComponent("UIFixtures/\(id)/Spaces") }
-        else if CommandLine.arguments.contains("--icloud-acceptance"), let run = ProcessInfo.processInfo.environment["TWH_ICLOUD_TEST_RUN"], UUID(uuidString:run) != nil { localRoot = FileManager.default.temporaryDirectory.appendingPathComponent("CloudAcceptance/" + run.lowercased() + "/Spaces") }
-        else if CommandLine.arguments.contains("--uitest") || CommandLine.arguments.contains("--icloud-acceptance") { localRoot = FileManager.default.temporaryDirectory.appendingPathComponent("InvalidAcceptance/" + UUID().uuidString.lowercased()) }
-        else { localRoot = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.thewayhere.shared")?.appendingPathComponent("Spaces") ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Spaces") }
-        monitor.pathUpdateHandler = { [weak self] path in Task { @MainActor in self?.online = path.status == .satisfied; self?.wifi = path.usesInterfaceType(.wifi); self?.refreshPhoneModelAvailability() } }
+        if CommandLine.arguments.contains("--uitest"), let id = ProcessInfo.processInfo.environment["TWH_UI_TEST_FIXTURE"], MobileProtocol.validID(id) {
+            fixtureRoot = FileManager.default.temporaryDirectory.appendingPathComponent("UIFixtures/\(id)")
+        } else { fixtureRoot = nil }
+        locked = UserDefaults.standard.bool(forKey: "privacy.lock")
+        monitor.pathUpdateHandler = { [weak self] path in Task { @MainActor in self?.online = path.status == .satisfied } }
         monitor.start(queue: DispatchQueue(label: "twh.reachability"))
-        if defaults.bool(forKey: "privacy.lock") { locked = true }
-        refreshPhoneModelAvailability()
-    }
-    func refreshPhoneModelAvailability() {
-        let defaults = UserDefaults.standard
-        // Match the settings default while preserving an explicit false, even
-        // when it comes from the launch-argument domain during verification.
-        let enabled = defaults.object(forKey: "model.direct") == nil || defaults.bool(forKey: "model.direct")
-        guard !invalidAcceptanceConfiguration, online, enabled, let preset = selectedPreset() else { phoneModelAvailable = false; return }
-        phoneModelAvailable = ((try? CloudKeychain.read(preset.id)) ?? "").isEmpty == false
     }
     deinit { monitor.cancel() }
+
     func perform(_ operation: @escaping () async throws -> Void) { Task { do { try await operation() } catch { self.error = error.localizedDescription } } }
+    func finishOnboarding() { UserDefaults.standard.set(true, forKey: "onboarding.complete"); onboarding = false }
+
+    /// Drafts and trash stay on this device, in the folder shared with the extensions.
+    private var stateRoot: URL {
+        if let fixtureRoot { return fixtureRoot.appendingPathComponent("State") }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.thewayhere.shared") ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+    private func historyStore(for id: String) throws -> CaptureHistoryStore { try CaptureHistoryStore(directory: stateRoot.appendingPathComponent("CaptureHistory"), knowledgeBaseId: id) }
+    private func trashStore(for id: String) -> TrashStore { TrashStore(directory: stateRoot.appendingPathComponent("Trash/" + id)) }
+
     func bootstrap() async {
-        guard !invalidAcceptanceConfiguration else { error = "Acceptance configuration is invalid. Real spaces were not opened."; return }
-        guard !locked, !bootstrapping else { return }; bootstrapping = true; defer { bootstrapping = false }
+        guard !invalidAcceptanceConfiguration else { error = "Acceptance configuration is invalid. Real libraries were not opened."; return }
+        guard !locked, !bootstrapping else { return }
+        bootstrapping = true; defer { bootstrapping = false }
         do {
-            try FileManager.default.createDirectory(at: localRoot, withIntermediateDirectories: true)
-            // Container discovery may block on the OS; keep it off the main actor.
-            if CommandLine.arguments.contains("--uitest") { cloudRoot = nil }
-            else { cloudRoot = await Task.detached { FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.thewayhere.shared")?.appendingPathComponent("Documents/Spaces") }.value }
-            if let run = cloudAcceptanceRun, let container = cloudRoot?.deletingLastPathComponent() {
-                cloudRoot = container.appendingPathComponent("AcceptanceTests/" + run + "/Spaces")
+            if let fixtureRoot {
+                try UITestFixtures.install(at: fixtureRoot)
+                container = fixtureRoot.appendingPathComponent("Documents")
+            } else {
+                // Container discovery may block on the OS; keep it off the main actor.
+                let found = await Task.detached(priority: .userInitiated) { FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.thewayhere.shared")?.appendingPathComponent("Documents") }.value
+                if container == nil || found != nil { container = found }
+                if let found {
+                    try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
+                    try await LibraryDiscovery.downloadManifests(under: found)
+                }
             }
-            if let cloudRoot { try FileManager.default.createDirectory(at: cloudRoot, withIntermediateDirectories: true) }
-            if let cloudRoot, cloudObserver == nil { cloudObserver = CloudDirectoryObserver(root:cloudRoot) { [weak self] in guard let self else { return }; self.perform { try await self.discover() } } }
-            try await discover(presentPickerIfNeeded: false)
-            if active == nil, !spaceRegistry.conflictingSpaceIDs.isEmpty {
-                guard let saved = UserDefaults.standard.string(forKey: activeSpacePreferenceKey), let selected = spaces.first(where: { $0.id == saved }) else { presented = .spaces; return }
-                try await activate(selected)
+            try await discover()
+            let savedID = UserDefaults.standard.string(forKey: "active.knowledgeBase"), savedDirectory = UserDefaults.standard.string(forKey: "active.library")
+            let wanted = libraries.first { $0.base.id == savedID && $0.library.directory == savedDirectory } ?? libraries.first { $0.base.id == savedID } ?? libraries.first
+            if let wanted {
+                if active?.id == wanted.id && active?.library == wanted.library { await refresh() } else { try await activate(wanted) }
+            } else {
+                // Nothing the Mac shared yet, or the shared folder went away.
+                try await clearLibrary()
             }
-            if spaces.isEmpty && onboarding { return }
-            if spaces.isEmpty { try await createSpace(name: "我的空间", nickname: "", cloud: cloudRoot != nil) }
-            else if active == nil { try await activate(spaces.first(where: { $0.id == UserDefaults.standard.string(forKey: activeSpacePreferenceKey) }) ?? spaces[0]) }
-            if !locked { await refresh(); try await UXVerificationFixtures.install(on:self); refreshPhoneModelAvailability() }
         } catch { self.error = error.localizedDescription }
     }
-    func discover(presentPickerIfNeeded: Bool = true) async throws {
-        var found: [String: Space] = [:]
-        var registry = SpaceDiscoveryRegistry()
-        var candidates: [(root: URL, directory: URL, manifest: SpaceManifest)] = []
-        for root in [localRoot, cloudRoot].compactMap({ $0 }) {
-            guard FileManager.default.fileExists(atPath: root.path) else { continue }
-            for directory in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey]) {
-                let file = directory.appendingPathComponent("mobile-space.json")
-                guard FileManager.default.fileExists(atPath: file.path) else { continue }
-                let manifest = try JSONDecoder().decode(SpaceManifest.self, from: Data(contentsOf: file)); try manifest.validate()
-                try registry.register(manifest, directory: directory.lastPathComponent)
-                candidates.append((root, directory, manifest))
-            }
-        }
-        spaceRegistry = registry
-        for candidate in candidates {
-            let (root, directory, manifest) = candidate
-            guard !registry.conflictingSpaceIDs.contains(manifest.id) else { continue }
-            let local = localRoot.appendingPathComponent(directory.lastPathComponent)
-            try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
-            let cloud = try cloudConnectionPreferences.destination(spaceID: manifest.id, directory: directory.lastPathComponent, cloudRoot: cloudRoot, hasCloudManifest: root == cloudRoot || found[manifest.id]?.cloud != nil)
-            found[manifest.id] = Space(manifest: manifest, root: local, cloud: cloud)
-        }
-        var available: [Space] = [], archived: [Space] = []
-        for space in found.values {
-            let storage = try SpaceStore(root:space.root,manifest:space.manifest,deviceId:deviceId)
-            var events = try await storage.lifecycleEvents()
-            if let cloud = space.cloud {
-                let remote = try SpaceStore(root:cloud,manifest:space.manifest,deviceId:deviceId)
-                let remoteEvents = try await remote.lifecycleEvents()
-                for event in remoteEvents where event.knowledgeBaseId == space.id && MobileProtocol.validID(event.id) {
-                    let relative = ".mobile/space-events/" + event.id + ".json"
-                    if !FileManager.default.fileExists(atPath:space.root.appendingPathComponent(relative).path) { try await storage.writeJSON(event,path:relative,exclusive:true) }
-                }
-                events += remoteEvents
-            }
-            let state = SpaceLifecycleState.reduce(events,space:space.id)
-            if state.archived { if state.canRestore { archived.append(space) } } else { available.append(space) }
-        }
-        spaces = available.sorted { $0.manifest.name < $1.manifest.name }; archivedSpaces = archived.sorted { $0.manifest.name < $1.manifest.name }
-        if presentPickerIfNeeded, active == nil, !registry.conflictingSpaceIDs.isEmpty { presented = .spaces }
+
+    /// Lets go of the open library. Drafts and trash stay on this phone; the lists go with it.
+    private func clearLibrary() async throws {
+        if active != nil { try await saveDraft() }
+        active = nil; store = nil; history = nil; trashStore = nil
+        records = []; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
+        publishSystemEntries()
     }
-    func createSpace(name: String, nickname: String, cloud: Bool) async throws {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 40, !spaces.contains(where: { $0.manifest.name == name }) else { throw MobileError.invalidData("请使用非空且不重复的空间名称。") }
-        if cloud && cloudRoot == nil { throw MobileError.unavailable("请先登录 iCloud 并开启 iCloud Drive。") }
-        var manifest = SpaceManifest(id: "space-" + UUID().uuidString.lowercased(), name: name)
-        let root = localRoot.appendingPathComponent(manifest.id)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        guard nickname.count <= 40 else { throw MobileError.invalidData("称呼最多 40 个字符。") }; manifest.nickname = nickname
-        let newStore = try SpaceStore(root: root, manifest: manifest, deviceId: deviceId); try await newStore.initialize(); try await newStore.writeJSON(["knowledgeBaseId":manifest.id,"name":manifest.name],path:".mobile/identity-state.json",exclusive:true)
-        // A Mac opens this exact workspace; files keep the same source of truth.
-        let quoted = { (s: String) in "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: " ") + "\"" }
-        let config = "version: 3\nname: \(quoted(name))\ndefaultKnowledgeBase: \(manifest.id)\npaths:\n  skills: knowledge-engine/skills\n  tools: knowledge-engine/tools\n  agentInstructions: AGENTS.md\nknowledgeBases:\n  \(manifest.id):\n    name: \(quoted(name))\n    paths:\n      wiki: \(manifest.wikiPath)\n      sources: \(manifest.sourcesPath)\nvalidation:\n  commands: []\n"
-        try Data(config.utf8).write(to: root.appendingPathComponent("the-way-here.config.yaml"), options: .withoutOverwriting)
-        UserDefaults.standard.set(nickname, forKey: "nickname.\(manifest.id)")
-        // Preserve the explicit target before activate can attempt the first
-        // upload. A missing remote manifest on restart is not an unlink choice.
-        try cloudConnectionPreferences.setLinked(cloud, spaceID: manifest.id, directory: root.lastPathComponent)
-        let space = Space(manifest: manifest, root: root, cloud: cloud ? cloudRoot?.appendingPathComponent(manifest.id) : nil)
-        spaces.append(space); try await activate(space)
+
+    func discover() async throws {
+        guard let container else { libraries = []; unreadableLibraries = []; return }
+        // Reading the manifests touches iCloud files, so it stays off the main actor.
+        let scan = try await Task.detached(priority: .userInitiated) { try LibraryDiscovery.scan(under: container) }.value
+        unreadableLibraries = scan.problems
+        libraries = scan.libraries.flatMap { library in library.manifest.bases.map { Located(library: library, base: $0) } }
     }
-    func activate(_ space: Space) async throws {
-        try spaceRegistry.validateSelection(space.id)
-        guard !activating else { throw MobileError.unavailable("正在切换空间，请稍后再试。") }; activating = true; defer { activating = false }
+
+    func activate(_ located: Located) async throws {
+        // A pass still running belongs to the previous library; it must not refill these lists.
+        if let running = refreshTask { _ = await running.value }
+        let next = try KnowledgeBaseStore(root: located.library.root, base: located.base)
+        let nextHistory = try historyStore(for: located.base.id), nextTrash = trashStore(for: located.base.id)
         if !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { try await saveDraft() }
-        try spaceRegistry.validateSelection(space.id)
-        let bound = try SpaceStore(root: space.root, manifest: space.manifest, deviceId: deviceId, cloudRoot:space.cloud)
-        let previous = (active:active,store:store,documents:documents,folders:sourceFolders,drafts:drafts,photos:photos,tasks:tasks,receipts:receipts,snapshot:snapshot,heartbeat:macHeartbeat,report:latestSyncReport,syncStatus:syncStatus,text:draftText,draftId:draftId,folder:folder,destination:systemDestination)
-        active = space; store = bound
-        documents = []; sourceFolders = []; drafts = []; photos = []; tasks = []; receipts = []; snapshot = nil; macHeartbeat = nil; latestSyncReport = nil; systemDestination = nil; syncing = false; syncCompleted = 0; syncTotal = 0; syncStatus = "仅保存在本机"
-        draftText = ""; draftId = UUID().uuidString.lowercased(); folder = UserDefaults.standard.string(forKey:"folder." + space.id) ?? "随手记"
-        let loaded = await refresh()
-        let identityError: Error?
-        do { try spaceRegistry.validateSelection(space.id); identityError = nil } catch { identityError = error }
-        guard loaded, active?.id == space.id, identityError == nil else {
-            if active == nil || active?.id == space.id {
-                active = previous.active; store = previous.store; documents = previous.documents; sourceFolders = previous.folders; drafts = previous.drafts; photos = previous.photos; tasks = previous.tasks; receipts = previous.receipts; snapshot = previous.snapshot; macHeartbeat = previous.heartbeat; latestSyncReport = previous.report; syncStatus = previous.syncStatus; draftText = previous.text; draftId = previous.draftId; folder = previous.folder; systemDestination = previous.destination
+        let previous = (active: active, store: store, records: records, folders: sourceFolders, drafts: drafts, text: draftText, draftId: draftId, folder: folder)
+        active = located; store = next; history = nextHistory; trashStore = nextTrash
+        contents = [:]; records = []; sourceFolders = []; drafts = []; trash = []; pendingUploads = 0
+        draftText = ""; draftId = UUID().uuidString.lowercased(); folder = UserDefaults.standard.string(forKey: "folder.\(located.base.id)") ?? "随手记"
+        guard await refresh() else {
+            // A library that will not open must not replace the one already showing.
+            if let shown = previous.active {
+                active = shown; store = previous.store; records = previous.records; sourceFolders = previous.folders; drafts = previous.drafts
+                draftText = previous.text; draftId = previous.draftId; folder = previous.folder
+                history = try historyStore(for: shown.base.id); trashStore = trashStore(for: shown.base.id)
             }
-            if active == nil, !spaceRegistry.conflictingSpaceIDs.isEmpty { presented = .spaces }
-            if let identityError { throw identityError }
-            throw MobileError.unavailable("空间没有打开成功，原空间与草稿已保留。")
+            throw MobileError.unavailable("知识库没有打开成功，原来的内容与草稿已保留。")
         }
-        UserDefaults.standard.set(space.id,forKey:activeSpacePreferenceKey)
-        if let nickname = active?.manifest.nickname { UserDefaults.standard.set(nickname,forKey:"nickname." + space.id) }
-        if let latest = drafts.first(where: { ["text", "voice"].contains($0.kind) && $0.visibleInCaptureHistory && !["saved","discarded"].contains(captureStatus($0)) && !$0.text.isEmpty }) { draftText = latest.text; draftId = latest.id; folder = latest.folder }
+        UserDefaults.standard.set(located.base.id, forKey: "active.knowledgeBase")
+        UserDefaults.standard.set(located.library.directory, forKey: "active.library")
+        if let latest = drafts.first(where: { isCapture($0) && captureStatus($0) == "draft" && !$0.text.isEmpty }) { draftText = latest.text; draftId = latest.id; folder = latest.folder }
     }
-    @discardableResult
-    func refresh() async -> Bool {
-        refreshPhoneModelAvailability()
-        guard !locked, let space = active, let store else { return false }
-        guard refreshing.insert(space.id).inserted else { return false }
-        defer { refreshing.remove(space.id) }
+
+    @discardableResult func refresh() async -> Bool {
+        guard !locked, let active, let store else { return false }
+        // A pass already running began before this call. Let it finish, then run this one, so
+        // opening a library is never reported as failed because an older pass was still going.
+        while let running = refreshTask { _ = await running.value }
+        let task = Task { await self.pass(active: active, store: store) }
+        refreshTask = task
+        defer { refreshTask = nil }
+        return await task.value
+    }
+    private func pass(active: Located, store: KnowledgeBaseStore) async -> Bool {
+        refreshing = true; defer { refreshing = false }
         do {
-            try await store.purgeExpiredTrash()
-            guard active?.id == space.id else { return false }
-            if let cloud = space.cloud, online, !space.manifest.readOnly {
-                syncing = true; defer { if active?.id == space.id { syncing = false } }
-                let syncKey = space.id + "|" + cloud.path
-                let sync: FileSync
-                if let existing = syncEngines[syncKey] { sync = existing } else { let created = FileSync(local: space.root, cloud: cloud, ledger: localRoot.deletingLastPathComponent().appendingPathComponent("SyncLedgers/\(space.id).json")); syncEngines[syncKey] = created; sync = created }
-                let wifiOnly = UserDefaults.standard.object(forKey: "sync.wifiPhotos") as? Bool ?? true
-                let lowPowerPause = UserDefaults.standard.object(forKey: "sync.lowPowerPause") as? Bool ?? true
-                let allowPhotos = (!wifiOnly || wifi) && !(lowPowerPause && ProcessInfo.processInfo.isLowPowerModeEnabled)
-                let syncTask = Task { try await sync.synchronize(allowPhotos: allowPhotos) { completed, total in Task { @MainActor [weak self] in guard let self, self.active?.id == space.id else { return }; self.syncCompleted = completed; self.syncTotal = total } } }; syncTasks[space.id] = syncTask
-                defer { syncTasks.removeValue(forKey: space.id) }
-                do {
-                    let report = try await syncTask.value
-                    guard active?.id == space.id else { return false }
-                    latestSyncReport = report
-                    let pendingKey = "sync.pendingSince." + space.id
-                    if report.cloudQuotaExceeded || report.pendingCloudUploads > 0 || report.pendingPhotos > 0 || !report.pendingFiles.isEmpty {
-                        if UserDefaults.standard.string(forKey:pendingKey) == nil { UserDefaults.standard.set(MobileProtocol.timestamp(),forKey:pendingKey) }
-                    } else { UserDefaults.standard.removeObject(forKey:pendingKey) }
-                    UserDefaults.standard.set(MobileProtocol.timestamp(),forKey:"sync.lastCheckedAt." + space.id)
-                    syncStatus = report.cloudQuotaExceeded ? "iCloud 空间不足 · 新内容仍保存在这台 iPhone" : report.pendingCloudUploads > 0 ? "iCloud 正在上传，还有 \(report.pendingCloudUploads) 个文件" : report.conflicts > 0 ? "已保留 \(report.conflicts) 份冲突副本" : report.pendingPhotos > 0 ? "等待 Wi-Fi 上传 \(report.pendingPhotos) 个附件" : "文件已交给 iCloud · 上传由系统继续"
-                } catch is CancellationError {} catch { guard active?.id == space.id else { return false }; if UserDefaults.standard.string(forKey:"sync.pendingSince." + space.id) == nil { UserDefaults.standard.set(MobileProtocol.timestamp(),forKey:"sync.pendingSince." + space.id) }; syncStatus = MobileProtocol.isCloudQuotaError(error) ? "iCloud 空间不足 · 新内容仍保存在这台 iPhone" : "iCloud 暂未完成 · 本机内容已保留"; message = error.localizedDescription }
-            } else { syncStatus = online ? "仅保存在本机" : "离线 · 内容已保存在这台 iPhone" }
-            guard active?.id == space.id else { return false }
-            try await store.purgeExpiredSpace()
-            guard active?.id == space.id else { return false }
-            let lifecycle = try await store.lifecycleState()
-            guard active?.id == space.id else { return false }
-            if lifecycle.archived { active = nil; self.store = nil; documents = []; drafts = []; photos = []; tasks = []; receipts = []; snapshot = nil; sourceFolders = []; macHeartbeat = nil; systemDestination = nil; syncing = false; try await discover(); guard active == nil else { return false }; presented = .spaces; return false }
-            let currentManifest = try JSONDecoder().decode(SpaceManifest.self,from:await store.read("mobile-space.json")); try currentManifest.validate()
-            guard currentManifest.id == space.id, currentManifest.sourcesPath == space.manifest.sourcesPath, currentManifest.wikiPath == space.manifest.wikiPath else { throw MobileError.invalidData("空间同步信息发生变化，请重新打开空间。") }
-            guard active?.id == space.id else { return false }
-            if currentManifest != space.manifest { active?.manifest = currentManifest; self.store = try SpaceStore(root:space.root,manifest:currentManifest,deviceId:deviceId,cloudRoot:space.cloud); if let nickname = currentManifest.nickname { UserDefaults.standard.set(nickname,forKey:"nickname." + space.id) } }
-            let folders = try await store.folders()
-            let docs = try await store.documents(), ds = try await store.drafts(), ps = try await store.photoDrafts(), snap = try await store.snapshot()
-            // Retain old request metadata only for removing obsolete local
-            // notifications. It cannot block reading or create new requests.
-            let requests = (try? await store.requests()) ?? []
-            let states = (try? await store.receipts()) ?? []
-            let identityData = try? await store.read(".mobile/identity-conflict.json")
-            guard active?.id == space.id else { return false }
-            if let data = identityData, let conflict = try JSONSerialization.jsonObject(with:data) as? [String:String], conflict["knowledgeBaseId"] == space.id { message = conflict["message"] }
-            guard active?.id == space.id else { return false }
-            documents = docs; sourceFolders = folders; drafts = ds; photos = ps; tasks = requests; receipts = states; snapshot = snap
-            guard active?.id == space.id else { return false }
-            if !acceptanceMode {
-            await systemUpdate(requests:requests,receipts:states,documents:docs)
-            guard active?.id == space.id else { return false }
-            let widget = UserDefaults(suiteName: "group.com.thewayhere.shared")
-            widget?.set((UserDefaults.standard.object(forKey: "privacy.hidePreview") as? Bool ?? true) ? "给此刻留一段话" : documents.first?.title ?? "给此刻留一段话", forKey: "widget.title")
-            widget?.removeObject(forKey: "widget.pending")
-            widget?.set(space.id, forKey: "widget.spaceId"); widget?.set(space.root.lastPathComponent, forKey: "widget.spaceDirectory"); widget?.set(try MobileProtocol.encoder().encode(space.manifest), forKey: "widget.spaceManifest")
-            widget?.set(space.cloud != nil, forKey: "widget.cloudLinked"); widget?.set(wifi, forKey: "widget.allowPhotos")
-            WidgetCenter.shared.reloadAllTimelines()
+            try await trashStore?.purgeExpired()
+            // The pass runs every few seconds; an unchanged list must not redraw what is being read.
+            let listed = try await store.recordSummaries()
+            if listed != records { records = listed }
+            sourceFolders = try await store.folders(containing: records)
+            drafts = (try await history?.drafts()) ?? []
+            trash = (try await trashStore?.entries()) ?? []
+            let status = try await store.uploadStatus(of: drafts.compactMap { $0.savedPath })
+            pendingUploads = status.pending; quotaExceeded = status.quotaExceeded
+            // The Mac owns the registration: follow a renamed library, and let go when one is gone.
+            let current = try await store.manifest()
+            guard self.active?.id == active.id else { return false }
+            guard let latest = current.bases.first(where: { $0.id == active.base.id }) else {
+                try await clearLibrary()
+                self.error = "这个知识库已不在 Mac 的清单里，它可能已被移走。请重新选择知识库。"
+                return false
             }
-            processPendingURL()
+            if latest != active.base { self.active?.base = latest; self.store = try KnowledgeBaseStore(root: active.library.root, base: latest) }
+            publishSystemEntries()
             return true
-        } catch is CancellationError { return false } catch { if active?.id == space.id { self.error = error.localizedDescription }; return false }
+        } catch is CancellationError { return false } catch { self.error = error.localizedDescription; return false }
     }
-    func saveDraft() async throws {
-        guard let store, let active, !active.manifest.readOnly else { return }
+
+    /// `kind` marks a draft as spoken; without it the draft keeps the kind it already had.
+    func saveDraft(kind: String? = nil) async throws {
+        guard let history, let active else { return }
         if draftText.isEmpty && !drafts.contains(where: { $0.id == draftId }) { return }
-        var draft = Draft(space: active.id, text: draftText, folder: folder, id: draftId); draft.kind = drafts.first(where:{$0.id == draftId})?.kind ?? "text"
+        var draft = drafts.first(where: { $0.id == draftId }) ?? Draft(knowledgeBaseId: active.base.id, text: draftText, folder: folder, id: draftId)
+        draft.text = draftText; draft.folder = folder; draft.updatedAt = MobileProtocol.timestamp()
+        if let kind { draft.kind = kind }
         if draftText.isEmpty { draft.status = "discarded" }
-        try await store.saveDraft(draft)
-        UserDefaults.standard.set(folder, forKey: "folder.\(active.id)")
+        try await history.save(draft)
+        // The history and its counts read this list; the next pass is seconds away.
+        drafts = [draft] + drafts.filter { $0.id != draft.id }
+        UserDefaults.standard.set(folder, forKey: "folder.\(active.base.id)")
     }
+
     func saveOriginal() async throws {
-        guard let store, let spaceId = active?.id else { return }
+        guard let store, let history, let active else { return }
         let text = draftText, folder = folder, id = draftId
         let path = try await store.saveOriginal(text: text, folder: folder)
-        var draft = Draft(space: spaceId, text: text, folder: folder, id: id); draft.kind = drafts.first(where:{$0.id == id})?.kind ?? "text"; draft.status = "saved"; draft.savedPath = path; try await store.saveDraft(draft)
-        if active?.id == spaceId { draftText = ""; draftId = UUID().uuidString.lowercased(); message = "原文已保存在这台 iPhone"; await refresh() }
+        var draft = drafts.first(where: { $0.id == draftId }) ?? Draft(knowledgeBaseId: active.base.id, text: text, folder: folder, id: id)
+        draft.text = text; draft.folder = folder; draft.status = "saved"; draft.savedPath = path; draft.updatedAt = MobileProtocol.timestamp()
+        try await history.save(draft)
+        if self.active?.id == active.base.id { draftText = ""; draftId = UUID().uuidString.lowercased(); message = "原文已保存"; await refresh() }
     }
-    @discardableResult func enqueue(_ kind: TaskKind, text: String, paths: [String] = [], context: String? = nil, options: [String: String] = [:]) async throws -> TaskRequest {
-        guard let boundSpace else { throw MobileError.unavailable("请先打开空间。") }
-        let task = try await boundSpace.enqueue(kind, text: text, paths: paths, context: context, options: options)
-        return task
+
+    func restoreCapture(_ draft: Draft, edit: Bool) async throws {
+        guard let active, draft.knowledgeBaseId == active.base.id else { throw MobileError.unavailable("请先切回记录所属的知识库，再继续编辑。") }
+        if draftId != draft.id { try await saveDraft() }
+        draftText = draft.text; draftId = draft.id; folder = draft.folder
+        selectedTab = 0; presented = edit ? .writing : nil
     }
-    func documentFlag(_ flag: String, document: TWHCore.Document) -> Bool {
-        guard let id = active?.id else { return false }
-        return UserDefaults.standard.bool(forKey: "document." + id + "." + document.id + "." + flag)
+
+    /// Removing a history entry also deletes its record. Both stay recoverable for 30 days.
+    func discardCapture(_ draft: Draft) async throws {
+        let listed = try await store?.recordSummaries() ?? []
+        if let path = draft.savedPath, let store, let trashStore, listed.contains(where: { $0.path == path }) {
+            try await trashStore.add(path: path, bytes: try await store.read(path))
+            try await store.remove(path)
+        }
+        try await history?.remove(id: draft.id)
+        if active?.id == draft.knowledgeBaseId, draftId == draft.id { draftText = ""; draftId = UUID().uuidString.lowercased() }
+        await refresh()
     }
-    func setDocumentFlag(_ flag: String, document: TWHCore.Document, value: Bool) {
-        guard let id = active?.id else { return }
-        UserDefaults.standard.set(value, forKey: "document." + id + "." + document.id + "." + flag)
-        readingPreferencesVersion += 1
+
+    func delete(_ record: RecordSummary) async throws {
+        guard let store, let trashStore else { return }
+        try await trashStore.add(path: record.path, bytes: try await store.read(record.path))
+        try await store.remove(record.path)
+        await refresh()
     }
+    func restore(_ entry: TrashEntry) async throws {
+        guard let store, let trashStore else { return }
+        _ = try await trashStore.restore(entry, into: store)
+        await refresh()
+    }
+
+    /// Opens a record, downloading it from iCloud first when needed. Already-read text is reused
+    /// until its change date moves.
+    func record(_ summary: RecordSummary) async throws -> Record {
+        guard let store else { throw MobileError.unavailable("请先打开一个知识库。") }
+        if let cached = contents[summary.path], cached.modifiedAt == summary.modifiedAt { return cached.record }
+        let record = try await store.record(summary.path)
+        contents[summary.path] = (summary.modifiedAt, record)
+        return record
+    }
+    /// What full-text search may look through: every record already on this phone.
+    func searchableRecords() async throws -> [Record] {
+        var result: [Record] = []
+        for summary in records where summary.downloaded && !summary.isConflictCopy {
+            if let record = try? await record(summary) { result.append(record) }
+        }
+        return result
+    }
+
+    func undoRecording() async throws {
+        guard let undo = recordingUndo, undo.expires > Date() else { recordingUndo = nil; return }
+        var draft = drafts.first { $0.id == undo.draftId } ?? Draft(knowledgeBaseId: undo.knowledgeBaseId, folder: folder, id: undo.draftId)
+        draft.text = undo.text; draft.updatedAt = MobileProtocol.timestamp()
+        try await history?.save(draft)
+        if active?.id == undo.knowledgeBaseId { draftText = undo.text }
+        recordingUndo = nil
+    }
+
     func handleURL(_ url: URL) {
-        guard !invalidAcceptanceConfiguration else { return }
-        guard url.scheme == "thewayhere" else { return }
+        guard !invalidAcceptanceConfiguration, url.scheme == "thewayhere" else { return }
         if locked || active == nil || onboarding { deferURL(url); return }
-        if !acceptanceMode {
+        if !accepting {
             if UserDefaults.standard.string(forKey: "launch.url") == url.absoluteString { UserDefaults.standard.removeObject(forKey: "launch.url") }
             let shared = UserDefaults(suiteName: "group.com.thewayhere.shared")
             if shared?.string(forKey: "intent.pendingURL") == url.absoluteString { shared?.removeObject(forKey: "intent.pendingURL") }
         }
-        if handleSystemURL(url) { return }
-        switch url.host { case "record": presented = .recording; case "write": presented = .writing; case "photos": presented = .photos; case "letters": presented = .letters; case "future": presented = .future; default: break }
+        switch url.host {
+        case "record": presented = .recording
+        case "write": presented = .writing
+        case "home": selectedTab = 0
+        default: break
+        }
     }
-    func deferURL(_ url: URL) {
-        // Acceptance may consume an explicitly delivered URL, never the user's
-        // persisted launch intent or real shared App Group pending contents.
-        if acceptanceMode { pendingAcceptanceURL = url }
-        else { UserDefaults.standard.set(url.absoluteString, forKey: "launch.url") }
+    private func deferURL(_ url: URL) {
+        // Tests may consume an intent they delivered themselves, never the user's saved one.
+        if accepting { pendingURL = url } else { UserDefaults.standard.set(url.absoluteString, forKey: "launch.url") }
     }
     func processPendingURL() {
-        if acceptanceMode {
-            guard !locked, !onboarding, active != nil, let url = pendingAcceptanceURL else { return }
-            pendingAcceptanceURL = nil
-            handleURL(url)
-            return
-        }
-        let shared = UserDefaults(suiteName: "group.com.thewayhere.shared")
-        let value = shared?.string(forKey: "intent.pendingURL") ?? UserDefaults.standard.string(forKey: "launch.url")
-        if let value, let url = URL(string: value), active != nil, !onboarding {
-            shared?.removeObject(forKey: "intent.pendingURL"); UserDefaults.standard.removeObject(forKey: "launch.url"); handleURL(url)
-        }
+        guard !locked, !onboarding, active != nil else { return }
+        let value = accepting ? pendingURL?.absoluteString : UserDefaults(suiteName: "group.com.thewayhere.shared")?.string(forKey: "intent.pendingURL") ?? UserDefaults.standard.string(forKey: "launch.url")
+        guard let value, let url = URL(string: value) else { return }
+        if !accepting {
+            UserDefaults(suiteName: "group.com.thewayhere.shared")?.removeObject(forKey: "intent.pendingURL")
+            UserDefaults.standard.removeObject(forKey: "launch.url")
+        } else { pendingURL = nil }
+        handleURL(url)
     }
 
     func unlock() async {
         let context = LAContext()
         do { if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "打开你的生活记录") { locked = false; await bootstrap() } } catch { self.error = error.localizedDescription }
     }
-    func openDemo() async throws {
-        struct Demo: Decodable { struct Page: Decodable { var path: String; var markdown: String; var category: String }; var pages: [Page]; var topics: [MobileSnapshot.Topic] }
-        guard let resource = Bundle.main.url(forResource: "MobileDemo", withExtension: "json") else { throw MobileError.unavailable("演示资料未随安装包提供。") }
-        let demo = try JSONDecoder().decode(Demo.self, from: Data(contentsOf: resource))
-        let root = localRoot.appendingPathComponent("demo")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let manifest = SpaceManifest(id: "demo", name: "匿名演示", readOnly: true)
-        for page in demo.pages {
-            guard MobileProtocol.validPath(page.path), page.path.hasPrefix("vault/demo/") else { throw MobileError.invalidPath }
-            let file = root.appendingPathComponent(page.path); try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try Data(page.markdown.utf8).write(to: file, options: .atomic)
-        }
-        try MobileProtocol.encoder().encode(manifest).write(to: root.appendingPathComponent("mobile-space.json"), options: .atomic)
-        let snapshot: [String: Any] = ["version": 1, "knowledgeBaseId": "demo", "updatedAt": MobileProtocol.timestamp(), "macVersion": "demo", "pages": demo.pages.map { ["relativePath": $0.path, "category": $0.category] }, "topics": try JSONSerialization.jsonObject(with: MobileProtocol.encoder().encode(demo.topics))]
-        try FileManager.default.createDirectory(at: root.appendingPathComponent(".mobile"), withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: snapshot).write(to: root.appendingPathComponent(".mobile/snapshot.json"), options: .atomic)
-        let space = Space(manifest: manifest, root: root, cloud: nil); spaces.removeAll { $0.id == "demo" }; spaces.append(space); try await activate(space)
-    }
-    func enteredBackground() {
-        backgroundAt = Date()
-        guard !acceptanceMode else { return }
-        let request = BGAppRefreshTaskRequest(identifier: "com.thewayhere.mobile.refresh"); request.earliestBeginDate = Date().addingTimeInterval(900); try? BGTaskScheduler.shared.submit(request)
-    }
+    func enteredBackground() { backgroundAt = Date() }
     func enteredForeground() {
         guard !invalidAcceptanceConfiguration else { return }
-        if UserDefaults.standard.bool(forKey: "privacy.lock"), let backgroundAt, Date().timeIntervalSince(backgroundAt) >= Double(UserDefaults.standard.integer(forKey: "privacy.lockMinutes") * 60) { locked = true }
-        if !locked { Task { await refresh(); processPendingURL() } }
+        if UserDefaults.standard.bool(forKey: "privacy.lock"), let backgroundAt, Date().timeIntervalSince(backgroundAt) >= Double(UserDefaults.standard.integer(forKey: "privacy.lockMinutes") * 60) { lock() }
+        if !locked { Task { await bootstrap(); processPendingURL() } }
     }
-    func setCloudLinked(_ linked: Bool) async throws {
-        guard var space = active else { return }
-        if !linked { syncTasks[space.id]?.cancel(); _ = try? await syncTasks[space.id]?.value }
-        if linked {
-            guard let cloudRoot else { throw MobileError.unavailable("请先登录 iCloud 并开启 iCloud Drive。") }
-            try cloudConnectionPreferences.setLinked(true, spaceID: space.id, directory: space.root.lastPathComponent)
-            space.cloud = cloudRoot.appendingPathComponent(space.root.lastPathComponent)
-        } else {
-            try cloudConnectionPreferences.setLinked(false, spaceID: space.id, directory: space.root.lastPathComponent)
-            space.cloud = nil
-        }
-        if let index = spaces.firstIndex(where: { $0.id == space.id }) { spaces[index] = space }
-        if active?.id == space.id { active = space; syncStatus = linked ? "准备同步" : "已暂停此设备的 iCloud 同步" }
-        if linked { await refresh() }
-    }
-    func undoRecording() async throws {
-        guard let undo = recordingUndo, undo.expires > Date() else { recordingUndo = nil; return }
-        try await undo.bound.store.saveDraft(Draft(space: undo.bound.manifest.id, text: undo.text, folder: undo.bound.folder, id: undo.draftId))
-        if active?.id == undo.bound.manifest.id { draftText = undo.text }
-        recordingUndo = nil
-    }
-    func captureStatus(_ draft: Draft) -> String {
-        ["saved", "discarded"].contains(draft.status ?? "") ? draft.status! : "draft"
+    /// Nothing stays open above the lock: a sheet may be showing a record or a recording.
+    private func lock() { locked = true; presented = nil }
+
+    /// What the widget, the share extension and the Home Screen shortcuts read.
+    private func publishSystemEntries() {
+        guard !accepting else { return }
+        let shared = UserDefaults(suiteName: "group.com.thewayhere.shared")
+        let defaults = UserDefaults.standard
+        let hidePreview = defaults.object(forKey: "privacy.hidePreview") as? Bool ?? true
+        shared?.set(active != nil, forKey: "widget.configured")
+        shared?.set(hidePreview ? "给此刻留一段话" : records.first?.title ?? "给此刻留一段话", forKey: "widget.title")
+        shared?.set(defaults.string(forKey: "language.interface") ?? "system", forKey: "language.interface")
+        // The extension resolves these against the container itself; no absolute path is kept.
+        shared?.set(active?.library.directory, forKey: "shared.libraryDirectory")
+        shared?.set(active?.base.id, forKey: "shared.knowledgeBaseId")
+        shared?.set(defaults.string(forKey: "folder." + (active?.base.id ?? "")) ?? "随手记", forKey: "shared.captureFolder")
+        UIApplication.shared.shortcutItems = [
+            UIApplicationShortcutItem(type: "thewayhere://record", localizedTitle: MobileL10n.text("说一段"), localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "mic"), userInfo: nil),
+            UIApplicationShortcutItem(type: "thewayhere://write", localizedTitle: MobileL10n.text("写一段"), localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "square.and.pencil"), userInfo: nil),
+        ]
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

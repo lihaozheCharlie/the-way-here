@@ -1,5 +1,7 @@
 import { SourceConnections } from "./runtime/source-connections.js";
 import { registerSourceConnectionRoutes } from "./routes/source-connection-routes.js";
+import { PhoneCaptures } from "./runtime/phone-captures.js";
+import { registerPhoneCaptureRoutes } from "./routes/phone-capture-routes.js";
 import { DreamService } from "./runtime/dreams/dream-service.js";
 import { registerDreamRoutes } from "./routes/dream-routes.js";
 import { PredictionService } from "./runtime/prediction-service.js";
@@ -27,6 +29,7 @@ export class StudioApplication {
     private readonly knowledge: KnowledgeRuntime,
     private readonly runs: RunCoordinator,
     private readonly sourceConnections: SourceConnections,
+    private readonly phoneCaptures: PhoneCaptures,
     private readonly predictions: PredictionService,
     private readonly dreams: DreamService,
   ) {}
@@ -56,6 +59,8 @@ export class StudioApplication {
     registerRunRoutes(app, runs);
     const sourceConnections = new SourceConnections(knowledge, runs);
     registerSourceConnectionRoutes(app, knowledge, sourceConnections);
+    const phoneCaptures = new PhoneCaptures(knowledge, runs, app.log);
+    registerPhoneCaptureRoutes(app, knowledge, phoneCaptures);
     registerAgentSettingsRoutes(app, runtimes, knowledge.events);
     registerStorageRoutes(app, knowledge, {
       hasAnyActiveRuns: () => runs.hasAnyActiveRuns(),
@@ -69,7 +74,8 @@ export class StudioApplication {
     await dreams.reconcile();
     await runs.reconcile();
     await sourceConnections.start();
-    return new StudioApplication(app, knowledge, runs, sourceConnections, predictions, dreams);
+    await phoneCaptures.start();
+    return new StudioApplication(app, knowledge, runs, sourceConnections, phoneCaptures, predictions, dreams);
   }
 
   connectEvents(request: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply): void {
@@ -82,6 +88,7 @@ export class StudioApplication {
 
   async close(): Promise<void> {
     await this.sourceConnections.close();
+    await this.phoneCaptures.close();
     await this.dreams.close();
     this.predictions.close();
     this.runs.close();

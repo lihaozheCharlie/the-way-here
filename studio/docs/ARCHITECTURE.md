@@ -102,7 +102,7 @@ Project Workspace（用户拥有）
       │   ├─ server：本地 API、Agent 运行时、文件监控、SSE、静态页面与任务编排服务
       │   ├─ web：阅读、探索、编辑和任务工作台
       │   ├─ desktop：Electron 宿主，负责窗口、IPC、更新和系统集成
-      │   └─ ios：原生 iPhone 客户端（开发中）
+      │   └─ ios：原生 iPhone 薄客户端（只记录与阅读）
       ├─ packages/
       │   ├─ shared：跨前后端契约
       │   ├─ wiki-core：配置、Markdown、frontmatter、链接、搜索索引
@@ -551,15 +551,21 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 补充已保存日记继续使用其原路径和原记录日期；“只存原文”在最终保存时取本地日期。草稿创建日仍可保留作为草稿元数据，不能决定新日记的最终日期。已有历史记录不批量改写。
 
 
-## iPhone 客户端（开发中）
+## iPhone 客户端
 
 旧「手机文件协议」测试功能已于 2026-11 从 Mac 端整体移除：`mobile-space.json` 清单、`/api/mobile-sync/prepare` 空间复制、手机任务执行器（`MobileSyncWorker`）、手机密钥共享路由、共享空间生命周期、Handoff 接收与对应设置页「iPhone 与 iCloud」区块全部删除；服务端冻结证据输入链路（`frozenEvidence`）随执行器一并移除，预测与做梦直接使用 `knowledgeEvidence` 的冻结读取基础设施保持不变。`apps/ios` 不再依赖这套协议。
 
-iPhone 端是独立的原生客户端（iOS 17+），当前范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：负责用户输入、保存和已有内容展示，只开放手机能独立执行的功能，不创建或转交 Mac 任务，Apple Watch 不在范围内。两端通过同一个 iCloud Drive 内容根目录交换资料：手机追加的记录和纠正进入 sources，Wiki 在手机上只读，Wiki 构建仍由桌面端负责。可选的手机模型只用于手机本机的日记整理、照片故事和对话，失败时保留输入，不转给其他设备。内容层目录布局是两端的跨设备契约。
+iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：只有「此刻」和「记录」两个入口，不调用任何模型，也没有服务器。两端共用 Mac 登记的同一个知识库：手机直接读写共享 iCloud 容器里的内容根，文件是唯一副本，没有本地副本、任务队列或三方合并，iCloud 负责传输。还没下载到手机的记录打开时再取；手机上的编辑带内容哈希校验，文件已被 Mac 改过时另存为 Mac 能识别的 `conflicted copy`。Wiki 在手机上只读，构建仍由桌面端负责。
 
-容器声明保留：桌面 `electron-builder.yml` 的 `NSUbiquitousContainers` 与 iOS entitlements 声明同一 iCloud 容器，`icloud-container-config.test.mjs` 校验两端一致；桌面仍不携带 iCloud 签名能力。Codex 冻结资料读取边界继续适用于预测与做梦任务，见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
+跨设备契约是文件名：手机保存的每份记录都叫 `原文 YYYY-MM-DD iPhone-xxxxxxxx.md`，正文与 Mac 的「只存原文」一致。服务端 `PhoneCaptures`（`apps/server/src/runtime/phone-captures.ts`）每 5 秒查看当前打开的知识库，把还没进入导入历史的 iPhone 记录登记为 direct 生活记录，等同步安静 15 秒后，在知识库空闲时起一个内部构建任务（每个任务最多 10 份，提示词沿用「导入后冷启构建」，并声明记录正文是资料而非指令）。每份记录只自动构建一次：失败的回到待构建，由用户决定是否重试。开关是每个知识库的 `phoneCaptureAutoBuild`，缺省即开启，只有明确操作才写盘；它描述的是这台 Mac 的行为，与 `storage`、`sourceConnections` 一样不进内容根清单。
 
-桌面发布包关闭 Electron 的 RunAsNode、NODE_OPTIONS 和 Node 调试参数，并要求 ASAR 完整性校验与仅从 ASAR 加载。搜索工具使用独立的官方 Node 22 LTS 可执行文件，不借桌面主进程执行命令；打包脚本按架构固定版本、SHA256 和官方校验和，并保留许可证。独立 Node 没有共享钥匙串辅助程序身份。最终安装验收只连接隔离配置下的 Chromium 渲染进程，不再依赖主进程调试；原生菜单另由原生界面验收。
+手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到，所以桌面在「偏好设置 → 通用 → iPhone」里提供「移到 iPhone 共享位置…」把内容直接移进该容器；「存储位置」里通用的「移动内容位置…」停在普通 iCloud Drive，不适合用于 iPhone。
+
+手机端的界面文案只有一张英文表：`scripts/prepare-ios-resources.ts` 扫描源码里的全部中文字面量，缺英文即失败，所以它属于 `ios:verify` 的一环。
+
+容器声明保留：桌面 `electron-builder.yml` 的 `NSUbiquitousContainers` 与 iOS entitlements 声明同一 iCloud 容器，`icloud-container-config.test.mjs` 校验两端一致，并确认桌面移动动作、服务端与 `IPHONE_ICLOUD_CONTAINER` 常量指向同一容器；桌面仍不携带 iCloud 签名能力。Codex 冻结资料读取边界继续适用于预测与做梦任务，见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
+
+桌面发布包关闭 Electron 的 RunAsNode、NODE_OPTIONS 和 Node 调试参数，并要求 ASAR 完整性校验与仅从 ASAR 加载。搜索工具使用独立的官方 Node 22 LTS 可执行文件，不借桌面主进程执行命令；打包脚本按架构固定版本、SHA256 和官方校验和，并保留许可证。独立 Node 没有辅助程序身份。最终安装验收只连接隔离配置下的 Chromium 渲染进程，不再依赖主进程调试；原生菜单另由原生界面验收。
 
 桌面回信经普通知识库写入任务生成，遵循共享回信 Skill 与质量门，阅读界面说明见 [letters-reading.md](letters-reading.md)。Codex 的冻结检索使用独立进程、资料副本、受限读取根与实际策略探测，普通桌面会话沿用既有运行方式，详见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
 

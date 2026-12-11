@@ -1,6 +1,6 @@
 import Foundation
 
-/// UI strings only. User-authored sources and model responses must remain verbatim.
+/// Interface strings only. What a person wrote, on this phone or on the Mac, is never touched.
 public enum MobileL10n {
     public static var language: String {
         let shared = UserDefaults(suiteName: "group.com.thewayhere.shared")

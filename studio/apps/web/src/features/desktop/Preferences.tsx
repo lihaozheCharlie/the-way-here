@@ -7,6 +7,7 @@ import { AiConfiguration, useAgentSelection } from "../collaboration/AgentSettin
 import "./preferences.css";
 import { AppUpdatePreferences } from "./AppUpdates";
 import { StoragePreferences } from "./StoragePreferences";
+import { PhoneSharingPreferences } from "./PhoneSharingPreferences";
 import { PreferenceHeading } from "./PreferenceHeading";
 
 const shortcutKeys = [
@@ -43,6 +44,7 @@ export function Preferences({ revision }: { revision: number }) {
         </section>
         <AppUpdatePreferences />
         <StoragePreferences />
+        <PhoneSharingPreferences />
         <p className="preferences-footnote"><Icon name="info" size={15} /><span>{window.desktop ? t("生活记录保存在你自己的知识库里，存放位置由你决定。关闭主窗口后，仍可通过菜单栏随手记。") : t("生活记录保存在本地服务所在的电脑上。")} <a href="/privacy" target="_blank" rel="noreferrer">{t("隐私与数据使用")}</a></span></p>
       </> : <section className="preferences-ai" aria-labelledby="ai-heading">
         <AiConfiguration id="desktop-agent" agent={agent} heading={<PreferenceHeading kind="ai" id="ai-heading" title={t("模型与连接")} description={t("选择 AI 服务与思考深度，修改会自动保存并应用到所有 AI 对话。")} />} />

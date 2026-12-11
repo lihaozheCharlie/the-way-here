@@ -2,33 +2,32 @@ import Foundation
 import CryptoKit
 
 public enum MobileError: LocalizedError {
-    case invalidPath, invalidData(String), readOnly, conflict(URL), unavailable(String)
+    case invalidPath, invalidData(String), conflict(URL), unavailable(String)
     public var errorDescription: String? {
         switch self {
         case .invalidPath: return MobileL10n.text("文件位置无效，未写入任何内容。")
         case .invalidData(let reason), .unavailable(let reason): return MobileL10n.text(reason)
-        case .readOnly: return MobileL10n.text("演示与理解页面只读。请保存补充或纠正，原页面不会被覆盖。")
         case .conflict: return MobileL10n.text("这份记录已在另一台设备修改。两个版本都已保留，请核对冲突副本。")
         }
     }
 }
 public enum MobileProtocol {
-    public static let version = 1
     public static func validID(_ value: String) -> Bool {
         !value.isEmpty && value.count <= 100 && value.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil
     }
     public static func validPath(_ value: String) -> Bool {
         !value.isEmpty && value.count <= 1000 && !value.hasPrefix("/") && !value.contains("\\") && !value.contains(":") && !value.unicodeScalars.contains { $0.value < 32 } && value.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
     }
+    /// Darwin's fixed /private/var and /var spellings refer to the same system directory.
+    /// Foundation can choose differently for an existing file and its directory, and iCloud
+    /// metadata may spell a container path unlike the URL the app was handed, so compare
+    /// only this normalized alias.
+    public static func systemPath(_ path: String) -> String {
+        path == "/private/var" || path.hasPrefix("/private/var/") ? String(path.dropFirst("/private".count)) : path
+    }
     static func checkedURL(_ relative: String, under root: URL) throws -> URL {
         guard validPath(relative) else { throw MobileError.invalidPath }
-        // Darwin's fixed /private/var and /var spellings refer to the same
-        // system directory. Foundation can choose differently for an existing
-        // file and its directory, so normalize only this alias for comparisons.
-        func systemPath(_ url: URL) -> String {
-            let path = url.path
-            return path == "/private/var" || path.hasPrefix("/private/var/") ? String(path.dropFirst("/private".count)) : path
-        }
+        func systemPath(_ url: URL) -> String { MobileProtocol.systemPath(url.path) }
         let target = root.appendingPathComponent(relative)
         guard target.path.hasPrefix(root.path + "/"),
               systemPath(root.resolvingSymlinksInPath()) == systemPath(root),
@@ -58,70 +57,133 @@ public enum MobileProtocol {
         basic.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
         return basic.date(from:value)
     }
-    public static func preciseTimestamp(_ date: Date = Date()) -> String {
-        let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withInternetDateTime,.withFractionalSeconds]; return formatter.string(from:date)
-    }
     public static func timestamp(_ date: Date = Date()) -> String { ISO8601DateFormatter().string(from: date) }
+    /// The local calendar day, as the Mac names its own captures.
+    public static func calendarDate(_ date: Date = Date()) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
     public static func encoder() -> JSONEncoder { let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]; return e }
 }
-public struct SpaceManifest: Codable, Identifiable, Equatable, Sendable {
-    public var version = 1
-    public var knowledgeBaseId: String
+
+/// The file a Mac keeps at the root of a content folder so other devices can open the
+/// same knowledge base. Same layout as `docs/ARCHITECTURE.md` → 内容根.
+public struct ContentManifest: Codable, Equatable, Sendable {
+    public static let filename = ".the-way-here.json"
+    public static let supportedVersion = 1
+    public struct Paths: Codable, Equatable, Sendable {
+        public var wiki: String; public var sources: String
+        public init(wiki: String, sources: String) { self.wiki = wiki; self.sources = sources }
+    }
+    public struct Entry: Codable, Equatable, Sendable {
+        public var name: String
+        public var description: String?
+        public var paths: Paths
+        public init(name: String, description: String? = nil, paths: Paths) { self.name = name; self.description = description; self.paths = paths }
+    }
+    public var formatVersion: Int
+    public var defaultKnowledgeBase: String?
+    public var knowledgeBases: [String: Entry]
+    public init(formatVersion: Int, defaultKnowledgeBase: String?, knowledgeBases: [String: Entry]) { self.formatVersion = formatVersion; self.defaultKnowledgeBase = defaultKnowledgeBase; self.knowledgeBases = knowledgeBases }
+
+    /// Nil when the folder holds no manifest, so callers can tell "not a library" apart from a broken one.
+    public static func read(from root: URL) throws -> ContentManifest? {
+        let file = root.appendingPathComponent(filename)
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        return try JSONDecoder().decode(ContentManifest.self, from: Data(contentsOf: file))
+    }
+    public func validate() throws {
+        guard formatVersion == Self.supportedVersion else { throw MobileError.invalidData(formatVersion > Self.supportedVersion ? "Mac 端的知识库清单来自更新的版本，请更新 iPhone App。" : "知识库清单版本无法识别，请在 Mac 上重新打开这个知识库。") }
+        for (id, entry) in knowledgeBases {
+            guard !entry.name.isEmpty, entry.name.count <= 40 else { throw MobileError.invalidData("知识库清单内容无效，请在 Mac 上检查这个文件夹。") }
+            try KnowledgeBase(id: id, name: entry.name, sourcesPath: entry.paths.sources, wikiPath: entry.paths.wiki).validate()
+        }
+    }
+    /// The default knowledge base first, then by name.
+    public var bases: [KnowledgeBase] {
+        knowledgeBases.map { id, entry in KnowledgeBase(id: id, name: entry.name, sourcesPath: entry.paths.sources, wikiPath: entry.paths.wiki) }
+            .sorted { lhs, rhs in
+                if lhs.id == defaultKnowledgeBase { return rhs.id != defaultKnowledgeBase }
+                if rhs.id == defaultKnowledgeBase { return false }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+    }
+}
+
+public struct KnowledgeBase: Identifiable, Equatable, Sendable, Codable {
+    public var id: String
     public var name: String
-    public var nickname: String?
+    /// Both paths are relative to the content folder, never to this device.
     public var sourcesPath: String
     public var wikiPath: String
-    public var createdAt: String
-    public var readOnly: Bool
-    public var id: String { knowledgeBaseId }
-    public init(id: String, name: String, readOnly: Bool = false) {
-        self.knowledgeBaseId = id; self.name = name; sourcesPath = "vault/\(id)/sources"; wikiPath = "vault/\(id)/wiki"
-        createdAt = MobileProtocol.timestamp(); self.readOnly = readOnly
-    }
+    public init(id: String, name: String, sourcesPath: String, wikiPath: String) { self.id = id; self.name = name; self.sourcesPath = sourcesPath; self.wikiPath = wikiPath }
     public func validate() throws {
-        guard version == 1, MobileProtocol.validID(id), !name.isEmpty, name.count <= 40, (nickname?.count ?? 0) <= 40, [sourcesPath,wikiPath].allSatisfy({ path in !path.split(separator:"/").contains(where: { $0.hasPrefix(".") || ["knowledge-engine","node_modules","mobile-space.json","the-way-here.config.yaml","agents.md"].contains(String($0).lowercased()) }) }), MobileProtocol.validPath(sourcesPath), MobileProtocol.validPath(wikiPath), !sourcesPath.lowercased().hasPrefix(wikiPath.lowercased() + "/"), !wikiPath.lowercased().hasPrefix(sourcesPath.lowercased() + "/"), sourcesPath.lowercased() != wikiPath.lowercased() else { throw MobileError.invalidData("空间格式不兼容，请更新客户端。") }
+        let sources = sourcesPath.lowercased(), wiki = wikiPath.lowercased()
+        guard MobileProtocol.validID(id), !name.isEmpty, name.count <= 40, MobileProtocol.validPath(sourcesPath), MobileProtocol.validPath(wikiPath), !sources.hasPrefix(wiki + "/"), !wiki.hasPrefix(sources + "/"), sources != wiki else { throw MobileError.invalidData("知识库位置无法识别，请在 Mac 上检查这个文件夹。") }
     }
+    /// A record's path relative to the content folder, for a folder relative to the sources directory.
+    public func recordPath(folder: String, filename: String) -> String { sourcesPath + "/" + (folder.isEmpty ? "" : folder + "/") + filename }
+    public func folderPath(_ folder: String) -> String { sourcesPath + "/" + folder }
 }
-public enum TaskKind: String, Codable, CaseIterable, Sendable {
-    case diary, build, photoStory = "photo-story", chat, letter, prediction, topics, `import`
-    public var title: String { switch self { case .diary: return MobileL10n.text("整理成日记"); case .build: return MobileL10n.text("收进理解"); case .photoStory: return MobileL10n.text("照片故事"); case .chat: return MobileL10n.text("聊聊"); case .letter: return MobileL10n.text("近况回信"); case .prediction: return MobileL10n.text("未来预测"); case .topics: return MobileL10n.text("换一批话题"); case .import: return MobileL10n.text("导入资料") } }
+
+/// One content folder in the shared iCloud container, with everything the Mac registered in it.
+public struct DiscoveredLibrary: Identifiable, Equatable, Sendable {
+    public var root: URL
+    public var manifest: ContentManifest
+    /// Directory name inside the container's Documents folder. Stored as this device's choice, never a stale absolute path.
+    public var directory: String { root.lastPathComponent }
+    public var id: String { directory }
+    public init(root: URL, manifest: ContentManifest) { self.root = root; self.manifest = manifest }
 }
-public struct TaskRequest: Codable, Identifiable, Equatable, Sendable {
-    public var version = 1
-    public var id: String
-    public var knowledgeBaseId: String
-    public var deviceId: String
-    public var kind: TaskKind
-    public var createdAt: String
-    public var text: String
-    public var sourcePaths: [String]
-    public var contextId: String?
-    public var options: [String: String]
-    public init(space: String, device: String, kind: TaskKind, text: String, paths: [String] = [], context: String? = nil, options: [String: String] = [:]) {
-        id = UUID().uuidString.lowercased(); knowledgeBaseId = space; deviceId = device; self.kind = kind; createdAt = MobileProtocol.timestamp(); self.text = text; sourcePaths = paths; contextId = context; self.options = options
+
+/// A record written by this phone. The name is what the Mac uses to recognise it and
+/// build it automatically, so it is a cross-device contract (see ARCHITECTURE.md → iPhone).
+public enum PhoneCapture {
+    public static let marker = "iPhone-"
+    public static func filename(date: String, id: String) -> String { "原文 \(date) \(marker)\(String(MobileProtocol.hash(Data(id.utf8))).prefix(8)).md" }
+    public static func isPhoneCapture(_ filename: String) -> Bool { filename.range(of: "^原文 \\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]) iPhone-[0-9a-f]{8}\\.md$", options: .regularExpression) != nil }
+    /// Same shape as the Mac's own “只存原文” records.
+    public static func markdown(date: String, text: String) -> String { "# \(date) 原文\n\n\(text)\n" }
+}
+
+public struct RecordSummary: Identifiable, Equatable, Sendable {
+    public var id: String { path }
+    /// Relative to the content folder.
+    public var path: String
+    public var modifiedAt: Date
+    /// False while iCloud still holds the only copy; opening it downloads the record.
+    public var downloaded: Bool
+    /// The first sentence of the body, for telling records apart in a list. Nil until the file is on this device.
+    public var excerpt: String?
+    public init(path: String, modifiedAt: Date, downloaded: Bool, excerpt: String? = nil) { self.path = path; self.modifiedAt = modifiedAt; self.downloaded = downloaded; self.excerpt = excerpt }
+    public var filename: String { (path as NSString).lastPathComponent }
+    public var title: String { (filename as NSString).deletingPathExtension }
+    /// Folder relative to the sources directory, empty at its top level.
+    public func folder(in base: KnowledgeBase) -> String { String((path as NSString).deletingLastPathComponent.dropFirst(base.sourcesPath.count + 1)) }
+    public var fromPhone: Bool { PhoneCapture.isPhoneCapture(filename) }
+    /// A copy a sync service or this phone left beside a record changed on two devices.
+    public var isConflictCopy: Bool { filename.localizedCaseInsensitiveContains("conflicted copy") || filename.contains("的副本") }
+}
+
+public struct Record: Identifiable, Equatable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var markdown: String
+    public var modifiedAt: Date
+    public var hash: String { MobileProtocol.hash(Data(markdown.utf8)) }
+    public var title: String { markdown.split(separator: "\n").first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) } ?? (path as NSString).lastPathComponent.dropLast(3).description }
+    /// Display content only; hashes and edits continue to use the complete source.
+    public var bodyMarkdown: String {
+        let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
+        let lines = normalized.components(separatedBy: "\n")
+        guard lines.first == "---", let end = lines.dropFirst().firstIndex(where: { $0 == "---" || $0 == "..." }) else { return markdown }
+        return lines.dropFirst(end + 1).joined(separator: "\n").trimmingCharacters(in: .newlines)
     }
-    public func validate() throws {
-        guard version == 1, MobileProtocol.validID(id), MobileProtocol.validID(knowledgeBaseId), MobileProtocol.validID(deviceId), text.count <= 50_000, sourcePaths.count <= 100, sourcePaths.allSatisfy(MobileProtocol.validPath), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !sourcePaths.isEmpty, options.count <= 20, options.allSatisfy({ MobileProtocol.validID($0.key) && $0.value.count <= 2000 }) else { throw MobileError.invalidData("任务内容或位置无效。") }
-    }
+    public var excerpt: String { String(bodyMarkdown.split(separator: "\n").filter { !$0.hasPrefix("#") }.joined(separator: " ").prefix(160)) }
+    public init(path: String, markdown: String, modifiedAt: Date = Date()) { self.path = path; self.markdown = markdown; self.modifiedAt = modifiedAt }
 }
-public struct TaskReceipt: Codable, Identifiable, Equatable, Sendable {
-    public enum Status: String, Codable, Sendable { case queued, processing, completed, failed, cancelled, interrupted, waitingApproval = "waiting-approval" }
-    public var version: Int
-    public var id: String
-    public var knowledgeBaseId: String
-    public var status: Status
-    public var updatedAt: String
-    public var runId: String?
-    public var message: String?
-    public var phase: String?
-    public var progress: Double?
-    public var resultPaths: [String]?
-    public var log: [String]?
-    public var pageCount: Int?
-    public var result: String?
-    public var terminal: Bool { [.completed, .failed, .cancelled, .interrupted].contains(status) }
-    public var label: String { switch status { case .queued: return MobileL10n.text("等待 Mac"); case .processing: return MobileL10n.text("Mac 处理中"); case .waitingApproval: return MobileL10n.text("请在 Mac 确认"); case .completed: return MobileL10n.text("已完成"); case .failed: return MobileL10n.text("未完成，可重试"); case .cancelled: return MobileL10n.text("已取消"); case .interrupted: return MobileL10n.text("处理已中断，请核对后重试") } }
-}
+
 public struct Draft: Codable, Identifiable, Equatable, Sendable {
     public var id: String
     public var knowledgeBaseId: String
@@ -131,84 +193,11 @@ public struct Draft: Codable, Identifiable, Equatable, Sendable {
     public var kind: String
     public var status: String?
     public var savedPath: String?
-    public init(space: String, text: String = "", folder: String = "随手记", kind: String = "text", id: String = UUID().uuidString.lowercased()) { self.id = id; knowledgeBaseId = space; self.text = text; self.folder = folder; self.kind = kind; updatedAt = MobileProtocol.timestamp() }
+    public init(knowledgeBaseId: String, text: String = "", folder: String = "随手记", kind: String = "text", id: String = UUID().uuidString.lowercased()) { self.id = id; self.knowledgeBaseId = knowledgeBaseId; self.text = text; self.folder = folder; self.kind = kind; updatedAt = MobileProtocol.timestamp() }
 }
-public struct Document: Identifiable, Equatable, Sendable {
-    public var id: String { path }
-    public var path: String
-    public var title: String
-    public var markdown: String
-    public var hash: String
-    public var modifiedAt: Date
-    public var isSource: Bool
-    public var category: String
-    /// Display content only; hashes and edits continue to use the complete source.
-    public var bodyMarkdown: String {
-        let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
-        let lines = normalized.components(separatedBy: "\n")
-        guard lines.first == "---", let end = lines.dropFirst().firstIndex(where: { $0 == "---" || $0 == "..." }) else { return markdown }
-        return lines.dropFirst(end + 1).joined(separator: "\n").trimmingCharacters(in: .newlines)
-    }
-    public var excerpt: String { String(bodyMarkdown.split(separator: "\n").filter { !$0.hasPrefix("#") }.joined(separator: " ").prefix(160)) }
-    public init(path: String, markdown: String, modifiedAt: Date = Date(), isSource: Bool, category: String = "sources") {
-        self.path = path; self.markdown = markdown; self.modifiedAt = modifiedAt; self.isSource = isSource; self.category = category
-        title = markdown.split(separator: "\n").first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) } ?? URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
-        hash = MobileProtocol.hash(Data(markdown.utf8))
-    }
-}
-public struct FaceAnnotation: Codable, Identifiable, Equatable, Sendable {
-    public var id = UUID().uuidString.lowercased()
-    public var personId: String
-    public var name: String
-    public var role: String
-    public var x: Double; public var y: Double; public var width: Double; public var height: Double
-    public init(name: String = "", role: String = "朋友", x: Double, y: Double, width: Double, height: Double, personId: String = UUID().uuidString.lowercased()) {
-        self.name = name; self.role = role; self.x = max(0, min(1, x)); self.y = max(0, min(1, y)); self.width = max(0.01, min(1 - self.x, width)); self.height = max(0.01, min(1 - self.y, height)); self.personId = personId
-    }
-}
-public struct MemoryPhoto: Codable, Identifiable, Equatable, Sendable {
-    public var id: String
-    public var path: String
-    public var faces: [FaceAnnotation]
-    public init(path: String, faces: [FaceAnnotation] = []) { id = UUID().uuidString.lowercased(); self.path = path; self.faces = faces }
-}
-public struct PhotoDraft: Codable, Identifiable, Equatable, Sendable {
-    public var id = UUID().uuidString.lowercased()
-    public var knowledgeBaseId: String
-    public var title = ""
-    public var date = MobileProtocol.timestamp()
-    public var location = ""
-    public var photos: [MemoryPhoto] = []
-    public var story = ""
-    public var step = 0
-    public var updatedAt = MobileProtocol.timestamp()
-    public init(space: String) { knowledgeBaseId = space }
-}
-public struct MobileSnapshot: Codable, Sendable {
-    public struct Page: Codable, Sendable { public var relativePath: String; public var category: String; public var links: [String]? }
-    public struct Topic: Codable, Identifiable, Sendable {
-        public var id: String; public var title: String; public var question: String; public var reason: String; public var currentUnderstanding: String; public var unknown: String
-        public var directions: [String]?
-    }
-    public var version: Int
-    public var knowledgeBaseId: String
-    public var updatedAt: String
-    public var macVersion: String
-    public var protocolVersion: Int?
-    public var capabilities: [String]?
-    public var deviceName: String?
-    public var companionshipStartedAt: String?
-    public var pages: [Page]
-    public var topics: [Topic]
-    public struct Lens: Codable, Identifiable, Sendable { public var id: String; public var displayName: String; public var attention: String; public var helperUse: String }
-    public struct Card: Codable, Identifiable, Sendable {
-        public struct Section: Codable, Sendable { public var heading: String; public var body: String }
-        public var id: String; public var title: String; public var excerpt: String; public var category: String; public var relativePath: String?; public var sections: [Section]
-    }
-    public struct TimelineNode: Codable, Identifiable, Sendable { public var id: String; public var title: String; public var kind: String; public var start: String?; public var end: String?; public var excerpt: String; public var relativePath: String? }
-    public struct Stage: Codable, Sendable { public var title: String; public var relativePath: String; public var range: String; public var focus: String; public var lane: Int; public var current: Bool }
-    public var lenses: [Lens]?
-    public var cards: [Card]?
-    public var timeline: [TimelineNode]?
-    public var stages: [Stage]?
+
+public struct TrashEntry: Codable, Identifiable, Equatable, Sendable {
+    public var id: String; public var path: String; public var deletedAt: String; public var restoredAt: String?; public var purgedAt: String? = nil
+    public static let retention: TimeInterval = 30 * 24 * 3600
+    public init(id: String, path: String, deletedAt: String) { self.id = id; self.path = path; self.deletedAt = deletedAt }
 }

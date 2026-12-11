@@ -238,9 +238,8 @@ describe("AgentSettingsStore", () => {
       expect(loaded.provider?.apiKey, scenario.label).toBe("legacy-key");
       expect(await storedModel(stateRoot, codec), scenario.label).toBe("gpt-5.4-mini");
 
-      const reopened = new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec);
-      await reopened.changeSharedKey("openai", "local");
-      expect(await storedModel(stateRoot, codec), `${scenario.label} after changeSharedKey`).toBe("gpt-5.4-mini");
+      await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec).load();
+      expect(await storedModel(stateRoot, codec), `${scenario.label} after reopening`).toBe("gpt-5.4-mini");
     }
 
     const codec = await mockCodec();
@@ -250,9 +249,8 @@ describe("AgentSettingsStore", () => {
     const loaded = await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec).load();
     expect(loaded.public.thirdParty, "version 3 encrypted").toMatchObject({ providerId: "openai", model: "gpt-6-luna", effort: "medium" });
     expect(await storedModel(stateRoot, codec), "version 3 encrypted").toBe("gpt-5.4-mini");
-    const reopened = new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec);
-    await reopened.changeSharedKey("openai", "local");
-    expect(await storedModel(stateRoot, codec), "version 3 encrypted after changeSharedKey").toBe("gpt-5.4-mini");
+    await new AgentSettingsStore(config, "/anonymous/workspace", stateRoot, codec).load();
+    expect(await storedModel(stateRoot, codec), "version 3 encrypted after reopening").toBe("gpt-5.4-mini");
   });
 
   it("resolves every retired model in version 1 files to its successor", async () => {

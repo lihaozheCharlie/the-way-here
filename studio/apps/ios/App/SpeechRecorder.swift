@@ -1,19 +1,19 @@
 import SwiftUI
 import AVFoundation
-import Speech
+@preconcurrency import Speech
 import TWHCore
 
+/// Hands audio from the tap to whichever recognition request is current. The tap runs off
+/// the main actor, so the swap is guarded rather than dispatched.
 private final class SpeechAudioSink: @unchecked Sendable {
     private let lock = NSLock()
     private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var file: AVAudioFile?
-    func configure(request: SFSpeechAudioBufferRecognitionRequest?, file: AVAudioFile?) { lock.lock(); defer { lock.unlock() }; self.request = request; self.file = file }
-    func consume(_ buffer: AVAudioPCMBuffer) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        request?.append(buffer)
-        do { try file?.write(from: buffer); return true } catch { return false }
-    }
+    func configure(request: SFSpeechAudioBufferRecognitionRequest?) { lock.lock(); defer { lock.unlock() }; self.request = request }
+    func consume(_ buffer: AVAudioPCMBuffer) { lock.lock(); defer { lock.unlock() }; request?.append(buffer) }
 }
+
+/// Apple's on-device recognizer turns speech into editable text. Nothing leaves this
+/// phone: there is no server fallback and no model behind it. Audio is not kept.
 @MainActor final class SpeechRecorder: ObservableObject {
     @Published var transcript = ""
     @Published var running = false
@@ -23,8 +23,6 @@ private final class SpeechAudioSink: @unchecked Sendable {
     @Published var error: String?
     @Published var uncertainWords: [String] = []
     private var recognizer: SFSpeechRecognizer?
-    var spaceID: String?
-    var retainAudioOverride: Bool?
     var onExternalFinish: (() -> Void)?
     var onExternalPause: (() -> Void)?
     private var commandObserver: NSObjectProtocol?
@@ -36,8 +34,6 @@ private final class SpeechAudioSink: @unchecked Sendable {
     private var segmentTimer: Timer?
     private var prefix = ""
     private var segment = ""
-    private var audioFile: AVAudioFile?
-    private var audioURL: URL?
     private let sink = SpeechAudioSink()
     private var tapInstalled = false
     private var lifecycle = RecordingSessionLifecycle()
@@ -46,10 +42,10 @@ private final class SpeechAudioSink: @unchecked Sendable {
         guard !running && !tapInstalled && !lifecycle.isStarting else { return }
         let token = lifecycle.beginStart()
         fixtureMode = false
-        if UXVerificationFixtures.speechEnabled {
+        if UITestFixtures.speechEnabled {
             guard lifecycle.activate(token) else { return }
             recordingToken = token
-            fixtureMode = true; transcript = "Anonymous speech fixture: these words are simulated for acceptance testing."; running = true; paused = false; seconds = 4
+            fixtureMode = true; transcript = UITestFixtures.opening; running = true; paused = false; seconds = 4
             LiveCapture.begin(); installCommandObserver(token: token); return
         }
         do {
@@ -57,7 +53,7 @@ private final class SpeechAudioSink: @unchecked Sendable {
             try Task.checkCancellation()
             guard lifecycle.acceptsPendingStart(token) else { return }
             guard authorized else { throw MobileError.unavailable("请在系统设置允许语音识别，也可以改用键盘输入。") }
-            let microphone = await withCheckedContinuation { continuation in AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) } }
+            let microphone = await AVAudioApplication.requestRecordPermission()
             try Task.checkCancellation()
             guard lifecycle.acceptsPendingStart(token) else { return }
             guard microphone else { throw MobileError.unavailable("请在系统设置允许麦克风，也可以改用键盘输入。") }
@@ -69,18 +65,12 @@ private final class SpeechAudioSink: @unchecked Sendable {
             self.recognizer = recognizer
             let session = AVAudioSession.sharedInstance(); try session.setCategory(.record, mode: .measurement, options: [.duckOthers]); try session.setActive(true)
             let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-            var directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("SpeechBackups")
-            if let spaceID, MobileProtocol.validID(spaceID) { directory = directory.appendingPathComponent(spaceID) }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let url = directory.appendingPathComponent(UUID().uuidString + ".caf")
-            audioFile = try AVAudioFile(forWriting: url, settings: format.settings); audioURL = url
             let sink = self.sink
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-                // Audio is retained locally throughout recognition; no network fallback.
-                guard let self else { return }
-                if !sink.consume(buffer) { Task { @MainActor in guard self.lifecycle.acceptsResult(token), self.running else { return }; self.error = "本机录音备份写入失败，已识别文字仍保留。请检查设备存储。" } }
+                // Audio reaches the on-device recognizer only; there is no server fallback and no copy on disk.
+                sink.consume(buffer)
                 if let data = buffer.floatChannelData?[0], buffer.frameLength > 0 {
-                    let sample = abs(data[0]); Task { @MainActor in guard self.lifecycle.acceptsResult(token), self.running else { return }; self.level = min(1, sample * 20) }
+                    let sample = abs(data[0]); Task { @MainActor in guard let self, self.lifecycle.acceptsResult(token), self.running else { return }; self.level = min(1, sample * 20) }
                 }
             }
             tapInstalled = true
@@ -89,7 +79,7 @@ private final class SpeechAudioSink: @unchecked Sendable {
             LiveCapture.begin()
             installCommandObserver(token: token)
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in guard let self, self.lifecycle.acceptsResult(token), self.running, !self.paused else { return }; self.seconds += 1; if self.seconds % 5 == 0 { LiveCapture.update(seconds: self.seconds, paused: self.paused) } } }
-            segmentTimer = Timer.scheduledTimer(withTimeInterval: 45, repeats: true) { [weak self] _ in Task { @MainActor in guard let self, self.lifecycle.acceptsResult(token), self.running, !self.paused else { return }; self.prefix = self.transcript + "\n"; self.segment = ""; self.beginSegment(recognizer, token: token) } }
+            segmentTimer = Timer.scheduledTimer(withTimeInterval: 45, repeats: true) { [weak self] _ in Task { @MainActor in guard let self, self.lifecycle.acceptsResult(token), self.running, !self.paused else { return }; self.prefix = self.transcript + "\n"; self.segment = ""; if let recognizer = self.recognizer { self.beginSegment(recognizer, token: token) } } }
         } catch {
             // An old permission continuation must not stop a newer session.
             guard lifecycle.isCurrent(token) else { return }
@@ -98,22 +88,20 @@ private final class SpeechAudioSink: @unchecked Sendable {
         }
     }
     private func installCommandObserver(token: RecordingSessionLifecycle.Token) {
-    UserDefaults(suiteName: "group.com.thewayhere.shared")?.removeObject(forKey: "recording.pendingCommand")
-    commandObserver = NotificationCenter.default.addObserver(forName: .init("twh.recordingControl"), object: nil, queue: .main) { [weak self] notification in
-        guard let command = notification.object as? String else { return }
-        Task { @MainActor in
-            guard let self, self.lifecycle.acceptsResult(token), self.running else { return }
-            UserDefaults(suiteName: "group.com.thewayhere.shared")?.removeObject(forKey: "recording.pendingCommand")
-            switch command { case "pause": self.pause(); self.onExternalPause?(); case "resume": self.resume(); case "finish": if let finish = self.onExternalFinish { self.onExternalFinish = nil; finish() } else { self.stop() }; default: break }
+        commandObserver = NotificationCenter.default.addObserver(forName: .init("twh.recordingControl"), object: nil, queue: .main) { [weak self] notification in
+            guard let command = notification.object as? String else { return }
+            Task { @MainActor in
+                guard let self, self.lifecycle.acceptsResult(token), self.running else { return }
+                switch command { case "pause": self.pause(); self.onExternalPause?(); case "resume": self.resume(); case "finish": if let finish = self.onExternalFinish { self.onExternalFinish = nil; finish() } else { self.stop() }; default: break }
+            }
         }
-    }
     }
     private func beginSegment(_ recognizer: SFSpeechRecognizer, token: RecordingSessionLifecycle.Token) {
         task?.cancel(); request?.endAudio()
         let request = SFSpeechAudioBufferRecognitionRequest(); request.shouldReportPartialResults = true; request.requiresOnDeviceRecognition = true; request.addsPunctuation = UserDefaults.standard.object(forKey: "speech.punctuation") as? Bool ?? true
         request.contextualStrings = (UserDefaults.standard.string(forKey: "speech.contextualVocabulary") ?? UserDefaults.standard.string(forKey: "speech.vocabulary") ?? "").components(separatedBy: "\n").filter { !$0.isEmpty }
         self.request = request
-        sink.configure(request: request, file: audioFile)
+        sink.configure(request: request)
         task = recognizer.recognitionTask(with: request) { [weak self, weak request] result, error in
             Task { @MainActor in
                 guard let self, let request, request === self.request,
@@ -131,7 +119,7 @@ private final class SpeechAudioSink: @unchecked Sendable {
                     }
                     if text.count >= self.segment.count / 2 { self.segment = text; self.transcript = self.prefix + text }
                 }
-                if let error, self.running, !self.paused { self.error = "识别中断，已识别文字与本机录音已保留。\(error.localizedDescription)" }
+                if let error, self.running, !self.paused { self.error = MobileL10n.format("识别中断，已识别的文字已保留。%@", [error.localizedDescription]) }
             }
         }
     }
@@ -146,11 +134,8 @@ private final class SpeechAudioSink: @unchecked Sendable {
         engine.stop(); if tapInstalled { engine.inputNode.removeTap(onBus: 0); tapInstalled = false }
         let stoppedRequest = request; request = nil
         stoppedRequest?.endAudio(); task?.cancel(); task = nil
-        timer?.invalidate(); timer = nil; segmentTimer?.invalidate(); segmentTimer = nil; audioFile = nil
-        sink.configure(request: nil, file: nil); LiveCapture.end()
-        let retain = retainAudioOverride ?? (UserDefaults.standard.object(forKey: "speech.keepAudio") as? Bool ?? true)
-        if !retain, error == nil, let audioURL { try? FileManager.default.removeItem(at: audioURL) }
-        if let directory = audioURL?.deletingLastPathComponent(), let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey]) { for file in files { if let date = try? file.resourceValues(forKeys: [.creationDateKey]).creationDate, Date().timeIntervalSince(date) > 7 * 86400 { try? FileManager.default.removeItem(at: file) } } }
+        timer?.invalidate(); timer = nil; segmentTimer?.invalidate(); segmentTimer = nil
+        sink.configure(request: nil); LiveCapture.end()
         running = false; paused = false; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

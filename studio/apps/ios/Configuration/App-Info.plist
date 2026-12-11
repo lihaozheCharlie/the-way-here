@@ -2,10 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>com.thewayhere.mobile.refresh</string>
-	</array>
 	<key>CFBundleDisplayName</key>
 	<string>The Way Here</string>
 	<key>CFBundleExecutable</key>
@@ -36,9 +32,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>在打开 App 时保护你的私人记录。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>仅在你主动说一段时录音，原音频留在本机。</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>只读取你选中的照片，生成压缩副本与本机人脸框，原图不会上传。</string>
+	<string>仅在你主动说一段时录音，声音只用于本机识别，不会被保存。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>在这台 iPhone 上把你说的话转成可编辑文字，不使用服务器识别。</string>
 	<key>NSSupportsLiveActivities</key>
@@ -55,18 +49,7 @@
 			<string>Any</string>
 		</dict>
 	</dict>
-	<key>NSUserActivityTypes</key>
-	<array>
-		<string>com.thewayhere.read</string>
-	</array>
-	<key>TWHSharedKeychainAccessGroup</key>
-	<string>$(AppIdentifierPrefix)com.thewayhere.shared</string>
-	<!-- Home Screen actions are registered dynamically by AppModel.systemUpdate.
-	     Static copies consume the system limit before the unread-letter action. -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>fetch</string>
-	</array>
+	<!-- Home Screen actions are registered dynamically by AppModel. -->
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

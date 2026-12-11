@@ -55,6 +55,7 @@ export interface DesktopBridge {
   revealWorkspace: () => Promise<void>;
   revealPath?: (targetPath: string) => Promise<void>;
   moveStorage?: () => Promise<boolean>;
+  moveStorageToPhone?: () => Promise<boolean>;
   openStorage?: () => Promise<OpenedStorage | null>;
 }
 declare global { interface Window { desktop?: DesktopBridge } }

@@ -23,7 +23,6 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
   private readonly pi: PiRuntimeAdapter;
   private updateQueue: Promise<unknown> = Promise.resolve();
   private readonly descriptions = new Map<AgentRuntimeId, Promise<AgentRuntimeDescriptor>>();
-  private sharedKeyRefresh?: NodeJS.Timeout;
   private readonly protectedRuntimes: Array<ReturnType<typeof protectRuntime>> = [];
 
   private constructor(
@@ -39,7 +38,6 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
     this.pi = new PiRuntimeAdapter(vaultRoot, config.runtimes.pi.enabled, globalSettings.provider ? [globalSettings.provider] : []);
     this.register(new CodexRuntimeAdapter(process.env.TWH_CODEX_COMMAND || config.runtimes.codex.command));
     this.register(this.pi);
-    if (process.env.TWH_DESKTOP_SECURE_SETTINGS === "1") { this.sharedKeyRefresh = setInterval(() => { void this.refreshSharedKeys().catch(() => undefined); }, 15_000); this.sharedKeyRefresh.unref(); }
   }
 
   static async create(config: VaultConfig["agents"], vaultRoot: string): Promise<AgentRuntimeRegistry> {
@@ -91,7 +89,6 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
   }
 
   async resolve(preference: AgentRuntimePreference | undefined, requestedModel: string | undefined, requestedEffort: AgentReasoningEffort | undefined): Promise<ResolvedAgentSelection> {
-    await this.refreshSharedKeys();
     const preferredRuntime = preference && preference !== "auto" ? preference : this.globalSettings.public.runtimeId;
     const preferred = await this.describe(preferredRuntime);
     let descriptor = preferred.available && preferred.models.length ? preferred : undefined;
@@ -136,22 +133,8 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
   }
 
   close(): void {
-    clearInterval(this.sharedKeyRefresh);
     for (const runtime of this.runtimes.values()) runtime.close();
     this.listeners.clear();
-  }
-
-  private refreshSharedKeys(): Promise<void> {
-    const work = this.updateQueue.catch(() => undefined).then(async () => {
-      const next = await this.settingsStore.load();
-      if (next.provider?.apiKey !== this.globalSettings.provider?.apiKey || next.provider?.id !== this.globalSettings.provider?.id) {
-        await Promise.all(this.protectedRuntimes.filter(runtime => runtime.id === "pi").map(runtime => runtime.revoke()));
-        this.pi.configure(this.enabled.pi, next.provider ? [next.provider] : []);
-        this.descriptions.delete("pi");
-      }
-      this.globalSettings = next;
-    });
-    this.updateQueue = work.catch(() => undefined); return work;
   }
 
   private register(runtime: AgentRuntime): void {

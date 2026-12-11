@@ -8,8 +8,9 @@ import { declaredContentBase, loadVaultConfig } from "@the-way-here/wiki-core";
 export const CONTENT_MANIFEST_NAME = ".the-way-here.json";
 export const CONTENT_MANIFEST_VERSION = 1;
 
-/** Registry keys that only make sense on the device that wrote them. */
-const DEVICE_ONLY_KEYS = ["storage", "sourceConnections"];
+/** Registry keys that only make sense on the device that wrote them: where its folders are,
+ * and what this Mac does on its own, such as building iPhone records when it is idle. */
+const DEVICE_ONLY_KEYS = ["storage", "sourceConnections", "phoneCaptureAutoBuild"];
 const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 /** Names a further declared path may use, such as the `rules` file a knowledge engine reads. */
 const PATH_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
