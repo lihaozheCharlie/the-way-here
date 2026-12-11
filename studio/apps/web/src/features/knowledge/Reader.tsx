@@ -55,7 +55,8 @@ export function Reader({ revision }: { revision: number }) {
         <button className="context-back" onClick={goBack}><Icon name="back" size={16} />{t(returnContext?.returnLabel || (page.isSource ? "返回生活记录" : "返回已有理解"))}</button>
         <div className="reader-meta"><span>{t(graphCategoryNames[page.category] || (page.isSource ? "生活记录" : page.category))}</span><time>{page.end || page.start || ""}</time></div>
         {new URLSearchParams(location.search).has("detached") ? <ReadOnlyDocument readOnlyReason={tr("此页面已与原文件断开")} relations={relations} page={page} id={page.id} markdown={page.renderedMarkdown} /> : <EditableDocument relations={relations} page={page} onRenamed={(renamed) => {
-          // 改名只换地址里的那一页，其余参数原样带着：从哪来、展开全文、正在编辑，改名之后都还在。
+          // 改名只换地址里的那一页，其余参数原样带着：从哪来、展开全文、编辑模式，改名之后都还在。
+          // 焦点挪到文件名上编辑就结束了（原有的规矩），所以带过去的是编辑模式，不是正在编辑的那一屏。
           navigate(`${pageHref(renamed.id)}${location.search}`, { replace: true, state: returnContext });
         }} />}
       </article>

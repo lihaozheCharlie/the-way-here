@@ -48,7 +48,7 @@ import { CreateKnowledgeBaseDialog, DemoKnowledgeBaseNotice } from "../features/
 import { NotebookList } from "../features/knowledge-bases/NotebookList";
 import { ActiveLibraryProvider, demoLibraryLabel, tr, useI18n } from "../shared/i18n";
 import { bookPageAt, isRecordPath, type BookPageDef } from "../shared/book/registry";
-import { bookStartsClosed, readBookState, rememberBookState } from "../shared/book/book-state";
+import { bookStartsClosed, bookStateWriter, readBookState, rememberBookState } from "../shared/book/book-state";
 import { BookNotices } from "../shared/book/BookPage";
 import { BookCompanion, companionPaperStyle } from "./book/BookCompanion";
 import { resumeDiaryRun, useDiaryRunState } from "../features/overview/useDiaryRun";
@@ -89,9 +89,10 @@ export function AppShell({ revision }: { revision: number }) {
   const plain = utilityWindow || detached;
   const [closed, setClosed] = useState(() => !plain && bookStartsClosed(location.pathname, readBookState()));
   const openedBefore = useRef(!closed);
-  // 书合上还是翻开都记下来：刷新之后照上次的样子，不管是点封皮进来的，还是从别的页直接进来的。
+  // 他把书合上或者翻开，记下来：刷新之后照上次的样子。挂上去那一刻是合是开不记，头一回落在封皮上不算他合上的。
   // 随手记这类不放在书里的小窗口不算合上，不动这个记号。
-  useEffect(() => { if (!plain) rememberBookState(closed ? "closed" : "open"); }, [closed, plain]);
+  const bookState = useRef(bookStateWriter(closed));
+  useEffect(() => { if (plain) return; const state = bookState.current(closed); if (state) rememberBookState(state); }, [closed, plain]);
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
   const readerReturnContext = location.state as ReturnContext | null;
   const [readerLocation, setReaderLocation] = useState<LoadedReader>();

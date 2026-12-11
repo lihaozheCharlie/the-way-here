@@ -156,9 +156,13 @@ validation:
   await nameInput.press('Enter');
   await expect.poll(() => readFile(samplePath.replace('浏览器样例.md', '浏览器样例改名.md'), 'utf8').catch(() => ''), { timeout: 15000 }).toContain('浏览器自动保存验证。');
   await expect(page.locator('.document-file-name input')).toHaveValue('浏览器样例改名');
-  // 改名只换地址里的那一页，展开全文和正在编辑都还在。
+  // 改名只换地址里的那一页：展开全文和编辑模式都还在（焦点挪到文件名上，编辑本来就结束）。
   expect(new URL(page.url()).searchParams.get('read')).toBe('1');
+  expect(new URL(page.url()).searchParams.get('edit')).toBe('1');
+  await expect(page.locator('#main-content .document-file-name input')).toHaveValue('浏览器样例改名');
+  await page.locator('.editable-document-activate').press('Enter');
   await expect(page.locator('[data-document-editor]')).toBeVisible();
+  await expect(page.locator('[data-document-editor]')).toContainText('浏览器自动保存验证。');
   await page.locator('.document-file-name input').fill('浏览器样例');
   await page.locator('.document-file-name input').press('Enter');
   await expect.poll(() => readFile(samplePath, 'utf8').catch(() => ''), { timeout: 15000 }).toContain('浏览器自动保存验证。');

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { bookStartsClosed, readBookState, rememberBookState } from "./book-state";
+import { bookStartsClosed, bookStateWriter, readBookState, rememberBookState } from "./book-state";
 
 const key = "the-way-here.book-state";
 afterEach(() => vi.unstubAllGlobals());
@@ -30,4 +30,15 @@ test("keeps working when the browser blocks session storage", () => {
   vi.stubGlobal("sessionStorage", { getItem() { throw new Error("blocked"); } });
   expect(readBookState()).toBe("");
   expect(() => rememberBookState("open")).not.toThrow();
+});
+
+test("remembers only the opening and closing the reader did, not the state the page started in", () => {
+  const fromCover = bookStateWriter(true);
+  expect(fromCover(true)).toBeUndefined();
+  expect(fromCover(false)).toBe("open");
+  expect(fromCover(false)).toBeUndefined();
+  expect(fromCover(true)).toBe("closed");
+  const fromPage = bookStateWriter(false);
+  expect(fromPage(false)).toBeUndefined();
+  expect(fromPage(true)).toBe("closed");
 });
