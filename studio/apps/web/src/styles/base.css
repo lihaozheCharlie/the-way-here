@@ -112,6 +112,9 @@ button.primary-action { margin-left: 0; }
 .fatal-error span { color: var(--watch); font-size: 12px; }
 .fatal-error h1 { margin: 8px 0 12px; font-size: 28px; }
 .fatal-error p { color:var(--ink-soft); font-size: 12px; }
+.fatal-error details { margin: 0 0 14px; color: var(--ink-soft); font-size: 12px; }
+.fatal-error summary { cursor: pointer; }
+.fatal-error pre { margin: 8px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fatal-error button { padding: 8px 12px; color: var(--paper); background:var(--accent); border: 0; border-radius: var(--radius-control); }
 
 @media (max-width: 1020px) {

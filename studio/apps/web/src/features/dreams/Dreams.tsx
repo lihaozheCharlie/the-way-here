@@ -13,7 +13,7 @@ import { DescribeDream, PrepareDream, type Failure } from "./DreamInputs";
 import { DreamPoints } from "./DreamPoints";
 import { DreamProgress } from "./DreamProgress";
 import { DreamDetail, DreamFork } from "./DreamDetail";
-import { dreamActive, dreamDay, dreamFinished, dreamStatuses, dreamTitle, focusHint, forkScenario, pointInput, pointKey, type PathNode } from "./dream-model";
+import { dreamActive, dreamDay, dreamFinished, dreamStatuses, dreamTitle, eventData, focusHint, forkScenario, pointInput, pointKey, type PathNode } from "./dream-model";
 import { DreamDeleteSheet } from "./DreamDeleteSheet";
 
 type Workspace = { knowledgeBaseId: string; decisions: DreamPointCandidate[]; described: DreamPointCandidate[]; collection: DreamCollection };
@@ -58,18 +58,19 @@ export function Dreams({ knowledgeBaseId }: { knowledgeBaseId: string }) {
   const pending = runs.some(dreamActive) || !!(run && dreamActive(run));
   useEffect(() => {
     const events = new EventSource("/api/events");
-    const dream = (event: Event) => { try {
-      const payload = JSON.parse((event as MessageEvent).data) as { id?: string; knowledgeBaseId?: string; deleted?: boolean };
-      if (payload.knowledgeBaseId !== knowledgeBaseId) return;
-      if (payload.deleted && payload.id) setDeletedRuns(current => current.includes(payload.id!) ? current : [...current, payload.id!]);
+    const dream = (event: Event) => {
+      const payload = eventData<{ id?: string; knowledgeBaseId?: string; deleted?: boolean }>(event);
+      if (!payload || payload.knowledgeBaseId !== knowledgeBaseId) return;
+      const deleted = payload.deleted ? payload.id : undefined;
+      if (deleted) setDeletedRuns(current => current.includes(deleted) ? current : [...current, deleted]);
       update();
-    } catch {} };
+    };
     events.addEventListener("dream", dream);
     // 另一台设备完成或删除的梦，会随内容变化一起到达。
-    events.addEventListener("library", event => { try {
-      const payload = JSON.parse((event as MessageEvent).data) as { knowledgeBaseId?: string; part?: string };
-      if (payload.knowledgeBaseId === knowledgeBaseId && payload.part === "dreams") update();
-    } catch {} });
+    events.addEventListener("library", event => {
+      const payload = eventData<{ knowledgeBaseId?: string; part?: string }>(event);
+      if (payload?.knowledgeBaseId === knowledgeBaseId && payload.part === "dreams") update();
+    });
     events.addEventListener("open", update);
     events.addEventListener("index", update);
     return () => events.close();

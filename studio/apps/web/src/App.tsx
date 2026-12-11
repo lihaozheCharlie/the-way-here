@@ -23,9 +23,10 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { error?: Erro
   }
 }
 
-function FatalError({ message }: { message: string }) {
+/** 整页打不开时先给人一句话和一条路；原始报错留给排查，收在「技术细节」里。 */
+export function FatalError({ message }: { message: string }) {
   const { t } = useI18n();
-  return <div className="fatal-error"><div><span>{t("页面没有正确展开")}</span><h1>{t("页面暂时无法打开")}</h1><p>{message}</p><button onClick={() => window.location.reload()}>{t("重新加载")}</button></div></div>;
+  return <div className="fatal-error"><div><span>{t("页面没有正确展开")}</span><h1>{t("页面暂时无法打开")}</h1><p>{t("这一页翻不开了。重新加载一次通常就能接着读，还是不行就关掉再打开。")}</p><details><summary>{t("技术细节")}</summary><pre>{message}</pre></details><button onClick={() => window.location.reload()}>{t("重新加载")}</button></div></div>;
 }
 
 export default function App() {

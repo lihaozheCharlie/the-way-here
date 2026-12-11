@@ -1352,6 +1352,8 @@ export const enMessages: Record<string, string> = {
   "页面不存在": "Page not found",
   "页面暂时无法打开": "This page can’t be opened right now",
   "页面没有正确展开": "This page didn’t open correctly",
+  "这一页翻不开了。重新加载一次通常就能接着读，还是不行就关掉再打开。": "This page won’t open. Reloading usually brings it back; if not, close it and open it again.",
+  "技术细节": "Technical details",
   "顺从惯性": "Follow inertia",
   "预测": "Prediction",
   "预测未来": "Predict ahead",

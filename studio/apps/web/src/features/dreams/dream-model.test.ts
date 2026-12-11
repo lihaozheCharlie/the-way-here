@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { DreamPointCandidate } from "@the-way-here/shared";
-import { dateRange, dreamDay, dreamPointGroups, focusHint, forkScenario } from "./dream-model";
+import { dateRange, dreamDay, dreamPointGroups, eventData, focusHint, forkScenario } from "./dream-model";
 
 const storage = new Map<string, string>();
 const localStorageStub: Storage = {
@@ -75,4 +75,10 @@ it("mentions the date once when a path node is named by its date", () => {
 it("keeps the fork scenario as one sentence for the dream, separate from what the page says", () => {
   expect(forkScenario("继续在熟悉的团队里工作。")).toBe("承接上一份梦境中的假设情境：继续在熟悉的团队里工作。");
   expect(forkScenario("长".repeat(3000))).toHaveLength(2400);
+});
+
+it("reads the data a pushed event carries and treats anything unreadable as no event", () => {
+  const carried = (data: string) => new MessageEvent("library", { data });
+  expect(eventData<{ id: string }>(carried('{"id":"dream-1"}'))).toEqual({ id: "dream-1" });
+  for (const data of ["", "{not json", "42", "null", '"text"']) expect(eventData(carried(data))).toBeUndefined();
 });

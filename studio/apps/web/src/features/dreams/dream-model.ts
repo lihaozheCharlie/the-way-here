@@ -124,3 +124,10 @@ export function dreamLanes(run: DreamRun, report: DreamReport): DreamLane[] {
     }),
   }))];
 }
+
+/** 推送事件带来的数据。读不出来、或者不是一组键值时是 undefined，当作没有这次事件。 */
+export function eventData<T extends object>(event: Event): T | undefined {
+  let value: unknown;
+  try { value = JSON.parse((event as MessageEvent).data); } catch { return undefined; }
+  return value && typeof value === "object" ? (value as T) : undefined;
+}
