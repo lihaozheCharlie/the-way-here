@@ -9,8 +9,9 @@
 .book-stage .rec .rh { height: 34px; display: flex; align-items: center; justify-content: space-between; }
 .book-stage .rec .rg { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
 .book-stage .rec button { height: 34px; text-align: left; display: flex; gap: 12px; align-items: center; white-space: nowrap; overflow: hidden; }
-.book-stage .rec time { font-family: var(--type); font-size: 11px; color: var(--pencil); }
-.book-stage .rec b { font-family: var(--hand); font-weight: 400; font-size: 21px; }
+/* 标题放不下时在末尾带省略号：原来是被按钮的边直接切掉，看不出后面还有字。 */
+.book-stage .rec time { flex: none; font-family: var(--type); font-size: 11px; color: var(--pencil); }
+.book-stage .rec b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--hand); font-weight: 400; font-size: 21px; }
 .book-stage .rec button:hover b { color: var(--stamp); }
 .book-stage .bgrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; padding-right: 100px; margin-top: 10px; }
 .book-stage .bq { position: relative; min-height: 440px; }
