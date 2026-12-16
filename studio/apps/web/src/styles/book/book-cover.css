@@ -222,4 +222,5 @@
 .book-stage .shut { display: flex!important; opacity: 0; pointer-events: none; transform: translateY(22px); transition: transform .5s .9s,opacity .3s .9s; }
 .book-viewport.is-open .book-stage .shut { opacity: 1; pointer-events: auto; transform: none; }
 .book-viewport.is-open .book-stage .shut:hover { transform: translateY(-7px); transition: transform .25s; }
-.book-stage .ltabs { left: 1010px; }
+/* 书合着时齿轮页签要整块露在封面松紧带的左边：带子占 x 1030..1060，页签宽 46，左边超过 984 就会被带子盖住点不到。 */
+.book-stage .ltabs { left: 978px; }
