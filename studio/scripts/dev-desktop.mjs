@@ -39,7 +39,16 @@ if (process.platform === 'darwin') {
 if (process.argv.includes('--prepare-only')) {
   console.log(executable);
 } else {
-  const child = spawn(executable, [path.join(studio, 'apps/desktop'), ...process.argv.slice(2)], { stdio: 'inherit' });
+  const args = process.argv.slice(2);
+  // The installed app and each checkout keep their own profile. Chromium storage and
+  // preference files are written by one process, and the single-instance lock is per
+  // profile, so the development build runs beside the installed app instead of exiting.
+  if (!args.some((arg) => arg === '--user-data-dir' || arg.startsWith('--user-data-dir='))) {
+    const profile = path.join(studio, '.runtime/desktop-profile');
+    await mkdir(profile, { recursive: true });
+    args.unshift(`--user-data-dir=${profile}`);
+  }
+  const child = spawn(executable, [path.join(studio, 'apps/desktop'), ...args], { stdio: 'inherit' });
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
   child.on('error', (error) => { console.error(error.message); process.exitCode = 1; });
   child.on('exit', (code) => { process.exitCode = code ?? 1; });
