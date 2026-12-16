@@ -299,6 +299,7 @@ validation:
   await preferences();
   await shelf();
   await entries();
+  return true;
 }
 
 const menuItem = accelerator => app.evaluate(({ Menu }, accelerator) => {
