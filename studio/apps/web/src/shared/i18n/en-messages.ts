@@ -700,6 +700,7 @@ export const enMessages: Record<string, string> = {
   "整理后": "After organizing",
   "整理当天日记": "Turn into today’s diary",
   "整理成日记": "Turn into a diary entry",
+  "还没有配置 AI 模型，暂时不能整理成日记。你写的原话已留在本机。": "No AI model is set up yet, so this can’t be turned into a diary entry. Your words are kept on this computer.",
   "整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在": "Turn into a diary entry sends this text to the current model, only to write one diary entry. Save raw keeps it on this computer and doesn’t send it. You can change or turn off the model in ",
   "整理成照片记忆": "Turn into a photo memory",
   "整理未完成，原话仍完整保留，可直接确认。": "Organizing didn’t finish; your original words are still intact — you can confirm as-is.",

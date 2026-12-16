@@ -8,8 +8,10 @@ import { pageHref, returnContextFor } from "../../shared/routing";
 import { Icon } from "../../shared/ui";
 import { openContextAgent } from "../collaboration/model";
 import { wikiPageIdFromChange } from "../collaboration/wiki-change-link";
+import { openDesktopWindow } from "../desktop/bridge";
 import { CaptureVoice } from "../desktop/CaptureVoice";
 import { CaptureFolderDialog, CaptureHistoryDialog } from "./CaptureDialogs";
+import { diaryModelReadyNow } from "./diary-model";
 import { useCaptureDraft } from "./useCaptureDraft";
 import { PhotoCaptureHistory } from "./PhotoCaptureHistory";
 import { PhotoLibrarySearch, photoLibraryBridge } from "./PhotoLibraryCard";
@@ -38,7 +40,7 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   const [run, setRun] = useState<WikiRun>();
   const [starting, setStarting] = useState(false), [voiceActive, setVoiceActive] = useState(false), [preview, setPreview] = useState("");
   const [dialog, setDialog] = useState<"history" | "folder" | "photo-folder" | null>(null), [error, setError] = useState("");
-  const [savingOriginal, setSavingOriginal] = useState(false), [savedOriginalId, setSavedOriginalId] = useState("");
+  const [savingOriginal, setSavingOriginal] = useState(false), [savedOriginalId, setSavedOriginalId] = useState(""), [needsModel, setNeedsModel] = useState(false);
   const submitting = useRef(false), input = useRef<HTMLTextAreaElement>(null), transcriptView = useRef<HTMLDivElement>(null);
   const voiceRange = useRef({ start: 0, end: 0, text: "" });
   const headingId = useId();
@@ -77,6 +79,9 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   function openPreferences() {
     window.dispatchEvent(new Event("open-preferences"));
   }
+  function openModelSettings() {
+    if (window.desktop) void openDesktopWindow("/preferences?tab=ai", "settings"); else navigate("/preferences?tab=ai");
+  }
   function talkAboutDraft() {
     if (!draft.text.trim() || standalone) return;
     openContextAgent({
@@ -88,7 +93,7 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   }
   async function saveOriginal() {
     if (!draft.text.trim() || busy || voiceActive || draft.status === "saved" || submitting.current) return;
-    submitting.current = true; setSavingOriginal(true); setError(""); setSavedOriginalId("");
+    submitting.current = true; setSavingOriginal(true); setError(""); setNeedsModel(false); setSavedOriginalId("");
     try {
       const savedDraft = await capture.flush();
       const page = await api<{ id: string }>("/api/capture/original", { method: "POST", body: JSON.stringify({
@@ -102,8 +107,9 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   }
   async function submit() {
     if (!draft.text.trim() || busy || voiceActive || submitting.current) return;
-    submitting.current = true; setStarting(true); setError(""); setRun(undefined); setSavedOriginalId("");
+    submitting.current = true; setStarting(true); setError(""); setNeedsModel(false); setRun(undefined); setSavedOriginalId("");
     try {
+      if (!(await diaryModelReadyNow())) { setNeedsModel(true); return; }
       const savedDraft = await capture.flush();
       const next = await api<WikiRun>("/api/runs", { method: "POST", body: JSON.stringify({
         knowledgeBaseId, mode: "read", title: "整理当天日记", sourceModule: standalone ? "随手记" : "此刻", prompt: "请将原话整理成当天的日记。", displayPrompt: draft.text,
@@ -148,7 +154,9 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
       </div>
       <footer className="capture-footer"><button type="button" disabled={busy || voiceActive || !capture.ready || draft.status === "saved"} className="capture-destination" title={draft.status === "saved" ? t("继续补充将更新原文件；移动文件请在生活记录中操作") : t("选择保存目录")} onClick={() => setDialog("folder")}><Icon name="folder" size={16} /><span>{t("保存到")} <span>{t("生活记录")} / <strong>{demo.folder(draft.folder)}</strong></span></span>{draft.status !== "saved" && <Icon name="down" size={13} />}</button><span role="status">{voiceActive ? t("浅灰文字为临时转写，完成录音后会校准") : busy ? t("正在整理，原话已保留") : capture.status}</span></footer>
     </form>
-    <p className="capture-trust">{t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在")}<button type="button" onClick={openPreferences}>{t("偏好设置")}</button>{t("里更换或停用。")}</p>
+    {needsModel
+      ? <p className="capture-trust capture-error capture-needs-model" role="alert">{t("还没有配置 AI 模型，暂时不能整理成日记。你写的原话已留在本机。")}<button type="button" onClick={openModelSettings}>{t("去配置")}</button></p>
+      : <p className="capture-trust">{t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在")}<button type="button" onClick={openPreferences}>{t("偏好设置")}</button>{t("里更换或停用。")}</p>}
     </div>
     {source === "photo" && !photosBridge && <div className="capture-photo-unavailable" role="status">
       <p>{t("照片库目前仅支持 macOS 桌面应用")}</p>
