@@ -18,6 +18,13 @@
 .capture-chat { color:var(--ink); }
 .capture-trust { margin:0; padding:0 26px 16px; color:var(--ink-soft); font-size:12px; line-height:1.6; }
 .capture-trust button { border:0; padding:0; background:transparent; color:var(--accent-primary); text-decoration:underline; }
+/* 随手记窗口里，写的那一页撑满窗口。窗口不够高时先缩写的地方，底下的说明始终读得到；再矮就整页滚动。 */
+.desktop-shell.utility-window:has(.quick-capture) .page-frame { height:100%; }
+.quick-capture:has(.capture-write:not([hidden])) { height:100%; }
+.quick-capture .life-record-capture:has(> .capture-write:not([hidden])) { display:flex; flex-direction:column; height:100%; min-height:min-content; }
+.quick-capture .capture-write,.quick-capture .capture-write > form,.quick-capture .capture-write > form > .capture-editor-body { display:flex; flex:1 1 auto; flex-direction:column; }
+.quick-capture .capture-write .capture-editor-body > :is(textarea,.capture-live-editor) { flex:1 1 auto; min-height:88px; }
+.quick-capture .capture-write .capture-editor-body > textarea { height:88px; }
 /* 浏览器和没有照片桥的窗口里，「找照片」落到这里：一句说明，加一条带照片进来的路。 */
 .capture-photo-unavailable { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:22px 26px 24px; color:var(--ink-soft); font-size:14px; line-height:1.7; }
 .capture-photo-unavailable p { margin:0; }
