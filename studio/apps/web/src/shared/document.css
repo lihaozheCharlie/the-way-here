@@ -101,7 +101,8 @@
 .document-surface .document-content .editable-document-activate:focus-visible { outline: 1px solid var(--accent); outline-offset: 6px; }
 .document-surface .document-readonly-title { margin: 0; overflow-wrap: anywhere; }
 .document-surface .document-content .editable-document-body h1 { font: 800 30px/1.4 var(--font-ui); }
-.document-outline-card { display: flex; flex-direction: column; opacity: 0; visibility: hidden; transform: translateX(5px); pointer-events: none; }
+/* 收起时只往里偏：卡片贴着文档右缘，往外偏会探出滚动容器，整栏就能横着滚 5px。 */
+.document-outline-card { display: flex; flex-direction: column; opacity: 0; visibility: hidden; transform: translateX(-5px); pointer-events: none; }
 .document-outline:is(:hover,:focus-within,.expanded,.pinned) .document-outline-card { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
 .document-outline-card > header { display: flex; align-items: center; justify-content: space-between; }
 .document-outline-card ol { overflow: auto; min-height: 0; margin: 0; list-style: none; }
