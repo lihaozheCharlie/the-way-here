@@ -40,6 +40,8 @@
 .book-stage .cols.lp p { font-size: 15.5px; line-height: 2.05; color: var(--ink-2); text-indent: 2em; margin-bottom: 6px; }
 .book-stage .more { position: absolute; text-align: right; font-family: var(--hand); font-size: 22px; color: var(--stamp); cursor: pointer; }
 .book-stage .more:hover { text-decoration: underline; }
+/* 正文里已经有大的「接下页」时，页脚不再重复一个向前的按钮。它还占着位，页码仍在正中。 */
+.book-stage .in:has(.more) + .pf > button:last-child { visibility: hidden; }
 .book-stage .more.lg { left: 0; width: 620px; top: 412px; }
 .book-stage .more.tk { left: 0; width: 780px; bottom: 66px; }
 .book-stage .more.lt2 { left: 0; width: 720px; bottom: 40px; }
