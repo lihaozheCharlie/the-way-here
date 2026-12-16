@@ -153,7 +153,7 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
         <p className="book-note trust">{t("整理成日记会发给当前模型；只存原文留在本机，不发送。")}</p>
         <div className="rec">
           <div className="rh"><span className="pencil-note">{t("最近写下的")}</span>
-            <button type="button" className="lk" onClick={() => go("/questions")}>{questionCount ? t("有 ${count} 个值得聊聊的问题 ›", { count: questionCount }) : t("值得聊聊的问题 ›")}</button></div>
+            <button type="button" className="lk" onClick={() => go("/questions")}>{questionCount === 1 ? t("有 1 个值得聊聊的问题 ›") : questionCount ? t("有 ${count} 个值得聊聊的问题 ›", { count: questionCount }) : t("值得聊聊的问题 ›")}</button></div>
           <div className="rg">
             {recent.length ? recent.map((record) => <button key={record.page.id} type="button" onClick={() => go(`${pageHref(record.page.id)}?from=source&kind=all`)}><time>{recordDateLabel(record.date)}</time><b>{recordTitle(demo.title(record.page.title))}</b></button>) : <p className="book-note">{pages && !busy ? t("还没有记录。写下第一条之后，这里会长出东西。") : ""}</p>}
           </div>

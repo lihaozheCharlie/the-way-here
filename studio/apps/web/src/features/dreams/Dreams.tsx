@@ -8,7 +8,7 @@ import { BookPage } from "../../shared/book/BookPage";
 import { useColumnPager } from "../../shared/book/paging";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { openContextAgent } from "../collaboration/model";
-import { tr, useI18n } from "../../shared/i18n";
+import { tr, useDemoLabels, useI18n } from "../../shared/i18n";
 import { DescribeDream, PrepareDream, type Failure } from "./DreamInputs";
 import { DreamPoints } from "./DreamPoints";
 import { DreamProgress } from "./DreamProgress";
@@ -210,6 +210,7 @@ type HomeProps = {
 
 function DreamHome({ runs, points, collection, preferences, filter, setFilter, entry, setEntry, busy, loading, alert, prepare, navigate, onDelete, overlay }: HomeProps) {
   const { t } = useI18n();
+  const demo = useDemoLabels();
   const [listRoot, listCols, pager] = useColumnPager(filter);
   const shown = runs.filter(item => filter === "all" || filter === "live" && dreamActive(item) || filter === "done" && dreamFinished(item) || filter === "star" && collection.favorites.includes(item.id));
   const suggestions = points.filter(point => preferences[pointKey(point.source)] !== "ignored").slice(0, 3);
@@ -228,7 +229,7 @@ function DreamHome({ runs, points, collection, preferences, filter, setFilter, e
       <p className="pencil-note ask-note">{suggestions.length ? t("或从人生阶段里挑") : t("可以从这样的假如说起")}</p>
       <div className="flt">
         {suggestions.length ? suggestions.map(point => <button type="button" key={pointKey(point.source)} className="chip" onClick={() => prepare(point)}>
-          {point.title} <small>{point.suggestedDecisionAt?.earliest.slice(0, 7)}</small></button>) :
+          {demo.title(point.title)} <small>{point.suggestedDecisionAt?.earliest.slice(0, 7)}</small></button>) :
           [t("如果大学选了另一个专业"), t("如果毕业时没有留在这座城市"), t("如果当年接受了那个 offer")].map(text =>
             <button type="button" key={text} className="chip" onClick={() => { setEntry(text); document.querySelector<HTMLInputElement>(".ask input")?.focus(); }}>{text}</button>)}
         <button type="button" className="lk sm" onClick={() => navigate("/dreams/points")}>{t("全部入梦点 · 重新发现 ›")}</button>

@@ -16,6 +16,7 @@ import { demoFolders, demoTagLabel, demoTitles, localizeDemoTitles } from "./dem
 
 const demoLibraries: Record<string, string> = {
   "The Way Here 演示 Wiki": "The Way Here demo",
+  "匿名手记演示": "Notebook demo",
 };
 
 export function isDemoLibrary(id?: string | null): boolean {
