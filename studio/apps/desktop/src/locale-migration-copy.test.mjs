@@ -7,7 +7,7 @@ test('migration dialogs fill destination and summary into the English copy',()=>
   setLocale('en');
   assert.equal(t('目标位置：{destination}\n\n将移动：\n{summary}\n\n保持不动：其他知识库、演示知识库、对话历史、任务快照、录音缓存与 AI 配置。',{destination,summary:'demo library · 12 records'}),
     `Destination: ${destination}\n\nMoving:\ndemo library · 12 records\n\nStaying put: other libraries, the demo library, conversation history, task snapshots, recording caches, and AI configuration.`);
-  assert.equal(t('内容已复制到 {destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。',{destination}),
+  assert.equal(t('内容已复制到 {destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。',{destination}),
     `Content was copied to ${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy. To maintain this library from another Mac as well, choose “Open an existing library” when creating a library there and pick the same folder.`);
 });
 

@@ -10,7 +10,7 @@ export function NotebookList({ vault, disabled, onSwitch, onCreate, onOpenExisti
   const { t, locale } = useI18n();
   const libraries = vault.knowledgeBases;
   return <section className="sps-group" aria-labelledby="notebooks-heading">
-    <SheetHeading kind="library" id="notebooks-heading" title={t("笔记本")} description={t("每个空间有各自的记录、理解和对话。")} />
+    <SheetHeading kind="library" id="notebooks-heading" title={t("笔记本")} description={t("每个笔记本有各自的记录、理解和对话。")} />
     {libraries.map((item) => {
       const current = item.id === vault.knowledgeBaseId;
       const demo = item.id.toLowerCase() === "demo";
@@ -25,8 +25,8 @@ export function NotebookList({ vault, disabled, onSwitch, onCreate, onOpenExisti
       </div>;
     })}
     <div className="acts">
-      <button type="button" className="sbtn" onClick={onCreate}>{t("新建一个知识库")}</button>
-      {onOpenExisting ? <button type="button" className="sbtn" onClick={onOpenExisting}>{t("打开已有知识库")}</button> : null}
+      <button type="button" className="sbtn" onClick={onCreate}>{t("新建一个笔记本")}</button>
+      {onOpenExisting ? <button type="button" className="sbtn" onClick={onOpenExisting}>{t("打开已有笔记本")}</button> : null}
     </div>
   </section>;
 }

@@ -436,8 +436,8 @@ validation:
 
   await go('/', 'now');
   await openPreferences();
-  await page.getByRole('button', { name: '新建一个知识库', exact: true }).click();
-  await page.getByRole('textbox', { name: '空间名称', exact: true }).fill('匿名隔离测试库');
+  await page.getByRole('button', { name: '新建一个笔记本', exact: true }).click();
+  await page.getByRole('textbox', { name: '笔记本名称', exact: true }).fill('匿名隔离测试库');
   await page.getByRole('button', { name: '创建并开始', exact: true }).click();
   await expect.poll(async () => (await fetch(`${origin}/api/vault`).then(value => value.json())).knowledgeBases.length).toBe(2);
   await expect(capture).toHaveValue('');

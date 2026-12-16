@@ -193,7 +193,7 @@ function registerIPC() {
       const migrateResponse = await runtimeClient.request(new Request(origin + '/api/storage/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
       const result = await migrateResponse.json();
       if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
-      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination }) });
+      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。', { destination }) });
       await saveWorkspace(app.getPath('userData'), workspace);
       app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
     } finally { updateReadiness.resume(windows); }
