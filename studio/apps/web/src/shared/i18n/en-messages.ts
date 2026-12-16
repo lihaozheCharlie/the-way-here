@@ -1237,7 +1237,7 @@ export const enMessages: Record<string, string> = {
   "语音录入请在 Mac 桌面应用中使用。也可以直接在下方输入原话。": "Voice input works in the Mac desktop app. You can also type your words below.",
   "语音说一段": "Speak a note",
   "语音输入": "Voice input",
-  "说一段": "Say it",
+  "打开随手记": "Open Quick note",
   "说不好，可能是…": "Hard to say — maybe…",
   "说或写": "Speak or type",
   "说说你喜欢什么，想成为什么样的人": "Say what you like, and who you want to become",

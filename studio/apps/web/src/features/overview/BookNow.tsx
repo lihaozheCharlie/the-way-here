@@ -133,7 +133,7 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
     <BookPage page="now" title={t("此刻")} sub={t("随手记一笔，不用想好再写")} tools={<>
       <button type="button" onClick={() => openContextAgent({ mode: "auto" })}>{t("和小柴聊聊 ›")}</button>
       <button type="button" disabled={busy || !capture.ready} onClick={openHistory}>{t("历史记录")}{pendingCount ? ` (${pendingCount})` : ""}</button>
-      <button type="button" onClick={() => openCapture()}>{t("说一段")}</button>
+      <button type="button" onClick={() => openCapture()}>{t("打开随手记")}</button>
       <button type="button" onClick={() => openCapture("photo")}>{t("找照片")}</button>
     </>}>
       <div className="wr">

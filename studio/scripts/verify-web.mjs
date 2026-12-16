@@ -176,7 +176,7 @@ validation:
 
   const capture = page.getByRole('textbox', { name: '记一笔', exact: true });
   await go('/', 'now');
-  await page.getByRole('button', { name: '说一段', exact: true }).click();
+  await page.getByRole('button', { name: '打开随手记', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '此刻的记录', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /语音说一段/ }).click();
   await expect(page.getByRole('alert').filter({ hasText: '请在 Mac 客户端中使用麦克风' })).toBeVisible();
