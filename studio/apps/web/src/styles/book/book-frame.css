@@ -236,9 +236,10 @@
 .book-stage .turn-sheet.fwd.go .face.front::after { opacity: 1; transition: opacity .95s; }
 .book-stage .turn-sheet.bwd { transform: rotateY(-180deg); transition: transform .95s cubic-bezier(.5,.05,.3,1); }
 .book-stage .turn-sheet.bwd.go { transform: rotateY(0); }
+/* 书签挂在页边的留白上（正文排到 x 1106 以内），不压通知条的按钮、目录第一条的页码和工具栏。 */
 .book-stage .ribbon {
  position: absolute;
- left: 1000px;
+ left: 1122px;
  top: 44px;
  width: 20px;
  height: 124px;
