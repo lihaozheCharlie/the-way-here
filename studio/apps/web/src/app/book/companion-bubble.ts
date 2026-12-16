@@ -49,6 +49,8 @@ const shown = new Set<string>();
 const retired = new Set<string>();
 const listeners = new Set<() => void>();
 let lastShownAt = Number.NEGATIVE_INFINITY;
+/** 这一句说出口之前，上一句是什么时候说的。 */
+let saidBefore = lastShownAt;
 let pending: CompanionBubble | undefined;
 let current: CompanionBubble | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,13 +72,27 @@ export function offerBubble(bubble: CompanionBubble | undefined, blocked: boolea
   if (bubble && !blocked && pending?.key === bubble.key) return;
   withdrawBubble();
   if (!bubble || blocked || shown.has(bubble.key) || (!bubble.eager && Date.now() - lastShownAt < GAP)) return;
-  shown.add(bubble.key);
-  lastShownAt = Date.now();
   pending = bubble;
   // 刚打开的时候书还在翻开，等它停稳再出声。
   const wait = opening ? 1200 : 0;
   opening = false;
-  timer = setTimeout(() => { publish(bubble); arm(bubble.linger ?? LINGER); }, wait);
+  // 说出口了才算说过：那时才记一页一次，也从那一刻起隔两分钟再说下一句。
+  timer = setTimeout(() => {
+    saidBefore = lastShownAt;
+    shown.add(bubble.key);
+    lastShownAt = Date.now();
+    publish(bubble);
+    arm(bubble.linger ?? LINGER);
+  }, wait);
+}
+
+/** 弹层（模型引导、偏好设置、命令面板）盖上来时先收起。这句没人接，不算说过，弹层走了再说一遍。 */
+export function hideBubble() {
+  if (!pending && !current) return;
+  clearTimeout(timer);
+  if (current) { shown.delete(current.key); lastShownAt = saidBefore; }
+  pending = undefined;
+  publish(undefined);
 }
 
 export function withdrawBubble() {
@@ -99,3 +115,12 @@ function subscribe(listener: () => void) {
 export function useCompanionBubble(): CompanionBubble | undefined {
   return useSyncExternalStore(subscribe, () => current, () => undefined);
 }
+
+const modalLayer = () => Boolean(document.querySelector('[aria-modal="true"], .sbd.show, .command-palette-layer'));
+function watchLayers(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "class"] });
+  return () => observer.disconnect();
+}
+/** 页面上有没有开着的弹层。弹层在等人回答，小柴这时不出声。 */
+export const useModalLayer = (): boolean => useSyncExternalStore(watchLayers, modalLayer, () => false);

@@ -112,6 +112,39 @@ describe("companion bubbles", () => {
     expect(store.bubbleRetired("diary:r1")).toBe(true);
   });
 
+  it("holds a hint back while a dialog covers the page, and says it once the dialog is gone", async () => {
+    const store = await bubbles();
+    store.offerBubble(same("cover"), false);
+    store.hideBubble();
+    vi.advanceTimersByTime(5000);
+    expect(store.readBubble()).toBeUndefined();
+    store.offerBubble(same("cover"), false);
+    vi.advanceTimersByTime(1);
+    expect(store.readBubble()?.key).toBe("cover");
+  });
+
+  it("brings back a hint a dialog cut off, without counting it as said", async () => {
+    const store = await bubbles();
+    store.offerBubble(same("toc"), false);
+    vi.advanceTimersByTime(2200);
+    store.hideBubble();
+    expect(store.readBubble()).toBeUndefined();
+    store.offerBubble(same("toc"), false);
+    vi.advanceTimersByTime(1);
+    expect(store.readBubble()?.key).toBe("toc");
+    vi.advanceTimersByTime(9000);
+    store.offerBubble(same("toc"), false);
+    vi.advanceTimersByTime(1);
+    expect(store.readBubble()).toBeUndefined();
+
+    const finished = { key: "diary:r1", text: "日记整理好了。", eager: true };
+    store.offerBubble(finished, false);
+    vi.advanceTimersByTime(1);
+    store.hideBubble();
+    expect(store.readBubble()).toBeUndefined();
+    expect(store.bubbleRetired("diary:r1")).toBe(false);
+  });
+
   it("says only what the page can really do", async () => {
     const { companionTip } = await bubbles();
     const tip = (page: string, extra: object = {}) => companionTip({ page, tab: undefined, draftLength: 0, organizing: false, t: (key) => key, ...extra });

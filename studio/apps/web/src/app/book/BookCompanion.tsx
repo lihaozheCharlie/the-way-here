@@ -6,7 +6,7 @@ import { useI18n } from "../../shared/i18n";
 import { openContextAgent } from "../../features/collaboration/model";
 import { diaryInProgress, type DiaryRunState } from "../../features/overview/useDiaryRun";
 import { recordLink } from "../../features/sources/BookRecords";
-import { bubbleRetired, companionTip, offerBubble, setBubbleHovered, useCompanionBubble, withdrawBubble, type CompanionBubble } from "./companion-bubble";
+import { bubbleRetired, companionTip, hideBubble, offerBubble, setBubbleHovered, useCompanionBubble, useModalLayer, withdrawBubble, type CompanionBubble } from "./companion-bubble";
 
 type BookCompanionProps = {
   closed: boolean;
@@ -41,8 +41,9 @@ export function BookCompanion({ closed, page, diary, draftLength, panelOpen, set
       : undefined;
   const tip = companionTip({ page: pageKey, tab: page?.tab, draftLength, organizing: diaryInProgress(diary), news, t });
   const blocked = quiet || panelOpen || (!tip?.eager && dismissed === pageKey);
+  const modalLayer = useModalLayer();
 
-  useEffect(() => { offerBubble(tip, blocked); });
+  useEffect(() => { if (modalLayer) hideBubble(); else offerBubble(tip, blocked); });
   useEffect(() => () => withdrawBubble(), []);
 
   useEffect(() => {
