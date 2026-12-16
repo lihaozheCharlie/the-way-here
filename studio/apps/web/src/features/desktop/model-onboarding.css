@@ -33,7 +33,7 @@
 .model-onboarding-dialog footer button:disabled { opacity:.45; cursor:default; }
 .model-onboarding-dialog.is-leaving { width:min(440px,100%); }
 .model-onboarding-never-remind { display:flex; align-items:center; gap:8px; margin-top:18px; color:var(--ink-2); font-size:14px; cursor:pointer; }
-.model-onboarding-never-remind input { accent-color:var(--stamp); }
+.model-onboarding-never-remind input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--stamp); }
 .model-onboarding-dialog footer.model-onboarding-leave-actions { justify-content:space-between; margin-top:18px; }
 /* 书里不挂这条提醒条：小柴自己会说还没连上，入口在偏好设置。随手记这类小窗口里照旧。 */
 .book-app .model-onboarding-strip { display:none; }
