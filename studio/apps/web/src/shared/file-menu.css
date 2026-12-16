@@ -2,6 +2,9 @@
 .file-list-row > :first-child { width:100%; height:100%; padding-right:40px; }
 .file-list-row > .file-menu-trigger { position:absolute; right:6px; top:8px; }
 button.file-menu-trigger { display:grid; place-items:center; flex:none; width:28px; height:28px; min-height:28px; padding:0; margin:0; border:0; border-radius:6px; color:var(--ink-soft); background:transparent; }
+/* 书页工具栏给文字按钮画虚线下划线，这个只有图标的按钮不要；三个点放大到和旁边的字一样看得清。 */
+.book-stage .top .tr .file-menu-trigger { border-bottom:0; }
+.book-stage .top .tr .file-menu-trigger svg { width:22px; height:22px; }
 button.file-menu-trigger:hover,button.file-menu-trigger[aria-expanded=true] { background:var(--surface-tinted); color:var(--ink); }
 .file-menu-popover { position:fixed; z-index:1200; width:200px; padding:6px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); box-shadow:0 8px 24px color-mix(in srgb, var(--shadow-ink) 12.5%, transparent); }
 .file-menu-popover button { display:block; width:100%; border:0; background:transparent; padding:8px 10px; text-align:left; border-radius:4px; color:var(--ink); }
