@@ -159,7 +159,8 @@
 .book-stage .polaroid .tape { position: absolute; left: 68px; top: -11px; transform: rotate(-4deg); }
 /* 「已记 N 篇」写在拍立得右边的空档里，右边界可以用到两栏之间的间隙；英文写不下就在这个宽度里换行，不伸进右栏。 */
 .book-stage .tally { position: absolute; left: 222px; right: -20px; bottom: 26px; font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: var(--pencil); white-space: normal; }
-.book-stage .tally b { font-family: var(--hand); font-size: 30px; font-weight: 400; color: var(--stamp); letter-spacing: 0; vertical-align: -3px; }
+/* 数字用打字机体：手写体的 15 读起来像 75。 */
+.book-stage .tally b { font-family: var(--type); font-size: 30px; font-weight: 400; color: var(--stamp); letter-spacing: 0; vertical-align: -3px; }
 .book-stage .toc-r { padding-top: 20px; }
 .book-stage .toc-r .cap { margin-bottom: 6px; }
 .book-stage .ti { padding: 6px 0 5px; }
