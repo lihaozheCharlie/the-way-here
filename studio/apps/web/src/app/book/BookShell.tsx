@@ -79,7 +79,7 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
         <PageTurnHost base={pageBase} keep={keepPage} take={takePage} paper={page?.paper ?? "lined"} inert={closed}>{children}</PageTurnHost>
         <button type="button" className="ribbon" aria-label={t("回到目录")} title={t("回到目录")} inert={closed || undefined} onClick={() => navigate("/toc")} />
         <nav className="tabs" id="main-navigation" aria-label={t("章节标签")} inert={closed || undefined}>
-          {bookTabs.map((tab) => <button key={tab.id} type="button" className={`tab${tab.id === activeTab ? " on" : ""}`} data-tab={tab.id} style={{ height: tab.height, backgroundColor: tab.color }} aria-current={tab.id === activeTab ? "page" : undefined} onClick={() => { if (location.pathname !== tab.to) navigate(tab.to); }}>{t(tab.label)}</button>)}
+          {bookTabs.map((tab) => <button key={tab.id} type="button" className={`tab${tab.id === activeTab ? " on" : ""}`} data-tab={tab.id} style={{ minHeight: tab.height, backgroundColor: tab.color }} aria-current={tab.id === activeTab ? "page" : undefined} onClick={() => { if (location.pathname !== tab.to) navigate(tab.to); }}>{t(tab.label)}</button>)}
         </nav>
         <div className={`cover${closed ? "" : " open"}`} role="button" tabIndex={closed ? 0 : -1} aria-hidden={!closed} aria-label={t("翻开笔记")} onClick={onOpen} onKeyDown={openWithKeyboard}>
           <i className="leather" aria-hidden="true" /><i className="groove" aria-hidden="true" />

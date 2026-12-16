@@ -252,11 +252,12 @@
 }
 .book-stage .book:not(.closed) .ribbon { opacity: 1; }
 .book-stage .ribbon:hover { filter: drop-shadow(1px 3px 3px color-mix(in srgb, var(--black) 50%, transparent)) brightness(1.2); }
-.book-stage .tabs { position: absolute; left: 1158px; top: 128px; z-index: 70; display: flex; flex-direction: column; gap: 6px; opacity: 0; transition: opacity .4s .8s; pointer-events: none; }
+.book-stage .tabs { position: absolute; left: 1158px; top: 128px; z-index: 70; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; opacity: 0; transition: opacity .4s .8s; pointer-events: none; }
 .book-stage .book:not(.closed) .tabs { opacity: 1; pointer-events: auto; }
+/* 高只定下限，名字长的页签自己长高；宽也只定下限，各页签互不拉齐，名字折成几列时才加宽。 */
 .book-stage .tab {
  position: relative;
- width: 40px;
+ min-width: 40px;
  border-radius: 0 9px 9px 0;
  writing-mode: vertical-rl;
  text-orientation: upright;
@@ -268,7 +269,7 @@
  align-items: center;
  justify-content: center;
  box-shadow: 2px 3px 4px color-mix(in srgb, var(--black) 50%, transparent),inset 0 0 0 1px color-mix(in srgb, var(--black) 20%, transparent),inset 0 2px 2px color-mix(in srgb, var(--white) 22%, transparent);
- transition: width .25s;
+ transition: min-width .25s;
  text-shadow: 0 1px 1px color-mix(in srgb, var(--black) 45%, transparent);
 }
 .book-stage .tab::before {
@@ -279,8 +280,8 @@
  pointer-events: none;
  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .35 -.05'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
 }
-.book-stage .tab:hover { width: 46px; }
-.book-stage .tab.on { width: 56px; }
+.book-stage .tab:hover { min-width: 46px; }
+.book-stage .tab.on { min-width: 56px; }
 .toast {
  position: fixed;
  left: 50%;
