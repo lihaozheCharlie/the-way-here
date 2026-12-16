@@ -540,7 +540,7 @@ export function OrganizedSources({ revision }: { revision: number }) {
       onConfirm={deleteSelectedTarget}
     /> : null}
     {memoryCards.length ? <details className="source-memories-disclosure"><summary>{t("照片与账单记忆 · ${count}", { count: memoryCards.length })}</summary><SourceMemoryCards records={memoryCards} revision={revision} onOpen={(record) => void beginBuild(record, "open")} /></details> : null}
-    // 带记录进来的纸和记忆工作台不同时开：工作台是上一次没整理完、回到这一页时接着打开的，会盖住导入的按钮。
+    {/* 带记录进来的纸和记忆工作台不同时开：工作台是上一次没整理完、回到这一页时接着打开的，会盖住导入的按钮。 */}
     {openedMemory && !importOpen ? <SourceMemoryDialog title={openedMemory.batch.channel === "photos" ? t("照片记忆") : t("账单记忆")} onClose={memoryWindow.close}>
       {openedMemory.batch.channel === "photos" ? <PhotoMemoryPanel key={openedMemory.batch.id} batch={openedMemory.batch} revision={revision} /> : openedMemory.batch.journey ? <BillMemoryPanel key={openedMemory.batch.id} record={openedMemory} busy={busyBuildPath === openedMemory.file.storedPath} onBuild={(batch) => void beginBuild({ ...openedMemory, batch }, "build")} onDeep={(batch, cluster, state) => beginJourneyDeep(openedMemory, batch, cluster, state)} /> : memoryPage ? <SourcePreview page={memoryPage} revision={revision} fileNameFocusToken={renameRequest?.pageId === memoryPage.id ? renameRequest.token : 0} buildRecord={openedMemory} buildBusy={busyBuildPath === openedMemory.file.storedPath} onStartBuild={beginBuild} onRenamed={(renamed) => { setFolderRevision(value => value + 1); update({ file: renamed.id }); }} /> : <Empty>{t("正在等待记录进入列表，请稍后重新打开。")}</Empty>}
     </SourceMemoryDialog> : null}
