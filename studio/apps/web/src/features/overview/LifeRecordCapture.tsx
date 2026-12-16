@@ -154,8 +154,18 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
       </div>
       <footer className="capture-footer"><button type="button" disabled={busy || voiceActive || !capture.ready || draft.status === "saved"} className="capture-destination" title={draft.status === "saved" ? t("继续补充将更新原文件；移动文件请在生活记录中操作") : t("选择保存目录")} onClick={() => setDialog("folder")}><Icon name="folder" size={16} /><span>{t("保存到")} <span>{t("生活记录")} / <strong>{demo.folder(draft.folder)}</strong></span></span>{draft.status !== "saved" && <Icon name="down" size={13} />}</button><span role="status">{voiceActive ? t("浅灰文字为临时转写，完成录音后会校准") : busy ? t("正在整理，原话已保留") : capture.status}</span></footer>
     </form>
+    {/* 存好了、没存上、没整理成，都写在这块说明的位置：窗口就这么高，写在两张纸后面的那一行人在窗口里看不到。 */}
     {needsModel
       ? <p className="capture-trust capture-error capture-needs-model" role="alert">{t("还没有配置 AI 模型，暂时不能整理成日记。你写的原话已留在本机。")}<button type="button" onClick={openModelSettings}>{t("去配置")}</button></p>
+      : error || capture.error
+      ? <p className="capture-trust capture-error capture-needs-model" role="alert">{tr(error || capture.error || "")}</p>
+      : run?.status === "completed" && run.result?.outputPageId
+      ? <p role="status" className="capture-trust capture-needs-model capture-saved">{t("已整理成日记并保存在本机。")}<NavLink to={pageHref(run.result.outputPageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink>{(run.changes || []).filter((change) => change.kind !== "deleted" && wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)).map((change) => {
+        const pageId = wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)!;
+        return <NavLink key={change.path} to={pageHref(pageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("理解有更新")}</NavLink>;
+      })}</p>
+      : savedOriginalId
+      ? <p role="status" className="capture-trust capture-needs-model capture-saved">{t("原文已留在本机，没有发给模型。")}<NavLink to={pageHref(savedOriginalId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink></p>
       : <p className="capture-trust">{t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在")}<button type="button" onClick={openPreferences}>{t("偏好设置")}</button>{t("里更换或停用。")}</p>}
     </div>
     {source === "photo" && !photosBridge && <div className="capture-photo-unavailable" role="status">
@@ -166,12 +176,6 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
       <div className="capture-editor-body"><PhotoLibrarySearch bridge={photosBridge} knowledgeBaseId={knowledgeBaseId} destination={photoFolder} onDestination={setPhotoFolder} onStatus={setPhotoStatus} onSelectionCount={setPhotoCount} active={source === "photo"} /></div>
       <footer className="capture-footer"><button type="button" className="capture-destination" disabled={busy} title={t("选择照片记忆保存目录")} onClick={() => setDialog("photo-folder")}><Icon name="folder" size={16} /><span>{t("保存到")} <span>{t("生活记录")} / <strong>{demo.folder(photoFolder)}</strong></span></span><Icon name="down" size={13} /></button><span role="status">{t(photoStatus)}</span></footer>
     </div>}
-    {(error || capture.error) && <p className="capture-error" role="alert">{tr(error || capture.error || "")}</p>}
-    {savedOriginalId && <p role="status" className="capture-saved">{t("原文已留在本机，没有发给模型。")}<NavLink to={pageHref(savedOriginalId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink></p>}
-    {run?.status === "completed" && run.result?.outputPageId && <p role="status" className="capture-saved">{t("已整理成日记并保存在本机。")}<NavLink to={pageHref(run.result.outputPageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink>{(run.changes || []).filter((change) => change.kind !== "deleted" && wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)).map((change) => {
-      const pageId = wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)!;
-      return <NavLink key={change.path} to={pageHref(pageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("理解有更新")}</NavLink>;
-    })}</p>}
     {dialog === "history" && <CaptureHistoryDialog photoHistory={photosBridge ? <PhotoCaptureHistory knowledgeBaseId={knowledgeBaseId} closeHistory={() => setDialog(null)} /> : undefined} entries={capture.history} restore={capture.restore} remove={capture.remove} close={() => setDialog(null)} />}
     {dialog === "photo-folder" && <CaptureFolderDialog knowledgeBaseId={knowledgeBaseId} folder={photoFolder} defaultFolder={photoDefaultFolder} choose={async (folder, makeDefault) => { setPhotoFolder(folder); if (makeDefault) { writePreference(photoFolderKey, folder); setPhotoDefaultFolder(folder); } }} close={() => setDialog(null)} />}
     {dialog === "folder" && <CaptureFolderDialog knowledgeBaseId={knowledgeBaseId} folder={draft.folder} defaultFolder={capture.defaultFolder} choose={capture.chooseFolder} close={() => setDialog(null)} />}
