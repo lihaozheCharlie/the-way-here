@@ -146,9 +146,12 @@ describe("companion bubbles", () => {
   });
 
   it("says only what the page can really do", async () => {
-    const { companionTip } = await bubbles();
+    const { companionTip, setCompanionAgentAvailable } = await bubbles();
     const tip = (page: string, extra: object = {}) => companionTip({ page, tab: undefined, draftLength: 0, organizing: false, t: (key) => key, ...extra });
     expect(tip("cover")).toEqual({ key: "cover", text: "翻开笔记，或者先跟我说说话。" });
+    setCompanionAgentAvailable(false);
+    expect(tip("cover")).toEqual({ key: "cover", text: "翻开笔记。" });
+    setCompanionAgentAvailable(true);
     expect(tip("now")).toEqual({ key: "now", text: "不知道写什么？说给我听也行。" });
     expect(tip("now", { draftLength: 30 })).toMatchObject({ key: "now-draft", action: { id: "organize" } });
     expect(tip("now", { draftLength: 30, organizing: true })).toMatchObject({ key: "now" });

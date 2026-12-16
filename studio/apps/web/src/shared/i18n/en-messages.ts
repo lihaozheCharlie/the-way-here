@@ -242,6 +242,7 @@ export const enMessages: Record<string, string> = {
   "接下页 ›": "Continue ›",
   "合上笔记本": "Close the notebook",
   "翻开笔记": "Open the notebook",
+  "翻开笔记。": "Open the notebook.",
   "章节标签": "Section tabs",
   "我的笔记本": "My libraries",
   "新建笔记本": "New library",

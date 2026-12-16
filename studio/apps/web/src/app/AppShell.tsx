@@ -54,6 +54,7 @@ import { BookCompanion, companionPaperStyle } from "./book/BookCompanion";
 import { resumeDiaryRun, useDiaryRunState } from "../features/overview/useDiaryRun";
 import { useDraftLength } from "../features/overview/capture-draft-signal";
 import { BookShell, type BookLibrary } from "./book/BookShell";
+import { setCompanionAgentAvailable } from "./book/companion-bubble";
 import { LegacyBookPage } from "./book/LegacyBookPage";
 
 type KnowledgeBaseSummary = VaultInfo["knowledgeBases"][number];
@@ -300,6 +301,8 @@ export function AppShell({ revision }: { revision: number }) {
 
   const nextLibraryName = vault ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : "";
   if (nextLibraryName) libraryNameRef.current = nextLibraryName;
+  // 渲染时先记下，同一次渲染里的小柴就能读到，不用多走一轮。
+  setCompanionAgentAvailable(vault?.agentAvailable ?? true);
   const libraryName = nextLibraryName || libraryNameRef.current;
   const utilityKind = location.pathname === "/capture" ? "capture" : utilityWindow ? "preferences" : null;
   const pageLabel = location.pathname === "/conversation" ? t("深入聊聊") : t(bookPage?.label ?? "");

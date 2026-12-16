@@ -28,7 +28,7 @@ export function companionTip({ page, tab, draftLength, organizing, news, t }: {
   t: Translate;
 }): CompanionBubble | undefined {
   if (news) return news;
-  if (page === "cover") return { key: "cover", text: t("翻开笔记，或者先跟我说说话。") };
+  if (page === "cover") return { key: "cover", text: agentAvailable ? t("翻开笔记，或者先跟我说说话。") : t("翻开笔记。") };
   // 这两页自己就在讲这件事，不多说。
   if (page === "organize" || page === "talk") return undefined;
   if (page === "now") {
@@ -56,6 +56,8 @@ let current: CompanionBubble | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let hovered = false;
 let opening = true;
+/** 没连上 AI，小柴就不约人说话。主窗口一拿到库的信息就告诉我。 */
+let agentAvailable = true;
 
 function publish(next: CompanionBubble | undefined) {
   if (current === next) return;
@@ -106,6 +108,7 @@ export function withdrawBubble() {
 export const bubbleRetired = (key: string) => retired.has(key);
 export const readBubble = () => current;
 export const setBubbleHovered = (value: boolean) => { hovered = value; };
+export const setCompanionAgentAvailable = (value: boolean) => { agentAvailable = value; };
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
