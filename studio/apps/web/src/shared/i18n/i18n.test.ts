@@ -79,6 +79,10 @@ describe("translate", () => {
     expect(translate("en", "查看全部 ${count} 个关联页面", { count: 10 })).toBe("See all 10 linked pages");
     expect(translate("en", "删除这份生活记录？")).toBe("Delete this Life record?");
     expect(translate("en", "删除这个文件夹？")).toBe("Delete this folder?");
+    expect(translate("en", "将这个文件夹移到废纸篓？")).toBe("Move this folder to the Trash?");
+    expect(translate("en", "文件夹和其中的所有文件都会一起移到废纸篓。")).toBe("The folder and every file in it move to the Trash together.");
+    expect(translate("en", "这些文件之后可以在废纸篓里找回，生活记录里不会再显示它们。")).toBe("You can get these files back from the Trash later, but Life records will no longer show them.");
+    expect(translate("en", "移到废纸篓")).toBe("Move to Trash");
     expect(translate("en", "其中包含 ${count} 份记录。已有理解不会自动删除，但之后将无法再回到这些原始材料；此操作不能撤销。", { count: 3 })).toBe("This includes 3 records. Understanding isn’t deleted automatically, but you won’t be able to return to these source materials. This can’t be undone.");
     expect(translate("en", "这会删除记忆报告并隐藏人物影像关联，但不会删除隐藏目录中保留的原图。")).toBe("This deletes the memory report and hides people links in the images, but keeps the originals in the hidden folder.");
     expect(translate("en", "沿着这篇记录，留下一封可以从未来回看的信。")).toBe("From this record, leave a letter you can look back on later.");

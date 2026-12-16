@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { SourceFolderSummary, VaultInfo } from "@the-way-here/shared";
 import { api } from "../api";
 import { useApi } from "./use-api";
+import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { Icon } from "./ui";
 import { useDismissLayer } from "./use-dismiss-layer";
 import "./folder-tree.css";
@@ -39,6 +40,7 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ node: SourceFolderSummary; x: number; y: number }>();
+  const [trashTarget, setTrashTarget] = useState<SourceFolderSummary>();
   const menuRef = useRef<HTMLDivElement>(null);
   useDismissLayer(Boolean(menu), () => { setMenu(undefined); focus(menu?.node.path || selected); }, { element: menuRef });
   const storageKey = `the-way-here.folder-tree.${vault?.knowledgeBaseId || ""}`;
@@ -69,7 +71,7 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
     if (scopeChanged) {
       // Clear data only when changing knowledge bases, never for a live refresh.
       loadedRef.current = new Set(); setLoaded(new Set()); setNodes([]); setError("");
-      setEditing(undefined); setMenu(undefined);
+      setEditing(undefined); setMenu(undefined); setTrashTarget(undefined);
       let saved: string[] = [];
       try { const value = JSON.parse(readPreference(storageKey) || "[]"); if (Array.isArray(value)) saved = value.filter(p => typeof p === "string"); } catch { /* Optional preference. */ }
       expanded = new Set([...saved, ...folderAncestors(selected)]); setOpen(expanded);
@@ -127,13 +129,13 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
         if (!path) return;
         await api(`/api/source-connections/${connectionId}/reconnect`, { method: "POST", body: JSON.stringify({ knowledgeBaseId: vault?.knowledgeBaseId, path }) });
       } else if (action !== "reload") {
-        if (action === "trash" && !window.confirm(tr("将「${p0}」及其中的所有文件移到废纸篓？", { "p0": node.label || node.path }))) return;
         await api("/api/sources/folder-action", { method: "POST", body: JSON.stringify({ folder: node.path, action, modifiedAt: node.modifiedAt, knowledgeBaseId: vault?.knowledgeBaseId }) });
       }
       if (action === "trash" || action === "remove") onSelect(folderParent(node.path));
       await load(folderParent(node.path), true); if (open.has(node.path) && action !== "trash" && action !== "remove") await load(node.path, true); onChanged?.();
     } catch (reason) { setError(reason instanceof Error ? reason.message : tr("操作失败，请重试")); } finally { setBusy(false); }
   }
+  function askTrash(node: SourceFolderSummary) { setMenu(undefined); focus(node.path); setError(""); setTrashTarget(node); }
   const visible: SourceFolderSummary[] = [];
   function visit(parent: string) { nodes.filter(n => folderParent(n.path) === parent && (!internalOnly || !n.external)).sort((a, b) => (Number(Boolean(b.external)) - Number(Boolean(a.external))) || (a.label || a.path).localeCompare(b.label || b.path, "zh-CN", { numeric: true })).forEach(n => { visible.push(n); if (open.has(n.path)) visit(n.path); }); }
   visit("");
@@ -184,6 +186,7 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
     {!(menu.node.external && !folderParent(menu.node.path)) && <button type="button" role="menuitem" onClick={() => { setEditing({ parent: folderParent(menu.node.path), node: menu.node }); setName(menu.node.label || menu.node.path.split("/").at(-1)!); setMenu(undefined); }}>{tr("重命名")}</button>}
     <button type="button" role="menuitem" onClick={() => void action(menu.node, "reveal")}>{tr("在 Finder 中显示")}</button>
     {menu.node.external && !folderParent(menu.node.path) && <button type="button" role="menuitem" onClick={() => void action(menu.node, "reload")}>{tr("重新读取")}</button>}
-    <hr />{menu.node.external && !folderParent(menu.node.path) ? <><button type="button" role="menuitem" className="danger" onClick={() => void action(menu.node, "remove")}>{tr("从列表移除")}</button><small>{tr("只移除入口，不会删除磁盘上的文件")}</small></> : <button type="button" role="menuitem" className="danger" onClick={() => void action(menu.node, "trash")}>{tr("移到废纸篓")}</button>}
-  </div>, document.body)}</>;
+    <hr />{menu.node.external && !folderParent(menu.node.path) ? <><button type="button" role="menuitem" className="danger" onClick={() => void action(menu.node, "remove")}>{tr("从列表移除")}</button><small>{tr("只移除入口，不会删除磁盘上的文件")}</small></> : <button type="button" role="menuitem" className="danger" onClick={() => askTrash(menu.node)}>{tr("移到废纸篓")}</button>}
+  </div>, document.body)}
+  {trashTarget && createPortal(<ConfirmDeleteDialog title={tr("将这个文件夹移到废纸篓？")} description={tr("文件夹和其中的所有文件都会一起移到废纸篓。")} itemName={demo.folder(folderLabel(trashTarget))} impact={tr("这些文件之后可以在废纸篓里找回，生活记录里不会再显示它们。")} confirmLabel={tr("移到废纸篓")} onClose={() => setTrashTarget(undefined)} onConfirm={() => action(trashTarget, "trash")} />, document.body)}</>;
 }
