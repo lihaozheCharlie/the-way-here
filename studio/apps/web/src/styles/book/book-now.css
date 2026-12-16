@@ -3,7 +3,7 @@
 .book-stage .dl span { font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .12em; padding-bottom: 6px; }
 .book-stage .ruled { font-family: var(--hand); font-size: 25px; line-height: 34px; height: 204px; display: block; margin-top: 0; padding-right: 100px; color: var(--ink); }
 .book-stage .ruled::placeholder { color: color-mix(in srgb, var(--book-placeholder) 55%, transparent); }
-.book-stage .tl { height: 34px; display: flex; align-items: center; gap: 6px; padding-right: 100px; }
+.book-stage .tl { height: 34px; display: flex; align-items: center; gap: 6px; padding-right: 100px; white-space: nowrap; }
 .book-stage .rec { margin-top: 0; padding-right: 100px; }
 .book-stage .rec .rh { height: 34px; display: flex; align-items: center; justify-content: space-between; }
 .book-stage .rec .rg { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
