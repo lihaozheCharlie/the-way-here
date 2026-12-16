@@ -131,6 +131,15 @@
 .sbd .capture-history-list strong { display:block; font-family:var(--serif); font-size:15px; line-height:1.6; margin:6px 0 2px; font-weight:600; overflow-wrap:anywhere; }
 .sbd .capture-history-list p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:0; font-size:13px; line-height:1.6; color:var(--pencil); overflow-wrap:anywhere; }
 .sbd .capture-history-detail { display:flex; min-height:0; min-width:0; flex-direction:column; padding:4px 6px 0 24px; }
+/* 窄窗口（随手记只有 420 宽）里左右放不下两张纸：列表和正文轮流占满，点一条进去看，按「历史记录」回来。宽窗口两张都在，这个按钮不显示。 */
+.sbd .capture-history-back { display:none; align-items:center; gap:5px; flex:none; padding:2px 0; border:0; background:transparent; color:var(--pencil); font-family:var(--serif); font-size:13px; cursor:pointer; }
+@media (max-width:600px) {
+  .sbd .capture-history-layout { grid-template-columns:minmax(0,1fr); min-height:280px; }
+  .sbd .capture-history-layout > aside { padding:0; border-right:0; }
+  .sbd .capture-history-detail { padding:0; }
+  .sbd .capture-history-layout[data-pane=list] > .capture-history-detail,.sbd .capture-history-layout:not([data-pane=list]) > aside { display:none; }
+  .sbd .capture-history-back { display:inline-flex; }
+}
 .sbd .capture-history-meta { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13px; color:var(--pencil); }
 .sbd .capture-history-meta > span { display:flex; gap:6px; align-items:center; overflow-wrap:anywhere; }
 .sbd .capture-delete { display:flex; align-items:center; gap:5px; flex:none; padding:2px 0; border:0; background:transparent; color:var(--pencil); font-family:var(--serif); font-size:13px; }
