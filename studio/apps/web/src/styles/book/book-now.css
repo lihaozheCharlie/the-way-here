@@ -45,7 +45,7 @@
 .book-stage .bk2 { font-size: 28px; }
 /* 接进工程后补的几处：存到哪个目录、发出之前的说明、读不到时的提示。 */
 .book-stage .tl-gap { flex: 1; }
-.book-stage .tl .folder-note { font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .06em; }
+.book-stage .tl .folder-note { display: inline-flex; align-items: center; gap: 4px; font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .06em; }
 .book-stage .tl .folder-note:hover:not(:disabled) { color: var(--stamp); }
 .book-stage .book-note.trust { margin-top: 4px; padding: 0 100px 0 0; font-size: 12px; line-height: 18px; }
 .book-stage .rec .rh .lk { font-family: var(--hand); font-size: 20px; }

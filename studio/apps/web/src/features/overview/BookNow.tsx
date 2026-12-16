@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { isTerminalRunStatus, type SourceImportBatch, type TodayView, type WikiPageSummary } from "@the-way-here/shared";
 import { BookPage } from "../../shared/book/BookPage";
+import { Icon } from "../../shared/ui";
 import { useBookTurn } from "../../shared/book/turn";
 import { pageHref } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
@@ -143,10 +144,10 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
           onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); if (organizing) go("/organize"); else void submit(); } }} />
         <div className="tl">
           <button type="button" className="chip" disabled={!hasText || busy || !capture.ready} onClick={talkAboutDraft}>{t("先聊聊这段")}</button>
-          <button type="button" className="chip" disabled={!hasText || busy || !capture.ready} onClick={() => void stash()}>{t("暂存")}</button>
+          <button type="button" className="chip" disabled={!hasText || busy || !capture.ready} onClick={() => void stash()} title={t("先放起来，稍后再整理，不发给模型")}>{t("暂存")}</button>
           {draft.status !== "saved" ? <button type="button" className="chip" disabled={!hasText || busy || !capture.ready} onClick={() => void saveOriginal()}>{savingOriginal ? t("正在保存原文…") : t("只存原文")}</button> : null}
           <span className="tl-gap" aria-hidden="true" />
-          <button type="button" className="folder-note" title={t("选择保存目录")} disabled={busy || !capture.ready || draft.status === "saved"} onClick={() => setDialog("folder")}>{t("存到")} {demo.folder(draft.folder)}</button>
+          <button type="button" className="folder-note" title={t("选择保存目录")} disabled={busy || !capture.ready || draft.status === "saved"} onClick={() => setDialog("folder")}><Icon name="folder" size={13} />{t("保存到")} {demo.folder(draft.folder)}<Icon name="down" size={11} /></button>
           <button type="button" className="btn red" disabled={organizing ? false : !hasText || busy || !capture.ready} title={t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。")} onClick={() => (organizing ? go("/organize") : void submit())}>{busy ? t("正在整理…") : t("整理成日记")}</button>
         </div>
         <p className="book-note trust">{t("整理成日记会发给当前模型；只存原文留在本机，不发送。")}</p>
