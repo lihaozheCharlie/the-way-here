@@ -47,6 +47,7 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
   const [savingOriginal, setSavingOriginal] = useState(false);
   const [savedOriginalId, setSavedOriginalId] = useState("");
   const [stashed, setStashed] = useState(false);
+  const [needsModel, setNeedsModel] = useState(false);
   const [dialog, setDialog] = useState<"folder" | "history" | null>(null);
   const [error, setError] = useState("");
   const submitting = useRef(false);
@@ -99,11 +100,12 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
 
   async function submit() {
     if (!hasText || busy || submitting.current) return;
-    submitting.current = true; setError(""); setSavedOriginalId(""); setStashed(false);
+    submitting.current = true; setError(""); setSavedOriginalId(""); setStashed(false); setNeedsModel(false);
     try {
       const savedDraft = await capture.flush();
-      await diary.start({ id: draft.id, revision: draft.revision, savedRevision: savedDraft?.revision, text: draft.text, folder: draft.folder, diaryDate: draft.diaryDate });
-      go("/organize");
+      const sent = await diary.start({ id: draft.id, revision: draft.revision, savedRevision: savedDraft?.revision, text: draft.text, folder: draft.folder, diaryDate: draft.diaryDate });
+      setNeedsModel(!sent);
+      if (sent) go("/organize");
     } catch { /* 没发出去的原因已经由 diary 带出来，原话留在输入框里。 */ }
     finally { submitting.current = false; }
   }
@@ -128,6 +130,7 @@ export function BookNow({ revision, knowledgeBaseId }: { revision: number; knowl
     : busy ? <span role="status">{t("正在整理，原话已保留")}</span>
     : savedOriginalId ? <span role="status">{t("原文已留在本机，没有发给模型。")}<button type="button" className="lk" onClick={() => go(`${pageHref(savedOriginalId)}?from=source&kind=all`)}>{t("查看记录")}</button></span>
     : stashed ? <span role="status">{t("已暂存，稍后再整理")}</span>
+    : needsModel ? <span role="alert">{t("还没有配置 AI 模型，暂时不能整理成日记。你写的原话已留在本机。")}<button type="button" className="lk" onClick={() => (window.desktop ? void openDesktopWindow("/preferences?tab=ai", "settings") : navigate("/preferences?tab=ai"))}>{t("去配置")}</button></span>
     : <span role="status">{capture.status}</span>;
 
   return <>

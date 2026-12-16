@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isTerminalRunStatus, type WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { tr } from "../../shared/i18n";
+import { diaryModelReadyNow } from "./diary-model";
 
 export type DiaryRunState = {
   runId: string;
@@ -107,9 +108,11 @@ export function useDiaryRun(knowledgeBaseId: string, onFinished?: (run: WikiRun)
     finished.current?.(done);
   }, [done]);
 
-  async function start(capture: { id: string; revision: number; text: string; folder: string; diaryDate: string; savedRevision?: number }) {
+  /** 发出去了回 true。没有可用的模型时什么都不发，回 false。 */
+  async function start(capture: { id: string; revision: number; text: string; folder: string; diaryDate: string; savedRevision?: number }): Promise<boolean> {
     setStarting(true); setError("");
     try {
+      if (!(await diaryModelReadyNow())) return false;
       const next = await api<WikiRun>("/api/runs", { method: "POST", body: JSON.stringify({
         knowledgeBaseId, mode: "read", title: "整理当天日记", sourceModule: "此刻", prompt: "请将原话整理成当天的日记。", displayPrompt: capture.text,
         outputTarget: { kind: "life-record", label: "随手记", originalText: capture.text, diaryDate: capture.diaryDate, diaryTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, folder: capture.folder, captureId: capture.id, captureRevision: capture.savedRevision || capture.revision },
@@ -117,7 +120,7 @@ export function useDiaryRun(knowledgeBaseId: string, onFinished?: (run: WikiRun)
       try { localStorage.setItem(`capture.${knowledgeBaseId}.run`, next.id); } catch { /* Without storage the run is still tracked until the page reloads. */ }
       publish(knowledgeBaseId, { runId: next.id, run: next, problem: undefined, finished: undefined, failed: undefined });
       schedule(knowledgeBaseId);
-      return next;
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : tr("发送失败，原话已保留。"));
       throw reason;

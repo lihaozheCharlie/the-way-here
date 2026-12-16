@@ -1,5 +1,6 @@
 .book-stage .dl { height: 68px; display: flex; align-items: flex-end; gap: 16px; padding-bottom: 0; }
-.book-stage .dl b { font-family: var(--hand); font-weight: 400; font-size: 44px; line-height: 1.1; }
+/* 日子不跟着右边的话变窄换行：话长了自己折成两行，原先日子会被挤成两行、压到上面的副标题。 */
+.book-stage .dl b { flex: none; white-space: nowrap; font-family: var(--hand); font-weight: 400; font-size: 44px; line-height: 1.1; }
 .book-stage .dl span { font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .12em; padding-bottom: 6px; }
 .book-stage .ruled { font-family: var(--hand); font-size: 25px; line-height: 34px; height: 204px; display: block; margin-top: 0; padding-right: 100px; color: var(--ink); }
 .book-stage .ruled::placeholder { color: color-mix(in srgb, var(--book-placeholder) 55%, transparent); }
