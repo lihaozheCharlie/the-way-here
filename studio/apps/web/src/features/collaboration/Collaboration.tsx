@@ -313,7 +313,10 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   const lookingAt = !runId && view === "history" ? panelTitle : conversationTitle || context.scope;
   const closeDock = () => embedded ? startNewQuestion() : new URLSearchParams(window.location.search).has("detached") ? window.close() : window.dispatchEvent(new Event("hide-inspector"));
   const submitDisabled = submitting || (mode !== "validate" && !draft.trim()) || vaultLoading || (mode !== "validate" && agent.loading) || !vault?.agentAvailable;
-  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : t("想从哪里开始？")} rows={1} />;
+  const offline = !vaultLoading && !vault?.agentAvailable;
+  // 没连上 AI：开头就说清楚并给一条路，不问「想从哪里开始？」，输入框也不请人打字。
+  const offlineHero = offline && !attachedContext && mode !== "validate" && !outputTarget;
+  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" readOnly={offline} value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : offline ? t("连上 AI 助手后，就能在这里说话") : t("想从哪里开始？")} rows={1} />;
   const sendButton = <button type="submit" className="context-agent-send" disabled={submitDisabled} aria-label={submitting ? t("正在开始") : t(collaborationModes[mode].action)} title={submitting ? t("正在开始…") : t(collaborationModes[mode].action)}><Icon name="up" size={16} /></button>;
 
   return <>
@@ -338,8 +341,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
             {attachedContext && <><div className="agent-topic-strip"><span title={attachedContext.title}>{attachedContext.title}</span><button type="button" className="agent-wiki-build-button is-few" aria-disabled="true" title={tr("再聊几轮，我就能把它整理成理解")}>{tr("构建 Wiki")}</button></div><div className="agent-topic-opener"><b>{attachedContext.title}</b><p>{tr("不用急着给答案，想到哪说到哪。")}</p></div></>}
             {!attachedContext && mode !== "validate" && !outputTarget && <div className="agent-new-topic">
               <span className="context-agent-spark"><Icon name="spark" size={20} /></span>
-              <h3>{tr("想从哪里开始？")}</h3>
-              <p>{tr("说说你现在最想说的，不用组织语言。也可以从我留意到的话题接着聊。")}</p>
+              {offlineHero ? <><h3>{t("还没连上 AI 助手")}</h3><button type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-preferences", { detail: "ai" }))}>{t("去配置")}</button></> : <><h3>{tr("想从哪里开始？")}</h3><p>{tr("说说你现在最想说的，不用组织语言。也可以从我留意到的话题接着聊。")}</p></>}
             </div>}
             {mode === "validate" ? <div className="context-validate-summary"><span className="context-agent-empty-glyph"><Icon name="check" size={20} /></span><b>{tr("检查当前知识库")}</b><p>{tr("运行既有标签、链接与结构检查，不生成新的知识内容。")}</p></div> : null}
           </div>
@@ -350,7 +352,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
             </div>
             {(mode !== "auto" || outputTarget?.kind === "photo-memory" || outputTarget?.kind === "journey-report") && <p className="context-agent-boundary">{outputTarget?.kind === "photo-memory" ? t("只保存对话或故事草稿；回到讲故事后收进理解") : outputTarget?.kind === "journey-report" ? t("Wiki 仅检索；本轮只更新消费旅程报告") : t(collaborationModes[mode].boundary)}</p>}
             {error && <p className="context-agent-error" role="alert">{tr(error)}</p>}
-            {!vaultLoading && !vault?.agentAvailable && <p className="context-agent-offline">{t("暂时无法开始对话；请在偏好设置中连接 AI 助手。")}</p>}
+            {offline && !offlineHero && <p className="context-agent-offline">{t("暂时无法开始对话；请在偏好设置中连接 AI 助手。")}</p>}
           </div>
         </form>}
       </aside>

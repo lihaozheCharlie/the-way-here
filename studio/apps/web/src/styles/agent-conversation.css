@@ -95,6 +95,8 @@
 .agent-new-topic .context-agent-spark { width:40px; height:40px; border-radius:13px; }
 .agent-new-topic h3 { margin:0; font-size:17px; }
 .agent-new-topic p { margin:0; color:var(--ink-soft); font-size:13.5px; }
+.agent-new-topic > button { min-height:30px; margin-top:6px; padding:4px 16px; border:1px solid var(--agent-line); border-radius:999px; background:var(--agent-page); color:var(--agent-ink); font-family:var(--font-ui); font-size:13px; cursor:pointer; }
+.agent-new-topic > button:hover { background:var(--agent-soft); }
 .agent-topic-strip .is-few { color:var(--muted); border:1px solid var(--line); cursor:default; }
 .context-agent-panel .context-agent-compose-body:has(.agent-topic-strip) { padding:0; }
 .context-agent-panel .context-user-message.is-failed { background:var(--paper); color:var(--ink); border:1px solid var(--danger); }

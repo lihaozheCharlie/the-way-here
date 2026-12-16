@@ -4,7 +4,7 @@ import { FloatingAgentPanel } from "../features/desktop/FloatingAgentPanel";
 import { ConversationWindow } from "../features/desktop/ConversationWindow";
 import { useDesktopNotifications } from "../features/desktop/use-desktop-notifications";
 import { CommandPalette } from "../features/desktop/CommandPalette";
-import { Preferences } from "../features/desktop/Preferences";
+import { Preferences, type SettingsTab } from "../features/desktop/Preferences";
 import { SheetOnDesk } from "../features/desktop/sheet-controls";
 import { Privacy } from "../features/desktop/Privacy";
 import { useUpdatePreparation } from "../shared/update-readiness";
@@ -109,10 +109,14 @@ export function AppShell({ revision }: { revision: number }) {
   const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const openPreferences = () => {
-    if (!plain) { setSettingsOpen(true); return; }
-    if (window.desktop) void openDesktopWindow("/preferences", "settings"); else navigate("/preferences");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  // 齿轮和快捷键直接当点击处理函数用，会塞进来一个事件对象，所以它不收参数；要开哪一页走 openPreferencesOn。
+  const openPreferencesOn = (tab: SettingsTab) => {
+    if (!plain) { setSettingsTab(tab); setSettingsOpen(true); return; }
+    const route = tab === "ai" ? "/preferences?tab=ai" : "/preferences";
+    if (window.desktop) void openDesktopWindow(route, "settings"); else navigate(route);
   };
+  const openPreferences = () => openPreferencesOn("general");
   const closePreferences = () => { setSettingsOpen(false); document.querySelector<HTMLButtonElement>(".ltabs .gear")?.focus(); };
   const [knowledgeBaseSwitching, setKnowledgeBaseSwitching] = useState(false);
   const [switchingKnowledgeBaseName, setSwitchingKnowledgeBaseName] = useState("");
@@ -266,7 +270,7 @@ export function AppShell({ revision }: { revision: number }) {
         if (item) void switchKnowledgeBase(item.id);
       }
     }
-    const prefs = () => openPreferences();
+    const prefs = (event: Event) => openPreferencesOn((event as CustomEvent).detail === "ai" ? "ai" : "general");
     window.addEventListener("open-preferences", prefs);
     const unsubscribe = window.desktop?.onCommand(command);
     const keyboard = (event: KeyboardEvent) => {
@@ -433,7 +437,7 @@ export function AppShell({ revision }: { revision: number }) {
           onConfirm={deleteKnowledgeBase}
         />;
       })() : null}
-      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><Preferences revision={revision} onClose={closePreferences} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
+      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><Preferences revision={revision} initialTab={settingsTab} onClose={closePreferences} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
         onSwitch={(id) => { closePreferences(); void switchKnowledgeBase(id); }} onCreate={() => { closePreferences(); setCreateKnowledgeBaseOpen(true); }}
         onOpenExisting={canOpenExisting ? () => { closePreferences(); void openExistingKnowledgeBase(); } : undefined}
         onDelete={(knowledgeBase) => { closePreferences(); setDeleteKnowledgeBaseTarget(knowledgeBase); }} /> : undefined} /></SheetOnDesk> : null}

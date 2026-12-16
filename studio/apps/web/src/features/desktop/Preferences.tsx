@@ -12,7 +12,7 @@ const shortcutKeys = [
   ["打开或收起 AI 对话", "⌘", "⌥", "I"], ["独立窗口", "⌘", "↩"],
 ] as const;
 const localeOptions = [{ value: "zh" as const, label: "中文" }, { value: "en" as const, label: "English" }];
-type SettingsTab = "general" | "ai";
+export type SettingsTab = "general" | "ai";
 
 /**
  * 偏好设置：摊在桌上的一张活页纸。主窗口里它盖在书上，合上就回到原来那一页；
