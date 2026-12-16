@@ -12,7 +12,9 @@ body {
 /* 旧界面给整个应用定了 14px、行高 1.55，还给标题定了字号字重；书页按设计稿用浏览器的默认值。 */
 .book-stage { font: 16px/normal var(--serif); font-weight: 400; font-synthesis: weight; color: var(--ink); }
 .book-stage :is(h1, h2, h3, h4, h5, h6) { font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; letter-spacing: inherit; margin: 0; }
-.book-viewport { -webkit-app-region: drag; }
+/* 桌面（本子以外的地方）用来拖动窗口。可拖动只放在排在本子之前的这一层上：这个属性会继承，而且只有 drag 和 no-drag 两种实际取值
+   （写 none 也按 no-drag 算），本子后面的装饰层只要带着其中一种，要么吞掉整窗的点击，要么连窄边也不能拖。 */
+.book-desk { position: absolute; inset: 0; -webkit-app-region: drag; }
 .book-stage { -webkit-app-region: no-drag; }
 .book-stage.latin .tab { text-orientation: mixed; letter-spacing: .08em; }
 /* 页脚的翻页按钮是一行带虚线的字。 */

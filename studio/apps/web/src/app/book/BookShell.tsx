@@ -64,6 +64,7 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
   }, [onOpen]);
 
   return <div className={`book-viewport${closed ? "" : " is-open"}`}>
+    <div className="book-desk" aria-hidden="true" />
     <div className={`book-stage${currentLocale() === "en" ? " latin" : ""}`} style={stageStyle} data-book-page={page?.id} data-book-closed={closed ? "true" : "false"}>
       <div className={`book${closed ? " closed" : ""}`} onClickCapture={keepPage}>
         <div className="bshadow" aria-hidden="true" />
