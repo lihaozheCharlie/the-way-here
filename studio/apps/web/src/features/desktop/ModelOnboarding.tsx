@@ -145,7 +145,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
       }}>
         {step === "leave" ? <>
           <div className="model-onboarding-icon"><Icon name="info" size={24} /></div>
-          <h2 id="model-onboarding-leave-title">{t("稍后再配置 AI 模型？")}</h2>
+          <h2 id="model-onboarding-leave-title"><HandText text={t("稍后再配置 AI 模型？")} /></h2>
           <p id="model-onboarding-leave-description" className="model-onboarding-warning"><Icon name="info" size={16} />{t("暂不配置将无法理解你的经历、生成理解卡片，也无法对话。")}</p>
           <label className="model-onboarding-never-remind"><input type="checkbox" checked={neverRemind} onChange={event => setNeverRemind(event.target.checked)} />{t("不再提醒我")}</label>
           <footer className="model-onboarding-leave-actions"><button className="model-onboarding-primary" type="button" onClick={() => setStep("setup")}>{t("继续配置")}</button><button type="button" onClick={postpone}>{t("稍后配置")}</button></footer>
