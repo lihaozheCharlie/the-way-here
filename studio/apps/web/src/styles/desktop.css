@@ -120,7 +120,7 @@ button.desktop-primary { color:var(--paper); background:var(--accent-primary); b
 .desktop-shell .demo-kb-notice button { padding:6px 10px; font-size:13px; background:var(--accent-primary); }
 .utility-window:has(.quick-capture) .page-frame { padding:24px; }
 @media(max-width:800px) { html:has(.utility-window),body:has(.utility-window),#root:has(.utility-window) { min-width:480px; } }
-.desktop-shell .page-frame:has(.conversation-window) { padding:0; height:100%; }
+.desktop-shell .page-frame:has(.conversation-window) { padding:0; height:100%; background:var(--panel); }
 .conversation-window { height:100%; border:0; max-width:860px; margin:auto; }
 .desktop-shell .understanding-entry-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .desktop-shell .understanding-entry { min-height:150px; padding:18px; gap:12px; background:var(--paper); border-radius:var(--radius-panel); }
