@@ -46,11 +46,12 @@ export function BookCompanion({ closed, page, diary, draftLength, panelOpen, set
   useEffect(() => { if (modalLayer) hideBubble(); else offerBubble(tip, blocked); });
   useEffect(() => () => withdrawBubble(), []);
 
+  // 告别只说一次。离开这一页，或者小柴又能开口了，这句话就不成立，也不留着等下一次回到这一页。
   useEffect(() => {
-    if (!farewellHere) return;
+    if (!farewellHere || !quiet) { setFarewell(""); return; }
     const timer = window.setTimeout(() => setFarewell(""), 8000);
     return () => window.clearTimeout(timer);
-  }, [farewellHere]);
+  }, [farewellHere, quiet]);
 
   function go(direction: "forward" | "backward", to: string) {
     if (turn) turn(direction, () => navigate(to)); else navigate(to);
