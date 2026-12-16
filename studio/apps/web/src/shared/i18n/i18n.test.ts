@@ -96,6 +96,8 @@ describe("translate", () => {
     expect(translate("en", "先配置 AI 模型")).toBe("Set up an AI model first");
     expect(translate("en", "尚未配置 AI 模型，部分功能不可用")).toBe("No AI model is set up yet, so some features are unavailable");
     expect(translate("en", "去配置")).toBe("Set up");
+    expect(translate("en", "照片记忆 · 1 段")).toBe("Photo memories · 1 story");
+    expect(translate("en", "照片记忆 · 3 段")).toBe("Photo memories · 3 stories");
     expect(translate("zh", "继续显示 ${count} 份", { count: 12 })).toBe("继续显示 12 份");
     expect(translate("zh", "查看关联结果 · ${count}", { count: 11 })).toBe("查看关联结果 · 11");
     expect(translate("zh", "移动「${name}」", { name: "note.md" })).toBe("移动「note.md」");

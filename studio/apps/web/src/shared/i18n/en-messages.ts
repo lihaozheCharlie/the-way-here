@@ -2341,6 +2341,8 @@ export const enMessages: Record<string, string> = {
   "张照片识别为同一人，选择名字后同步更新。": "photos look like the same person. Choose a name and they’ll update together.",
   "账单明细": "Bill details",
   "照片记忆 ·": "Photo memories ·",
+  "照片记忆 · 1 段": "Photo memories · 1 story",
+  "照片记忆 · ${count} 段": "Photo memories · ${count} stories",
   "照片里的人：${p0}": "People in the photo: ${p0}",
   "照片与账单记忆 ·": "Photo & bill memories ·",
   "这段对话可以留到 Wiki": "This chat can stay in the Wiki",
