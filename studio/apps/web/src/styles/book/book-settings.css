@@ -44,7 +44,7 @@
 .sbd .stab {
  font: inherit;
  font-family: var(--hand);
- font-size: 21px;
+ font-size: 22px;
  letter-spacing: .08em;
  padding: 3px 18px 5px;
  border: 1.5px solid transparent;
@@ -118,7 +118,7 @@
 .sbd .sfoot .si { flex: none; margin-top: 3px; }
 .sbd .sfoot a, .sbd .sps-link { color: var(--stamp); margin-left: 6px; font-family: var(--serif); font-size: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
 .sbd .sps-link { display: inline-block; margin: 10px 0 0 32px; font-size: 13px; }
-.sbd .sps-label { display: block; margin: 16px 0 6px 32px; font-family: var(--hand); font-size: 19px; letter-spacing: .06em; }
+.sbd .sps-label { display: block; margin: 16px 0 6px 32px; font-family: var(--hand); font-size: 22px; letter-spacing: .06em; }
 .sbd .sps-label em { font-style: normal; font-family: var(--serif); font-size: 12.5px; color: var(--pencil); margin-left: 10px; letter-spacing: 0; }
 .sbd .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-left: 32px; }
 .sbd .card {
