@@ -319,7 +319,7 @@ export function AppShell({ revision }: { revision: number }) {
   const libraries: BookLibrary[] = (vault?.knowledgeBases ?? []).map((item) => ({ id: item.id, name: demoLibraryLabel(item.id, locale, item.name) }));
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-    // 浏览器里偏好设置占了整页，合上它就回手记；桌面端它自己是单独的窗口，合上归窗口管。
+    {/* 浏览器里偏好设置占了整页，合上它就回手记；桌面端它自己是单独的窗口，合上归窗口管。 */}
     <Route path="/preferences" element={<SheetOnDesk onClose={() => { if (!window.desktop) navigate("/"); }}><Preferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"}
       onClose={window.desktop ? undefined : () => navigate("/")}
       notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget}
