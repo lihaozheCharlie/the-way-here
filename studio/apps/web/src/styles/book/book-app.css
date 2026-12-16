@@ -26,7 +26,9 @@ body {
 .book-stage .stitch-edge { stroke: var(--black); stroke-opacity: .28; }
 .book-stage .pg:focus { outline: 0; }
 .book-stage .pg:focus-visible { outline: 3px solid var(--book-focus); outline-offset: -8px; }
-.book-stage .in.toc { flex-direction: row; gap: 20px; }
+/* 目录分两行：通知条独占上一行并占满整宽，左栏和右栏在下一行铺到页底。左栏的宽由这里的列定义。 */
+.book-stage .in.toc { display: grid; grid-template: auto 1fr / 330px 1fr; column-gap: 20px; }
+.book-stage .in.toc > .notices { grid-column: 1 / -1; }
 .book-stage .book-legacy-body { flex: 1; min-height: 0; overflow-y: auto; font-size: 14px; line-height: 1.55; }
 /* 小狗就是对话的入口，右下角那个「回到对话」不再需要。 */
 .app-shell .book-stage .agent-relaunch { display: none; }

@@ -149,7 +149,7 @@
  background-image: radial-gradient(circle at 35% 28%,color-mix(in srgb, var(--tint-ffdcaa) 16%, transparent),transparent 65%);
 }
 .book-stage .shut svg { width: 20px; height: 20px; }
-.book-stage .toc-l { width: 330px; padding: 14px 0 0; }
+.book-stage .toc-l { width: auto; padding: 14px 0 0; }
 .book-stage .big { font-size: 62px; line-height: 1.12; margin-top: 12px; letter-spacing: .02em; }
 .book-stage .rule { display: block; width: 56px; height: 2px; background: var(--stamp); margin: 18px 0 14px; opacity: .75; }
 .book-stage .lede { font-size: 14px; line-height: 1.9; margin-top: 0; max-width: 270px; }

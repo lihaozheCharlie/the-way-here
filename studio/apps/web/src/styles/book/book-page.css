@@ -123,12 +123,14 @@
 .book-stage .ti.s { padding: 3px 0 2px 28px; }
 .book-stage .ti.s .nm { font-size: 15px; font-weight: 600; }
 .book-stage .pg.lined { background-position: 0 4px; }
-.book-stage .notices { position: absolute; left: 0; right: 0; top: -26px; display: flex; align-items: center; gap: 24px; white-space: nowrap; font-size: 14px; line-height: 18px; color: var(--pencil); }
-.book-stage .notices > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 通知条一行时挂在页眉上方的留白里，不占正文；写不下就换行，正文从它下面开始。不省略，悬停时也就没有盖住工具栏的全文提示。 */
+.book-stage .notices { display: flex; align-items: center; gap: 24px; white-space: normal; font-size: 14px; line-height: 18px; color: var(--pencil); }
+.book-stage .notices:not(:empty) { position: relative; margin: -26px 0 8px; }
+.book-stage .notices > * { flex: 0 1 auto; min-width: 0; }
 .book-stage .demo-kb-notice { display: flex; align-items: baseline; gap: 12px; width: auto; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; font-size: 14px; line-height: 18px; color: var(--pencil); }
 .book-stage .demo-kb-notice-mark, .book-stage .demo-kb-notice strong { display: none; }
 .book-stage .demo-kb-notice-mark + div { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.book-stage .demo-kb-notice p { flex: 0 1 auto; margin: 0; max-width: none; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 18px; color: inherit; }
+.book-stage .demo-kb-notice p { flex: 0 1 auto; margin: 0; max-width: none; font-size: 14px; line-height: 18px; color: inherit; }
 .book-stage .demo-kb-notice button { flex: none; min-height: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--ink); font-family: inherit; font-size: 14px; line-height: 18px; text-decoration: underline; text-underline-offset: 3px; }
 .book-stage .demo-kb-notice button svg { display: none; }
 .book-stage .content-pending-notice { width: auto; margin: 0; padding: 0; background: none; border-radius: 0; font-size: 14px; line-height: 18px; color: var(--pencil); }
