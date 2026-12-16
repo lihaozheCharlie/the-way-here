@@ -169,7 +169,7 @@
 .sbd .capture-folder-option:has(input:checked) { color:var(--stamp); background:none; }
 .sbd .capture-folder-option:hover { background:none; }
 .sbd .capture-folder-option:has(input:disabled) { cursor:default; opacity:.6; }
-.sbd .capture-folder-option input,.sbd .capture-default-folder input { appearance:auto; flex:none; width:15px; height:15px; margin:0; accent-color:var(--stamp); }
+.sbd .capture-folder-option input,.sbd .capture-default-folder input { appearance:auto; flex:none; width:18px; height:18px; margin:0; accent-color:var(--stamp); }
 .sbd .capture-folder-option > .icon { flex:none; margin:0; }
 .sbd .capture-folder-name { flex:1; min-width:0; overflow-wrap:anywhere; font-size:15px; line-height:1.5; }
 .sbd .capture-folder-default { flex:none; margin-left:auto; color:var(--pencil); font-size:12px; }
