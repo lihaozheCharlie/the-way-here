@@ -108,7 +108,7 @@ export function useCaptureDraft(knowledgeBaseId: string, legacyKey: string) {
     const value: Draft = { id: crypto.randomUUID(), revision: 0, text: "", folder: defaultFolder, diaryDate: localDiaryDate() };
     current.current = value; setDraft(value); setStatus(""); localStorage.removeItem(`${key}.voice`); localStorage.removeItem(legacyKey); localStorage.removeItem(`${legacyKey}.voice`); localStorage.removeItem(`${legacyKey}.title`);
   }
-  async function stash() { await flush(); reset(); }
+  async function stash() { await flush(); reset(); setStatus(tr("已暂存，稍后再整理")); }
   async function restore(entry: CaptureEntry) {
     await flush();
     revisions.current.set(entry.id, entry.revision); stored.current.set(entry.id, fingerprint(entry)); persisted.current.set(entry.id, entry);

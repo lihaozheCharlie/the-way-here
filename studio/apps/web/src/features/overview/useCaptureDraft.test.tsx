@@ -84,6 +84,19 @@ afterEach(async () => {
 
 const savedText = () => [...server.entries.values()].map(entry => entry.text).join("|");
 
+it("parking empties the editor but keeps saying the words were set aside", async () => {
+  await mount("popup");
+  await type("popup", "出去走了走。");
+  await wait(1500);
+  expect(views.popup!.status).toBe("草稿已暂存");
+  await act(async () => { await views.popup!.stash(); await settle(); });
+  expect(views.popup!.draft.text).toBe("");
+  expect(views.popup!.status).toBe("已暂存，稍后再整理");
+  expect(savedText()).toBe("出去走了走。");
+  await type("popup", "再写一句。");
+  expect(views.popup!.status).toBe("正在暂存…");
+});
+
 it("typing in the capture window and then on 此刻 keeps one draft and neither window sees the conflict", async () => {
   await mount("popup"); await mount("main");
   await type("popup", "随手记窗口先写。");
