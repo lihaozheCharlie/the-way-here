@@ -234,7 +234,7 @@ async function step(id, journey, { page = () => main, when, action, landmark } =
   await calm(target);
   if (counter === 1) await mkdir(shots, { recursive: true });
   await target.screenshot({ path: path.join(shots, record.screenshot), scale: 'css' }).catch(error => { record.screenshot = null; record.defects.push({ kind: 'landmark not reached', detail: `no screenshot: ${explain(error)}` }); });
-  try { Object.assign(record, await inspect(target)); } catch (error) { record.defects.push({ kind: 'landmark not reached', detail: `could not check the page: ${explain(error)}` }); }
+  try { const found = await inspect(target); Object.assign(record, found, { defects: [...record.defects, ...found.defects], warnings: [...record.warnings, ...found.warnings], truncated: [...record.truncated, ...found.truncated] }); } catch (error) { record.defects.push({ kind: 'landmark not reached', detail: `could not check the page: ${explain(error)}` }); }
   for (const { page: from, kind, detail } of events.splice(0)) record.defects.push({ kind, detail: `${from === target ? '' : `[${windowName(from)}] `}${detail}` });
   return record.defects.length === 0;
 }
@@ -326,11 +326,12 @@ const settled = async id => {
 async function firstLaunch() {
   const dialog = () => main.locator('.model-onboarding-dialog');
   const bubble = () => main.locator('.cbub');
-  await step('j1-first-screen', 'J1', { landmark: async () => { await expect(dialog()).toBeVisible({ timeout: 20000 }); await expect(bubble()).toBeVisible({ timeout: 15000 }); } });
+  // 引导弹窗开着的时候不该同时有小柴的气泡；把弹窗推迟掉之后，第一条提示才来。
+  await step('j1-first-screen', 'J1', { landmark: () => expect(dialog()).toBeVisible({ timeout: 20000 }) });
   await step('j1-ask-later', 'J1', { action: () => main.locator('.model-onboarding-close').click(), landmark: () => expect(dialog()).toHaveClass(/is-leaving/) });
   await step('j1-postpone', 'J1', {
     action: async () => { await main.locator('.model-onboarding-never-remind input').check(); await main.locator('.model-onboarding-leave-actions button').last().click(); },
-    landmark: async () => { await expect(dialog()).toHaveCount(0); await expect(stage()).toHaveAttribute('data-book-closed', 'true'); },
+    landmark: async () => { await expect(dialog()).toHaveCount(0); await expect(stage()).toHaveAttribute('data-book-closed', 'true'); await expect(bubble()).toBeVisible(); },
   });
   // 第一页的提示先在这里安静掉，后面的页上它就不会在什么时候冒出来盖住东西；J7 再打开它，把三个链接都走一遍。
   await step('j1-tip-quiet', 'J1', { action: () => bubble().locator('.lk').last().click(), landmark: () => expect(bubble().locator('button')).toHaveCount(0) });
