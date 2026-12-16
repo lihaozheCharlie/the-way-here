@@ -62,7 +62,7 @@ describe("translate", () => {
     expect(translate("en", "导入资料")).toBe("Import materials");
     expect(translate("en", "打开照片记忆")).toBe("Open photo memory");
     expect(translate("en", "通过“打开照片记忆”修改人物和讲述")).toBe("Edit people and the telling via “Open photo memory”");
-    expect(translate("en", "让 The Way Here 先认识你的思考方式")).toBe("Let The Way Here learn how you think");
+    expect(translate("en", "先配置 AI 模型")).toBe("Set up an AI model first");
     expect(translate("en", "思考深度关闭")).toBe("Off");
     expect(translate("en", "关闭")).toBe("Close");
     expect(translate("zh", "笔记")).toBe("笔记");
@@ -93,7 +93,7 @@ describe("translate", () => {
     expect(translate("en", "继续显示 ${count} 份", { count: 12 })).toBe("Show 12 more");
     expect(translate("en", "关闭删除确认")).toBe("Close delete confirmation");
     expect(translate("en", "暂时无法删除，请稍后再试")).toBe("Couldn’t delete it. Try again in a moment.");
-    expect(translate("en", "让 The Way Here 先认识你的思考方式")).toBe("Let The Way Here learn how you think");
+    expect(translate("en", "先配置 AI 模型")).toBe("Set up an AI model first");
     expect(translate("en", "尚未配置 AI 模型，部分功能不可用")).toBe("No AI model is set up yet, so some features are unavailable");
     expect(translate("en", "去配置")).toBe("Set up");
     expect(translate("zh", "继续显示 ${count} 份", { count: 12 })).toBe("继续显示 12 份");

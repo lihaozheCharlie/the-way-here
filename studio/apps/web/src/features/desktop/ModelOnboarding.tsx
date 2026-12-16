@@ -152,7 +152,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
         </> : <>
         <button className="model-onboarding-close" type="button" aria-label={t("关闭")} disabled={saving} onClick={requestClose}>×</button>
         <div className="model-onboarding-icon"><Icon name="spark" size={24} /></div>
-        <h2 id="model-onboarding-title">{t("让 The Way Here 先认识你的思考方式")}</h2>
+        <h2 id="model-onboarding-title">{t("先配置 AI 模型")}</h2>
         <p id="model-onboarding-description">{t("配置一次即可，之后可随时在「偏好设置 → AI 助手」更换。")}</p>
         {mode !== "api" ? <>
           <p className="model-onboarding-detection is-found"><Icon name="check" size={16} />{t("检测到本机可用的 Codex")}</p>
@@ -163,7 +163,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
           <label className="model-onboarding-field">{t("模型厂商")}<select value={selectedProvider?.id || providerId} onChange={event => { setProviderId(event.target.value); setKey(""); }}>{providers?.map(provider => <option key={provider.id} value={provider.id}>{provider.displayName}</option>)}</select></label>
           {selectedProvider && !["deepseek", "zhipu"].includes(selectedProvider.id) ? <ProviderKeyLink className="model-onboarding-provider-link" providerId={selectedProvider.id}>{t("前往 ${name} 申请 API Key", { name: selectedProvider.displayName })} ↗</ProviderKeyLink> : null}
           <label className="model-onboarding-field">{t("粘贴 API Key")}<input type="password" autoComplete="new-password" value={key} onChange={event => setKey(event.target.value)} placeholder={t("粘贴从厂商官网获取的 API Key")} /></label>
-          <p className="model-onboarding-hint">{t("密钥保存在本机服务的配置文件中，提交后才会生效。")}</p>
+          <p className="model-onboarding-hint">{t("密钥只保存在这台电脑上，点「确认并开始使用」后生效。")}</p>
         </>}
         {mode !== "codex" && codex?.available && <button className="model-onboarding-switch" type="button" onClick={() => switchTo("codex")}>{t("改用本机 Codex →")}</button>}
         {error ? <p className="model-onboarding-error" role="alert">{t(error)}</p> : null}
