@@ -292,7 +292,7 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
   useEffect(() => { setEditingKey(false); }, [draft.thirdParty.providerId]);
   const ready = codexSelected ? agent.codexRuntime.available : agent.configuredApiKey;
   const state = agent.loading ? tr("正在读取设置…")
-    : codexSelected ? (agent.codexRuntime.available ? tr("已就绪") : tr("不可用"))
+    : codexSelected ? (agent.codexRuntime.available ? tr("已就绪") : "")
     : agent.apiKey ? tr("待保存") : agent.configuredApiKey ? tr("已配置") : tr("未配置");
   const saved = agent.loading ? "" : agent.saving ? tr("正在保存…") : agent.error ? tr("保存失败")
     : agent.apiKey ? tr("密钥输入完成后点击保存密钥") : agent.dirty ? tr("更改将自动保存") : agent.saved ? tr("已保存，所有对话生效") : "";
@@ -321,7 +321,8 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
       <div className="sps-label">{tr("思考深度")}<em>{tr("模型不同，可选的思考深度也不同")}</em></div>
       <SheetDepth label={tr("思考深度")} value={agent.codexEfforts.includes(draft.codex.effort) ? draft.codex.effort : agent.codexEfforts[0]!} disabled={locked}
         options={agent.codexEfforts.map((entry) => ({ value: entry, label: reasoningLabel(entry) }))} onChange={(effort) => agent.setCodexEffort(effort as AgentReasoningEffort)} />
-      {!agent.codexRuntime.available && <p className="fine ai-config-warning">{tr(agent.codexRuntime.reason || "本机没有可用的 Codex。")}</p>}
+      {/* 只说一句、给一条路：点了就换到另一张卡。具体原因放在悬停提示里。 */}
+      {!agent.codexRuntime.available && <button type="button" className="fine ai-config-warning" title={tr(agent.codexRuntime.reason || "本机没有可用的 Codex。")} onClick={() => agent.selectRuntime("pi")}>{tr("本机 Codex 不可用，可以改用第三方模型")}</button>}
     </> : <>
       <div className="sps-label">{tr("模型厂商")}</div>
       <SheetChips label={tr("模型厂商")} value={agent.selectedProvider.id} disabled={locked}
@@ -347,7 +348,7 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
         options={agent.thirdPartyEfforts.map((entry) => ({ value: entry, label: reasoningLabel(entry) }))} onChange={(effort) => agent.setThirdPartyEffort(effort as AgentReasoningEffort)} />
     </>}
 
-    <p className="sstat" role="status"><i className={`dot${ready ? " ok" : ""}`} />{state}<span className="auto">{saved}</span>{agent.error && <button type="button" onClick={() => void agent.save().catch(() => undefined)}>{tr("重试")}</button>}</p>
+    {(state || saved || agent.error) && <p className="sstat" role="status"><i className={`dot${ready ? " ok" : ""}`} />{state}<span className="auto">{saved}</span>{agent.error && <button type="button" onClick={() => void agent.save().catch(() => undefined)}>{tr("重试")}</button>}</p>}
     <section className="sps-group ai-data-sharing" aria-labelledby={`${id}-data-heading`}>
       <div className="sg-h"><SheetIcon kind="info" /><div><h3 id={`${id}-data-heading`}>{tr("允许 AI 使用哪些资料")}</h3></div></div>
       <p className="share-note">{tr("接收方：${recipient}。对话、整理和自动更新可能发送输入、相关日记、知识页面、照片预览、账单内容及历史对话；AI 可继续读取当前知识库及你授权目录中的任务相关资料。用途是回答、整理和更新知识。", { recipient })}</p>

@@ -182,6 +182,7 @@
 .sbd .consent input { margin: 5px 0 0; accent-color: var(--stamp); width: 16px; height: 16px; flex: none; }
 .sbd .fine { display: block; margin: 6px 0 0 32px; font-size: 12.5px; line-height: 1.6; color: var(--pencil); }
 .sbd .ai-config-warning, .sbd .ai-config-error { color: var(--stamp); font-size: 13px; }
+.sbd button.ai-config-warning { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sbd .app-update-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sbd button { min-height: 0; }
 .sbd .sps-sheet button:focus-visible, .sbd .sps-sheet input:focus-visible, .sbd .sps-sheet a:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }

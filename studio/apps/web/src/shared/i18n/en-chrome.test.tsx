@@ -247,7 +247,7 @@ describe("English chrome", () => {
     expect(text).toContain("Hangzhou first meant a new platform");
     expect(text).not.toMatch(CJK);
     const settings = renderToStaticMarkup(<AiConfiguration id="models" agent={{ draft: { runtimeId: "codex", codex: { model: "gpt", effort: "low" }, thirdParty: {} }, loading: false, codexRuntime: { available: false, reason: "运行时未启用", models: [] }, codexModels: [{ id: "gpt", displayName: "GPT" }], codexEfforts: ["low"], selectRuntime: () => undefined, selectCodexModel: () => undefined, setCodexEffort: () => undefined } as never} />);
-    expect(chromeText(settings)).toContain("The runtime isn’t enabled");
+    expect(chromeText(settings)).toContain("Codex isn’t available on this Mac");
     expect(chromeText(settings)).not.toMatch(CJK);
   });
 
