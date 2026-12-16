@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AgentGlobalSettings, AgentProviderPreset, AgentRuntimeDescriptor, UpdateAgentGlobalSettings } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
-import { Icon } from "../../shared/ui";
+import { HandText, Icon } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
 import { useI18n } from "../../shared/i18n";
 import "./model-onboarding.css";
@@ -152,7 +152,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
         </> : <>
         <button className="model-onboarding-close" type="button" aria-label={t("关闭")} disabled={saving} onClick={requestClose}>×</button>
         <div className="model-onboarding-icon"><Icon name="spark" size={24} /></div>
-        <h2 id="model-onboarding-title">{t("先配置 AI 模型")}</h2>
+        <h2 id="model-onboarding-title"><HandText text={t("先配置 AI 模型")} /></h2>
         <p id="model-onboarding-description">{t("配置一次即可，之后可随时在「偏好设置 → AI 助手」更换。")}</p>
         {mode !== "api" ? <>
           <p className="model-onboarding-detection is-found"><Icon name="check" size={16} />{t("检测到本机可用的 Codex")}</p>

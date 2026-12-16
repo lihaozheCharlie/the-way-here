@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "../../shared/ui";
+import { HandText, Icon } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
 
 export function Sheet({ title, description, closeLabel, onClose, priority = 3, narrow = false, className = "", children }: {
@@ -60,7 +60,7 @@ export function SheetIcon({ kind, size = 20 }: { kind: keyof typeof marks; size?
 }
 
 export function SheetHeading({ kind, id, title, description }: { kind: keyof typeof marks; id: string; title: string; description: string }) {
-  return <div className="sg-h"><SheetIcon kind={kind} /><div><h3 id={id}>{title}</h3><p>{description}</p></div></div>;
+  return <div className="sg-h"><SheetIcon kind={kind} /><div><h3 id={id}><HandText text={title} /></h3><p>{description}</p></div></div>;
 }
 
 export function SheetSwitch({ checked, label, onChange, disabled }: { checked: boolean; label: string; onChange: (next: boolean) => void; disabled?: boolean }) {

@@ -5,6 +5,7 @@ import { useDesktopPreference } from "./preferences-store";
 import { AiConfiguration, useAgentSelection } from "../collaboration/AgentSettings";
 import { AppUpdatePreferences } from "./AppUpdates";
 import { StoragePreferences } from "./StoragePreferences";
+import { HandText } from "../../shared/ui";
 import { Sheet, SheetHeading, SheetIcon, SheetSegmented, SheetSwitch } from "./sheet-controls";
 
 const shortcutKeys = [
@@ -18,11 +19,6 @@ export type SettingsTab = "general" | "ai";
  * 偏好设置：摊在桌上的一张活页纸。主窗口里它盖在书上，合上就回到原来那一页；
  * 独立的设置窗口里它自己就是那一页，所以没有合上的叉。
  */
-/** 手写体的英文字母又扁又糊。标签里拉丁字母那一段放进 span，活页纸里的 span 本来就是衬线体。 */
-function handWithSerifLatin(label: string) {
-  return label.split(/([A-Za-z][A-Za-z ]*)/).filter(Boolean).map((part, index) => /^[A-Za-z]/.test(part) ? <span key={index}>{part}</span> : part);
-}
-
 export function Preferences({ revision, initialTab = "general", onClose, notebooks }: { revision: number; initialTab?: SettingsTab; onClose?: () => void; notebooks?: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -42,7 +38,7 @@ export function Preferences({ revision, initialTab = "general", onClose, noteboo
 
   return <Sheet title={t("偏好设置")} description={t("调整提醒方式和 AI 助手，让这里更合你的习惯。")} closeLabel={t("关闭偏好设置")} onClose={onClose}>
     <div className="stabs" role="tablist" aria-label={t("偏好设置分类")} onKeyDown={moveTab}>
-      {tabs.map((item) => <button key={item.value} type="button" role="tab" className={`stab${tab === item.value ? " on" : ""}`} aria-selected={tab === item.value} tabIndex={tab === item.value ? 0 : -1} onClick={() => setTab(item.value)}>{handWithSerifLatin(item.label)}</button>)}
+      {tabs.map((item) => <button key={item.value} type="button" role="tab" className={`stab${tab === item.value ? " on" : ""}`} aria-selected={tab === item.value} tabIndex={tab === item.value ? 0 : -1} onClick={() => setTab(item.value)}><HandText text={item.label} /></button>)}
     </div>
     <div className="sbody" role="tabpanel" aria-label={tab === "ai" ? t("AI 助手") : t("通用")}>
       {tab === "general" ? <>

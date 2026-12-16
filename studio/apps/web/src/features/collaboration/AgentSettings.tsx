@@ -12,7 +12,7 @@ import type {
 } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
-import { Icon } from "../../shared/ui";
+import { HandText, Icon } from "../../shared/ui";
 import { useRememberedWindow } from "../../shared/use-remembered-preview";
 import { Sheet, SheetChips, SheetDepth, SheetIcon, SheetOnDesk } from "../desktop/sheet-controls";
 import { currentLocale, translate, useI18n } from "../../shared/i18n";
@@ -350,7 +350,7 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
 
     {(state || saved || agent.error) && <p className="sstat" role="status"><i className={`dot${ready ? " ok" : ""}`} />{state}<span className="auto">{saved}</span>{agent.error && <button type="button" onClick={() => void agent.save().catch(() => undefined)}>{tr("重试")}</button>}</p>}
     <section className="sps-group ai-data-sharing" aria-labelledby={`${id}-data-heading`}>
-      <div className="sg-h"><SheetIcon kind="info" /><div><h3 id={`${id}-data-heading`}>{tr("允许 AI 使用哪些资料")}</h3></div></div>
+      <div className="sg-h"><SheetIcon kind="info" /><div><h3 id={`${id}-data-heading`}><HandText text={tr("允许 AI 使用哪些资料")} /></h3></div></div>
       <p className="share-note">{tr("接收方：${recipient}。对话、整理和自动更新可能发送输入、相关日记、知识页面、照片预览、账单内容及历史对话；AI 可继续读取当前知识库及你授权目录中的任务相关资料。用途是回答、整理和更新知识。", { recipient })}</p>
       <small className="fine">{tr("资料会离开设备。服务商的保留、训练使用及处理地区以其政策和账户设置为准。撤回许可会阻止新请求并停止活动任务，已发送的资料需向服务商申请删除。更换服务后需重新同意。")}{draft.runtimeId !== "pi" && tr("修改本机 CLI 的模型服务配置前请先撤回许可。")}</small>
       <label className="consent"><input type="checkbox" disabled={locked} checked={agent.draft.dataConsent?.version === 1 && agent.draft.dataConsent.recipientId === recipientId} onChange={event => void agent.changeDataConsent(event.target.checked).catch(() => undefined)} /><span>{tr("我已了解并允许向上述服务发送任务所需资料，包括我启用的自动更新")}</span></label>

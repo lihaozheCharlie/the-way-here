@@ -4,6 +4,12 @@ import { NavLink } from "react-router-dom";
 
 export type IconName = "folder" | "pin" | "heart" | "link" | "info" | "image" | "now" | "compass" | "dream" | "route" | "people" | "library" | "source" | "controls" | "terminal" | "search" | "menu" | "more" | "edit" | "build" | "spark" | "arrow" | "up" | "stop" | "refresh" | "cloud-download" | "journal" | "message" | "receipt" | "history" | "plus" | "back" | "close" | "down" | "check" | "trash";
 
+/** 手写体里的英文字母又扁又糊。中英混排时，把拉丁字母那一段放进 span.hand-latin（样式表让它用衬线体）；整句英文照旧用手写体。 */
+export function HandText({ text }: { text: string }) {
+  if (!/[\u3400-\u9fff]/.test(text)) return <>{text}</>;
+  return <>{text.split(/([A-Za-z][A-Za-z ]*)/).filter(Boolean).map((part, index) => /^[A-Za-z]/.test(part) ? <span key={index} className="hand-latin">{part}</span> : part)}</>;
+}
+
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, ReactNode> = {
     folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />,
