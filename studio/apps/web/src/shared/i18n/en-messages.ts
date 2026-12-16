@@ -86,6 +86,7 @@ export const enMessages: Record<string, string> = {
   "阅读完整模型 ›": "Read the full model ›",
   "阶段 · ${name}": "Stage · ${name}",
   "原文 · ${name}": "Source · ${name}",
+  "原文 ${date} ${name} ${id}": "Original ${date} ${name} ${id}",
   "主线、循环、系统与模型": "Threads, loops, systems and models",
   "理解的分类": "Kinds of understanding",
   "共 ${count} 条": "${count} entries",

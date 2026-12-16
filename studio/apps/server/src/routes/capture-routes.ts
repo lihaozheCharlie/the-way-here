@@ -69,7 +69,9 @@ export function registerCaptureRoutes(app: FastifyInstance, knowledge: Knowledge
       const savedAt = new Date().toISOString();
       const diaryDate = captureCalendarDate(savedAt, timeZone);
       const markdown = `# ${diaryDate} 原文\n\n${text.trim()}\n`;
-      const title = `原文 ${diaryDate} ${captureId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`;
+      // 文件名跟着人写下的头一句走（留 20 个字），后面挂上这份草稿 id 的前八位，同一句存两回也不重名。
+      const opening = Array.from(text.split("\n").map(line => line.trim().replace(/[\u0000-\u001f\u007f]/g, " ").trim()).find(Boolean) ?? "").slice(0, 20).join("");
+      const title = `原文 ${diaryDate} ${opening} ${captureId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`;
       const bound = bindContentWorkspace(knowledge);
       const page = await new PageWriter(bound).createSource(title, folder, markdown);
       if (!page) throw new ContentRequestError(500, "原文没有写入生活记录");

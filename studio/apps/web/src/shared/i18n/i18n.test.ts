@@ -101,6 +101,13 @@ describe("translate", () => {
     expect(translate("zh", "移动「${name}」", { name: "note.md" })).toBe("移动「note.md」");
   });
 
+  it("names a kept original in English and leaves the person's own words as written", () => {
+    expect(translate("en", "原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1")).toBe("Original 2026-12-17 再写一句，用来看保存原文。 575b3ca1");
+    expect(translate("en", "原文 2026-12-17 Went out for a walk. The wind was strong 575b3ca1")).toBe("Original 2026-12-17 Went out for a walk. The wind was strong 575b3ca1");
+    expect(demoTitleLabel("personal", "en", "原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1")).toBe("Original 2026-12-17 再写一句，用来看保存原文。 575b3ca1");
+    expect(demoTitleLabel("personal", "zh", "原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1")).toBe("原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1");
+  });
+
   it("fills placeholders and falls back to Chinese when English is missing", () => {
     expect(translate("en", "从 ${from}", { from: "2020-01-01" })).toBe("From 2020-01-01");
     expect(translate("en", "${progress} / 100，目标 ${score.threshold} 分", { progress: 40, "score.threshold": 60 })).toBe("40 / 100, target 60");

@@ -68,8 +68,21 @@ it("saves original words into life records without calling a model", async () =>
   expect(reply.statusCode).toBe(201);
   const markdown = await readFile(path.join(root, reply.json().relativePath), "utf8");
   expect(markdown).toBe(`# ${captureCalendarDate(new Date())} 原文\n\n原话留在这里。\n`);
-  expect(reply.json().relativePath).toContain(captureCalendarDate(new Date()));
+  expect(path.basename(reply.json().relativePath)).toBe(`原文 ${captureCalendarDate(new Date())} 原话留在这里。 original.md`);
   const history = await app.inject({ method: "GET", url: `/api/capture/history?knowledgeBaseId=${id}` });
   expect(history.json().entries[0]).toMatchObject({ status: "saved", text: draft.text, pageId: reply.json().id });
   expect((await app.inject({ method: "POST", url: "/api/capture/original", payload: { ...draft, revision: saved.json().revision } })).statusCode).toBe(409);
+});
+
+it("names a kept original after the first line the person wrote, cut to 20 characters and safe as a file name", async () => {
+  const { app, knowledge, root } = await fixture();
+  const id = knowledge.index.config.knowledgeBaseId;
+  const opening = "\u0007下班路上碰到老王，他说下个月要去看海，顺便把旧书全卖了";
+  const draft = { knowledgeBaseId: id, id: "first-line-note", revision: 0, text: `\n\n${opening}\n\n第二行不进文件名。`, folder: "随手记", diaryDate: "2026-10-24" };
+  const saved = await app.inject({ method: "PUT", url: "/api/capture/draft", payload: draft });
+  const reply = await app.inject({ method: "POST", url: "/api/capture/original", payload: { ...draft, revision: saved.json().revision } });
+  expect(reply.statusCode).toBe(201);
+  const date = captureCalendarDate(new Date());
+  expect(path.basename(reply.json().relativePath)).toBe(`原文 ${date} 下班路上碰到老王，他说下个月要去看海，顺 firstlin.md`);
+  expect(await readFile(path.join(root, reply.json().relativePath), "utf8")).toBe(`# ${date} 原文\n\n${draft.text.trim()}\n`);
 });
