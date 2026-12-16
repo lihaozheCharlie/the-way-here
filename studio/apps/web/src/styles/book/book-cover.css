@@ -155,7 +155,7 @@
 .book-stage .lede { font-size: 14px; line-height: 1.9; margin-top: 0; max-width: 270px; }
 .book-stage .polaroid { position: absolute; left: 6px; bottom: 6px; width: 196px; margin: 0; padding: 11px 11px 12px; transform: rotate(-2.5deg); }
 .book-stage .polaroid img { height: 134px; }
-.book-stage .polaroid figcaption { font-family: var(--hand); font-size: 19px; margin-top: 8px; text-align: center; }
+.book-stage .polaroid figcaption { font-family: var(--hand); font-size: 19px; margin-top: 8px; text-align: center; text-wrap: balance; }
 .book-stage .polaroid .tape { position: absolute; left: 68px; top: -11px; transform: rotate(-4deg); }
 /* 「已记 N 篇」写在拍立得右边的空档里，右边界可以用到两栏之间的间隙；英文写不下就在这个宽度里换行，不伸进右栏。 */
 .book-stage .tally { position: absolute; left: 222px; right: -20px; bottom: 26px; font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: var(--pencil); white-space: normal; }
