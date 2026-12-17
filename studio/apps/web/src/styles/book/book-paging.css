@@ -75,7 +75,7 @@
 .book-stage .rq { margin-left: 8px; font-family: var(--type); font-size: 10px; color: var(--stamp); border: 1px solid currentColor; padding: 0 5px; }
 .book-stage .lt.sm { gap: 18px; margin: 0; }
 .book-stage .lt.sm button { font-size: 21px; }
-.book-stage .lt .cn { font-family: var(--type); font-size: 11px; margin-left: 4px; color: var(--pencil); }
+.book-stage .lt .cn { font-family: var(--type); font-size: 11px; margin-left: 10px; vertical-align: 6px; color: var(--pencil); }
 .book-stage .pgs.g { right: 0; bottom: 30px; }
 .book-stage .pgs.g2 { position: absolute; left: 0; right: 0; bottom: 30px; }
 .book-stage .more.g { right: 4px; bottom: 0; width: auto; }
