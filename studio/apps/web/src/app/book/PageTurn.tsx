@@ -4,7 +4,7 @@ import { bookPageAt, bookTurnDirection, type BookPageDef, type BookPaper } from 
 import { BookTurnContext, type BookTurn, type TurnDirection } from "../../shared/book/turn";
 
 /** 与样式里 .turn-sheet 的翻页时长一致。 */
-const TURN_MS = 950;
+const TURN_MS = 440;
 /** 页面安静下来这么久之后，留一份它的样子，给不经点击的翻页（返回手势、程序跳转）用。 */
 const STILL_MS = 250;
 
@@ -88,7 +88,10 @@ export function usePageLeaf(): PageLeaf {
 
 type TurnState = { id: number; direction: TurnDirection; depart: Leaf };
 
-/** 翻页：向前翻是旧页留在翻页层上翻走，向后翻是旧页垫在下面、新页翻过来盖上。 */
+/**
+ * 翻页只转半圈，两头都在立起来的那一页上：向前翻是旧页在翻页层上立起来、转进装订线；向后翻是旧页垫在下面，新页从装订线里翻出来盖上。
+ * 翻页层裁在书页里（.turn-clip）：翻到另一侧去的部分不画，翻过去的那张纸不会摊在书旁边的桌面上等着一秒才消失。
+ */
 function PageTurn({ turn, base, onDone }: { turn: TurnState; base: RefObject<HTMLElement | null>; onDone: () => void }) {
   const sheet = useRef<HTMLDivElement>(null);
   const under = useRef<HTMLDivElement>(null);
@@ -110,9 +113,11 @@ function PageTurn({ turn, base, onDone }: { turn: TurnState; base: RefObject<HTM
 
   return <>
     {turn.direction === "backward" ? <div className="pg turn-under" ref={under} aria-hidden="true" /> : null}
-    <div className={`turn-sheet ${turn.direction === "forward" ? "fwd" : "bwd"}`} ref={sheet} aria-hidden="true" onPointerDown={onDone}>
-      <div className="face front" ref={face} />
-      <div className="face back"><div className="pg blank" /></div>
+    {/* 翻页途中纸接住点击：点一下就直接落到目标页，不会误点到正要翻走的旧页。裁切的壳不接，书页以外的地方照常能点。 */}
+    <div className="turn-clip" aria-hidden="true">
+      <div className={`turn-sheet ${turn.direction === "forward" ? "fwd" : "bwd"}`} ref={sheet} onPointerDown={onDone}>
+        <div className="face" ref={face} />
+      </div>
     </div>
   </>;
 }

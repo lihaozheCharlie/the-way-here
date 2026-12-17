@@ -215,13 +215,12 @@
 .book-stage .pg.cream { background-color: var(--book-paper-cream); }
 .book-stage .pg.blank { background-color: var(--book-paper-blank); }
 .book-stage .in { position: absolute; inset: 38px 58px 56px 94px; z-index: 1; display: flex; flex-direction: column; }
-.book-stage .turn-sheet { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: left center; z-index: 6; display: none; will-change: transform; }
-/* 翻页途中这一层接住点击：点一下就直接落到目标页，不会误点到正要翻走的旧页。 */
-.book-stage .turn-sheet.fwd, .book-stage .turn-sheet.bwd { display: block; }
-.book-stage .turn-sheet .face { contain: paint; }
-.book-stage .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.book-stage .face.back { transform: rotateY(180deg); }
-.book-stage .face.front::after {
+/* 翻页层裁在书页里：转到装订线另一侧去的部分不画，翻过去的那张纸不会摊在书旁边的桌面上。壳不接点击，纸照常接。 */
+.book-stage .turn-clip { position: absolute; inset: 0; overflow: hidden; z-index: 6; pointer-events: none; }
+.book-stage .turn-sheet { position: absolute; inset: 0; transform-origin: left center; z-index: 6; pointer-events: auto; will-change: transform; }
+.book-stage .turn-sheet .face { position: absolute; inset: 0; contain: paint; }
+/* 立起来的那一页贴着装订线，是暗的；躺平了就亮回来。 */
+.book-stage .turn-sheet .face::after {
  content: "";
  position: absolute;
  inset: 0;
@@ -229,13 +228,16 @@
  pointer-events: none;
  z-index: 9;
  background: linear-gradient(90deg,color-mix(in srgb, var(--black) 40%, transparent),transparent 70%);
- opacity: 0;
 }
-.book-stage .turn-sheet.fwd { transition: transform .95s cubic-bezier(.5,.05,.3,1); }
-.book-stage .turn-sheet.fwd.go { transform: rotateY(-180deg); }
-.book-stage .turn-sheet.fwd.go .face.front::after { opacity: 1; transition: opacity .95s; }
-.book-stage .turn-sheet.bwd { transform: rotateY(-180deg); transition: transform .95s cubic-bezier(.5,.05,.3,1); }
+/* 只转半圈，时长与 PageTurn.tsx 的 TURN_MS 一致。起步就要看得见：慢起步的缓动放到近一秒上，点了像没反应。 */
+.book-stage .turn-sheet.fwd { transition: transform .44s cubic-bezier(.3,.3,.25,1); }
+.book-stage .turn-sheet.fwd .face::after { opacity: 0; }
+.book-stage .turn-sheet.fwd.go { transform: rotateY(-90deg); }
+.book-stage .turn-sheet.fwd.go .face::after { opacity: 1; transition: opacity .44s; }
+.book-stage .turn-sheet.bwd { transform: rotateY(-90deg); transition: transform .44s cubic-bezier(.3,.3,.25,1); }
+.book-stage .turn-sheet.bwd .face::after { opacity: 1; }
 .book-stage .turn-sheet.bwd.go { transform: rotateY(0); }
+.book-stage .turn-sheet.bwd.go .face::after { opacity: 0; transition: opacity .44s; }
 /* 书签挂在页边的留白上（正文排到 x 1106 以内），不压通知条的按钮、目录第一条的页码和工具栏。 */
 .book-stage .ribbon {
  position: absolute;
