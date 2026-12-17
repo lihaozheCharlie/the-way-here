@@ -40,3 +40,5 @@
 .model-onboarding-strip { display:flex; align-items:center; gap:8px; margin:0 0 12px; padding:8px 10px; border:1px solid var(--attention); border-radius:var(--radius-control); background:var(--attention-soft); color:var(--watch-ink); font-size:12px; }
 .model-onboarding-strip button { margin-left:auto; border:0; background:transparent; color:var(--accent-ink); font-size:12px; font-weight:650; cursor:pointer; }
 .model-onboarding-dialog :is(button,input,select,a):focus-visible,.model-onboarding-strip button:focus-visible { outline:2px solid var(--stamp); outline-offset:2px; }
+/* 没有可填的栏时焦点落在弹窗自己身上，不给整张纸画框。 */
+.model-onboarding-dialog:focus { outline: none; }

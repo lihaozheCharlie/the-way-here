@@ -74,7 +74,10 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
   }, [open]);
 
   useEffect(() => {
-    if (open) dialogRef.current?.querySelector<HTMLElement>("button, select, input")?.focus();
+    if (!open) return;
+    // 先落在要填的第一栏上，没有可填的就落在弹窗本身。落在关闭按钮上时，一打开就在 × 上画着框，像是让人去点它。
+    const dialog = dialogRef.current;
+    (dialog?.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=radio]), select, textarea") || dialog)?.focus();
   }, [open, step]);
 
   const requestClose = () => {
@@ -134,7 +137,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
   return <>
     {dismissed ? <div className="model-onboarding-strip" role="status"><Icon name="info" size={15} />{t("尚未配置 AI 模型，部分功能不可用")}<button type="button" onClick={onOpenPreferences}>{t("去配置")}</button></div> : null}
     {open ? <div className="model-onboarding-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) requestClose(); }}>
-      <section ref={dialogRef} className={`model-onboarding-dialog${step === "leave" ? " is-leaving" : ""}`} role="dialog" aria-modal="true" aria-labelledby={step === "setup" ? "model-onboarding-title" : "model-onboarding-leave-title"} aria-describedby={step === "setup" ? "model-onboarding-description" : "model-onboarding-leave-description"} onKeyDown={event => {
+      <section ref={dialogRef} tabIndex={-1} className={`model-onboarding-dialog${step === "leave" ? " is-leaving" : ""}`} role="dialog" aria-modal="true" aria-labelledby={step === "setup" ? "model-onboarding-title" : "model-onboarding-leave-title"} aria-describedby={step === "setup" ? "model-onboarding-description" : "model-onboarding-leave-description"} onKeyDown={event => {
         if (event.key !== "Tab") return;
         const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)") || [])];
         if (!controls.length) return;
