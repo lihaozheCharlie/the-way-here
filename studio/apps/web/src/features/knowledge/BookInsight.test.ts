@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { shownTags } from "./BookInsight";
+import { shownTags } from "./TagSummary";
 
 describe("tags shown on an insight", () => {
   const tags = ["主线/从热血自责到可持续的行动", "来源/wiki", "类型/wiki", "wiki/主线", "评价", "循环/立志中断后又重新开始"];

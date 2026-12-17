@@ -13,7 +13,7 @@ import type { AgentContext } from "../collaboration/model";
 import { cycleRows, cycleSegments, insightCardDetail, insightExcerpt, presentedCard, presentedModel } from "../../features/overview/insights-model";
 import { resolveThinkingModels } from "./thinking-models";
 import { BookPageReader } from "./BookPageReader";
-import { TagSummary } from "./TagSummary";
+import { TagSummary, shownTags } from "./TagSummary";
 
 type InsightKind = "line" | "loop" | "sys" | "model";
 
@@ -62,14 +62,6 @@ function inline(text: string, open: (id: string) => void): ReactNode {
   }
   if (last < text.length) nodes.push(text.slice(last));
   return nodes;
-}
-
-/**
- * 页面上摆出来的主题标签。wiki/ 开头的是归类标记，分类名已经写在标题上面；来源/、类型/ 开头的是页面的来历和种类；
- * 「分类/本页标题」只是这一页自己的归类。这三种都不是主题，不占格子。
- */
-export function shownTags(tags: string[], title = ""): string[] {
-  return tags.filter((tag) => !/^(wiki|来源|类型)\//.test(tag) && tag.slice(tag.lastIndexOf("/") + 1) !== title);
 }
 
 /** 旧地址并进这一页：/cards/… 与 /mental-models 仍然可达，只是换到对应分类。 */
