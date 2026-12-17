@@ -204,3 +204,6 @@
   --shadow-float: var(--shadow-pop);
   --shadow: var(--shadow-card);
 }
+
+/* 英文界面里，弯引号和撇号按西文标点排，不占一个汉字的位置；中文界面照旧全角。 */
+:root:lang(en) { --serif: "Special Elite Quotes", "Noto Serif SC Variable", "Songti SC", "Noto Serif SC", serif; }

@@ -13,4 +13,16 @@ for (const family of families) {
     .replace(/, url\([^)]*\.woff\) format\('woff'\)/g, '')
     .replace(/url\(\.\//g, `url(../../../node_modules/${family}/`);
 }
+// 英文界面里的弯引号（‘ ’ “ ”）不占一个汉字的位置：这四个字符单独从打字机字体的比例字形取，见 theme-tokens.css 的 --serif。
+css += `
+/* English curly quotes: proportional glyphs for U+2018-2019 and U+201C-201D only */
+@font-face {
+  font-family: 'Special Elite Quotes';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../../../node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+2018-2019,U+201C-201D;
+}
+`;
 await writeFile(fileURLToPath(new URL('src/styles/book/fonts.css', root)), css);
