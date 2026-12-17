@@ -19,7 +19,7 @@ const samplePath = path.join(root, 'vault/demo/sources/Web 验收/浏览器样�
 const sampleRoute = `/page/${sampleId.split('/').map(encodeURIComponent).join('/')}`;
 let server, browser, origin, stateRoot, page;
 let serverLog = '';
-const errors = [], apiFailures = [], passed = [];
+const errors = [], apiFailures = [], passed = [], apiWaiters = new Set();
 const record = name => { passed.push(name); console.log(`PASS: ${name}`); };
 
 async function stopServer() {
@@ -88,7 +88,13 @@ validation:
   page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.message));
-  page.on('response', response => { if (new URL(response.url()).pathname.startsWith('/api/') && response.status() >= 400) apiFailures.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+  // 接口报错记下它带的参数、服务端给的原因和它出在哪一组之后；响应体读完才记进去，所以最后断言前要先等 apiWaiters 清空。
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (!url.pathname.startsWith('/api/') || response.status() < 400) return;
+    const waiter = response.json().then(body => body?.error ?? '', () => '').then(reason => { apiFailures.push(`${response.status()} ${url.pathname}${url.search}${reason ? ` (${reason})` : ''} after: ${passed.at(-1) ?? 'start'}`); apiWaiters.delete(waiter); });
+    apiWaiters.add(waiter);
+  });
   const settle = async id => {
     await expect(page.locator('.book-stage')).toHaveAttribute('data-book-page', id);
     await page.waitForTimeout(120);
@@ -489,6 +495,7 @@ validation:
   record('capture, preferences and privacy routes render without runtime or API errors');
 
   expect(errors).toEqual([]);
+  await Promise.all([...apiWaiters]);
   expect(apiFailures).toEqual([]);
   console.log(`Web verification passed: ${passed.length} groups. Real AI generation and macOS permissions are outside this anonymous browser run.`);
 } catch (error) {

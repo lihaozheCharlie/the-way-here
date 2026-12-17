@@ -34,7 +34,7 @@ import { SourceMemoryCards, SourceMemoryDialog } from "./SourceMemories";
 import { clearPendingPhotoMemory, readPendingPhotoMemory } from "../overview/photo-library-handoff";
 import { excludeDeletedSources, importedMemoryRecord, mergeSourceBatches, pendingMemoryRecords } from "./source-memory-model";
 import { readPreference, writePreference } from "../../shared/preference-storage";
-import { sourceFolderOptions, useSourceFolders } from "./source-folders";
+import { rememberedFolderParent, sourceFolderOptions, useSourceFolders } from "./source-folders";
 import { buildableSourceRecordForPage, cleanSourcePath, importedFolderForBatch, pendingSourceBuildRecords, sourceBuildActionPresentation, sourceBuildPresentation, sourceBuildRecordForPage, sourceBuildRecords, sourceMonthOptions, sourcePageMatchesRequest, sourceRecordDate, sourceRecordMonth, sourceRecordType, sourceRecordTypes, type SourceBuildRecord, type SourceRecordType } from "./source-model";
 
 function sourceBuildTitle(record: SourceBuildRecord): string {
@@ -285,7 +285,7 @@ export function OrganizedSources({ revision }: { revision: number }) {
   if (folderPreference && !params.has("folder") && !["file", "q", "batch", "memory", "import"].some(key => params.has(key))) {
     try { rememberedFolder = readPreference(folderPreference) || ""; } catch { /* Optional preference. */ }
   }
-  const rememberedParent = rememberedFolder.split("/").slice(0, -1).join("/");
+  const rememberedParent = rememberedFolderParent(rememberedFolder, sourceFolders);
   const { data: rememberedSiblings } = useApi<SourceFolderSummary[]>(
     rememberedParent ? `/api/sources/folders?parent=${encodeURIComponent(rememberedParent)}` : "",
     revision + folderRevision,
