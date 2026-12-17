@@ -257,7 +257,7 @@ export function useAgentSelection(revision: number) {
     runtimeId: activeSelection.runtimeId,
     model: activeSelection.model,
     effort: activeSelection.effort,
-    providerDisplayName: selectedProvider.displayName,
+    providerDisplayName: tr(selectedProvider.displayName),
     selectRuntime,
     selectCodexModel,
     selectProvider,
@@ -287,7 +287,7 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
   const { draft } = agent;
   const codexSelected = draft.runtimeId === "codex";
   const recipientId = draft.runtimeId === "pi" ? `pi:${agent.selectedProvider.id}` : "codex";
-  const recipient = codexSelected ? tr("你选择的 Codex CLI 及其配置的模型服务（默认 OpenAI）") : agent.selectedProvider.displayName;
+  const recipient = codexSelected ? tr("你选择的 Codex CLI 及其配置的模型服务（默认 OpenAI）") : tr(agent.selectedProvider.displayName);
   const [editingKey, setEditingKey] = useState(false);
   useEffect(() => { setEditingKey(false); }, [draft.thirdParty.providerId]);
   const ready = codexSelected ? agent.codexRuntime.available : agent.configuredApiKey;
@@ -326,10 +326,10 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
     </> : <>
       <div className="sps-label">{tr("模型厂商")}</div>
       <SheetChips label={tr("模型厂商")} value={agent.selectedProvider.id} disabled={locked}
-        options={agent.providers.map((provider) => ({ value: provider.id, label: provider.displayName, hint: provider.description }))} onChange={agent.selectProvider} />
-      <div className="sps-label">{agent.selectedProvider.displayName} API Key<em>{tr("密钥只保存在本机")}</em></div>
+        options={agent.providers.map((provider) => ({ value: provider.id, label: tr(provider.displayName), hint: provider.description }))} onChange={agent.selectProvider} />
+      <div className="sps-label">{tr(agent.selectedProvider.displayName)} API Key<em>{tr("密钥只保存在本机")}</em></div>
       {editingKey ? <div className="agent-key-editor">
-        <label htmlFor={`${id}-api-key`} className="sr-only">{agent.selectedProvider.displayName} API Key</label>
+        <label htmlFor={`${id}-api-key`} className="sr-only">{tr(agent.selectedProvider.displayName)} API Key</label>
         <div className="keyrow"><TextInput id={`${id}-api-key`} name={`${id}-api-key`} type="password" autoComplete="new-password" value={agent.apiKey} onChange={(event) => agent.setApiKey(event.target.value)} placeholder={tr("粘贴 ${agent.selectedProvider.displayName} API Key", { "agent.selectedProvider.displayName": agent.selectedProvider.displayName })} /></div>
         <div className="acts">
           <button type="button" className="sbtn hot" disabled={!agent.apiKey || agent.saving} onClick={() => { void agent.save().then(() => setEditingKey(false)).catch(() => undefined); }}>{agent.saving ? tr("保存中…") : tr("保存密钥")}</button>

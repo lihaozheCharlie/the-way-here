@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
 import { HandText, Icon } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
-import { useI18n } from "../../shared/i18n";
+import { tr, useI18n } from "../../shared/i18n";
 import "./model-onboarding.css";
 
 const dismissedKey = "the-way-here.model-onboarding.dismissed";
@@ -163,8 +163,8 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
           <button className="model-onboarding-switch" type="button" onClick={() => switchTo("api")}>{t("改用第三方模型 API Key →")}</button>
         </> : <>
           <div className="model-onboarding-choice"><span className="model-onboarding-radio" /><div><strong>{t("使用第三方模型 API Key")} <em>{t("推荐")}</em></strong><p>{t("推荐 DeepSeek、智谱 GLM，也支持通义千问、Kimi、OpenAI 等厂商。")}</p><div className="model-onboarding-links">{["deepseek", "zhipu"].map(id => <ProviderKeyLink key={id} providerId={id}>{t(id === "deepseek" ? "申请 DeepSeek Key" : "申请智谱 GLM Key")} ↗</ProviderKeyLink>)}</div></div></div>
-          <label className="model-onboarding-field">{t("模型厂商")}<select value={selectedProvider?.id || providerId} onChange={event => { setProviderId(event.target.value); setKey(""); }}>{providers?.map(provider => <option key={provider.id} value={provider.id}>{provider.displayName}</option>)}</select></label>
-          {selectedProvider && !["deepseek", "zhipu"].includes(selectedProvider.id) ? <ProviderKeyLink className="model-onboarding-provider-link" providerId={selectedProvider.id}>{t("前往 ${name} 申请 API Key", { name: selectedProvider.displayName })} ↗</ProviderKeyLink> : null}
+          <label className="model-onboarding-field">{t("模型厂商")}<select value={selectedProvider?.id || providerId} onChange={event => { setProviderId(event.target.value); setKey(""); }}>{providers?.map(provider => <option key={provider.id} value={provider.id}>{tr(provider.displayName)}</option>)}</select></label>
+          {selectedProvider && !["deepseek", "zhipu"].includes(selectedProvider.id) ? <ProviderKeyLink className="model-onboarding-provider-link" providerId={selectedProvider.id}>{t("前往 ${name} 申请 API Key", { name: tr(selectedProvider.displayName) })} ↗</ProviderKeyLink> : null}
           <label className="model-onboarding-field">{t("粘贴 API Key")}<input type="password" autoComplete="new-password" value={key} onChange={event => setKey(event.target.value)} placeholder={t("粘贴从厂商官网获取的 API Key")} /></label>
           <p className="model-onboarding-hint">{t("密钥只保存在这台电脑上，点「确认并开始使用」后生效。")}</p>
         </>}

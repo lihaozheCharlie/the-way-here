@@ -2395,7 +2395,7 @@ export const enMessages: Record<string, string> = {
   "只摄取下面已确认或讲述的内容；跳过的线索继续留在账单证据中。": "Only what’s confirmed or told below is taken in. Skipped threads stay in the bill evidence.",
   "只显示与当前问题相距两步以内的页面；下方列表是同一关系的可访问入口。": "Only pages within two steps of this question are shown. The list below is another way into the same relationships.",
   "至少保留一条想收录的线索": "Keep at least one thread you want included",
-  "智谱 GLM": " Zhipu GLM",
+  "智谱 GLM": "Zhipu GLM",
   "中文": "Chinese",
   "重命名失败": "Couldn’t rename",
   "重命名文件": "Rename file",
