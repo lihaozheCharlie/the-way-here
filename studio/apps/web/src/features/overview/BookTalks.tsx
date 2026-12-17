@@ -81,11 +81,11 @@ export function BookTalks({ revision, libraryId }: { revision: number; libraryId
           <button type="submit" className="btn" disabled={!direction.trim()}>{t("生成新话题")}</button>
         </form> : null}
         {fresh.length ? <p className="book-note">{t("这几问是按你说的方向拟出来的，不代表已有的记忆线索。")}</p> : null}
-        <div className="pgs lsq" ref={listRoot}><div className="cols" ref={listCols}><div className="qlist">
+        <div className="pgs lsq" ref={listRoot}><div className="cols" ref={listCols}><div className="qlist" data-catalog>
           {topics.error ? <p className="book-note" role="alert">{t("值得聊聊暂时读不出来，请刷新重试。")}</p> : null}
           {!topics.error && topics.loading && !rows.length ? <p className="book-note" role="status">{t("正在找出还想听你说的地方…")}</p> : null}
           {!topics.error && !topics.loading && !rows.length ? <p className="book-note">{t("还没有可以聊的问题。多记几篇生活，这里会长出来。")}</p> : null}
-          {rows.map((row) => <button key={row.key} type="button" data-topic={row.topicId} data-to={row.to} onClick={() => open(row.to)}>
+          {rows.map((row) => <button key={row.key} type="button" data-entry data-topic={row.topicId} data-to={row.to} onClick={() => open(row.to)}>
             <span className="n">{row.number}</span><span className="qt">{row.title}</span><span className="qs">{row.basis}</span>
           </button>)}
         </div></div></div>

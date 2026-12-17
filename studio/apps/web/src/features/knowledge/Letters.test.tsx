@@ -47,6 +47,9 @@ function render(search = "") {
   return renderToStaticMarkup(<MemoryRouter initialEntries={[`/letters${search}`]}><Letters revision={0} /></MemoryRouter>);
 }
 
+// 信是另一页：地址上带 letter= 才是那一封信的纸页。
+const sheet = "?letter=letter-new";
+
 function composer() {
   return renderToStaticMarkup(<MemoryRouter><BookLetterComposer stages={[]} lenses={[{ id: "lens", displayName: "示例", attention: "关注证据", signals: [], helperUse: "", relativePath: "" }]} onClose={() => {}} onSubmit={() => {}} /></MemoryRouter>);
 }
@@ -121,18 +124,22 @@ describe("letter reader", () => {
     expect(html).not.toContain("正在写信：转折阶段");
   });
 
-  it("lists letters from newest to oldest in the book index", () => {
-    const html = render();
-    const index = html.slice(html.indexOf('class="lcol"'), html.indexOf('class="lcol"') + 4000);
+  it("opens on an index of letters from newest to oldest, and a letter is its own page", () => {
+    const index = render();
+    expect(index).toContain('data-book-layout="catalog"');
+    expect(index).toContain('data-catalog');
     expect(index.indexOf("给自己的信")).toBeLessThan(index.indexOf("较早的回信"));
     expect(index).toContain("2026-02-20");
-    expect(html).toContain("原始回信正文。");
-    expect(html).toContain("class=\"pgs g2 letters-body\"");
-    expect(html).toContain("—— 一位朋友");
+    expect(index).not.toContain("原始回信正文。");
+    const letter = render(sheet);
+    expect(letter).toContain('data-book-layout="sheet"');
+    expect(letter).not.toContain('data-catalog');
+    expect(letter).toContain("原始回信正文。");
+    expect(letter).toContain("—— 一位朋友");
   });
 
   it("keeps overflow themes behind a toggle and the reread menu closed initially", () => {
-    const html = render();
+    const html = render(sheet);
     expect(html).toContain("工作");
     expect(html).toContain("家庭");
     expect(html).toContain("+2");
@@ -175,22 +182,22 @@ describe("letter reader", () => {
       if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
       return { data: document, loading: false };
     });
-    expect(render()).toContain("示例视角");
+    expect(render(sheet)).toContain("示例视角");
     expect(render("?letter=letter-new&version=original")).toContain("另一位视角");
   });
 
   it("defaults to the latest completed version and retains original/version deep links", () => {
     runs = [version, { ...version, id: "version-2", createdAt: "2026-02-22T10:00:00Z", result: { ...version.result!, finalAnswer: "最新正文。" } }];
-    expect(render()).toContain("最新正文。");
-    expect(render()).toContain("历史版本 · 2");
-    expect(render()).toContain("查看生成对话");
+    expect(render(sheet)).toContain("最新正文。");
+    expect(render(sheet)).toContain("历史版本 · 2");
+    expect(render(sheet)).toContain("查看生成对话");
     expect(render("?letter=letter-new&version=version-1")).toContain("这是新视角的回信正文。");
     expect(render("?letter=letter-new&version=original")).toContain("原始回信正文。");
   });
 
   it("keeps history as the only version selector and retains the historical version banner", () => {
     runs = [version, { ...version, id: "version-2", createdAt: "2026-02-22T10:00:00Z", result: { ...version.result!, finalAnswer: "最新正文。" } }];
-    const html = render();
+    const html = render(sheet);
     expect(html).toContain("历史版本 ·");
     expect(html).toContain('class="pv"');
     expect(html).not.toContain("你正在查看历史版本");
@@ -205,7 +212,7 @@ describe("letter reader", () => {
   });
 
   it("reads like a letter, not an editor", () => {
-    const html = render();
+    const html = render(sheet);
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("editable-document");
     expect(html).not.toContain("document-mode-switch");
@@ -215,7 +222,9 @@ describe("letter reader", () => {
 
   it("shows empty/error feedback instead of loading forever", () => {
     view = { letters: [], threads: [], years: [] };
-    expect(render()).toContain("当前范围暂无回信");
+    expect(render()).toContain("还没有回信");
+    view = { letters: data.letters, threads: [], years: data.years };
+    expect(render("?view=theme")).toContain("这种读法下还没有回信");
     lettersError = "暂时无法连接";
     // 读不出来是一句手记口气的话，不把服务端的原文摆出来。
     expect(render()).toContain("回信暂时无法读取，请刷新重试。");
@@ -224,13 +233,13 @@ describe("letter reader", () => {
 
   it("keeps original reading available when version history fails", () => {
     runsError = "历史读取失败";
-    expect(render()).toContain("历史版本或视角暂时无法读取");
-    expect(render()).toContain("原始回信正文。");
+    expect(render(sheet)).toContain("历史版本或视角暂时无法读取");
+    expect(render(sheet)).toContain("原始回信正文。");
   });
 
   it("still warns when the reread lenses stop refreshing", () => {
     lensesRefreshError = "网络中断";
-    const html = render();
+    const html = render(sheet);
     expect(html).toContain("历史版本或视角暂时无法读取");
     expect(html).toContain("原始回信正文。");
     expect(html).not.toContain("网络中断");
@@ -246,7 +255,7 @@ describe("letter reader", () => {
     });
     try {
       const html = render();
-      expect(html).toContain("All years");
+      expect(html).toContain("By time");
       expect(html).toContain("2026-02-20 给自己的信");
       expect(html).toContain("较早的回信");
     } finally {

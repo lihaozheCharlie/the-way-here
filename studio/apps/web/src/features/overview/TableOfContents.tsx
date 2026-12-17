@@ -3,6 +3,7 @@ import { photoAssetUrl, type PhotoMemory, type SourceImportBatch, type VaultInfo
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { BookFooter, BookNoticeRow } from "../../shared/book/BookPage";
+import { ChapterCatalog, type CatalogEntry } from "../../shared/book/ChapterCatalog";
 import { useBookTurn } from "../../shared/book/turn";
 import { SearchLine } from "../knowledge/SearchResults";
 import { recordLink } from "../sources/BookRecords";
@@ -52,7 +53,7 @@ export function TableOfContents({ revision }: { revision: number }) {
     ? `${shownKinds.map((kind) => `${t(recordKindNames[kind])} ${counts[kind]}`).join(" · ")}${t("，都是原始材料")}`
     : t("日记、照片与账单，都是原始材料");
   return <>
-    <div className="in toc">
+    <div className="in toc" data-book-layout="catalog">
       <BookNoticeRow />
       <div className="toc-l">
         <div className="eyebrow">THE WAY HERE · {volumeLabel(index)}</div>
@@ -67,17 +68,14 @@ export function TableOfContents({ revision }: { revision: number }) {
         </Link> : null}
         {records ? <div className="tally">{t("已记")}{"\u3000"}<b>{records.length}</b>{"\u3000"}{t("篇")}</div> : null}
       </div>
-      <nav className="toc-r" aria-label={t("目录")}>
-        <div className="cap">{t("目\u3000录")}</div>
-        {entries.map((entry) => {
+      <div className="toc-r">
+        <ChapterCatalog label={t("目录")} caption={t("目\u3000录")} groups={[{ key: "book", entries: entries.flatMap((entry): CatalogEntry[] => {
           const page = bookPageById(entry.page);
-          if (!page?.to) return null;
-          return <Link key={entry.page} className={`ti${entry.small ? " s" : ""}`} to={page.to} data-toc={page.id}>
-            <span className="l"><span className="nm">{t(entry.page === "dins" ? "已收藏的洞察" : page.label)}</span><span className="ld" aria-hidden="true" /><span className="pn">{page.folio}</span></span>
-            {entry.note || entry.page === "logs" ? <span className="ds">{entry.page === "logs" ? logsNote : t(entry.note ?? "")}</span> : null}
-          </Link>;
-        })}
-      </nav>
+          if (!page?.to) return [];
+          return [{ key: entry.page, page: page.id, to: page.to, small: entry.small, label: t(entry.page === "dins" ? "已收藏的洞察" : page.label),
+            note: entry.note || entry.page === "logs" ? entry.page === "logs" ? logsNote : t(entry.note ?? "") : undefined }];
+        }) }]} />
+      </div>
     </div>
     <BookFooter page="toc" />
     <PageAgentContext context={{ scope: t("目录"), title: t("目录"), summary: t("整本笔记的目录，按页码排着。"), defaultMode: "read", suggestions: [] }} />

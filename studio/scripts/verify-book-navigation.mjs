@@ -21,12 +21,19 @@ const click = (selector, page) => ({ selector, page });
 const type = (selector, page, input, text) => ({ selector, page, input, text });
 const toPoints = [click('[data-to="/dreams/points"]', 'dpoints')];
 const toPeople = [click('[data-to="/relationships"]', 'people')];
+const to = { insight: '/insights', timeline: '/timeline', letters: '/letters', people: '/relationships' };
+// 一节的目录里，第一条能点过去的行。
+const firstEntry = (page, selector = '[data-catalog] [data-entry]') => click(selector, page);
 const subpages = [
   ['talks', [['talk', 'talks', [click('[data-to^="/focus/"]', 'talk')], true]]],
   ['logs', [['log', 'logs', [click('[data-to^="/page/"]', 'log')], true], ['files', 'logs', [click('[data-to="/sources/files"]', 'files')], false]]],
   ['know', [
-    ...['insight', 'timeline', 'letters', 'people'].map(id => [id, 'know', [click(`[data-to="${{ insight: '/insights', people: '/relationships' }[id] ?? `/${id}`}"]`, id)], false]),
-    ['read', 'know', toPeople.concat([click('.pcr .pr', 'people'), click('.pd .lk.sm', 'read')]), true],
+    ...['insight', 'timeline', 'letters', 'people'].map(id => [id, 'know', [click(`[data-to="${to[id]}"]`, id)], false]),
+    // 目录里点一条翻过去是一页纸；纸上的「‹」翻回这一节的目录。点一个人直接翻到他那一页。
+    ['icard', 'insight', [click(`[data-to="${to.insight}"]`, 'insight'), firstEntry('icard')], true],
+    ['stage', 'timeline', [click(`[data-to="${to.timeline}"]`, 'timeline'), firstEntry('stage', '[data-catalog] [data-to^="/timeline?stage="]')], true],
+    ['letter', 'letters', [click(`[data-to="${to.letters}"]`, 'letters'), firstEntry('letter')], true],
+    ['read', 'people', [...toPeople, firstEntry('read')], true],
   ]],
   ['dream', [
     ['dpoints', 'dream', toPoints, false],
@@ -141,7 +148,7 @@ validation:
   await page.locator('.cover').click();
   await settled('toc');
   record('封面翻开来是目录');
-  await page.locator('#main-content [data-toc="insight"]').click();
+  await page.locator('#main-content [data-to="/insights"]').click();
   await settled('insight');
   await toDirectory();
   record('目录里的条目点得进去，回目录有路');

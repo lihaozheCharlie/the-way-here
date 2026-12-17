@@ -23,7 +23,13 @@ export function BookReadPage({ revision }: { revision: number }) {
   const { data: page, loading, error } = useApi<WikiPage>(pageId ? apiPageHref(pageId) : "", revision);
   usePublishReaderLocation(page && pageId ? { pageId, isSource: page.isSource, category: page.category } : undefined);
   const [root, cols, pager] = useColumnPager(pageId);
-  const back = { label: t(page?.isSource ? "生活记录" : "已有理解"), to: page?.isSource ? "/sources" : "/knowledge" };
+  // 从人与世界的目录点进来，回去还回那份目录；其余照这一页是原始材料还是整理出来的页面。
+  // 从哪一章点开的，纸页上的「‹」就翻回那一章；从一段人生里点开的，翻回那一段。
+  const query = new URLSearchParams(location.search);
+  const fromPeople = query.get("from") === "people";
+  const fromStage = query.get("from") === "stage" ? query.get("stage") : null;
+  const back = fromPeople ? { label: t("人与世界"), to: "/relationships" }
+    : fromStage ? { label: t("人生轨迹"), to: `/timeline?stage=${encodeURIComponent(fromStage)}` } : { label: t(page?.isSource ? "生活记录" : "已有理解"), to: page?.isSource ? "/sources" : "/knowledge" };
   const category = page ? t(graphCategoryNames[page.category] || (page.isSource ? "生活记录" : page.category)) : "";
   const date = page?.start || page?.end || "";
   // 整理出来的页面里有 [[这样]] 的双链，读服务端转好的版本；英文演示稿另有一份。

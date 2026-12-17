@@ -1,16 +1,14 @@
-import { _electron as electron, expect } from '@playwright/test';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { expect } from '@playwright/test';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import os from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { openBook } from './book-session.mjs';
 
 // 量翻页顺不顺：像平时那样点页签，从点下去到翻页层撤掉，数主线程卡了多久、掉了多少帧、页面多久才转得起来。
-// 真实构建 + 匿名演示库，不需要模型。先 pnpm build，再 node scripts/measure-page-turn.mjs [--rounds n] [--budget ms] [--out <json>] [--trace <dir>] [--filmstrip <dir>]
+// 真实构建 + 匿名演示库，不需要模型。先 pnpm build 和 pnpm desktop:native，再 node scripts/measure-page-turn.mjs [--rounds n] [--budget ms] [--out <json>] [--trace <dir>] [--filmstrip <dir>]
 // --budget：翻页途中有一次超过这么多毫秒的卡顿就退出码 1，当回归门用。
 // --trace：把第一轮每次翻页的 DevTools trace 存下来，并按主线程上的活分类打印。开着 trace 量的数偏大，只拿来看原因，不作数。
-// --filmstrip：把第一轮每次翻页实际上了屏的帧存成 JPEG，报上屏帧的间隔。
+// --filmstrip：把第一轮每次翻页的画面存成 JPEG。录屏会拖慢上屏，它报的帧间隔不作数，帧的时间看 rAF 和 trace。
 // --analyze <trace.json>：只看一份存下来的 trace，不起应用。
 const { values: flags } = parseArgs({ options: { rounds: { type: 'string' }, budget: { type: 'string' }, out: { type: 'string' }, trace: { type: 'string' }, filmstrip: { type: 'string' }, analyze: { type: 'string' } } });
 const rounds = Number(flags.rounds ?? 3), budget = flags.budget === undefined ? undefined : Number(flags.budget);
@@ -23,24 +21,12 @@ if (flags.analyze) {
   process.exit(0);
 }
 
-const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-turn-')));
-const profile = path.join(root, 'profile');
 // 一轮从目录开始，五个页签都点一遍，向前向后都有；最后停在梦境，下一轮再点此刻是向后翻。
 const cycle = ['dream', 'now', 'talks', 'know', 'logs', 'dream', 'now'];
 const settleMs = 700;
-let app, main, cdp, stateRoot, failure;
-const turns = [];   // { round, from, to, turn, firstFrame, inTurn, afterTurn, frame, nodes, metrics, api }
-const cleanup = () => (async () => {
-  const pids = app ? await app.evaluate(({ app }) => app.getAppMetrics().map(item => item.pid)).catch(() => []) : [];
-  await app?.close().catch(() => {});
-  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  const deadline = Date.now() + 5000;
-  while (pids.some(alive) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
-  if (stateRoot) await rm(stateRoot, { recursive: true, force: true });
-  await rm(root, { recursive: true, force: true });
-  return pids.filter(alive);
-})();
+let book, main, cdp, failure;
+const turns = [];   // { round, from, to, turn, firstFrame, inTurn, afterTurn, frame, angle, left, nodes, metrics, api }
+const cleanup = async () => (await book?.close()) ?? [];
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void cleanup().finally(() => process.exit(130)); });
 
 // 装在页面里的探针：长任务、每一帧的时刻和翻页层此刻转到多少度、点下去和翻页层撤掉的时刻。传给 page.evaluate，不能引用外面任何东西。
@@ -186,58 +172,12 @@ async function traceTurn(prefix) {
 }
 
 try {
-  await cp(path.join(studio, '../vault/demo'), path.join(root, 'vault/demo'), { recursive: true, filter: file => !['.runtime', '__pycache__', '.DS_Store'].includes(path.basename(file)) });
-  await cp(path.join(studio, '../knowledge-engine'), path.join(root, 'knowledge-engine'), { recursive: true, filter: file => !['.runtime', '__pycache__', '.DS_Store'].includes(path.basename(file)) });
-  await writeFile(path.join(root, 'AGENTS.md'), 'Anonymous page-turn measurement workspace.');
-  await writeFile(path.join(root, 'the-way-here.config.yaml'), `version: 3
-defaultKnowledgeBase: demo
-paths:
-  skills: knowledge-engine/skills
-  tools: knowledge-engine/tools
-  agentInstructions: AGENTS.md
-knowledgeBases:
-  demo:
-    name: 匿名手记演示
-    paths:
-      wiki: vault/demo/wiki
-      sources: vault/demo/sources
-agents:
-  runtimes:
-    codex:
-      enabled: false
-    pi:
-      enabled: false
-validation:
-  commands: []
-`);
-  const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', TWH_APP_CACHE_ROOT: path.join(root, 'cache') };
-  delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN; delete env.ELECTRON_RUN_AS_NODE;
-  app = await electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${profile}`], env, timeout: 60000 });
-  main = await app.firstWindow();
-  main.setDefaultTimeout(20000);
-  await main.waitForURL(url => new URL(url).pathname === '/', { timeout: 60000 });
-  const policy = await main.evaluate(() => fetch('/api/storage/policy').then(response => response.json()));
-  // 状态落在我们自己的临时目录下才继续：这库是副本，运行记录和快照不能写回真实位置。
-  if (path.basename(policy.stateRoot) !== createHash('sha256').update(root).digest('hex').slice(0, 16) || path.basename(path.dirname(policy.stateRoot)) !== 'vaults') throw new Error('Unexpected test state location');
-  stateRoot = policy.stateRoot;
+  book = await openBook();
+  const { stage } = book;
+  main = book.main;
   cdp = await main.context().newCDPSession(main);
   await cdp.send('Performance.enable');
-
-  const dialog = () => main.locator('.model-onboarding-dialog');
-  await expect(dialog()).toBeVisible({ timeout: 20000 });
-  await main.locator('.model-onboarding-close').click();
-  await expect(dialog()).toHaveClass(/is-leaving/);
-  await main.locator('.model-onboarding-never-remind input').check();
-  await main.locator('.model-onboarding-leave-actions button').last().click();
-  await expect(dialog()).toHaveCount(0);
-  const stage = () => main.locator('.book-stage');
-  const bubble = () => main.locator('.cbub');
-  await expect(bubble()).toBeVisible();
-  if (await bubble().locator('.lk').count()) await bubble().locator('.lk').last().click();
-  await expect(stage()).toHaveAttribute('data-book-closed', 'true');
   await main.evaluate(probe);
-  await main.locator('.cover').click();
-  await expect(stage()).toHaveAttribute('data-book-page', 'toc');
   await main.waitForTimeout(1500);
 
   const api = [];

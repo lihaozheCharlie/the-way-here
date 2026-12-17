@@ -85,7 +85,7 @@ export function BookPage({ page, title, sub, tools, pager, neighbors, back, over
   useLayoutEffect(() => { if (overlay) setBody(inner.current?.querySelector<HTMLElement>(":scope > .wr") ?? null); }, [overlay]);
 
   return <>
-    <div className="in" ref={inner}>
+    <div className="in" ref={inner} data-book-layout={def?.layout}>
       <BookNoticeRow />
       <div className="top">
         <Link className="home" to="/toc">‹ {t("回到目录")}</Link>

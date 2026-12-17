@@ -12,7 +12,8 @@ import { SearchResults } from "../../features/knowledge/SearchResults";
 import { BookInsight } from "../../features/knowledge/BookInsight";
 import { BookPeople } from "../../features/knowledge/BookPeople";
 import { BookTalks } from "../../features/overview/BookTalks";
-import { BookKnow, TagSummary } from "../../features/knowledge/BookKnow";
+import { BookKnow } from "../../features/knowledge/BookKnow";
+import { TagSummary } from "../../features/knowledge/TagSummary";
 import { SourceProperties } from "../DocumentProperties";
 import { SourceKnowledgeConnections } from "../../features/sources/Sources";
 import { AiConfiguration } from "../../features/collaboration/AgentSettings";
@@ -101,8 +102,8 @@ function renderNow() {
   return renderToStaticMarkup(<MemoryRouter><ActiveLibraryProvider id="demo"><BookNow revision={0} knowledgeBaseId="demo" /></ActiveLibraryProvider></MemoryRouter>);
 }
 
-function renderLetters() {
-  return renderToStaticMarkup(<MemoryRouter initialEntries={["/letters"]}><ActiveLibraryProvider id="demo"><Letters revision={0} /></ActiveLibraryProvider></MemoryRouter>);
+function renderLetters(url = "/letters") {
+  return renderToStaticMarkup(<MemoryRouter initialEntries={[url]}><ActiveLibraryProvider id="demo"><Letters revision={0} /></ActiveLibraryProvider></MemoryRouter>);
 }
 
 describe("English chrome", () => {
@@ -116,9 +117,12 @@ describe("English chrome", () => {
   });
 
   it("renders Letters without Chinese chrome, aside from bracketed demo content", () => {
-    const html = renderLetters();
-    expect(html).toContain("Write one now");
-    expect(html).toContain("Default lens");
+    // /letters 是回信的目录；地址上带了 letter= 才是那一封信的纸页。
+    const index = renderLetters();
+    expect(index).toContain("Write one now");
+    expect(index).toContain("Default lens");
+    expect(chromeText(index)).not.toMatch(CJK);
+    const html = renderLetters(`/letters?letter=${encodeURIComponent(page.id)}`);
     expect(html).toContain("【中文片段】");
     expect(chromeText(html)).not.toMatch(CJK);
   });
@@ -130,9 +134,11 @@ describe("English chrome", () => {
       return { data: undefined, loading: false };
     });
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><BookKnow revision={0} /></ActiveLibraryProvider></MemoryRouter>);
+    // 这一章从目录开始，四行各通到一个 小节；摘要不再摆在这里。
     expect(html).toContain("Understanding");
-    expect(html).toContain("Couldn’t read the recent updates.");
+    expect(html).toContain('data-catalog');
     expect(html).not.toContain("网络中断");
+    expect(chromeText(html)).not.toMatch(CJK);
   });
 
   it("translates the reasoning lenses", () => {
@@ -257,7 +263,10 @@ describe("English chrome", () => {
   const seedSystems = () => [seedCard("wiki/06 现实系统/家庭系统.md", [{ heading: "当前定义", body: "家庭包括阿宁。" }]), seedCard("wiki/06 现实系统/注意力系统.md", [{ heading: "当前定义", body: "注意力在工作交付之间分配。" }])];
   const seedModel = () => seedCard("wiki/09 思维模型/把评价当信息，不当判决.md", [{ heading: "模型定义", body: "当评价被用来判断“我这个人行不行”。" }]);
 
-  it("shows the demo library's seed text in English on the Understanding overview and the loop page", () => {
+  const insightAt = (url: string) => chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={[url]}><ActiveLibraryProvider id="demo"><BookInsight revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+  const cardAt = (it: string, id: string, libraryId = "demo") => chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={[`/insights?${new URLSearchParams({ it, item: id })}`]}><ActiveLibraryProvider id={libraryId}><BookInsight revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+
+  it("shows the demo library's seed text in English on the Understanding index and on a loop's page", () => {
     mocks.useApi.mockImplementation((url: string) => {
       if (url === "/api/vault") return { data: vault, loading: false };
       if (url === "/api/views/cards/personal-lines") return { data: [seedLine()], loading: false };
@@ -268,13 +277,13 @@ describe("English chrome", () => {
       if (url === "/api/pages?sources=false") return { data: [], loading: false };
       return { data: undefined, loading: false };
     });
-    const know = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><BookKnow revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
-    expect(know).toContain("Early action was often lit by evaluation, heat, and self-blame");
-    expect(know).toContain("Set a high bar for yourself → start with heat");
-    expect(know).toContain("Family includes everyday care with Aning and their daughter");
-    expect(know).toContain("When evaluation is used to decide \"am I good enough as a person,\"");
-    expect(know).not.toMatch(CJK);
-    const loop = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/insights?it=loop"]} ><ActiveLibraryProvider id="demo"><BookInsight revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+    const index = insightAt("/insights");
+    expect(index).toContain("Early action was often lit by evaluation, heat, and self-blame");
+    expect(index).toContain("Set a high bar for yourself → start with heat");
+    expect(index).toContain("Family includes everyday care with Aning and their daughter");
+    expect(index).toContain("When evaluation is used to decide \"am I good enough as a person,\"");
+    expect(index).not.toMatch(CJK);
+    const loop = cardAt("loop", seedCycle().id);
     expect(loop).toContain("Set a high bar for yourself → start with heat → everyday execution breaks");
     expect(loop).toContain("Willingness to reflect and restart is real strength");
     expect(loop).toContain("Shrink the goal to one action that fits an ordinary day.");
@@ -294,12 +303,11 @@ describe("English chrome", () => {
       return { data: undefined, loading: false };
     });
     for (const libraryId of ["demo", "personal"]) {
-      const know = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id={libraryId}><BookKnow revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
-      expect(know).toContain("我自己的一条主线。");
-      expect(know).toContain("Expand loop 被评价 → 急着证明 Everyday systems");
-      expect(know).toContain("我自己的系统。");
-      expect(know).toContain("我自己的模型。");
-      expect(know).toContain("Personal thread");
+      expect(cardAt("line", "wiki/01 个人主线/我自己的主线", libraryId)).toContain("我自己的一条主线。");
+      expect(cardAt("loop", "wiki/04 反复循环/我自己的循环", libraryId)).toContain("被评价 → 急着证明");
+      expect(cardAt("sys", "wiki/06 现实系统/我自己的系统", libraryId)).toContain("我自己的系统。");
+      expect(cardAt("model", "wiki/09 思维模型/我自己的模型", libraryId)).toContain("我自己的模型。");
+      expect(cardAt("line", "wiki/01 个人主线/我自己的主线", libraryId)).toContain("Personal thread");
     }
   });
 
@@ -326,7 +334,7 @@ describe("English chrome", () => {
       if (url.startsWith("/api/pages/")) return { data: documentPage, loading: false };
       return { data: undefined, loading: false };
     });
-    const insight = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/insights?it=model"]} ><ActiveLibraryProvider id="demo"><BookInsight revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+    const insight = cardAt("model", model.id);
     expect(insight).toContain("Treat evaluation as information, not a verdict");
     expect(insight).toContain("Model definition");
     expect(insight).toContain("What it explains");

@@ -199,28 +199,35 @@ validation:
   await expect(page.locator('.folder-note')).toContainText('浏览器草稿目录');
   record('browser draft autosave, history, restore and destination folder work; native features explain their availability');
 
-  await go('/insights?it=line', 'insight');
-  const items = page.locator('#main-content .lcol .li');
-  const detailTitle = page.locator('#main-content .insight-cols h3');
-  await expect(items.first()).toBeVisible();
-  if (await items.count() > 1) {
-    const picked = (await items.nth(1).locator('b').innerText()).trim();
-    await items.nth(1).click();
-    await expect(detailTitle).toHaveText(picked);
-  }
-  const insightFilter = page.getByRole('textbox', { name: '在当前分类中查找' });
-  await insightFilter.fill('没有匹配的匿名验收搜索词 83729');
-  await expect(page.locator('#main-content')).toContainText('没有匹配的条目');
-  await insightFilter.fill('');
-  await expect(items.first()).toBeVisible();
+  // 每一节从目录开始：点一条翻过去是一页纸，纸上的标题就是那一条，「‹」翻回目录；分类页签把目录收窄到一类。
+  const entries = page.locator('#main-content [data-catalog] [data-entry]');
+  const stages = page.locator('#main-content [data-catalog] [data-to^="/timeline?stage="]');
+  const sheetTitle = page.locator('#main-content .sheet .en-t');
+  await go('/insights', 'insight');
+  await expect(entries.first()).toBeVisible();
+  const every = await entries.count();
+  await page.locator('#main-content .fold button', { hasText: '反复循环' }).click();
+  await expect(page.locator('#main-content .cc-h')).toHaveCount(1);
+  expect(await entries.count()).toBeLessThan(every);
+  // 纸页的地址带着分类，「‹」翻回的是这一类的目录。
+  await page.locator('#main-content .fold button', { hasText: '个人主线' }).click();
+  await expect(page.locator('#main-content .cc-h .cap')).toHaveText('个人主线');
+  const picked = (await entries.nth(1).locator('.nm').innerText()).trim();
+  await entries.nth(1).click();
+  await settle('icard');
+  await expect(sheetTitle).toHaveText(picked);
+  await page.locator('#main-content .top .home', { hasText: '理解自己' }).click();
+  await settle('insight');
+  await expect(page.locator('#main-content .fold button.on')).toContainText('个人主线');
+  await expect(entries).toHaveCount(2);
   await go('/timeline', 'timeline');
-  const stages = page.locator('#main-content .tlist .tn:not(.now)');
   await expect(stages.first()).toBeVisible();
-  const stageTitle = page.locator('#main-content .timeline-cols h3');
-  const firstStage = await stageTitle.innerText();
-  if (await stages.count() > 1) { await stages.nth(1).click(); await expect(stageTitle).not.toHaveText(firstStage); }
+  const stageName = (await stages.nth(1).locator('.nm').innerText()).trim();
+  await stages.nth(1).click();
+  await settle('stage');
+  await expect(sheetTitle).toHaveText(stageName);
   await go('/letters', 'letters');
-  await expect(page.locator('#main-content .lcol')).toBeVisible();
+  await expect(entries.first()).toBeVisible();
   await page.getByRole('button', { name: '＋ 主动写一封', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: '合上', exact: true }).click();
@@ -229,7 +236,7 @@ validation:
   await page.locator('#main-content [data-to^="/focus/"]').first().click();
   await settle('talk');
   await expect(page.locator('.talk-dock .context-agent-composer textarea')).toBeVisible();
-  record('insight selection and filter, timeline selection, letter composer and topic conversation open');
+  record('a catalog entry turns onto its own page and the back link returns; kind tabs narrow the catalog; the letter composer and a topic conversation open');
 
   // 页内浮层是正文区里的一张纸，只盖标题以下；翻到头的按钮禁用，往回翻落在上一栏。
   await go('/letters', 'letters');
@@ -252,24 +259,33 @@ validation:
     if (await more.count()) await more.click(); else await flips.last().click();
     await still();
   };
+  // 目录有长短：回信的目录一页放得下，两头都是灰的；理解自己的目录有好几页，翻到头才灰。
   await expect(flips.first()).toBeDisabled();
+  if (!(await more.count())) await expect(flips.last()).toBeDisabled();
+  await go('/insights', 'insight');
+  await expect(folio).toHaveText(/第 1 \/ \d+ 页/);
   await forward();
-  await expect(folio).toHaveText(/第 2 \/ 2 页/);
+  await expect(folio).toHaveText(/第 2 \/ \d+ 页/);
   await flips.first().click();
   await still();
-  await expect(folio).toHaveText(/第 1 \/ 2 页/);
-  await forward();
+  await expect(folio).toHaveText(/第 1 \/ \d+ 页/);
+  for (let turn = 0; turn < 10 && await more.count(); turn++) await forward();
   await expect(flips.last()).toBeDisabled();
-  // 理解自己和单篇记录翻过头会到上一条，落在它的最后一栏；回信翻到头就停。
+  // 目录翻到头就停。一条理解的纸页翻到最后一栏再往前翻是下一条；「‹ 上一条」回来还是这一条，落在它的最后一栏。
   await go('/insights?it=line', 'insight');
-  const insights = page.locator('#main-content .lcol .li');
-  await insights.nth(1).click();
+  await entries.first().click();
+  await settle('icard');
+  await expect(flips.first()).toBeDisabled();
+  while (await more.count()) await forward();
+  const firstName = (await sheetTitle.innerText()).trim();
+  await flips.last().click();
   await still();
-  await expect(folio).toHaveCount(0);
+  await expect(page.locator('#main-content .top .tr')).toContainText('2 / 2');
+  await expect(sheetTitle).not.toHaveText(firstName);
   await page.getByRole('button', { name: '‹ 上一条', exact: true }).click();
   await still();
-  await expect(folio).toHaveText(/第 2 \/ 2 页/);
-  await expect(insights.first()).toHaveClass(/\bon\b/);
+  await expect(page.locator('#main-content .top .tr')).toContainText('1 / 2');
+  await expect(sheetTitle).toHaveText(firstName);
   await go('/sources', 'logs');
   const records = page.locator('#main-content .idx > button');
   await records.nth(1).click();
@@ -278,26 +294,25 @@ validation:
   await page.locator('#main-content .pf button').first().click();
   await settle('log');
   await expect(page.locator('#main-content .top .tr')).toContainText('1 / ');
-  record('the page overlay covers only the body; paging stops at both ends and a back-flip lands on the previous item');
-  // 「原文」在第二栏，第 1 页上点它：翻页要等这一下点完，浮层照常打开。
+  record('the page overlay covers only the body; paging stops at both ends, and a sheet that runs out of columns turns on to the next item');
+  // 翻页还没停就点窄栏里的「原文」：这一下要落得住，浮层照常打开，盖在正文区上。
   await go('/insights?it=line', 'insight');
-  await expect(folio).toHaveText(/第 1 \/ 2 页/);
+  await entries.first().click();
   await page.locator('#main-content .stc .chip', { hasText: '原文' }).first().click();
   const sourcePaper = page.getByRole('dialog');
   await expect(sourcePaper).toBeVisible();
   await expect(page.locator('#main-content .in > .wr').getByRole('dialog')).toHaveCount(1);
-  await expect(folio).toHaveText(/第 2 \/ 2 页/);
+  await still();
   await page.keyboard.press('Escape');
   await expect(sourcePaper).toHaveCount(0);
-  record('a click on a control outside the shown page still lands, and the page follows it');
+  record('a click on the margin while the page is still turning still lands, and the reader opens over the body');
 
-  // 事件页自己不是记录：浮层里回到它链回的那篇生活记录。
+  // 事件页自己不是记录：一段一段往下翻，浮层里回到它链回的那篇生活记录。
   await go('/timeline', 'timeline');
   let traced = false;
-  const stageButtons = page.locator('#main-content .tlist .tn:not(.now)');
-  for (let index = 0; index < await stageButtons.count() && !traced; index += 1) {
-    await stageButtons.nth(index).click();
-    await settle('timeline');
+  await stages.first().click();
+  await settle('stage');
+  for (let index = 0; index < 12 && !traced; index += 1) {
     const events = page.locator('#main-content .evl .evr');
     for (let at = 0; at < await events.count() && !traced; at += 1) {
       await events.nth(at).click();
@@ -316,6 +331,11 @@ validation:
         await expect(page.getByRole('dialog')).toHaveCount(0);
       }
     }
+    if (traced) break;
+    const next = page.getByRole('button', { name: '下一段 ›', exact: true });
+    if (await next.isDisabled()) break;
+    await next.click();
+    await settle('stage');
   }
   expect(traced).toBe(true);
   record('an event opened from the timeline leads back to the life record it cites');

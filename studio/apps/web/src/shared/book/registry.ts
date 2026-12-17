@@ -1,4 +1,4 @@
-/** 「旅人手记」的信息架构：五个页签，以及每个页签下的页面。页码与设计稿 PAGES 一致；设计稿的第 19 页（单独的对话页）在最终版里已经走不到，这里没有做。 */
+/** 「旅人手记」的信息架构：五个页签，以及每个页签下的页面。每一章从一页目录开始，目录里点一条翻到一页纸。 */
 
 export type TurnDirection = "forward" | "backward";
 
@@ -16,16 +16,23 @@ export const bookTabs: readonly BookTab[] = [
 
 export type BookPaper = "lined" | "dot" | "grid" | "cream" | "blank";
 
+/**
+ * 一页是怎么用的。书只有两种正文页：catalog 像目录一样列着可以翻过去的条目，sheet 是一页纸、只有一条内容、正文从左边距铺开。
+ * write 是动手写或填的一页，tool 是文件整理那种树、列表和预览并排的工作页。
+ */
+export type BookLayout = "catalog" | "sheet" | "write" | "tool";
+
 export type BookPageId =
   | "toc" | "now" | "organize" | "talks" | "talk" | "logs" | "log" | "files"
-  | "know" | "insight" | "timeline" | "letters" | "people" | "read"
+  | "know" | "insight" | "icard" | "timeline" | "stage" | "letters" | "letter" | "people" | "read"
   | "dream" | "dpoints" | "ddesc" | "dprep" | "dprog" | "ddetail" | "dins" | "future" | "search";
 
 export type BookPageDef = {
   id: BookPageId;
   label: string;
-  /** 页脚上的页码，与设计稿一致。 */
+  /** 页脚上的页码。全书只有一份，按翻页的先后递增：向前翻是页码变大，向后翻是变小。 */
   folio: number;
+  layout: BookLayout;
   paper: BookPaper;
   tab?: BookTabId;
   up?: BookPageId;
@@ -38,41 +45,61 @@ type Match = (pathname: string, search: string) => boolean;
 const exact = (...paths: string[]) => ((pathname: string) => paths.includes(pathname)) as Match;
 const under = (prefix: string) => ((pathname: string) => pathname === prefix || pathname.startsWith(`${prefix}/`)) as Match;
 const any = (...matches: Match[]): Match => (pathname, search) => matches.some((match) => match(pathname, search));
-const dreamPage = (suffix: RegExp) => ((pathname: string) => suffix.test(pathname.slice("/dreams".length))) as Match;
+/** /dreams/ 下某一个梦自己的地址；入梦点、描述、准备、洞察这几页各有各的地址，不算。 */
+const dreamPage = (suffix: RegExp): Match => (pathname) => {
+  const rest = pathname.slice("/dreams".length);
+  return suffix.test(rest) && !["/points", "/describe", "/prepare", "/insights"].includes(rest);
+};
+/** 一个章节的两页：不带参数是它的目录，带着某一条的参数就是那一条的纸页。 */
+const section = (prefix: string, key: string, hasItem: boolean): Match => (pathname, search) => {
+  if (!under(prefix)(pathname, search)) return false;
+  return new URLSearchParams(search).has(key) === hasItem;
+};
+/** 旧地址 /cards/… 和 /mental-models 落在理解自己的目录上，再由路由换到新地址。 */
+const insightCatalog: Match = (pathname, search) => section("/insights", "item", false)(pathname, search) || any(under("/cards"), under("/mental-models"))(pathname, search);
 
+// 次序就是翻页的先后，页码顺着排。
 export const bookPages: readonly BookPageDef[] = [
-  { id: "toc", label: "目录", folio: 1, paper: "lined", to: "/toc", matches: exact("/toc") },
-  { id: "now", label: "此刻", folio: 2, paper: "lined", tab: "now", to: "/", matches: exact("/") },
-  { id: "talks", label: "值得聊聊", folio: 3, paper: "dot", tab: "talks", to: "/questions", matches: exact("/questions") },
-  { id: "talk", label: "值得聊聊", folio: 4, paper: "dot", tab: "talks", up: "talks", matches: under("/focus") },
-  { id: "logs", label: "生活记录", folio: 5, paper: "lined", tab: "logs", to: "/sources", matches: exact("/sources", "/sources/materials") },
-  { id: "log", label: "生活记录", folio: 6, paper: "lined", tab: "logs", up: "logs", matches: isRecordPath },
-  { id: "files", label: "生活记录", folio: 21, paper: "grid", tab: "logs", up: "logs", to: "/sources/files", matches: under("/sources/files") },
-  { id: "know", label: "已有理解", folio: 7, paper: "cream", tab: "know", to: "/knowledge", matches: exact("/knowledge") },
-  { id: "insight", label: "理解自己", folio: 8, paper: "cream", tab: "know", up: "know", to: "/insights", matches: any(under("/insights"), under("/cards"), under("/mental-models")) },
-  { id: "timeline", label: "人生轨迹", folio: 9, paper: "grid", tab: "know", up: "know", to: "/timeline", matches: under("/timeline") },
-  { id: "letters", label: "近况回信", folio: 10, paper: "cream", tab: "know", up: "know", to: "/letters", matches: under("/letters") },
-  { id: "people", label: "人与世界", folio: 11, paper: "dot", tab: "know", up: "know", to: "/relationships", matches: under("/relationships") },
-  { id: "read", label: "阅读", folio: 22, paper: "cream", tab: "know", matches: under("/page") },
-  { id: "dream", label: "梦境", folio: 12, paper: "lined", tab: "dream", to: "/dreams", matches: exact("/dreams") },
-  { id: "dpoints", label: "入梦点", folio: 13, paper: "dot", tab: "dream", up: "dream", to: "/dreams/points", matches: exact("/dreams/points") },
-  { id: "ddesc", label: "描述那一刻", folio: 14, paper: "lined", tab: "dream", up: "dpoints", matches: exact("/dreams/describe") },
-  { id: "dprep", label: "入梦准备", folio: 15, paper: "lined", tab: "dream", up: "dpoints", matches: exact("/dreams/prepare") },
-  { id: "dins", label: "已收藏的洞察", folio: 18, paper: "lined", tab: "dream", up: "dream", to: "/dreams/insights", matches: exact("/dreams/insights") },
-  { id: "dprog", label: "入梦进度", folio: 16, paper: "cream", tab: "dream", up: "dream", matches: dreamPage(/^\/[^/]+\/progress$/) },
-  { id: "ddetail", label: "梦境", folio: 17, paper: "cream", tab: "dream", up: "dream", matches: dreamPage(/^\/[^/]+$/) },
-  { id: "organize", label: "整理成日记", folio: 20, paper: "lined", tab: "now", up: "now", to: "/organize", matches: under("/organize") },
-  { id: "future", label: "看见未来", folio: 23, paper: "grid", tab: "dream", up: "dream", to: "/predict-self", matches: under("/predict-self") },
-  { id: "search", label: "搜索", folio: 24, paper: "dot", to: "/search", matches: under("/search") },
+  { id: "toc", label: "目录", folio: 1, layout: "catalog", paper: "lined", to: "/toc", matches: exact("/toc") },
+  { id: "now", label: "此刻", folio: 2, layout: "write", paper: "lined", tab: "now", to: "/", matches: exact("/") },
+  { id: "talks", label: "值得聊聊", folio: 3, layout: "catalog", paper: "dot", tab: "talks", to: "/questions", matches: exact("/questions") },
+  { id: "talk", label: "值得聊聊", folio: 4, layout: "sheet", paper: "dot", tab: "talks", up: "talks", matches: under("/focus") },
+  { id: "logs", label: "生活记录", folio: 5, layout: "catalog", paper: "lined", tab: "logs", to: "/sources", matches: exact("/sources", "/sources/materials") },
+  { id: "log", label: "生活记录", folio: 6, layout: "sheet", paper: "lined", tab: "logs", up: "logs", matches: isRecordPath },
+  { id: "know", label: "已有理解", folio: 7, layout: "catalog", paper: "cream", tab: "know", to: "/knowledge", matches: exact("/knowledge") },
+  { id: "insight", label: "理解自己", folio: 8, layout: "catalog", paper: "cream", tab: "know", up: "know", to: "/insights", matches: insightCatalog },
+  { id: "icard", label: "理解自己", folio: 9, layout: "sheet", paper: "cream", tab: "know", up: "insight", matches: section("/insights", "item", true) },
+  { id: "timeline", label: "人生轨迹", folio: 10, layout: "catalog", paper: "grid", tab: "know", up: "know", to: "/timeline", matches: section("/timeline", "stage", false) },
+  { id: "stage", label: "人生轨迹", folio: 11, layout: "sheet", paper: "grid", tab: "know", up: "timeline", matches: section("/timeline", "stage", true) },
+  { id: "letters", label: "近况回信", folio: 12, layout: "catalog", paper: "cream", tab: "know", up: "know", to: "/letters", matches: section("/letters", "letter", false) },
+  { id: "letter", label: "近况回信", folio: 13, layout: "sheet", paper: "cream", tab: "know", up: "letters", matches: section("/letters", "letter", true) },
+  // 人与世界只有目录：点一个人直接翻到他的那一页（阅读页带着 from=people 回到这里）。
+  { id: "people", label: "人与世界", folio: 14, layout: "catalog", paper: "dot", tab: "know", up: "know", to: "/relationships", matches: under("/relationships") },
+  { id: "dream", label: "梦境", folio: 15, layout: "catalog", paper: "lined", tab: "dream", to: "/dreams", matches: exact("/dreams") },
+  { id: "dpoints", label: "入梦点", folio: 16, layout: "catalog", paper: "dot", tab: "dream", up: "dream", to: "/dreams/points", matches: exact("/dreams/points") },
+  { id: "ddesc", label: "描述那一刻", folio: 17, layout: "write", paper: "lined", tab: "dream", up: "dpoints", matches: exact("/dreams/describe") },
+  { id: "dprep", label: "入梦准备", folio: 18, layout: "write", paper: "lined", tab: "dream", up: "dpoints", matches: exact("/dreams/prepare") },
+  { id: "dprog", label: "入梦进度", folio: 19, layout: "sheet", paper: "cream", tab: "dream", up: "dream", matches: dreamPage(/^\/[^/]+\/progress$/) },
+  { id: "ddetail", label: "梦境", folio: 20, layout: "sheet", paper: "cream", tab: "dream", up: "dream", matches: dreamPage(/^\/[^/]+(?:\/(?!progress$)[^/]+)?$/) },
+  { id: "dins", label: "已收藏的洞察", folio: 21, layout: "catalog", paper: "lined", tab: "dream", up: "dream", to: "/dreams/insights", matches: exact("/dreams/insights") },
+  { id: "organize", label: "整理成日记", folio: 22, layout: "write", paper: "lined", tab: "now", up: "now", to: "/organize", matches: under("/organize") },
+  { id: "future", label: "看见未来", folio: 23, layout: "sheet", paper: "grid", tab: "dream", up: "dream", to: "/predict-self", matches: under("/predict-self") },
+  { id: "search", label: "搜索", folio: 24, layout: "catalog", paper: "dot", to: "/search", matches: under("/search") },
+  { id: "files", label: "生活记录", folio: 25, layout: "tool", paper: "grid", tab: "logs", up: "logs", to: "/sources/files", matches: under("/sources/files") },
+  { id: "read", label: "阅读", folio: 26, layout: "sheet", paper: "cream", tab: "know", matches: (pathname, search) => under("/page")(pathname, search) && !isRecordPath(pathname, search) },
 ];
 
 const parents: Partial<Record<BookPageId, { label: string; to: string }>> = {
+  now: { label: "此刻", to: "/" },
   talks: { label: "值得聊聊", to: "/questions" },
   logs: { label: "生活记录", to: "/sources" },
   know: { label: "已有理解", to: "/knowledge" },
+  insight: { label: "理解自己", to: "/insights" },
+  timeline: { label: "人生轨迹", to: "/timeline" },
+  letters: { label: "近况回信", to: "/letters" },
+  people: { label: "人与世界", to: "/relationships" },
   dream: { label: "梦境", to: "/dreams" },
   dpoints: { label: "入梦点", to: "/dreams/points" },
-  now: { label: "此刻", to: "/" },
 };
 
 export function bookPageAt(pathname: string, search = ""): BookPageDef | undefined {

@@ -49,11 +49,11 @@ export function BookRecords({ revision }: { revision: number }) {
           {(["all", ...recordKinds] as RecordKind[]).filter((item) => item === "all" || item === kind || !records.length || count(item) > 0).map((item) => <button key={item} type="button" className={item === kind ? "on" : ""} aria-pressed={item === kind} onClick={() => setParams(item === "all" ? {} : { kind: item })}>{t(item === "all" ? "全部" : recordKindNames[item])}<small>{records.length ? count(item) : ""}</small></button>)}
         </div>
         <div className="pgs lsl" ref={listRoot}><div className="cols" ref={listCols}>
-          <div className="idx">
+          <div className="idx" data-catalog>
             {error ? <p className="book-note" role="alert">{t("生活记录暂时无法读取，请刷新重试。")}</p> : null}
             {!error && !loading && !shown.length ? <p className="book-note">{t("还没有记录。写下第一条之后，这里会长出东西。")}</p> : null}
             {shown.map((record) => {
-              return <button key={record.page.id} type="button" data-record={record.page.id} data-to={recordLink(record.page.id, kind)} onClick={() => navigate(recordLink(record.page.id, kind))}>
+              return <button key={record.page.id} type="button" data-entry data-record={record.page.id} data-to={recordLink(record.page.id, kind)} onClick={() => navigate(recordLink(record.page.id, kind))}>
                 <time dateTime={record.date.toISOString()}>{recordDateLabel(record.date)}</time>
                 <span className="t">{recordTitle(demo.title(record.page.title))}</span>
                 <span className="ld" aria-hidden="true" />

@@ -340,7 +340,7 @@ async function firstLaunch() {
 
 async function browse() {
   await step('j2-open-cover', 'J2', { action: () => main.locator('.cover').click(), landmark: () => settled('toc') });
-  await step('j2-open-insight', 'J2', { when: bookOpen, action: () => main.locator('#main-content [data-toc="insight"]').click(), landmark: () => settled('insight') });
+  await step('j2-open-insight', 'J2', { when: bookOpen, action: () => main.locator('#main-content [data-catalog] [data-to="/insights"]').click(), landmark: () => settled('insight') });
   await step('j2-back-to-toc', 'J2', { when: bookOpen, action: () => main.locator('#main-content .top .home').first().click(), landmark: () => settled('toc') });
   for (const name of ['now', 'talks', 'logs', 'know', 'dream']) await step(`j2-tab-${name}`, 'J2', { when: bookOpen, action: () => tab(name).click(), landmark: () => settled(name) });
   await step('j2-ribbon', 'J2', { when: bookOpen, action: () => main.locator('.ribbon').click(), landmark: () => settled('toc') });

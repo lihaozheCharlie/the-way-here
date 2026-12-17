@@ -11,7 +11,7 @@ export function LegacyBookPage({ children }: { children: ReactNode }) {
   const page = bookPageAt(location.pathname, location.search);
   const parent = page ? bookParent(page) : undefined;
   return <>
-    <div className="in book-legacy">
+    <div className="in book-legacy" data-book-layout={page?.layout}>
       <BookNoticeRow />
       <div className="top">
         <Link className="home" to="/toc">‹ {t("回到目录")}</Link>
