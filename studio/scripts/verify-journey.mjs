@@ -10,7 +10,7 @@ import { dragRegionFindings } from './drag-regions.mjs';
 // 「旅人手记」的走查：像一个人那样把常用的几条路走一遍，数一路上出了什么错。每一步先做事、等它该出现的东西出现、
 // 截一张图，再查这一页；哪一步没走成自己就算一个错，接着往下走。
 // 用真实构建和匿名演示库，不需要模型。先 pnpm build，再 node scripts/verify-journey.mjs [--width n --height n] [--locale zh|en]
-// node scripts/verify-journey.mjs --self-test：往第一页里埋五个已知的毛病，核对检查抓不抓得到。
+// node scripts/verify-journey.mjs --self-test：往第一页里埋六个已知的毛病，核对检查抓不抓得到。
 // 原生菜单的快捷键（⌘K、⌘N、⇧⌘F）不认脚本送出的按键，这里直接点拥有这个快捷键的菜单项。
 const { values: flags } = parseArgs({ options: { width: { type: 'string' }, height: { type: 'string' }, locale: { type: 'string' }, 'self-test': { type: 'boolean' } } });
 for (const size of [flags.width, flags.height]) if (size && !/^\d+$/.test(size)) throw new Error('--width and --height take whole numbers of pixels');
@@ -131,13 +131,32 @@ function pageFindings() {
   // 有弹层开着时只查弹层里面的控件有没有被盖住：底下的本来就是压着的。
   const layers = document.querySelectorAll('[aria-modal="true"], .sbd.show, .command-palette-layer');
   const layer = layers[layers.length - 1];
+  // 被能滚动的那一层裁掉一截的，先滚到整块露出来再查，同 cutBy 的道理：人滚一下就点得到的不算被盖住。查完滚回原处。
+  // 位置量的是缩放后的，滚动量要按那一层自己的缩放换算回去。
+  const reveal = control => {
+    const restore = [];
+    for (let node = control.parentElement; node && node !== document.body; node = node.parentElement) {
+      const { overflowX, overflowY } = styleOf(node);
+      if (!/^(auto|scroll)$/.test(overflowX) && !/^(auto|scroll)$/.test(overflowY)) continue;
+      const area = rectOf(node), box = rectOf(control), scale = node.offsetWidth ? area.width / node.offsetWidth : 1;
+      const top = box.top < area.top ? node.scrollTop - (area.top - box.top) / scale : box.bottom > area.bottom ? node.scrollTop + (box.bottom - area.bottom) / scale : node.scrollTop;
+      const left = box.left < area.left ? node.scrollLeft - (area.left - box.left) / scale : box.right > area.right ? node.scrollLeft + (box.right - area.right) / scale : node.scrollLeft;
+      if (top === node.scrollTop && left === node.scrollLeft) continue;
+      restore.push({ node, top: node.scrollTop, left: node.scrollLeft });
+      node.scrollTop = top; node.scrollLeft = left;
+    }
+    return restore;
+  };
+  const putBack = restore => { for (const { node, top, left } of restore) { node.scrollTop = top; node.scrollLeft = left; } };
   for (const control of controls) {
     if (layer && !layer.contains(control)) continue;
+    if (!seen(control)) continue;
+    const restore = reveal(control);
     const part = seen(control);
-    if (!part) continue;
-    const hit = document.elementFromPoint((part.left + part.right) / 2, (part.top + part.bottom) / 2);
     // 点在自己的 label 上也算点到了它。
     const label = control.labels?.[0];
+    const hit = part ? document.elementFromPoint((part.left + part.right) / 2, (part.top + part.bottom) / 2) : null;
+    putBack(restore);
     if (hit && hit !== control && !control.contains(hit) && !(label && label.contains(hit))) defects.push({ kind: 'covered control', detail: `${describe(control)} is under ${describe(hit)}` });
   }
 
@@ -185,8 +204,23 @@ function pageFindings() {
   }
   for (const input of document.querySelectorAll('input[placeholder], textarea[placeholder]')) if (input.placeholder.includes('${') && painted(input)) defects.push({ kind: 'untranslated placeholder', detail: `${describe(input)} shows "${input.placeholder}"` });
 
+  // 横向能滚的那一层，是谁伸出了它的右边。只算中间没被别的层裁过的（裁过的到不了这一层），位置按这一层的缩放换算回排版像素。
+  const stickingOut = element => {
+    const box = rectOf(element), scale = element.offsetWidth ? box.width / element.offsetWidth : 1, limit = element.clientLeft + element.clientWidth, found = [];
+    const visit = node => {
+      if (found.length >= 4) return;
+      if (node !== element) {
+        const over = (rectOf(node).right - box.left) / scale - limit;
+        if (over > 0.5) found.push(`${describe(node)} by ${Math.round(over)}px`);
+        if (styleOf(node).overflowX !== 'visible') return;
+      }
+      for (const child of node.children) visit(child);
+    };
+    visit(element);
+    return found.join(', ') || 'nothing in the tree';
+  };
   for (const element of document.querySelectorAll('*')) {
-    if (/^(auto|scroll)$/.test(styleOf(element).overflowX) && element.scrollWidth > element.clientWidth + 2) warnings.push({ kind: 'horizontal scroll', detail: `${describe(element)} scrolls sideways (${element.scrollWidth}px wide in ${element.clientWidth}px)` });
+    if (/^(auto|scroll)$/.test(styleOf(element).overflowX) && element.scrollWidth > element.clientWidth + 2) warnings.push({ kind: 'horizontal scroll', detail: `${describe(element)} scrolls sideways (${element.scrollWidth}px wide in ${element.clientWidth}px); sticking out: ${stickingOut(element)}` });
   }
   const page = document.scrollingElement;
   if (page.scrollWidth > page.clientWidth + 2) warnings.push({ kind: 'horizontal scroll', detail: `the page scrolls sideways (${page.scrollWidth}px wide in ${page.clientWidth}px)` });
@@ -470,6 +504,15 @@ async function selfTest() {
     text.textContent = '${self.placeholder}';
     text.style.cssText = 'position:absolute;left:20px;top:700px';
     stage.appendChild(text);
+    // 被盖住的控件要埋在最上面那层弹层里面，检查只查弹层里的。
+    const sheet = document.querySelector('[aria-modal="true"]');
+    const under = document.createElement('button');
+    under.type = 'button'; under.textContent = 'self-test under';
+    under.style.cssText = 'position:absolute;left:40px;top:60px;width:120px;height:30px';
+    sheet.appendChild(under);
+    const lid = document.createElement('div');
+    lid.style.cssText = 'position:absolute;left:30px;top:50px;width:140px;height:50px;background:rgba(0,0,0,.15)';
+    sheet.appendChild(lid);
     return fetch('/api/self-test-missing').then(response => response.status);
   });
   await main.waitForTimeout(400);
@@ -482,6 +525,7 @@ async function selfTest() {
     ['drag region', () => found.defects.some(finding => finding.kind === 'control in a drag region' || finding.kind === 'no desk to drag by')],
     ['control outside the book', () => found.defects.some(finding => finding.kind === 'control outside the book')],
     ['untranslated placeholder', () => found.defects.some(finding => finding.kind === 'untranslated placeholder')],
+    ['covered control', () => found.defects.some(finding => finding.kind === 'covered control')],
   ];
   const missed = faults.filter(([, detected]) => !detected()).map(([name]) => name);
   console.log(`self-test: detected ${faults.length - missed.length}/${faults.length}${missed.length ? `; missed: ${missed.join(', ')}` : ''}`);
