@@ -1,0 +1,29 @@
+/* 整理文件还是那个能导入、移动、改名的文件管理；换的只是材料：不加圆角卡片，栏和栏之间用虚线隔开，按钮是书里的方框。
+   旧界面的规则带着 .desktop-shell 前缀，特异性高，这里的每一条都带上同样的前缀才压得住。 */
+.app-shell.book-app .book-stage .organized-sources-page .file-browser-workspace { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell > :is(aside, section, .source-preview) { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-folder-shell, .source-file-shell { border-right: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf :is(.pane-shelf-count, .pane-shelf-toggle, .pane-shelf-create, .pane-shelf-option, .pane-shelf-rename, .pane-shelf-remove) { border-radius: 2px; background: none; box-shadow: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf .pane-shelf-toggle { border-radius: 50%; }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf { border-bottom: 1.5px solid color-mix(in srgb, var(--rule) 60%, transparent); }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf .pane-shelf-label > b { font-family: var(--type); font-size: 12px; font-weight: 400; letter-spacing: .14em; color: var(--pencil); text-transform: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf .pane-shelf-count { min-width: 0; height: auto; padding: 0 4px; border: 0; font-family: var(--type); font-size: 12px; font-weight: 400; letter-spacing: .06em; color: var(--pencil); }
+.app-shell.book-app .book-stage .organized-sources-page :is(.source-type-filter, .source-global-search) { border-radius: 0; border: 0; background: none; box-shadow: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-type-filter { gap: 2px; padding: 0; }
+.app-shell.book-app .book-stage .organized-sources-page .source-type-filter button { padding: 4px 10px; border-radius: 0; border: 0; border-bottom: 1.5px dashed transparent; background: none; box-shadow: none; font-family: var(--type); font-size: 13px; letter-spacing: .06em; color: var(--ink-2); }
+.app-shell.book-app .book-stage .organized-sources-page .source-type-filter button:hover { color: var(--stamp); background: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-type-filter button.active { background: none; box-shadow: none; border-bottom-color: var(--stamp); color: var(--stamp); }
+.app-shell.book-app .book-stage .organized-sources-page .source-global-search { border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 70%, transparent); }
+.app-shell.book-app .book-stage .organized-sources-page .source-global-search input { font-family: var(--hand); font-size: 17px; }
+.app-shell.book-app .book-stage .organized-sources-page .source-import-menu button { border: 1.5px solid var(--ink); border-radius: 2px; background: color-mix(in srgb, var(--white) 25%, transparent); color: var(--ink); font-family: var(--type); font-size: 12px; letter-spacing: .14em; }
+.app-shell.book-app .book-stage .organized-sources-page .source-import-menu button:hover:not(:disabled) { background: var(--ink); color: var(--book-on-ink); }
+.app-shell.book-app .book-stage .organized-sources-page :is(.folder-tree-row, .source-file-row) { border-radius: 0; }
+.app-shell.book-app .book-stage .organized-sources-page .folder-tree-row.selected { background: none; color: var(--stamp); box-shadow: inset 2px 0 0 var(--stamp); }
+.app-shell.book-app .book-stage .organized-sources-page .source-file-row { border: 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 45%, transparent); background: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-file-row:hover { background: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-file-row.active { background: none; box-shadow: inset 2px 0 0 var(--stamp); }
+.app-shell.book-app .book-stage .organized-sources-page :is(button, .record-outline-control, .file-menu-trigger) { border-radius: 2px; }
+.app-shell.book-app .book-stage .organized-sources-page :is(.source-folder-contents, .source-file-contents, .source-preview > header, .editable-document-toolbar) button { border-radius: 2px; }
+.app-shell.book-app .book-stage .organized-sources-page .file-browser-workspace button:is(.desktop-primary, .source-build-action:not(.is-quiet)) { border-radius: 2px; }
+.app-shell.book-app .book-stage .organized-sources-page :is(.editable-document-toolbar, .document-navigation-host, .document-outline-card, .editable-document-properties) { background: none; box-shadow: none; }
