@@ -246,15 +246,19 @@ validation:
   const folio = page.locator('#main-content .pf .pgi');
   const flips = page.locator('#main-content .pf button');
   const still = () => expect(page.locator('.turn-sheet, .turn-under')).toHaveCount(0);
+  // 右下角同一时间只有一个向前的控件：还有下一栏时是「接下页」，到最后一栏才是页脚的「下一页」，到头时它是灰的。
+  const more = page.locator('#main-content .in .more');
+  const forward = async () => {
+    if (await more.count()) await more.click(); else await flips.last().click();
+    await still();
+  };
   await expect(flips.first()).toBeDisabled();
-  await flips.last().click();
-  await still();
+  await forward();
   await expect(folio).toHaveText(/第 2 \/ 2 页/);
   await flips.first().click();
   await still();
   await expect(folio).toHaveText(/第 1 \/ 2 页/);
-  await flips.last().click();
-  await still();
+  await forward();
   await expect(flips.last()).toBeDisabled();
   // 理解自己和单篇记录翻过头会到上一条，落在它的最后一栏；回信翻到头就停。
   await go('/insights?it=line', 'insight');
