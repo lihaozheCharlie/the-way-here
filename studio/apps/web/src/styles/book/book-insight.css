@@ -25,6 +25,8 @@
 .book-stage .insight-cols .kv i { padding-top: 2px; }
 .book-stage .insight-cols .brk { margin-top: 8px; }
 /* 主线和系统的正文按设计稿是通栏段落，小标题是段前的一行小注。 */
+/* 小注不单独留在栏底：它和后面第一段一起挪到下一栏。 */
+.book-stage .insight-cols .pencil-note { break-after: avoid; }
 .book-stage .insight-cols .sec p { font-size: 14.5px; line-height: 1.95; color: var(--ink-2); margin: 0 0 6px; white-space: pre-wrap; }
 .book-stage .insight-cols .cyc { margin: 6px 0 10px; }
 .book-stage .insight-links-note { margin: 12px 0 2px; }
