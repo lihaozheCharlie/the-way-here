@@ -449,7 +449,7 @@ validation:
   await expect(capture).toHaveValue('匿名浏览器草稿，不调用真实模型。');
   await openPreferences();
   await notebookRow('匿名隔离测试库').getByRole('button', { name: '删除', exact: true }).click();
-  await page.getByRole('button', { name: '删除知识库', exact: true }).click();
+  await page.getByRole('button', { name: '删除笔记本', exact: true }).click();
   await expect.poll(async () => (await fetch(`${origin}/api/vault`).then(value => value.json())).knowledgeBases.length).toBe(1);
   await expect(capture).toHaveValue('匿名浏览器草稿，不调用真实模型。');
   record('knowledge-base creation, switching, isolated drafts and deletion work from preferences');

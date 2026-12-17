@@ -28,7 +28,7 @@ describe("translate", () => {
     expect(translate("en", "娱乐")).toBe("Play");
     expect(translate("en", "3–12 个月 · 扛压期")).toBe("3–12 months · Pressure");
     expect(translate("en", "3–5 年 · 分化期")).toBe("3–5 years · Divergence");
-    expect(translate("en", "删除知识库")).toBe("Delete library");
+    expect(translate("en", "删除笔记本")).toBe("Delete library");
     expect(translate("en", "AI 设置")).toBe("AI settings");
     expect(translate("en", "任务已完成")).toBe("Task finished");
     expect(translate("en", "任务未完成")).toBe("Task not finished");

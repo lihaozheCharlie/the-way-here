@@ -364,7 +364,7 @@ function AgentHistory({ threads, loading, error, knowledgeBaseName, onOpen, onNe
   const { t } = useI18n();
   const [deleteTarget, setDeleteTarget] = useState<AgentThread>();
   return <section className="context-agent-history">
-    <p className="context-history-scope">{knowledgeBaseName ? t("这些对话只留在「${name}」。", { name: knowledgeBaseName }) : t("这里只显示当前个人空间里的对话。")}</p>
+    <p className="context-history-scope">{knowledgeBaseName ? t("这些对话只留在「${name}」。", { name: knowledgeBaseName }) : t("这里只显示当前笔记本里的对话。")}</p>
     {loading ? <Loading label={t("正在整理对话历史")} /> : error ? <div className="context-history-empty"><b>{t("暂时无法读取对话历史")}</b><p>{tr(error)}</p></div> : threads.length ? <div className="context-history-list">{threads.map((thread) => {
       const answer = runFinalAnswer(thread.latest);
       const title = runDisplayPrompt(thread.runs[0]!);

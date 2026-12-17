@@ -173,7 +173,7 @@ export function AppShell({ revision }: { revision: number }) {
     if (!vault || knowledgeBaseId === vault.knowledgeBaseId || knowledgeBaseSwitching) return;
     const nextKnowledgeBase = vault.knowledgeBases.find((item) => item.id === knowledgeBaseId);
     setKnowledgeBaseSwitching(true);
-    setSwitchingKnowledgeBaseName(nextKnowledgeBase?.name ? demoLibraryLabel(nextKnowledgeBase.id, locale, nextKnowledgeBase.name) : t("所选空间"));
+    setSwitchingKnowledgeBaseName(nextKnowledgeBase?.name ? demoLibraryLabel(nextKnowledgeBase.id, locale, nextKnowledgeBase.name) : t("所选笔记本"));
     setKnowledgeBaseError("");
     explicitKnowledgeBaseNavigation.current = true;
     try {
@@ -223,7 +223,7 @@ export function AppShell({ revision }: { revision: number }) {
       window.location.assign("/");
     } catch (reason: any) {
       explicitKnowledgeBaseNavigation.current = false;
-      setKnowledgeBaseError(reason.message || t("知识库未能打开"));
+      setKnowledgeBaseError(reason.message || t("笔记本未能打开"));
     }
   }
 
@@ -429,13 +429,13 @@ export function AppShell({ revision }: { revision: number }) {
         const external = vault?.externalKnowledgeBases?.includes(deleteKnowledgeBaseTarget.id) ?? false;
         const active = deleteKnowledgeBaseTarget.id === vault?.knowledgeBaseId;
         return <ConfirmDeleteDialog
-          title={external ? t("从这台 Mac 移除这个知识库？") : t("删除这个知识库？")}
+          title={external ? t("从这台 Mac 移除这个笔记本？") : t("删除这个笔记本？")}
           description={external ? t("它的内容保存在工作区之外的文件夹里，文件不会被删除，其他 Mac 仍可继续使用。") : t("其中的生活记录和已有理解会从本机永久删除。")}
           itemName={demoLibraryLabel(deleteKnowledgeBaseTarget.id, locale, deleteKnowledgeBaseTarget.name)}
           impact={external
-            ? (active ? t("这是当前打开的知识库。移除后会自动打开另一个保留的空间。") : t("之后仍可以从同一个文件夹重新打开它。"))
-            : (active ? t("这是当前打开的知识库。删除后会自动打开另一个保留的空间；此操作不能撤销。") : t("这个知识库的日记、导入材料和构建出的理解都会一起删除；此操作不能撤销。"))}
-          confirmLabel={external ? t("从这台 Mac 移除") : t("删除知识库")}
+            ? (active ? t("这是当前打开的笔记本。移除后会自动打开另一个保留的笔记本。") : t("之后仍可以从同一个文件夹重新打开它。"))
+            : (active ? t("这是当前打开的笔记本。删除后会自动打开另一个保留的笔记本；此操作不能撤销。") : t("这个笔记本的日记、导入材料和构建出的理解都会一起删除；此操作不能撤销。"))}
+          confirmLabel={external ? t("从这台 Mac 移除") : t("删除笔记本")}
           onClose={closeDeleteKnowledgeBaseDialog}
           onConfirm={deleteKnowledgeBase}
         />;
