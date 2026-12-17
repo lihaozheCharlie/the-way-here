@@ -84,7 +84,6 @@
 .book-stage .more.g2 { position: absolute; right: 4px; bottom: 0; width: auto; }
 .book-stage .pgs.lsl { top: 62px; bottom: 4px; left: 0; right: 0; width: auto; }
 .book-stage .pgs.lsq { top: 30px; bottom: 4px; left: 0; right: 0; width: auto; }
-.book-stage .pgs.dpg { top: 176px; bottom: 4px; left: 0; right: 0; width: auto; }
 .book-stage .pgs .idx button, .book-stage .pgs .qlist button, .book-stage .pgs .dcard { break-inside: avoid; }
 .book-stage .pgs .idx { margin-top: 6px; }
 .book-stage .dgrid2 { display: grid; grid-template-columns: repeat(3,1fr); gap: 0 30px; align-content: start; }

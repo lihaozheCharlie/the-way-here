@@ -75,7 +75,7 @@ export const bookPages: readonly BookPageDef[] = [
   { id: "letter", label: "近况回信", folio: 13, layout: "sheet", paper: "cream", tab: "know", up: "letters", matches: section("/letters", "letter", true) },
   // 人与世界只有目录：点一个人直接翻到他的那一页（阅读页带着 from=people 回到这里）。
   { id: "people", label: "人与世界", folio: 14, layout: "catalog", paper: "dot", tab: "know", up: "know", to: "/relationships", matches: under("/relationships") },
-  { id: "dream", label: "梦境", folio: 15, layout: "catalog", paper: "lined", tab: "dream", to: "/dreams", matches: exact("/dreams") },
+  { id: "dream", label: "梦境", folio: 15, layout: "write", paper: "lined", tab: "dream", to: "/dreams", matches: exact("/dreams") },
   { id: "dpoints", label: "入梦点", folio: 16, layout: "catalog", paper: "dot", tab: "dream", up: "dream", to: "/dreams/points", matches: exact("/dreams/points") },
   { id: "ddesc", label: "描述那一刻", folio: 17, layout: "write", paper: "lined", tab: "dream", up: "dpoints", matches: exact("/dreams/describe") },
   { id: "dprep", label: "入梦准备", folio: 18, layout: "write", paper: "lined", tab: "dream", up: "dpoints", matches: exact("/dreams/prepare") },

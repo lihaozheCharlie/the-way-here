@@ -25,13 +25,17 @@ describe("book registry", () => {
     for (const tab of bookTabs) {
       const opening = bookPageAt(tab.to);
       expect(opening?.tab, tab.id).toBe(tab.id);
-      // 此刻这一章就是一页可以写的纸，没有下一层；其余各章都从目录开始。
+      // 此刻和梦境这两章打开就是一页可以写的纸；其余各章都从目录开始。
       expect(["catalog", "write"], tab.id).toContain(opening?.layout);
     }
     for (const page of bookPages) {
       if (page.tab) expect(bookTabs.some((tab) => tab.id === page.tab), page.id).toBe(true);
       // 一页纸要么回到它那一节的目录，要么像阅读页那样从各处点进来、只回总目录。
-      if (page.layout === "sheet" && page.up) expect(bookPageById(page.up)?.layout, `${page.id} goes back to a catalog`).toBe("catalog");
+      // 梦境的入口是先写后列的一页：梦的纸页翻回它，回到的是下面那份梦的目录。
+      if (page.layout === "sheet" && page.up) {
+        const up = bookPageById(page.up);
+        expect(up?.layout === "catalog" || (up.id === "dream" && up.layout === "write"), `${page.id} goes back to a catalog`).toBe(true);
+      }
       if (page.layout === "catalog") expect(page.to, `${page.id} has a fixed address`).toBeTruthy();
       if (page.up) expect(bookPageById(page.up), `${page.id} goes back to a page that exists`).toBeDefined();
     }

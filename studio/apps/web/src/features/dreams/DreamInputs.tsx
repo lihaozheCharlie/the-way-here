@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { DreamEnvironment, DreamHorizon, DreamPointCandidate, DreamPointDescription, DreamPointInput } from "@the-way-here/shared";
+import { Link } from "react-router-dom";
 import { BookPage } from "../../shared/book/BookPage";
-import { dateRange } from "./dream-model";
+import { dateRange, pointKey } from "./dream-model";
 import { useI18n } from "../../shared/i18n";
 
 /** 服务器拒绝时的那句话，和可以接着做的事（例如「聊聊这段」）。 */
@@ -62,10 +63,28 @@ export function DescribeDream({ initial, initialDate, scenario, busy, save, fail
 
 type Alternative = { text: string; chosen: boolean; from: string };
 
-export function PrepareDream({ point, initial, environment, busy, start, inspect, recommend, correcting, failure, cancel }: {
+/** 入梦准备页页眉上的几件事，从入梦点目录进来时才有：这一条留不留（收藏、忽略），回到它的原始依据或原对话。 */
+export function PointTools({ point, preference, busy, prefer, peek }: {
+  point: DreamPointCandidate; preference?: "saved" | "ignored" | null; busy: boolean;
+  prefer: (key: string, preference: "saved" | "ignored" | null) => void; peek: (pageId: string) => void;
+}) {
+  const { t } = useI18n();
+  const key = pointKey(point.source);
+  const sourcePageId = "pageId" in point.source ? point.source.pageId : undefined;
+  return <>
+    {preference === "ignored" ? <button type="button" disabled={busy} onClick={() => prefer(key, null)}>{t("恢复入梦点")}</button>
+      : <button type="button" disabled={busy} aria-pressed={preference === "saved"} onClick={() => prefer(key, preference === "saved" ? null : "saved")}>{preference === "saved" ? t("取消收藏入梦点") : t("收藏入梦点")}</button>}
+    {preference !== "ignored" && point.source.kind !== "self-described" && <button type="button" disabled={busy} onClick={() => prefer(key, "ignored")}>{t("这不是分岔，忽略")}</button>}
+    {sourcePageId && <button type="button" onClick={() => peek(sourcePageId)}>{t("查看原始依据")}</button>}
+    {point.source.kind === "conversation" && <Link to={`/conversation?detached=true&run=${encodeURIComponent(point.source.pointId)}`}>{t("查看原对话")}</Link>}
+  </>;
+}
+
+export function PrepareDream({ point, initial, environment, busy, start, inspect, recommend, correcting, failure, cancel, tools, overlay }: {
   point: DreamPointCandidate; initial?: DreamPointInput; environment?: DreamEnvironment; busy: boolean; correcting?: boolean;
   start: (input: DreamPointInput) => void; inspect: (input: DreamPointInput) => Promise<DreamEnvironment>;
   recommend: (input: DreamPointInput, signal: AbortSignal) => Promise<string[]>; failure?: Failure; cancel: () => void;
+  tools?: React.ReactNode; overlay?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const initialDate = initial?.decisionAt ?? point.suggestedDecisionAt;
@@ -160,7 +179,7 @@ export function PrepareDream({ point, initial, environment, busy, start, inspect
     if (!count && !automatic) { setError("至少选一个假如，或让梦境建议。"); return; }
     start({ ...input(), alternatives: automatic ? undefined : picked.map(option => option.text) });
   }
-  return <BookPage page="dprep" title={t("入梦准备")} sub={point.title}>
+  return <BookPage page="dprep" title={t("入梦准备")} sub={point.title} tools={tools} overlay={overlay}>
     <div className="wr">
       <div className="fcols">
         <form className="flds scroll" onSubmit={submit} ref={form}>

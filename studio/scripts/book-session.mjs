@@ -21,9 +21,10 @@ export async function writeLocale(profile, locale) {
 
 /**
  * 打开一本停在目录页的书。返回 { app, main, origin, stage, tab, settled, close }。
+ * seed(root) 在应用启动前往临时工作区里放东西（例如 scripts/dream-fixture.mjs 的一个梦）。
  * close() 关应用、删临时目录，返回没退干净的进程号。
  */
-export async function openBook({ locale, width, height } = {}) {
+export async function openBook({ locale, width, height, seed } = {}) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-book-')));
   const profile = path.join(root, 'profile');
   let app, stateRoot;
@@ -63,6 +64,7 @@ validation:
   commands: []
 `);
     await writeLocale(profile, locale);
+    if (seed) await seed(root);
     const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', TWH_APP_CACHE_ROOT: path.join(root, 'cache') };
     delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN; delete env.ELECTRON_RUN_AS_NODE;
     app = await electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${profile}`], env, timeout: 60000 });

@@ -179,9 +179,10 @@ function Toggle({ label, children }: { label: string; children: React.ReactNode 
   return <details className="dtd"><summary className="lk sm">{label}</summary><div className="dtb">{children}</div></details>;
 }
 
-export function DreamDetail({ run, previous, previousMissing, collection, busy, favorite, rerun, save, fork, correct, alert }: {
+export function DreamDetail({ run, previous, previousMissing, collection, busy, favorite, rerun, save, fork, correct, alert, remove, sheet }: {
   run: DreamRun; previous?: DreamRun; previousMissing: boolean; collection: DreamCollection; busy: boolean; favorite: () => void; rerun: () => void;
   save: (key: number) => void; fork: (node: PathNode) => void; correct: (node?: PathNode) => void; alert?: React.ReactNode;
+  remove?: () => void; sheet?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const location = useLocation();
@@ -223,11 +224,12 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
     currentUnderstanding: text, reason: "这是从梦境带回来的推演，想结合我的实际情况继续聊。" } });
   const returnContext = { returnTo: `/dreams/${run.id}${location.search}`, returnLabel: t("返回梦境") };
   return <>
-    <BookPage page="ddetail" pager={pager} overlay={peek ? <PagePeek pageId={peek} returnTo={returnContext} onClose={() => setPeek(undefined)} /> : undefined}
+    <BookPage page="ddetail" pager={pager} overlay={peek ? <PagePeek pageId={peek} returnTo={returnContext} onClose={() => setPeek(undefined)} /> : sheet}
       tools={<>
         <button type="button" disabled={busy} aria-pressed={saved} onClick={favorite}>{saved ? t("已收藏") : t("收藏")}</button>
         <button type="button" onClick={rerun}>{t("再梦一次")}</button>
         {run.resumable && <button type="button" onClick={() => (turn ? turn("forward", () => navigate(`/dreams/${run.id}/progress`)) : navigate(`/dreams/${run.id}/progress`))}>{t("继续核对")}</button>}
+        {remove && <button type="button" onClick={remove}>{t("删除梦境")}</button>}
       </>}>
       <div className="wr">
         {alert}

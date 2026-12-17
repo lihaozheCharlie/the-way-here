@@ -6,9 +6,9 @@ import { dreamActive, dreamFinished, dreamStatuses, dreamTitle } from "./dream-m
 
 const phases = [["ground", "钉住 T，封存当时的资料"], ["plan", "规划不同的选择"], ["analyze", "推演各条路径"], ["calibrate", "沿实际选择盲推，用于回测"], ["review", "回到真实时间线核对并整理结果"]] as const;
 
-export function DreamProgress({ run, busy, cancel, resume, again, alert, navigate }: {
+export function DreamProgress({ run, busy, cancel, resume, again, alert, navigate, remove, overlay }: {
   run: DreamRun; busy: boolean; cancel: () => void; resume: () => void; again: () => void;
-  alert?: React.ReactNode; navigate: (to: string) => void;
+  alert?: React.ReactNode; navigate: (to: string) => void; remove?: () => void; overlay?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const active = dreamActive(run);
@@ -16,7 +16,7 @@ export function DreamProgress({ run, busy, cancel, resume, again, alert, navigat
     .map(([phase, label]) => [phase, phase === "review" && run.environment?.after === 0 ? "整理未核对的推演" : label] as const);
   const index = steps.findIndex(([phase]) => run.phase === phase);
   const updates = run.updates?.slice(-4) ?? [];
-  return <BookPage page="dprog" title={t(active ? "正在入梦" : dreamStatuses[run.status])} sub={dreamTitle(run)}>
+  return <BookPage page="dprog" title={t(active ? "正在入梦" : dreamStatuses[run.status])} sub={dreamTitle(run)} overlay={overlay}>
     <div className="wr">
       {alert}
       <div className="prog">
@@ -47,6 +47,7 @@ export function DreamProgress({ run, busy, cancel, resume, again, alert, navigat
           {run.resumable && <button type="button" className="btn" disabled={busy} onClick={resume}>{t("继续核对")}</button>}
           {!active && !run.report && <button type="button" className="btn" disabled={busy} onClick={again}>{t("重新入梦")}</button>}
           {!active && run.report && <button type="button" className="btn red" onClick={() => navigate(`/dreams/${run.id}`)}>{t("醒来")}</button>}
+          {remove && <button type="button" className="lk sm" onClick={remove}>{t("删除梦境")}</button>}
         </div>
       </div>
     </div>

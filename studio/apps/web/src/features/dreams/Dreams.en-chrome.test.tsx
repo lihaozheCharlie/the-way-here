@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dreamTitle, type DreamCollection, type DreamCitation, type DreamEnvironment, type DreamFinding, type DreamPoint, type DreamPointCandidate, type DreamReport, type DreamRun, type DreamRunListItem } from "@the-way-here/shared";
 import { Dreams } from "./Dreams";
-import { DescribeDream, PrepareDream } from "./DreamInputs";
+import { DescribeDream, PointTools, PrepareDream } from "./DreamInputs";
 import { enMessages } from "../../shared/i18n/en-messages";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
@@ -144,7 +144,7 @@ describe("English dreams chrome", () => {
     expect(list).toContain("Entry point");
     expect(list).toContain("Saved insights (2)");
     expect(list).toContain("See the future ›");
-    for (const label of ["Queued", "Dreaming", "Ready", "Partly done", "Thin evidence", "Check unfinished", "Stopped", "Unchecked dream", "Open the dream →"]) expect(list).toContain(label);
+    for (const label of ["Queued", "Dreaming", "Ready", "Partly done", "Thin evidence", "Check unfinished", "Stopped", "Unchecked dream"]) expect(list).toContain(label);
     expect(list).not.toMatch(CJK);
     serve({ ...full, runs: [], points: [], workspace: { ...workspace, described: [] } });
     const empty = withoutTitles(chromeText(page("/dreams")), []);
@@ -160,9 +160,17 @@ describe("English dreams chrome", () => {
 
   it("renders entry points, describing one, and preparing one in English", () => {
     serve(full);
+    const statics = (element: React.ReactElement) => chromeText(renderToStaticMarkup(<MemoryRouter>{element}</MemoryRouter>));
     const points = chromeText(page("/dreams/points"));
-    for (const label of ["By life stage", "Described by me · 1", "Dream from here", "Unsave entry point", "Not a fork. Ignore", "View the original chat", "Date to be confirmed", "Rediscover", "+ Describe an entry point"]) expect(points).toContain(label);
+    for (const label of ["By life stage", "Described by me · 1", "Date to be confirmed", "Rediscover", "+ Describe an entry point"]) expect(points).toContain(label);
     expect(points).not.toMatch(CJK);
+    // 收藏、忽略、看原始依据跟着入梦准备页走，在它的页眉上。
+    const tools = (point: DreamPointCandidate, preference?: "saved" | "ignored" | null) => statics(<PointTools point={point} preference={preference} busy={false} prefer={() => undefined} peek={() => undefined} />);
+    const saved = tools(candidate({ suggestedDecisionAt: range }), "saved");
+    for (const label of ["Unsave entry point", "Not a fork. Ignore"]) expect(saved).toContain(label);
+    expect(tools(candidates[4]!)).toContain("View the original chat");
+    expect(tools({ ...described })).toContain("Save entry point");
+    expect(saved).not.toMatch(CJK);
     serve({ ...full, points: [], workspace: { ...workspace, described: [] } });
     expect(chromeText(page("/dreams/points"))).toContain("No entry points to find automatically yet");
     expect(chromeText(page("/dreams/points?tab=mine"))).toContain("You haven’t described an entry point yet");
@@ -171,7 +179,6 @@ describe("English dreams chrome", () => {
     expect(describe).toContain("Save and dream");
     expect(describe).not.toMatch(CJK);
     expect(chromeText(page("/dreams/prepare"))).toContain("Choose an entry point first");
-    const statics = (element: React.ReactElement) => chromeText(renderToStaticMarkup(<MemoryRouter>{element}</MemoryRouter>));
     const prepare = (props: Partial<React.ComponentProps<typeof PrepareDream>>) => statics(<PrepareDream point={candidate({ suggestedDecisionAt: range })} busy={false} start={() => undefined} inspect={noop} recommend={recommend} cancel={() => undefined} {...props} />);
     const ready = prepare({ environment });
     for (const label of ["Entry point T", "I remember it differently. Edit", "Suggest what-ifs", "1 year after T", "Up to now", "Confidence cap Fairly high"]) expect(ready).toContain(label);

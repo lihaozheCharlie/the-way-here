@@ -138,7 +138,8 @@
 .book-stage .cc.has-aside .cc .cap { padding-right: 0; }
 .book-stage .cc-h { margin-top: 22px; break-after: avoid; }
 .book-stage .cc-h .pencil-note { margin-top: -4px; }
-/* 目录行的小注最多两行：一行放不下的一段话，在目录里只起认路的作用，全文翻过去再读。 */
+/* 目录行的名字最多两行（一句洞察、一个梦的标题都可能长）；小注也一样：在目录里只起认路的作用，全文翻过去再读。 */
+.book-stage .cc .ti .nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .book-stage .cc .ti .ds { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .book-stage .ti .mt { font-family: var(--type); font-size: 12px; color: var(--pencil); flex: none; margin-left: 10px; white-space: nowrap; }
 .book-stage .wr.has-fold { display: flex; flex-direction: column; }
@@ -176,8 +177,8 @@
 .book-stage .top { height: 34px; display: flex; align-items: center; gap: 20px; }
 .book-stage .top .home { position: static; font-size: 20px; padding-bottom: 0; line-height: 1; }
 .book-stage .top .tr { margin-left: auto; padding-right: 170px; display: flex; align-items: center; gap: 14px; font-family: var(--type); font-size: 12px; color: var(--pencil); letter-spacing: .08em; }
-.book-stage .top .tr button { color: var(--ink-2); border-bottom: 1px dashed currentColor; }
-.book-stage .top .tr button:hover:not(:disabled) { color: var(--stamp); }
+.book-stage .top .tr :is(button, a) { color: var(--ink-2); border-bottom: 1px dashed currentColor; }
+.book-stage .top .tr :is(button, a):hover:not(:disabled) { color: var(--stamp); }
 .book-stage .top .tr button:disabled { opacity: .3; }
 .book-stage .top .tr .f.on { color: var(--stamp); border-bottom-style: solid; }
 .book-stage .ph { display: block; height: 102px; min-height: 0; padding: 10px 0 0; }

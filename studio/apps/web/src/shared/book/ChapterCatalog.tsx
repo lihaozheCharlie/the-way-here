@@ -66,9 +66,9 @@ export function ChapterCatalog({ label, caption, groups, pager, aside, empty, cl
     {aside ? <div className="cc-aside">{aside}</div> : null}
     {pager
       ? <nav className="cc-list pgs" aria-label={label} ref={pager[0]}>
-        <div className="cols cat" ref={pager[1]}>{caption ? <div className="cap">{caption}</div> : null}{listed.length ? rows : empty}</div>
+        <div className="cols cat" ref={pager[1]}>{caption ? <div className="cap">{caption}</div> : null}{listed.length ? rows : empty ? <div data-catalog-empty>{empty}</div> : null}</div>
         {listed.length ? <PagerMore pager={pager[2]} className="ccmore" /> : null}
       </nav>
-      : <nav className="cc-list" aria-label={label}>{caption ? <div className="cap">{caption}</div> : null}{listed.length ? rows : empty}</nav>}
+      : <nav className="cc-list" aria-label={label}>{caption ? <div className="cap">{caption}</div> : null}{listed.length ? rows : empty ? <div data-catalog-empty>{empty}</div> : null}</nav>}
   </div>;
 }

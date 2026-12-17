@@ -107,6 +107,7 @@ export const enMessages: Record<string, string> = {
   "${count} 位人物，关系网络": "${count} people, with their web of relationships",
   "人物目录，关系网络": "A catalog of people and their web of relationships",
   "主线、循环、现实系统、思维模型": "Personal threads, loops, everyday systems, mental models",
+  "梦醒之后，想留下的那几句可以收进这里。": "After a dream wakes, keep the lines you want to bring back here.",
   "正在把整理出的理解摊开…": "Spreading out what has been understood so far…",
   "个人操作系统": "Your personal operating system",
   "把主线、循环、现实系统和思维模型收在一页，随时回来看。": "Threads, loops, everyday systems and mental models, kept on one page to return to.",

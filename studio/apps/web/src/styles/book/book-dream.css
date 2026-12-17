@@ -2,15 +2,6 @@
 .book-stage .ask input { font-size: 26px; }
 .book-stage .lh2 { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
 .book-stage .lh2 .h2 small { font-family: var(--type); font-size: 12px; color: var(--pencil); }
-.book-stage .dgrid { position: absolute; left: 0; right: 0; top: 204px; bottom: 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 0 30px; align-content: start; }
-.book-stage .dcard { position: relative; padding: 10px 0 8px; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 40%, transparent); }
-.book-stage .dc { display: block; width: 100%; text-align: left; }
-.book-stage .dc b { display: block; font-family: var(--hand); font-weight: 400; font-size: 23px; line-height: 1.3; padding-right: 18px; }
-.book-stage .dc em { display: block; font-style: normal; font-size: 12px; color: var(--ink-2); min-height: 18px; }
-.book-stage .dc small { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--pencil); }
-.book-stage .dc:hover b { color: var(--stamp); }
-.book-stage .dx { position: absolute; right: 0; top: 8px; font-size: 20px; color: var(--pencil); line-height: 1; }
-.book-stage .dx:hover { color: var(--stamp); }
 .book-stage .dst { font-family: var(--type); font-size: 11px; letter-spacing: .08em; color: var(--ink-2); border: 1px solid currentColor; padding: 0 6px; display: inline-block; margin: 0 6px 2px 0; }
 .book-stage .dst.live { color: var(--stamp); }
 .book-stage .dfork { display: block; width: 100%; height: 46px; }
@@ -19,23 +10,6 @@
 @keyframes dash {
  to { stroke-dashoffset: -32; }
 }
-.book-stage .plist {
- position: absolute;
- left: 0;
- right: 0;
- top: 46px;
- bottom: 0;
- padding-right: 8px;
- overflow-y: auto;
- scrollbar-width: thin;
- scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent;
-}
-.book-stage .gh { font-family: var(--hand); font-weight: 400; font-size: 25px; margin: 8px 0 0; color: var(--ink); }
-.book-stage .pt { display: flex; justify-content: space-between; gap: 16px; width: 100%; text-align: left; padding: 8px 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 40%, transparent); }
-.book-stage .pt b { display: block; font-family: var(--hand); font-weight: 400; font-size: 22px; }
-.book-stage .pt small { display: block; font-size: 12px; color: var(--pencil); }
-.book-stage .pt:hover b, .book-stage .pt.on b { color: var(--stamp); }
-.book-stage .pb { padding: 6px 0 10px 16px; }
 .book-stage .dact { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
 .book-stage .dempty { padding: 30px 0; }
 .book-stage .dempty b { display: block; font-family: var(--hand); font-weight: 400; font-size: 28px; margin-bottom: 10px; }
@@ -138,31 +112,10 @@
 .book-stage .evd time { font-size: 11px; color: var(--pencil); margin-left: 8px; }
 .book-stage .evd p { font-size: 13px!important; font-style: italic; margin: 0; }
 .book-stage .tk { break-inside: avoid-column; }
-.book-stage .ins { padding: 10px 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 40%, transparent); }
-.book-stage .ins p { font-family: var(--hand); font-size: 23px; line-height: 1.5; }
 .book-stage .ask .btn { flex: none; }
-.book-stage .dgrid { top: 176px!important; }
 
 /* 梦境页签按手记版式重排后补的规则。 */
 .book-stage .ask-note { margin: 8px 0 2px; }
-/* 入梦点与洞察列表：分栏翻页，不再整页滚动。 */
-.book-stage .pgs.dpts { top: 46px; bottom: 4px; left: 0; right: 0; width: auto; }
-.book-stage .pgs.dinsl { top: 46px; bottom: 4px; left: 0; right: 0; width: auto; }
-/* 标题行不拆开。展开后的内容可以跨栏接着排（整块 .dpt 和 .pb 不设 avoid），标题留在原处；里面每一行、每一组按钮自己不拆。 */
-.book-stage .pgs .dlist .pt, .book-stage .pgs .dlist .ins, .book-stage .pgs .dlist .dempty { break-inside: avoid; }
-.book-stage .pgs .dlist .pb :is(.kv, .dact, .dm) { break-inside: avoid; }
-.book-stage .dlist .dpt[open] > .pt b { color: var(--stamp); }
-.book-stage .dlist .dpt summary { list-style: none; }
-.book-stage .dlist .dpt summary::-webkit-details-marker { display: none; }
-.book-stage .dlist .pt b { display: block; font-family: var(--hand); font-weight: 400; font-size: 22px; }
-/* 发现依据有长有短，这一行只留一行，全文放在展开后的「发现依据」里。 */
-.book-stage .dlist .pt small { display: block; font-size: 12px; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.book-stage .dlist .pt > span:first-child { min-width: 0; }
-.book-stage .dlist .pt .dst { flex: none; margin-top: 2px; white-space: nowrap; }
-/* 阶段是这一组的标题：手写的阶段名，25 高。它本身也是能入梦的点，点开和别的行一样；没点开时不和下一行分开。 */
-.book-stage .dlist .dpt.stage > summary.gh { display: flex; justify-content: space-between; align-items: center; gap: 16px; line-height: 25px; cursor: pointer; }
-.book-stage .dlist .dpt.stage > summary.gh:hover, .book-stage .dlist .dpt.stage[open] > summary.gh { color: var(--stamp); }
-.book-stage .dlist .dpt.stage:not([open]) { break-after: avoid; }
 .book-stage .dempty .btn, .book-stage .dempty button { margin-top: 12px; }
 .book-stage .dempty p { font-size: 13px; color: var(--pencil); margin-top: 4px; }
 /* 首页筛选后为空：一行小字。操作按钮上方的错误句在按钮那一组里独占一行。 */
@@ -194,3 +147,14 @@
 .dream-notice a:hover { color: var(--stamp); }
 .dream-notice button { flex: none; border: none; background: none; color: var(--pencil); font-size: 20px; line-height: 1; cursor: pointer; }
 .dream-notice button:hover { color: var(--stamp); }
+/* 梦境入口：上面是写的一段，下面是做过的梦，一行一个（ChapterCatalog）；入梦点和洞察也是目录，筛选用文件夹页签。 */
+.book-stage .dream-home > .lh2 { margin-top: 8px; }
+.book-stage .points-catalog > .book-note { margin-bottom: 2px; }
+/* 入梦点按人生阶段看：阶段名是组标题，它自己也是能入梦的一行，所以写成手写体、点得动。 */
+.book-stage .cc-pick { font-family: var(--hand); font-weight: 400; font-size: 25px; line-height: 1.3; color: var(--ink); text-align: left; border-bottom: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
+.book-stage .cc-pick:hover { color: var(--stamp); }
+/* 表单里的一组选项（梦多远、写信方式）：排成一行的小页签，选中的那一个下面划一道。 */
+.book-stage .lt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.book-stage .lt button { font-family: var(--hand); font-size: 20px; color: var(--ink-2); padding: 2px 12px 1px; border-bottom: 2px solid transparent; }
+.book-stage .lt button:hover { color: var(--stamp); }
+.book-stage .lt button.on { color: var(--stamp); border-bottom-color: var(--stamp); }

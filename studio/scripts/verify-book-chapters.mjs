@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { openBook } from './book-session.mjs';
+import { DREAM_ID, seedDream } from './dream-fixture.mjs';
 
 // 按书的设计原则走一遍每一页，并给走过的每一页留一张截图：每一章从目录开始，目录里点一条直接翻到一页纸，
 // 纸上的内容铺满正文，页眉只留必要的按钮。真实构建 + 匿名演示库，不需要模型。
@@ -52,7 +53,8 @@ function pageFindings(expected) {
   if (tools > 5) findings.push({ kind: 'too many tools', detail: `页眉上有 ${tools} 个按钮` });
   if (layout === 'catalog') {
     const entries = inner.querySelectorAll('[data-catalog] [data-entry]').length;
-    if (!entries) findings.push({ kind: 'empty catalog', detail: '目录里没有一条能点过去' });
+    // 一条都没有时，页面上要明说这是空的；只是没画出来不算。
+    if (!entries && !inner.querySelector('[data-catalog] [data-catalog-empty]')) findings.push({ kind: 'empty catalog', detail: '目录里没有一条能点过去，也没有说空着' });
   }
   if (layout === 'sheet') {
     const area = inner.querySelector(':scope > .wr');
@@ -69,7 +71,7 @@ function pageFindings(expected) {
 }
 
 try {
-  book = await openBook({ locale: flags.locale, width: flags.width ? Number(flags.width) : undefined, height: flags.height ? Number(flags.height) : undefined });
+  book = await openBook({ locale: flags.locale, width: flags.width ? Number(flags.width) : undefined, height: flags.height ? Number(flags.height) : undefined, seed: seedDream });
   main = book.main;
   const { stage, tab, settled } = book;
   const events = [];
@@ -102,10 +104,13 @@ try {
     { id: 'people', page: 'people', layout: 'catalog', to: '/relationships' },
     // 人与世界没有自己的纸页：点一个人直接翻到他的那一页。
     { id: 'person', page: 'read', layout: 'sheet', to: data.page && `/page/${data.page.split('/').map(encodeURIComponent).join('/')}?from=people` },
-    { id: 'dream', page: 'dream', layout: 'catalog', click: () => tab('dream').click() },
+    // 梦境入口是一页可以写的纸，下面列着做过的梦；那个梦是走查前放进去的（dream-fixture.mjs）。
+    { id: 'dream', page: 'dream', layout: 'write', click: () => tab('dream').click() },
     { id: 'dpoints', page: 'dpoints', layout: 'catalog', to: '/dreams/points' },
     { id: 'dins', page: 'dins', layout: 'catalog', to: '/dreams/insights' },
     { id: 'ddesc', page: 'ddesc', layout: 'write', to: '/dreams/describe' },
+    { id: 'ddetail', page: 'ddetail', layout: 'sheet', to: `/dreams/${DREAM_ID}` },
+    { id: 'dprog', page: 'dprog', layout: 'sheet', to: `/dreams/${DREAM_ID}/progress` },
     { id: 'future', page: 'future', layout: 'sheet', to: '/predict-self' },
     { id: 'search', page: 'search', layout: 'catalog', to: `/search?q=${encodeURIComponent(flags.locale === 'en' ? 'Hangzhou' : '杭州')}` },
     { id: 'read', page: 'read', layout: 'sheet', to: data.page && `/page/${data.page.split('/').map(encodeURIComponent).join('/')}` },
