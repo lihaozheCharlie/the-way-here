@@ -18,6 +18,9 @@
 .app-shell.book-app .book-stage .organized-sources-page .source-global-search input { font-family: var(--hand); font-size: 17px; }
 .app-shell.book-app .book-stage .organized-sources-page .source-import-menu button { border: 1.5px solid var(--ink); border-radius: 2px; background: color-mix(in srgb, var(--white) 25%, transparent); color: var(--ink); font-family: var(--type); font-size: 12px; letter-spacing: .14em; }
 .app-shell.book-app .book-stage .organized-sources-page .source-import-menu button:hover:not(:disabled) { background: var(--ink); color: var(--book-on-ink); }
+/* 工具栏有时很挤（英文、筛选里多一个带数字的「待构建」页签时）：「导入资料」这一组不被压扁，先让搜索框收窄，还不够就整组换到下一行，不伸出正文右边缘。 */
+.app-shell.book-app .book-stage .organized-sources-page .source-toolbar-actions { flex: none; }
+.app-shell.book-app .book-stage .organized-sources-page .source-discovery-tools { flex-wrap: wrap; }
 .app-shell.book-app .book-stage .organized-sources-page :is(.folder-tree-row, .source-file-row) { border-radius: 0; }
 .app-shell.book-app .book-stage .organized-sources-page .folder-tree-row.selected { background: none; color: var(--stamp); box-shadow: inset 2px 0 0 var(--stamp); }
 .app-shell.book-app .book-stage .organized-sources-page .source-file-row { border: 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 45%, transparent); background: none; }
