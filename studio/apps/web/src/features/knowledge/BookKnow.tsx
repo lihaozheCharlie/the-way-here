@@ -7,7 +7,7 @@ import { bookPageById } from "../../shared/book/registry";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { insightCardDetail, insightExcerpt, insightSectionText, cycleRows, cycleSegments, mentalModelPanels } from "../../features/overview/insights-model";
+import { insightCardDetail, insightExcerpt, insightSectionText, cycleRows, cycleSegments, mentalModelPanels, presentedCard, presentedModel } from "../../features/overview/insights-model";
 import { shownTags } from "./BookInsight";
 import { resolveThinkingModels } from "./thinking-models";
 
@@ -51,12 +51,15 @@ export function BookKnow({ revision }: { revision: number }) {
   const updates = (pages || []).filter((page) => knowCategories.has(page.category) && !page.title.includes("总览"))
     .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)).slice(0, 2);
 
-  const line = lines.data?.[0];
+  // 演示库的英文界面用种子文档的对应小节；其余知识库直接用卡片自带的小节。
+  const present = (card: StructuredCard) => presentedCard(card, demo);
+  const line = lines.data?.map(present)[0];
   const linePage = pages?.find((page) => page.id === line?.id);
-  const cycle = cycles.data?.[0];
-  const systemList = systems.data || [];
+  const cycle = cycles.data?.map(present)[0];
+  const systemList = (systems.data || []).map(present);
   const model = resolveThinkingModels(modelCards.data, legacyModels.data)[0];
-  const modelPanels = model ? mentalModelPanels(model.body) : undefined;
+  const modelCard = model ? presentedModel(model, modelCards.data, demo) : undefined;
+  const modelPanels = modelCard ? mentalModelPanels(modelCard.sections.map((section) => `${section.heading}\n${section.body}`).join("\n\n")) : undefined;
 
   if (loading) {
     return <BookPage page="know" title={t("已有理解")} sub={t("整理出来的主线、阶段与人")}>
@@ -98,7 +101,7 @@ export function BookKnow({ revision }: { revision: number }) {
                 {line ? <button type="button" className="lk" onClick={() => go(insightTo("line", line.id))}>{t("查看全部")} ›</button> : null}</div>
               {line ? <>
                 <div className="dgt">{digestTitle(line)}</div>
-                <p className="dgx">{insightExcerpt(insightCardDetail(line, ["核心判断"]), 110)}</p>
+                <p className="dgx">{insightExcerpt(insightCardDetail(line, ["核心判断", "Core judgment"]), 110)}</p>
                 {linePage?.tags?.length ? <TagSummary tags={linePage.tags} title={line.title} limit={2} /> : null}
               </> : <p className="dgx">{lines.loading ? t("正在读取…") : t("还没有形成个人主线。记下几段经历之后，这里会长出来。")}</p>}
             </div>

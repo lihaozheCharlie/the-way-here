@@ -1,5 +1,7 @@
 import { tr } from "../../shared/i18n";
+import type { useDemoLabels } from "../../shared/i18n";
 import type { StructuredCard } from "@the-way-here/shared";
+import type { ThinkingModel } from "../knowledge/thinking-models";
 
 const calibrationKeywords = /边界|反例|不适用|不能|避免|代价|限制|风险|区分|boundar|counterexample|does not apply|avoid|cost|limit|risk|distinguish/i;
 
@@ -20,9 +22,26 @@ export function insightCardDetail(card: StructuredCard, preferredHeadings: strin
   return plainInsightText(preferred?.body || card.sections[0]?.body || card.excerpt);
 }
 
+/** 种子文档的小节名中英各一个，按哪一个找到都算。 */
+const seedEnglishHeading: Record<string, string> = { "核心判断": "Core judgment", "循环": "The loop", "代价": "costs", "中断": "Break point" };
+
 export function insightSectionText(card: StructuredCard, heading: string): string {
-  const section = card.sections.find((candidate) => candidate.heading.includes(heading));
+  const english = seedEnglishHeading[heading];
+  const section = card.sections.find((candidate) => candidate.heading.includes(heading) || (english && candidate.heading.includes(english)));
   return plainInsightText(section?.body || "");
+}
+
+type DemoSections = Pick<ReturnType<typeof useDemoLabels>, "sections">;
+
+/** 演示库的英文界面用种子文档的对应小节；其余知识库直接用卡片自带的小节。 */
+export function presentedCard(card: StructuredCard, demo: DemoSections): StructuredCard {
+  const english = demo.sections(card.id, card.excerpt);
+  return english ? { ...card, sections: english } : card;
+}
+
+export function presentedModel(model: ThinkingModel, cards: StructuredCard[] | undefined, demo: DemoSections): StructuredCard {
+  const card = cards?.find((item) => item.id === model.pageId);
+  return presentedCard({ id: model.pageId, title: model.title, excerpt: card?.excerpt ?? model.excerpt ?? "", sections: model.sections }, demo);
 }
 
 export function insightCoreJudgment(card: StructuredCard): string {
@@ -35,7 +54,7 @@ export function insightExcerpt(value: string, length = 150): string {
 }
 
 function firstSentence(text: string): string {
-  return text.split("。")[0]?.trim() || text.trim();
+  return text.split(/。|[.!?](?=\s|$)/)[0]?.trim() || text.trim();
 }
 
 /** 流程里用箭头连起来的几步；最后一步只取第一句，后面的解释不挤在箭头上。 */

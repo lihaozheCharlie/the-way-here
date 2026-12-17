@@ -7,7 +7,7 @@ import { useBookTurn } from "../../shared/book/turn";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { cycleRows, cycleSegments, insightCardDetail, insightExcerpt } from "../../features/overview/insights-model";
+import { cycleRows, cycleSegments, insightCardDetail, insightExcerpt, presentedCard, presentedModel } from "../../features/overview/insights-model";
 import { resolveThinkingModels } from "./thinking-models";
 import { BookPageReader } from "./BookPageReader";
 
@@ -95,25 +95,12 @@ export function BookInsight({ revision }: { revision: number }) {
   const { data: pages } = useApi<WikiPageSummary[]>("/api/pages?sources=false", revision);
   const lifeMap = useApi<LifeMapView>("/api/views/life-map", revision);
 
-  // 演示库的英文界面用种子文档的对应小节；其余知识库直接用卡片自带的小节。
-  const present = (card: StructuredCard): StructuredCard => {
-    const english = demo.sections(card.id, card.excerpt);
-    return english ? { ...card, sections: english } : card;
-  };
+  const present = (card: StructuredCard) => presentedCard(card, demo);
   const byKind: Record<InsightKind, StructuredCard[] | undefined> = {
     line: lines.data?.map(present),
     loop: cycles.data?.map(present),
     sys: systems.data?.map(present),
-    model: resolveThinkingModels(modelCards.data, legacyModels.data).map((model) => {
-      const card = (modelCards.data || []).find((item) => item.id === model.pageId);
-      const english = card ? demo.sections(card.id, card.excerpt) : undefined;
-      return {
-        id: model.pageId,
-        title: model.title,
-        excerpt: model.excerpt ?? "",
-        sections: english ?? model.sections,
-      };
-    }),
+    model: resolveThinkingModels(modelCards.data, legacyModels.data).map((model) => presentedModel(model, modelCards.data, demo)),
   };
 
   const stageIds = useMemo(() => new Set((lifeMap.data?.stages || []).map((stage) => stage.page.id)), [lifeMap.data]);

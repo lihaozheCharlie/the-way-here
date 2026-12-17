@@ -251,6 +251,58 @@ describe("English chrome", () => {
     expect(chromeText(settings)).not.toMatch(CJK);
   });
 
+  const seedCard = (relativePath: string, sections: Array<{ heading: string; body: string }>) => ({ id: relativePath.replace(/\.md$/, ""), title: relativePath.split("/").pop()!.replace(/\.md$/, ""), excerpt: demoSeedExcerpts[relativePath]!, sections } as StructuredCard);
+  const seedLine = () => seedCard("wiki/01 个人主线/从热血自责到可持续的行动.md", [{ heading: "核心判断", body: "早年的行动常由评价、热血和自责点燃。" }]);
+  const seedCycle = () => seedCard("wiki/04 反复循环/立志中断后又重新开始.md", [{ heading: "循环", body: "对自己提出很高要求 → 热情启动。" }, { heading: "有效部分与代价", body: "愿意反思。" }, { heading: "中断点", body: "把目标缩小。" }]);
+  const seedSystems = () => [seedCard("wiki/06 现实系统/家庭系统.md", [{ heading: "当前定义", body: "家庭包括阿宁。" }]), seedCard("wiki/06 现实系统/注意力系统.md", [{ heading: "当前定义", body: "注意力在工作交付之间分配。" }])];
+  const seedModel = () => seedCard("wiki/09 思维模型/把评价当信息，不当判决.md", [{ heading: "模型定义", body: "当评价被用来判断“我这个人行不行”。" }]);
+
+  it("shows the demo library's seed text in English on the Understanding overview and the loop page", () => {
+    mocks.useApi.mockImplementation((url: string) => {
+      if (url === "/api/vault") return { data: vault, loading: false };
+      if (url === "/api/views/cards/personal-lines") return { data: [seedLine()], loading: false };
+      if (url === "/api/views/cards/cycles") return { data: [seedCycle()], loading: false };
+      if (url === "/api/views/cards/systems") return { data: seedSystems(), loading: false };
+      if (url === "/api/views/cards/mental-models") return { data: [seedModel()], loading: false };
+      if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
+      if (url === "/api/pages?sources=false") return { data: [], loading: false };
+      return { data: undefined, loading: false };
+    });
+    const know = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><BookKnow revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+    expect(know).toContain("Early action was often lit by evaluation, heat, and self-blame");
+    expect(know).toContain("Set a high bar for yourself → start with heat");
+    expect(know).toContain("Family includes everyday care with Aning and their daughter");
+    expect(know).toContain("When evaluation is used to decide \"am I good enough as a person,\"");
+    expect(know).not.toMatch(CJK);
+    const loop = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/insights?it=loop"]} ><ActiveLibraryProvider id="demo"><BookInsight revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+    expect(loop).toContain("Set a high bar for yourself → start with heat → everyday execution breaks");
+    expect(loop).toContain("Willingness to reflect and restart is real strength");
+    expect(loop).toContain("Shrink the goal to one action that fits an ordinary day.");
+    expect(loop).not.toMatch(CJK);
+  });
+
+  it("keeps a person's own text as written in every library but the demo one", () => {
+    const own = (id: string, sections: Array<{ heading: string; body: string }>) => ({ id, title: id, excerpt: "开头的摘要。", sections, updatedAt: "2026-03-12" }) as StructuredCard;
+    mocks.useApi.mockImplementation((url: string) => {
+      if (url === "/api/vault") return { data: vault, loading: false };
+      if (url === "/api/views/cards/personal-lines") return { data: [own("wiki/01 个人主线/我自己的主线", [{ heading: "核心判断", body: "我自己的一条主线。" }])], loading: false };
+      if (url === "/api/views/cards/cycles") return { data: [own("wiki/04 反复循环/我自己的循环", [{ heading: "循环", body: "被评价 → 急着证明。" }])], loading: false };
+      if (url === "/api/views/cards/systems") return { data: [own("wiki/06 现实系统/我自己的系统", [{ heading: "当前定义", body: "我自己的系统。" }])], loading: false };
+      if (url === "/api/views/cards/mental-models") return { data: [own("wiki/09 思维模型/我自己的模型", [{ heading: "模型定义", body: "我自己的模型。" }])], loading: false };
+      if (url === "/api/views/life-map") return { data: { stages: [] }, loading: false };
+      if (url === "/api/pages?sources=false") return { data: [], loading: false };
+      return { data: undefined, loading: false };
+    });
+    for (const libraryId of ["demo", "personal"]) {
+      const know = chromeText(renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id={libraryId}><BookKnow revision={0} /></ActiveLibraryProvider></MemoryRouter>)).replace(/\s+/g, " ");
+      expect(know).toContain("我自己的一条主线。");
+      expect(know).toContain("Expand loop 被评价 → 急着证明 Everyday systems");
+      expect(know).toContain("我自己的系统。");
+      expect(know).toContain("我自己的模型。");
+      expect(know).toContain("Personal thread");
+    }
+  });
+
   it("renders the insight page and relationship rows in English", () => {
     const lineId = "wiki/01 个人主线/从证明自己到建设选择权";
     const line = { id: lineId, title: "从证明自己到建设选择权", excerpt: demoSeedExcerpts[`${lineId}.md`]!, sections: [{ heading: "早年", body: "想摆脱被评价。" }] } as StructuredCard;
