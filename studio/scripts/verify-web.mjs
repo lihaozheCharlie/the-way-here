@@ -127,7 +127,7 @@ validation:
   record('all ten main routes load at desktop and narrow browser widths');
 
   await go('/search?q=' + encodeURIComponent('浏览器样例'), 'search');
-  await page.locator('#main-content .srow [data-to^="/page/sources/"]').first().click();
+  await page.locator('#main-content [data-catalog] [data-to^="/page/sources/"]').first().click();
   await settle('log');
   await expect(page.locator('#main-content')).toContainText('仅用于匿名 Web 功能验收');
   record('search finds and opens indexed source content');

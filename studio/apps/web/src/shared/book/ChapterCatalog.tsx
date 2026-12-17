@@ -17,6 +17,8 @@ export type CatalogEntry = {
   to?: string;
   pick?: () => void;
   active?: boolean;
+  /** 指在这一行上时显示的一句话，比如它来自哪个文件。 */
+  title?: string;
 };
 
 export type CatalogGroup = { key: string; heading?: ReactNode; note?: ReactNode; entries: CatalogEntry[] };
@@ -58,8 +60,8 @@ export function ChapterCatalog({ label, caption, groups, pager, aside, empty, cl
       </>;
       const cls = `ti${entry.small ? " s" : ""}${entry.active ? " on" : ""}`;
       return entry.to
-        ? <Link key={entry.key} className={cls} to={entry.to} data-entry data-to={entry.to} data-page={page?.id} aria-current={entry.active ? "page" : undefined} onClick={entry.pick ? (event: React.MouseEvent) => { event.preventDefault(); entry.pick?.(); } : undefined}>{inner}</Link>
-        : <button key={entry.key} type="button" className={cls} data-entry data-to={entry.to} data-page={page?.id} aria-current={entry.active ? "page" : undefined} disabled={!entry.pick} onClick={entry.pick}>{inner}</button>;
+        ? <Link key={entry.key} className={cls} to={entry.to} data-entry data-to={entry.to} data-page={page?.id} title={entry.title} aria-current={entry.active ? "page" : undefined} onClick={entry.pick ? (event: React.MouseEvent) => { event.preventDefault(); entry.pick?.(); } : undefined}>{inner}</Link>
+        : <button key={entry.key} type="button" className={cls} data-entry data-to={entry.to} data-page={page?.id} title={entry.title} aria-current={entry.active ? "page" : undefined} disabled={!entry.pick} onClick={entry.pick}>{inner}</button>;
     }),
   ]);
   return <div className={`cc${aside ? " has-aside" : ""}${className ? ` ${className}` : ""}`} data-catalog>

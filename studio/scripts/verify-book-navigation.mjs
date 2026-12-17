@@ -190,7 +190,7 @@ validation:
   await page.keyboard.press('Enter');
   await settled('search');
   record('目录上写一个词，翻到找一找');
-  const found = page.locator('#main-content .srow [data-to]').first();
+  const found = page.locator('#main-content [data-catalog] [data-to]').first();
   if (await found.waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false)) {
     await found.click();
     await expect(stage()).toHaveAttribute('data-book-page', /^(read|log)$/);

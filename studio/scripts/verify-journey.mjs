@@ -347,10 +347,10 @@ async function browse() {
   await step('j2-find-in-toc', 'J2', { when: bookOpen, action: async () => { await main.locator('.toc-find input').pressSequentially(flags.locale === 'en' ? 'Hangzhou' : '杭州'); await main.keyboard.press('Enter'); }, landmark: () => settled('search') });
   const found = async () => {
     if (!(await bookOpen()) || (await pageOf()) !== 'search') return false;
-    await expect(main.locator('#main-content .srow [role="status"]')).toHaveCount(0, { timeout: 5000 }).catch(() => {});
-    return (await main.locator('#main-content .srow [data-to]').count()) > 0;
+    await expect(main.locator('#main-content [data-catalog] [role="status"]')).toHaveCount(0, { timeout: 5000 }).catch(() => {});
+    return (await main.locator('#main-content [data-catalog] [data-to]').count()) > 0;
   };
-  await step('j2-open-find', 'J2', { when: found, action: () => main.locator('#main-content .srow [data-to]').first().click(), landmark: async () => {
+  await step('j2-open-find', 'J2', { when: found, action: () => main.locator('#main-content [data-catalog] [data-to]').first().click(), landmark: async () => {
     await expect(stage()).toHaveAttribute('data-book-page', /^(read|log)$/);
     await main.waitForTimeout(150);
     await expect(main.locator('.turn-sheet, .turn-under')).toHaveCount(0);
