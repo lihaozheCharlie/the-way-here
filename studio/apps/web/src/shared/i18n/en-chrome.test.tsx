@@ -110,7 +110,6 @@ describe("English chrome", () => {
   it("renders Now without Chinese in visible text or accessible names", () => {
     const html = renderNow();
     expect(html).toContain("Jot something down");
-    expect(html).toContain("Chat with Chai");
     expect(html).toContain("Recently written");
     expect(html).toContain("Questions worth talking about");
     expect(chromeText(html)).not.toMatch(CJK);

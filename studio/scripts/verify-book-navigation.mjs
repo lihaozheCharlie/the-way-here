@@ -38,11 +38,14 @@ const subpages = [
   ['dream', [
     ['dpoints', 'dream', toPoints, false],
     ['dins', 'dream', [click('[data-to="/dreams/insights"]', 'dins')], false],
-    ['futures', 'dream', [click('[data-to="/predict-self"]', 'futures')], false],
-    ['future', 'futures', [click('[data-to="/predict-self"]', 'futures'), firstEntry('future')], true],
     ['ddesc', 'dpoints', [type('form.ask .btn.red', 'ddesc', 'form.ask input', '如果当年我选了另一个专业')], false],
     // 入梦点是目录：点一行直接翻到入梦准备。
     ['dprep', 'dpoints', [...toPoints, click('[data-catalog] [data-entry]', 'dprep')], true],
+  ]],
+  // 看见未来在目录的「梦境」下面，不在梦境首页的页眉上：先回到目录，再点进去、点开一条路。
+  ['toc', [
+    ['futures', 'dream', [click('[data-to="/predict-self"]', 'futures')], false],
+    ['future', 'futures', [click('[data-to="/predict-self"]', 'futures'), firstEntry('future')], true],
   ]],
 ];
 
@@ -120,7 +123,8 @@ validation:
   const openTab = async tab => { await tabButton(tab).click(); await settled(tab); };
   const toDirectory = async () => { await page.locator('#main-content .top .home').first().click(); await settled('toc'); };
   const reach = async (tab, steps, needsData) => {
-    await openTab(tab);
+    // toc 不是页签：从哪个页签出发都一样，点书签带子回到目录。
+    if (tab === 'toc') { await openTab('dream'); await page.locator('.ribbon').click(); await settled('toc'); } else await openTab(tab);
     for (const step of steps) {
       const target = page.locator(`#main-content ${step.selector}`).first();
       if (needsData && !(await target.waitFor({ state: 'attached', timeout: 5000 }).then(() => true, () => false))) return false;

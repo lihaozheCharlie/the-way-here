@@ -143,7 +143,6 @@ describe("English dreams chrome", () => {
     expect(list).toContain(`${items.length} dreams`);
     expect(list).toContain("Entry point");
     expect(list).toContain("Saved insights (2)");
-    expect(list).toContain("See the future ›");
     for (const label of ["Queued", "Dreaming", "Ready", "Partly done", "Thin evidence", "Check unfinished", "Stopped", "Unchecked dream"]) expect(list).toContain(label);
     expect(list).not.toMatch(CJK);
     serve({ ...full, runs: [], points: [], workspace: { ...workspace, described: [] } });

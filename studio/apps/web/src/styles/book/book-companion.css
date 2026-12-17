@@ -78,6 +78,8 @@
  transform-origin: 100% 0;
 }
 .app-shell.book-app .book-stage .floating-agent-panel.is-open { animation: bin .3s ease-out; }
+/* 里面的对话层是绝对定位的：纸有了内边距之后，得让它在纸的 内容里定位，否则贴着纸边排出去。 */
+.app-shell.book-app .book-stage .floating-agent-panel .floating-agent-content { position: relative; }
 .app-shell.book-app .book-stage .floating-agent-panel .context-agent-header {
  position: relative;
  top: auto;

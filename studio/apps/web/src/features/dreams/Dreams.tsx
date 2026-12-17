@@ -238,7 +238,6 @@ function DreamHome({ runs, points, collection, preferences, filter, setFilter, e
     tools={<>
       <button type="button" data-to="/dreams/points" onClick={() => navigate("/dreams/points")}>{t("入梦点")}</button>
       <button type="button" data-to="/dreams/insights" onClick={() => navigate("/dreams/insights")}>{t("已收藏的洞察 ${count}", { count: collection.insights.length })}</button>
-      <button type="button" data-to="/predict-self" onClick={() => navigate("/predict-self")}>{t("看见未来 ›")}</button>
     </>} overlay={overlay}>
     <div className="wr has-fold dream-home">
       {alert}

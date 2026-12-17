@@ -6,7 +6,6 @@ import { useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { uiDateLocale, useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
-import { openContextAgent } from "../collaboration/model";
 import { generateTopics, readGeneratedTopics, useTalkTopics, type TalkTopic } from "./book-talks";
 
 type Row = { key: string; number: string; title: string; basis: string; to: string; topicId?: string };
@@ -72,7 +71,6 @@ export function BookTalks({ revision, libraryId }: { revision: number; libraryId
       tools={<>
         <button type="button" onClick={() => setHistoryOpen(true)}>{t("往期话题")}{topics.history.length ? ` (${topics.history.length})` : ""}</button>
         <button type="button" aria-pressed={directionOpen} onClick={() => setDirectionOpen((value) => !value)}>{t("换个方向 ›")}</button>
-        <button type="button" onClick={() => openContextAgent({ mode: "auto", view: "compose" })}>{t("直接跟小柴说 ›")}</button>
       </>}>
       <div className="wr talks">
         {closedId && closedTitle ? <p className="book-note undo" role="status">{t("已收起这个问题。")}<button type="button" className="lk" onClick={() => { topics.reopen(closedId); navigate("/questions", { replace: true, state: null }); }}>{t("撤销")}</button></p> : null}
