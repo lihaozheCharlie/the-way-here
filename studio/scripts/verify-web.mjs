@@ -316,9 +316,10 @@ validation:
     const events = page.locator('#main-content .evl .evr');
     for (let at = 0; at < await events.count() && !traced; at += 1) {
       await events.nth(at).click();
-      // 纸脚上的按钮要等这一页读完才画出来。
+      // 纸脚上有没有「在生活记录中打开」，要等这一页和生活记录清单都读回来才定；在那之前纸脚标着 aria-busy。
       const foot = page.locator('#main-content .ovl .ovf');
       await expect(foot).toBeVisible();
+      await expect(foot).not.toHaveAttribute('aria-busy', 'true');
       await expect(foot.locator('a')).not.toHaveCount(0);
       const back = foot.getByRole('link', { name: '在生活记录中打开 ›', exact: true });
       if (await back.count()) {
