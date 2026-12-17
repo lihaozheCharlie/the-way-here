@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { bookPageAt, bookTabFor, bookTabs, type BookTabId } from "../../shared/book/registry";
 import { currentLocale, useI18n } from "../../shared/i18n";
 import { leatherFor, spineLabel, volumeLabel } from "../../shared/book/volume";
 import { PageTurnHost, usePageLeaf } from "./PageTurn";
+import { useStageScale } from "./stageScale";
 import { updateNotice, useUpdates } from "../../features/desktop/AppUpdates";
-
-/** 设计稿的舞台尺寸：书按它排版，再整体缩放到窗口里。 */
-const STAGE_WIDTH = 1240;
-const STAGE_HEIGHT = 800;
 
 export type BookLibrary = { id: string; name: string };
 
@@ -25,22 +22,6 @@ export type BookShellProps = {
   floating?: ReactNode;
   children: ReactNode;
 };
-
-function fitScale(): number {
-  const width = typeof window.innerWidth === "number" ? window.innerWidth : STAGE_WIDTH;
-  const height = typeof window.innerHeight === "number" ? window.innerHeight : STAGE_HEIGHT;
-  return Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT) * 0.98;
-}
-
-function useStageScale() {
-  const [scale, setScale] = useState(fitScale);
-  useEffect(() => {
-    const fit = () => setScale(fitScale());
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
-  return scale;
-}
 
 const gearIcon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 const shutIcon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v18M13 8h3" /></svg>;
