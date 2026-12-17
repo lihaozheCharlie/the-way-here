@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties, type KeyboardEven
 import { useLocation, useNavigate } from "react-router-dom";
 import { bookPageAt, bookTabFor, bookTabs, type BookTabId } from "../../shared/book/registry";
 import { currentLocale, useI18n } from "../../shared/i18n";
-import { leatherFor, volumeLabel } from "../../shared/book/volume";
+import { leatherFor, spineLabel, volumeLabel } from "../../shared/book/volume";
 import { PageTurnHost, usePageLeaf } from "./PageTurn";
 import { updateNotice, useUpdates } from "../../features/desktop/AppUpdates";
 
@@ -105,7 +105,3 @@ export function BookShell({ closed, libraries, activeLibraryId, switching, onOpe
   </div>;
 }
 
-function spineLabel(name: string): string {
-  const characters = Array.from(name.trim());
-  return characters.length > 4 ? `${characters.slice(0, 3).join("")}…` : characters.join("");
-}

@@ -17,6 +17,8 @@ body {
 .book-desk { position: absolute; inset: 0; -webkit-app-region: drag; }
 .book-stage { -webkit-app-region: no-drag; }
 .book-stage.latin .tab { text-orientation: mixed; letter-spacing: .08em; }
+/* 书脊标签：汉字竖着放，拉丁字母横着排，否则十几个字母堆在一个小标签里。 */
+.book-stage.latin .bk span { text-orientation: mixed; letter-spacing: .06em; }
 .hand-latin { font-family: var(--serif); }
 /* 页脚的翻页按钮是一行带虚线的字。 */
 .book-stage .pf button { background: none; border: 0; border-bottom: 1px dashed currentColor; border-radius: 0; font-size: inherit; line-height: inherit; }

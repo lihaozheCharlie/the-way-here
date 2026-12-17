@@ -247,7 +247,7 @@ export const enMessages: Record<string, string> = {
   "章节标签": "Section tabs",
   "我的笔记本": "My libraries",
   "新建笔记本": "New library",
-  "演示库": "Demo library",
+  "演示库": "Demo",
   "轻轻点一下，翻开笔记": "A light tap opens the notebook",
   "我的": "My",
   "人生笔记": "Life Notes",
