@@ -1,0 +1,84 @@
+/* 看见未来：/predict-self 是「现在的我」和几条路的目录（ChapterCatalog）；?future=now 是四个维度的现状，一张表；
+   ?future=<编号> 是其中一条路，一页纸顺着排下去。 */
+.book-stage .fut-catalog > .fut-now { font-family: var(--hand); font-size: 23px; line-height: 34px; letter-spacing: .04em; margin: 6px 0 14px; max-width: 780px; }
+.book-stage .fut-catalog > .fut-now .pencil-note { display: block; margin-bottom: 4px; }
+.book-stage .fut-catalog > .fut-date { margin-top: 14px; }
+.book-stage .book-note.fut-stale .lk { margin-left: 14px; }
+/* 纸页上的正文：一段引子，下面是一节一节的小标题和清单。 */
+.book-stage .fut-sheet .cols.sh .fut-lead { text-indent: 0; font-family: var(--hand); font-size: 22px; line-height: 1.6; color: var(--ink); margin-bottom: 8px; }
+.book-stage .fut-sheet .cols.sh .fut-wildcard { text-indent: 0; margin: 0 0 10px; }
+.book-stage .fut-sheet .cols.sh .fut-label { font-family: var(--hand); font-weight: 400; font-size: 20px; margin-right: 10px; }
+.book-stage .fut-sheet .cols.sh .fut-list { padding-left: 1.4em; font-size: 15px; line-height: 1.85; color: var(--ink-2); }
+.book-stage .fut-sheet .cols.sh .fut-list li { margin-bottom: 2px; }
+.book-stage .fut-sheet .cols.sh .fut-stage { margin-bottom: 10px; }
+.book-stage .fut-sheet .cols.sh .fut-stage h4 { font-size: 19px; margin: 2px 0; }
+.book-stage .fut-sheet .cols.sh .fut-stage h4 i { font-style: normal; margin-right: 6px; }
+.book-stage .fut-sheet .cols.sh .fut-stage > .pencil-note { margin-top: 0; }
+.book-stage .fut-sheet .cols.sh .fut-actions small { display: block; font-size: 13px; line-height: 1.7; color: var(--pencil); }
+.book-stage .fut-sheet .cols.sh .fut-plain { text-indent: 0; font-size: 15px; line-height: 1.85; color: var(--ink-2); margin: 0 0 4px; }
+/* 四个维度：一道虚线隔开一个；标题后面跟着这一路它在涨还是在跌；现在、将来各一行，再往下是有利、要留意和要做的事。 */
+.book-stage .fut-sheet .cols.sh .fut-head { margin-top: 16px; padding-top: 10px; border-top: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); }
+.book-stage .fut-sheet .cols.sh .fut-head > h4 { font-size: 22px; margin: 0 0 4px; }
+.book-stage .fut-sheet .cols.sh .fut-verdict { font-family: var(--type); font-size: 11.5px; letter-spacing: .1em; color: var(--stamp); border: 1px solid currentColor; padding: 1px 8px; margin-left: 10px; vertical-align: 6px; }
+.book-stage .fut-sheet .cols.sh .fut-line { display: flex; gap: 12px; margin: 1px 0 4px; }
+.book-stage .fut-sheet .cols.sh .fut-line .pencil-note { flex: none; width: 34px; padding-top: 5px; margin-top: 0; }
+.book-stage .fut-sheet .cols.sh .fut-line p { flex: 1; text-indent: 0; margin: 0; }
+.book-stage .fut-sheet .cols.sh .fut-part > .pencil-note { margin-top: 8px; }
+/* 一个维度比一栏还长，拦不住它跨栏。拦得住的是自己成块的东西：带虚线的标题和它下面那行「现在」、一行「未来」、
+   一个阶段、一张带小注的清单。嵌在已经被跨栏切开的盒子里的 avoid 浏览器不认，所以这些都直接排在分栏里。
+   块自己不拆开，里面的标题和小注就不必再拉住后面的东西：留着的话，浏览器会把它们连成一串一起挪到下一栏。 */
+.book-stage .fut-sheet .cols.sh :is(.fut-head, .fut-part, .fut-stage, .fut-line, .fut-list > li) { break-inside: avoid; }
+.book-stage .fut-sheet .cols.sh :is(.fut-head, .fut-part, .fut-stage) > :is(h4, .pencil-note), .book-stage .fut-sheet .cols.sh .fut-gain { break-after: auto; }
+/* 经历依据去掉卡片样子：一句因果排在正文里；估计、什么会改变它、原文在哪，是右边窄栏里的小注。 */
+.book-stage .fut-sheet .cols.sh .prediction-evidence-summary { text-indent: 0; }
+.book-stage .fut-sheet .prediction-evidence-estimate { font-family: var(--type); font-size: 12px; letter-spacing: .1em; color: var(--stamp); line-height: 1.9; }
+.book-stage .fut-sheet .prediction-evidence-condition { font-size: 13.5px; line-height: 1.8; color: var(--ink-2); margin-top: 6px; }
+.book-stage .fut-sheet .prediction-basis :is(.prediction-caveats, .prediction-evidence-sources) { margin-top: 12px; font-size: 13.5px; line-height: 1.85; color: var(--ink-2); }
+.book-stage .fut-sheet .prediction-evidence-sources { padding-top: 10px; border-top: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); }
+.book-stage .fut-sheet .prediction-basis :is(.prediction-caveats, .prediction-evidence-sources) > summary { font-family: var(--serif); font-size: 13px; color: var(--ink-2); border-bottom: 1.5px solid color-mix(in srgb, var(--stamp) 60%, transparent); width: fit-content; padding: 0; }
+.book-stage .fut-sheet .prediction-caveats[open] > p { margin-top: 6px; }
+.book-stage .fut-sheet .prediction-clues > li { padding: 8px 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--rule) 35%, transparent); }
+.book-stage .fut-sheet .prediction-clues h3 { font-family: var(--hand); font-weight: 400; font-size: 17px; margin-top: 4px; }
+.book-stage .fut-sheet .prediction-source blockquote { font-size: 13.5px; line-height: 1.8; margin: 2px 0; }
+.book-stage .fut-sheet .prediction-source :is(a, summary) { font-size: 13px; color: var(--ink-2); }
+/* 现在的四个维度：整页宽的一张表，四行就放得下。 */
+.book-stage .fut-sheet.fut-now .sheet-main { width: auto; flex: 1 1 auto; min-width: 0; }
+.book-stage .fut-sheet.fut-now .sheet-main .pgs { width: auto; }
+.book-stage .fut-now-table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.75; color: var(--ink-2); margin-top: 4px; }
+.book-stage .fut-now-table :is(th, td) { text-align: left; vertical-align: top; padding: 10px 18px 10px 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); background: none; }
+.book-stage .fut-now-table thead th { font-family: var(--type); font-size: 12px; letter-spacing: .14em; font-weight: 400; color: var(--pencil); padding: 0 18px 6px 0; border-bottom: 0; }
+.book-stage .fut-now-table tbody th { font-family: var(--hand); font-weight: 400; font-size: 20px; color: var(--ink); white-space: nowrap; width: 1%; padding-right: 34px; }
+.book-stage .fut-now-table td ul { padding-left: 1.1em; list-style: disc; }
+.book-stage .fut-now-table tr { break-inside: avoid; }
+/* 想法那张浮层里的话。 */
+.book-stage .fut-thoughts p { font-size: 14.5px; line-height: 1.9; color: var(--ink-2); }
+/* 还没有预测时，这一页是一张说明纸：三步进度靠左排成一行，说明和按钮顺着正文走，不套卡片、不用胶囊按钮。 */
+.book-stage .fut-body .prediction-page { max-width: none; margin: 0; font-family: var(--serif); color: var(--ink-2); }
+.book-stage .fut-body .prediction-page :is(h1, h2) { font-family: var(--hand); font-weight: 400; letter-spacing: 0; }
+.book-stage .fut-body .prediction-unlock-progress { margin: 4px 0 24px; gap: 0; }
+.book-stage .fut-body .prediction-unlock-progress li { font-family: var(--type); font-size: 12px; letter-spacing: .1em; color: var(--pencil); }
+.book-stage .fut-body .prediction-unlock-progress li:not(:last-child)::after { height: 0; min-width: 56px; margin: 0 14px; background: none; border-top: 1.5px dashed color-mix(in srgb, var(--rule) 60%, transparent); }
+.book-stage .fut-body .prediction-unlock-progress li[data-state=done] { color: var(--ink-2); }
+.book-stage .fut-body .prediction-unlock-progress li[data-state=done]::after { border-top-color: var(--ink-2); }
+.book-stage .fut-body .prediction-unlock-progress .prediction-step-dot { box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--pencil); background: none; color: var(--pencil); font-family: var(--type); }
+.book-stage .fut-body .prediction-unlock-progress [data-state=active] .prediction-step-dot { background: var(--ink); border-color: var(--ink); color: var(--book-on-ink); }
+.book-stage .fut-body .prediction-unlock-progress [data-state=done] .prediction-step-dot { border-color: var(--ink-2); color: var(--ink-2); }
+.book-stage .fut-body :is(.prediction-lock, .prediction-ready) { display: block; padding: 0; text-align: left; background: none; border: 0; border-radius: 0; }
+.book-stage .fut-body :is(.prediction-lock, .prediction-ready) h2 { font-size: 26px; line-height: 1.3; margin: 0 0 8px; color: var(--ink); }
+.book-stage .fut-body .prediction-lock > p, .book-stage .fut-body .prediction-ready > p { max-width: 62ch; margin: 0 0 10px; font-size: 15.5px; line-height: 2.05; text-indent: 2em; color: var(--ink-2); overflow-wrap: normal; }
+.book-stage .fut-body .prediction-lock-icon { display: none; }
+.book-stage .fut-body .prediction-ring { width: 112px; height: 112px; margin: 0 0 8px; }
+.book-stage .fut-body .prediction-ring circle { stroke: color-mix(in srgb, var(--rule) 70%, transparent); stroke-width: 3; }
+.book-stage .fut-body .prediction-ring circle + circle { stroke: var(--stamp); }
+.book-stage .fut-body .prediction-ring b { font-family: var(--hand); font-size: 28px; }
+.book-stage .fut-body .prediction-ring :is(small, span) { font-family: var(--type); font-size: 10px; letter-spacing: .12em; }
+.book-stage .fut-body .prediction-qualified { display: block; margin: 0 0 6px; padding: 0; background: none; border-radius: 0; font-family: var(--type); font-size: 12px; letter-spacing: .14em; color: var(--pencil); }
+.book-stage .fut-body .prediction-lock-actions { justify-content: flex-start; margin: 10px 0 0; gap: 16px; }
+.book-stage .fut-body :is(.prediction-cta, .prediction-refresh) { min-height: 0; display: inline-block; padding: 6px 16px; border: 1.5px solid var(--ink); border-radius: 2px; background: color-mix(in srgb, var(--white) 25%, transparent); color: var(--ink); font-family: var(--type); font-size: 12px; letter-spacing: .14em; line-height: 1.6; text-decoration: none; white-space: nowrap; }
+.book-stage .fut-body :is(.prediction-cta, .prediction-refresh):hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--book-on-ink); }
+.book-stage .fut-body .prediction-refresh { border-style: dashed; }
+.book-stage .fut-body :is(.prediction-assessment, .prediction-ready-thoughts) { max-width: 620px; margin: 18px 0 0; text-align: left; background: none; border: 0; border-top: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); border-radius: 0; font-family: var(--serif); color: var(--ink-2); }
+.book-stage .fut-body :is(.prediction-assessment, .prediction-ready-thoughts) > summary { padding: 10px 0 0; font-family: var(--serif); font-size: 13px; color: var(--ink-2); text-decoration: none; width: auto; cursor: pointer; }
+.book-stage .fut-body :is(.prediction-assessment-body, .prediction-ready-thoughts) :is(p, label) { font-size: 13.5px; line-height: 1.85; color: var(--ink-2); }
+.book-stage .fut-body .prediction-ready-thoughts textarea { font-family: var(--hand); font-size: 16px; border: 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--rule) 60%, transparent); border-radius: 0; background: none; }
+.book-stage .fut-body .prediction-notice { background: none; border: 0; border-radius: 0; padding: 0; font-size: 14px; color: var(--ink-2); }

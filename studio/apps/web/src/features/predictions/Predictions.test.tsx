@@ -85,6 +85,11 @@ it("explains actual gaps and discloses evidence without duplicating the score", 
  expect(html.match(/role="progressbar"/g)).toHaveLength(1);
  expect(html).toContain('data-state="active" aria-current="step"><span class="prediction-step-dot" aria-hidden="true">2');
 });
+it("does not double the full stop when a gap already ends with one", () => {
+ const html = render({...view, understanding:{...view.understanding, score:46, scannedAt:"2026-09-19T00:00:00Z", facets:[{id:"health", label:"健康", value:3, max:10, observed:0, target:0, gaps:["缺少近期的作息记录。"], evidence:[]}]}});
+ expect(html).toContain("健康：缺少近期的作息记录。这不是算命");
+ expect(html).not.toContain("。。");
+});
 it("tracks the scan and ready stages and hides assessment before the first scan", () => {
  expect(render(view)).not.toContain("查看四个维度的评估依据");
  const ready = render({...view, understanding:{...view.understanding, unlocked:true, score:82}});

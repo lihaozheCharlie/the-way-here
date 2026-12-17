@@ -34,7 +34,7 @@ describe("book registry", () => {
       // 梦境的入口是先写后列的一页：梦的纸页翻回它，回到的是下面那份梦的目录。
       if (page.layout === "sheet" && page.up) {
         const up = bookPageById(page.up);
-        expect(up?.layout === "catalog" || (up.id === "dream" && up.layout === "write"), `${page.id} goes back to a catalog`).toBe(true);
+        expect(up?.layout === "catalog" || (up?.id === "dream" && up.layout === "write"), `${page.id} goes back to a catalog`).toBe(true);
       }
       if (page.layout === "catalog") expect(page.to, `${page.id} has a fixed address`).toBeTruthy();
       if (page.up) expect(bookPageById(page.up), `${page.id} goes back to a page that exists`).toBeDefined();

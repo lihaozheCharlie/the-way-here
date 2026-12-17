@@ -25,6 +25,12 @@ export function BookNoticeRow() {
   return <div className="notices">{useContext(BookNotices)}</div>;
 }
 
+/** 这一页自己的通知：接在应用级通知后面，还是落在页眉上方那一行，不占正文。 */
+export function BookPageNotices({ value, children }: { value: ReactNode; children: ReactNode }) {
+  const above = useContext(BookNotices);
+  return <BookNotices.Provider value={<>{above}{value}</>}>{children}</BookNotices.Provider>;
+}
+
 const editable = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
 type FooterProps = { page: BookPageId; pager?: ColumnPager; neighbors?: BookPageProps["neighbors"] };

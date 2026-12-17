@@ -38,7 +38,8 @@ const subpages = [
   ['dream', [
     ['dpoints', 'dream', toPoints, false],
     ['dins', 'dream', [click('[data-to="/dreams/insights"]', 'dins')], false],
-    ['future', 'dream', [click('[data-to="/predict-self"]', 'future')], false],
+    ['futures', 'dream', [click('[data-to="/predict-self"]', 'futures')], false],
+    ['future', 'futures', [click('[data-to="/predict-self"]', 'futures'), firstEntry('future')], true],
     ['ddesc', 'dpoints', [type('form.ask .btn.red', 'ddesc', 'form.ask input', '如果当年我选了另一个专业')], false],
     // 入梦点是目录：点一行直接翻到入梦准备。
     ['dprep', 'dpoints', [...toPoints, click('[data-catalog] [data-entry]', 'dprep')], true],

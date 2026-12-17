@@ -25,7 +25,7 @@ export type BookLayout = "catalog" | "sheet" | "write" | "tool";
 export type BookPageId =
   | "toc" | "now" | "organize" | "talks" | "talk" | "logs" | "log" | "files"
   | "know" | "insight" | "icard" | "timeline" | "stage" | "letters" | "letter" | "people" | "read"
-  | "dream" | "dpoints" | "ddesc" | "dprep" | "dprog" | "ddetail" | "dins" | "future" | "search";
+  | "dream" | "dpoints" | "ddesc" | "dprep" | "dprog" | "ddetail" | "dins" | "futures" | "future" | "search";
 
 export type BookPageDef = {
   id: BookPageId;
@@ -83,10 +83,12 @@ export const bookPages: readonly BookPageDef[] = [
   { id: "ddetail", label: "梦境", folio: 20, layout: "sheet", paper: "cream", tab: "dream", up: "dream", matches: dreamPage(/^\/[^/]+(?:\/(?!progress$)[^/]+)?$/) },
   { id: "dins", label: "已收藏的洞察", folio: 21, layout: "catalog", paper: "lined", tab: "dream", up: "dream", to: "/dreams/insights", matches: exact("/dreams/insights") },
   { id: "organize", label: "整理成日记", folio: 22, layout: "write", paper: "lined", tab: "now", up: "now", to: "/organize", matches: under("/organize") },
-  { id: "future", label: "看见未来", folio: 23, layout: "sheet", paper: "grid", tab: "dream", up: "dream", to: "/predict-self", matches: under("/predict-self") },
-  { id: "search", label: "搜索", folio: 24, layout: "catalog", paper: "dot", to: "/search", matches: under("/search") },
-  { id: "files", label: "生活记录", folio: 25, layout: "tool", paper: "grid", tab: "logs", up: "logs", to: "/sources/files", matches: under("/sources/files") },
-  { id: "read", label: "阅读", folio: 26, layout: "sheet", paper: "cream", tab: "know", matches: (pathname, search) => under("/page")(pathname, search) && !isRecordPath(pathname, search) },
+  // 看见未来有两页：不带参数是「现在的我」和几条路的目录，带着 future 参数是其中一条路。
+  { id: "futures", label: "看见未来", folio: 23, layout: "catalog", paper: "grid", tab: "dream", up: "dream", to: "/predict-self", matches: section("/predict-self", "future", false) },
+  { id: "future", label: "看见未来", folio: 24, layout: "sheet", paper: "grid", tab: "dream", up: "futures", matches: section("/predict-self", "future", true) },
+  { id: "search", label: "搜索", folio: 25, layout: "catalog", paper: "dot", to: "/search", matches: under("/search") },
+  { id: "files", label: "生活记录", folio: 26, layout: "tool", paper: "grid", tab: "logs", up: "logs", to: "/sources/files", matches: under("/sources/files") },
+  { id: "read", label: "阅读", folio: 27, layout: "sheet", paper: "cream", tab: "know", matches: (pathname, search) => under("/page")(pathname, search) && !isRecordPath(pathname, search) },
 ];
 
 const parents: Partial<Record<BookPageId, { label: string; to: string }>> = {

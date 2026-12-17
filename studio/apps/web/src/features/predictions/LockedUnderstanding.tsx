@@ -27,7 +27,8 @@ export function LockedUnderstanding({ score, scan, busy }: {
     </svg>}
     <h2 id="prediction-lock-heading">{scanned ? t("材料还不够，目标是 ${threshold} 分", { threshold: score.threshold }) : t("先看看记录够不够，再谈以后")}</h2>
     <p>{scanned
-      ? t("${lead}。这不是算命，也不是给你打分。补充相关文档并收进已有理解后，再重新扫描。", { lead: gapSummary || t("目前的资料还不足以支持预测") })
+      // 缺口那句话模型多半已经带了句号，这里不再补一个。
+      ? t("${lead}。这不是算命，也不是给你打分。补充相关文档并收进已有理解后，再重新扫描。", { lead: (gapSummary || t("目前的资料还不足以支持预测")).replace(/[。．.]+$/, "") })
       : t("还没有扫描过资料。点一下开始，我会阅读 Wiki 里健康、工作、娱乐、爱四个维度的记录，看现有材料够不够谈后面的路。这不是算命，也不是对你的评价；材料达到 ${score.threshold} 分才开始推测可能的路。", { "score.threshold": score.threshold })}</p>
     <div className="prediction-lock-actions">
       {scanned && <Link className="prediction-cta" to="/sources">{t("补充文档 →")}</Link>}
