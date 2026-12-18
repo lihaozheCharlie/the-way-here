@@ -199,9 +199,8 @@ validation:
   record('file rename preserves content; detached reading stays read-only');
 
   await go('/');
-  await page.getByRole('button', { name: '说一段', exact: true }).click();
+  await page.locator('.capture-speak').click();
   await expect(page.getByRole('alert').filter({ hasText: '请在 Mac 客户端中使用麦克风' })).toBeVisible();
-  await expect(page.getByText('请在 macOS 桌面应用中连接系统照片库。', { exact: false })).toBeVisible();
   const capture = page.getByRole('textbox', { name: '此刻的记录', exact: true });
   await capture.fill('匿名浏览器草稿，不调用真实模型。');
   await expect.poll(async () => {

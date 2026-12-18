@@ -1,6 +1,6 @@
 // 默认外观（主线原有界面）的走查，对应根目录下按手记外观写的同名脚本。外观由偏好 desktop.appearance 决定；这里的临时资料目录没选过，所以是默认外观。
 import { createRequire } from 'node:module';
-const sharp = createRequire(new URL('../apps/server/package.json', import.meta.url))('sharp');
+const sharp = createRequire(new URL('../../apps/server/package.json', import.meta.url))('sharp');
 import { chromium, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
