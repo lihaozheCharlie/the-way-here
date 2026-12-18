@@ -149,6 +149,11 @@ validation:
     server.once('error', error => { clearTimeout(timer); reject(error); });
     server.once('exit', () => { clearTimeout(timer); reject(new Error(`server exited: ${log}`)); });
     server.stdout.on('data', data => { log += data; const ready = log.match(/TWH_READY (http:\/\/127\.0\.0\.1:\d+)/); if (ready) { clearTimeout(timer); resolve(ready[1]); } });
+  }).catch(async (error) => {
+    // 没起来也不能把工作区留在临时目录里。
+    if (server.exitCode === null && server.signalCode === null) server.kill('SIGKILL');
+    await rm(root, { recursive: true, force: true });
+    throw error;
   });
   const stop = async () => {
     if (server.exitCode !== null || server.signalCode !== null) return;
