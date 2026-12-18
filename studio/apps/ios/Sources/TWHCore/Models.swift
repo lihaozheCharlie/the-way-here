@@ -170,7 +170,6 @@ public struct Record: Identifiable, Equatable, Sendable {
     public var id: String { path }
     public var path: String
     public var markdown: String
-    public var modifiedAt: Date
     public var hash: String { MobileProtocol.hash(Data(markdown.utf8)) }
     public var title: String { markdown.split(separator: "\n").first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) } ?? (path as NSString).lastPathComponent.dropLast(3).description }
     /// Display content only; hashes and edits continue to use the complete source.
@@ -181,7 +180,7 @@ public struct Record: Identifiable, Equatable, Sendable {
         return lines.dropFirst(end + 1).joined(separator: "\n").trimmingCharacters(in: .newlines)
     }
     public var excerpt: String { String(bodyMarkdown.split(separator: "\n").filter { !$0.hasPrefix("#") }.joined(separator: " ").prefix(160)) }
-    public init(path: String, markdown: String, modifiedAt: Date = Date()) { self.path = path; self.markdown = markdown; self.modifiedAt = modifiedAt }
+    public init(path: String, markdown: String) { self.path = path; self.markdown = markdown }
 }
 
 public struct Draft: Codable, Identifiable, Equatable, Sendable {

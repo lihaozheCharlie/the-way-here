@@ -36,7 +36,7 @@ struct RecordsView: View {
     private func month(_ record: RecordSummary) -> String { record.isConflictCopy ? "需要处理的冲突" : record.modifiedAt.formatted(.dateTime.year().month(.wide).locale(Locale(identifier: MobileL10n.language))) }
     var body: some View {
         List {
-            SyncStatusLine()
+            ShellSyncSummary()
             NavigationLink { FolderBrowserView() } label: { Label("按文件夹浏览", systemImage: "folder") }
             if records.isEmpty && drafts.isEmpty { EmptyMessage(title: "还没有记录", detail: "点中间按钮说一段或写一段。") }
             ForEach(months, id: \.self) { month in Section(LocalizedStringKey(month)) {
@@ -52,7 +52,7 @@ struct RecordsView: View {
         }.listStyle(.plain).background(Theme.canvas).navigationTitle(MobileL10n.text("生活记录")).refreshable { await model.refresh() }
         .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { Button("新建记录", systemImage: "square.and.pencil") { model.presented = .writing }.accessibilityLabel("新建记录") } }
         .confirmationDialog("移到最近删除？保留 30 天。", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) { Button("移到最近删除", role: .destructive) { guard let deleting else { return }; model.perform { try await model.delete(deleting) } } }
-        .accessibilityIdentifier("REC-1")
+        
     }
 }
 
@@ -88,7 +88,7 @@ struct FolderBrowserView: View {
             Menu { Toggle("按名称排序", isOn: $alphabetical); if !current.isEmpty { Button("返回上一层") { current = current.split(separator: "/").dropLast().joined(separator: "/") } } } label: { Label("排序与显示", systemImage: "ellipsis") }
         }
         .alert("新建文件夹", isPresented: $create) { TextField("名称", text: $name); Button("创建") { model.perform { try await model.store?.createFolder(full(name)); await model.refresh() } }; Button("取消", role: .cancel) {} }
-        .accessibilityIdentifier("REC-2")
+        
     }
 }
 
@@ -146,7 +146,7 @@ struct RecordView: View {
         .sheet(isPresented: $editor, onDismiss: { Task { await model.refresh() } }) { if let content { NavigationStack { RecordEditorView(record: record, opened: content) }.environmentObject(model) } }
         .confirmationDialog("移到最近删除？保留 30 天。", isPresented: $deleting) { Button("移到最近删除", role: .destructive) { model.perform { try await model.delete(record); dismiss() } } }
         .task(id: latest.modifiedAt) { await load() }
-        .accessibilityIdentifier("REC-5")
+        
     }
     private var typeSizeButtons: some View {
         HStack(spacing: 8) {
@@ -218,7 +218,7 @@ struct RecordEditorView: View {
         Button("放弃本次全部修改", role: .destructive) { markdown = opened.markdown; title = opened.title; model.perform { if try await save() { await model.refresh(); dismiss() } } }
         Button("继续编辑", role: .cancel) {}
     } message: { Text("部分修改可能已经自动保存。放弃会按内容哈希恢复打开编辑时的版本；其他设备有新修改时仍会保留冲突副本。") }
-    .sheet(isPresented: Binding(get: { conflict != nil }, set: { if !$0 { conflict = nil } })) { ConflictMergeView(local: content, remote: remoteMarkdown, keepBoth: { resolve(content, keepCopy: true) }, keepLocal: { resolve(content, keepCopy: false) }, keepRemote: { resolve(remoteMarkdown, keepCopy: false) }) { merged in resolve(merged, keepCopy: false) } }.accessibilityElement(children: .contain).accessibilityIdentifier("REC-7") }
+    .sheet(isPresented: Binding(get: { conflict != nil }, set: { if !$0 { conflict = nil } })) { ConflictMergeView(local: content, remote: remoteMarkdown, keepBoth: { resolve(content, keepCopy: true) }, keepLocal: { resolve(content, keepCopy: false) }, keepRemote: { resolve(remoteMarkdown, keepCopy: false) }) { merged in resolve(merged, keepCopy: false) } }.accessibilityElement(children: .contain) }
     private var titleBinding: Binding<String> { Binding(get: { title }, set: { value in guard value != title else { return }; rememberEdit(field: "title"); title = value; markdown = content }) }
     private var markdownBinding: Binding<String> { Binding(get: { markdown }, set: { value in guard value != markdown else { return }; rememberEdit(field: "body"); markdown = value; if let heading = value.split(separator: "\n").first(where: { $0.hasPrefix("# ") }) { title = String(heading.dropFirst(2)) } }) }
     private func rememberEdit(field: String) {
@@ -278,7 +278,7 @@ struct ConflictMergeView: View {
             }
             Button("核对合并全文") { merged = (0..<max(localParts.count, remoteParts.count)).map { index in (picks[index] ?? true) ? (index < localParts.count ? localParts[index] : "") : (index < remoteParts.count ? remoteParts[index] : "") }.filter { !$0.isEmpty }.joined(separator: "\n\n"); editing = true }
         }
-    }.navigationTitle("同步冲突").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled().accessibilityIdentifier("REC-8") }
+    }.navigationTitle("同步冲突").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled() }
 }
 
 /// Full-text search over what is already on this phone. Nothing is sent anywhere.
@@ -326,7 +326,7 @@ struct SearchView: View {
                 NavigationLink { RecordView(record: record) } label: { SearchResultRow(record: record, title: highlight(record.title), snippet: highlight(snippet(texts[record.path] ?? Record(path: record.path, markdown: "")))) }
                     .accessibilityIdentifier("search-result-" + record.filename)
             }
-            if matches.isEmpty { EmptyMessage(title: MobileL10n.format("没有找到与“%@”相关的内容", [query]), detail: "换个说法、试试更短的词，或检查拼写。尚未下载的记录不会出现在结果里。", symbol: "magnifyingglass").accessibilityIdentifier("SRC-3") }
+            if matches.isEmpty { EmptyMessage(title: MobileL10n.format("没有找到与“%@”相关的内容", [query]), detail: "换个说法、试试更短的词，或检查拼写。尚未下载的记录不会出现在结果里。", symbol: "magnifyingglass") }
         }
     }.scrollDismissesKeyboard(.interactively).safeAreaInset(edge: .top) { HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("搜索记录", text: $query).accessibilityIdentifier("record-search-input").focused($focused).submitLabel(.search).onSubmit { remember(); focused = false }; if !query.isEmpty { Button("清除", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) } }.padding(.horizontal, 16).padding(.vertical, 8).background(.bar) }.navigationTitle("搜索").navigationBarTitleDisplayMode(.inline)
     .toolbar { Button("取消") { dismiss() } }

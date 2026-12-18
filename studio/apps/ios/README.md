@@ -24,7 +24,7 @@ pnpm ios:test
 
 `ios:verify` 会真实执行全部 Swift XCTest、各原生目标的 Swift 语法检查和模拟器 SDK 下的整体编译。没有完整 Xcode 时，输出明确的未验证状态；`ios:build` / `ios:test` 则失败，不能把语法解析当成 iPhone 编译。`ios:test` 需要 Xcode 已完成首次启动并装有 iPhone 模拟器 runtime：CoreSimulator 版本落后于 Xcode 时模拟器会被禁用，此时先打开一次 Xcode。
 
-2026-12-11 实测：核心库 XCTest 27 项通过，主 App、分享扩展与小组件在模拟器 SDK 下整体编译通过；`UITests` 的 12 项在 iPhone 17 Pro 模拟器（iOS 26.1）上全部通过。模拟器没有设置密码时，系统的密码界面会一直等着输入，所以 App 锁那条用例只断言锁定时内容不露出；Face ID 与设备密码的通过和拒绝仍要在真机上验收。这台模拟器的录屏里中文显示为方框，用例按控件标签定位，不受影响。此前带模型、理解、照片的旧客户端的回归记录见 [docs](../../docs/IOS-XCODE-REGRESSION.md)，只作历史参考。
+2026-12-11 实测：核心库 XCTest 27 项通过，主 App、分享扩展与小组件在模拟器 SDK 下整体编译通过；`UITests` 的 12 项在 iPhone 17 Pro 模拟器（iOS 26.1）上全部通过。模拟器没有设置密码时，系统的密码界面会一直等着输入，所以 App 锁那条用例只断言锁定时内容不露出；Face ID 与设备密码的通过和拒绝仍要在真机上验收。这台模拟器的录屏里中文显示为方框，用例按控件标签定位，不受影响。
 
 安装并首次打开 Xcode，安装一个 iPhone 模拟器 runtime、接受系统所需组件后，构建脚本会优先使用 `/Applications/Xcode.app`，不修改全局开发者目录。打开 `TheWayHere.xcodeproj` 可进行原生调试。工程由 `scripts/generate-ios-project.py` 生成；新增文件后运行 `ios:prepare`。修改生成工程的目标设置时应修改生成器。
 

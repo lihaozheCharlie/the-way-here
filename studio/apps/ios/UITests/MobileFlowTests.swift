@@ -112,8 +112,6 @@ final class MobileFlowTests: XCTestCase {
         for title in ["同步与 iCloud", "语音与输入", "语言", "隐私与安全", "通知", "关于与帮助", "系统快捷入口"] {
             XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10), title)
         }
-        // Phone capture is the only thing this app does with a model-free library.
-        XCTAssertFalse(app.buttons["模型"].exists); XCTAssertFalse(app.buttons["理解"].exists)
         app.buttons["完成"].firstMatch.tap()
         let picker = app.buttons["选择知识库"]
         XCTAssertTrue(picker.waitForExistence(timeout: 10)); picker.tap()

@@ -60,10 +60,9 @@ public actor KnowledgeBaseStore {
         if let error { throw error }; return try result!.get()
     }
     public func record(_ path: String) async throws -> Record {
-        let target = try url(path)
         let data = try await read(path)
         guard let markdown = String(data: data, encoding: .utf8) else { throw MobileError.invalidData("这份记录不是 UTF-8 文本，请在 Mac 上检查；原文件已保留。") }
-        return Record(path: path, markdown: markdown, modifiedAt: (try? target.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date())
+        return Record(path: path, markdown: markdown)
     }
 
     /// Every Markdown record under the sources directory. iCloud lists records this phone

@@ -1,7 +1,6 @@
 import SwiftUI
 import TWHCore
-import AVFoundation
-import AppIntents
+import UIKit
 
 @main struct TheWayHereApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -135,8 +134,6 @@ struct RootToolbar: ViewModifier {
         }
     }
 }
-struct SyncStatusLine: View { var body: some View { ShellSyncSummary() } }
-
 struct WelcomeView: View {
     var body: some View {
         NavigationStack {
@@ -147,7 +144,7 @@ struct WelcomeView: View {
                 Label("这里只保存原文，不调用任何模型；整理和构建都在 Mac 上完成。", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 NavigationLink("连接我的知识库") { LibraryConnectionView(finishesOnboarding: true) }.buttonStyle(PrimaryButton()).accessibilityIdentifier("welcome-connect-library")
-            }.padding(24).background(Theme.canvas).accessibilityElement(children: .contain).accessibilityIdentifier("ONB-1")
+            }.padding(24).background(Theme.canvas).accessibilityElement(children: .contain)
         }
     }
 }
@@ -179,7 +176,7 @@ struct LibraryConnectionView: View {
             } }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             Button("重新查找") { check() }.disabled(checking).accessibilityIdentifier("library-rescan")
-        }.navigationTitle("连接知识库").accessibilityIdentifier("ONB-2")
+        }.navigationTitle("连接知识库")
         .onAppear { check() }.onChange(of: phase) { _, value in if value == .active { check() } }
         .refreshable { await model.bootstrap() }
     }
@@ -206,7 +203,7 @@ struct LibrariesView: View {
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             NavigationLink("连接说明") { LibraryConnectionView() }
             Button("重新查找") { model.perform { try await model.discover() } }
-        }.navigationTitle("选择知识库").toolbar { Button("完成") { dismiss() } }.presentationDetents([.medium, .large]).accessibilityElement(children: .contain).accessibilityIdentifier("ONB-3")
+        }.navigationTitle("选择知识库").toolbar { Button("完成") { dismiss() } }.presentationDetents([.medium, .large]).accessibilityElement(children: .contain)
     }
 }
 

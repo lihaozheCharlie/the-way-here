@@ -24,7 +24,7 @@ struct CaptureHistoryDetail: View {
             } else {
                 Text("记录文件已不在这台设备看到的位置，它可能已在 Mac 上被移动或删除。").font(.footnote).foregroundStyle(.secondary)
             }
-        }.navigationTitle("历史详情").accessibilityIdentifier("NOW-9")
+        }.navigationTitle("历史详情")
             .toolbar { Menu("更多", systemImage: "ellipsis") { Button("复制") { UIPasteboard.general.string = draft.text }; Button("删除", role: .destructive) { deleting = true } } }
             .confirmationDialog("删除这条记录？原始文件会在最近删除保留 30 天。", isPresented: $deleting) { Button("删除", role: .destructive) { model.perform { try await model.discardCapture(draft); dismiss() } } }
     }

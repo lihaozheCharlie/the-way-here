@@ -13,7 +13,7 @@ struct NowView: View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 620 || typeSize >= .xxxLarge || !model.draftText.isEmpty
             ScrollViewReader { scroll in Screen {
-                SyncStatusLine()
+                ShellSyncSummary()
                 if !result.isEmpty { Paper { HStack { Label(MobileL10n.text(result), systemImage: "checkmark.circle"); Spacer(); Button("收起", systemImage: "xmark") { result = "" }.labelStyle(.iconOnly) }; Button("查看记录") { model.selectedTab = 1 } }.id("capture-result") }
                 if !editing && result.isEmpty {
                     if compact { Label(model.draftText.isEmpty ? MobileL10n.text("第 1 天 · 从此刻开始") : MobileL10n.text("草稿已保留"), systemImage: "heart").font(.caption).foregroundStyle(Theme.blue) }
@@ -33,7 +33,7 @@ struct NowView: View {
                     Text("最近记录").font(.headline)
                     ForEach(Array(model.records.prefix(3))) { record in NavigationLink { RecordView(record: record) } label: { Paper { RecordRow(record: record, showDisclosure: true) } } }
                 }
-            }.accessibilityElement(children: .contain).accessibilityIdentifier("NOW-1")
+            }.accessibilityElement(children: .contain)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 BottomActionBar {
                     Button { model.presented = .folder } label: { Label(MobileL10n.format("保存到 生活记录 / %@", [model.folder]), systemImage: "folder").font(.footnote).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
@@ -72,7 +72,7 @@ struct WritingView: View {
         .task(id: model.draftText) { do { try await Task.sleep(for: .milliseconds(700)); try Task.checkCancellation(); saved = "自动保存中…"; try await model.saveDraft(); saved = "草稿已保存" } catch is CancellationError {} catch { saved = "草稿保存失败，文字仍在本机"; model.error = error.localizedDescription } }
         .onDisappear { model.perform { try await model.saveDraft() } }
         // A container of its own, so the bar below keeps identifiers such as `writing-save`.
-        .accessibilityElement(children: .contain).accessibilityIdentifier("NOW-4")
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -106,7 +106,7 @@ struct RecordingView: View {
             .task { initialText = model.draftText; originalDraftId = model.draftId; knowledgeBaseId = model.active?.base.id ?? ""; recorder.onExternalFinish = { finish(next: .writing) }; recorder.onExternalPause = { preserve() }; await recorder.start() }
             .onChange(of: scenePhase) { _, value in if value != .active { recorder.pause(); preserve() } }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in recorder.pause(); preserve() }
-            .onDisappear { recorder.stop(); if !finished { preserve() } }.accessibilityIdentifier("NOW-3")
+            .onDisappear { recorder.stop(); if !finished { preserve() } }
     }
     private func finish(next: AppModel.Modal? = nil) {
         guard !finished else { return }; finished = true; recorder.stop(); preserve(); dismiss()
@@ -146,7 +146,7 @@ struct HistoryView: View {
             if entries.isEmpty { EmptyMessage(title: "还没有记录", detail: "说一句话就可以开始。") }
         }.navigationTitle("历史记录").searchable(text: $query, prompt: "搜索历史记录").refreshable { await model.refresh() }
             .confirmationDialog("删除这条记录？原始文件会在最近删除保留 30 天。", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) { Button("删除", role: .destructive) { guard let deleting else { return }; model.perform { try await model.discardCapture(deleting) }; self.deleting = nil } }
-            .accessibilityIdentifier("NOW-8")
+            
     }
 }
 
@@ -167,6 +167,6 @@ struct FolderPickerView: View {
             if !recent.isEmpty { Section("最近使用") { ForEach(recent, id: \.self) { folder in Button(folder) { select(folder) } } } }
             Section("文件夹") { ForEach(folders.filter { folder in !folder.contains("/") || expanded.contains(String(folder.split(separator: "/").dropLast().joined(separator: "/"))) }, id: \.self) { folder in HStack { Button { select(folder) } label: { Label(String(folder.split(separator: "/").last ?? ""), systemImage: "folder").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 16) }; if folders.contains(where: { $0.hasPrefix(folder + "/") }) { Button { if expanded.contains(folder) { expanded.remove(folder) } else { expanded.insert(folder) } } label: { Image(systemName: expanded.contains(folder) ? "chevron.down" : "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("展开文件夹") } } } }
             Section("新建文件夹") { TextField("文件夹名称，支持多级目录", text: $newFolder); Button("创建并使用") { model.perform { let name = newFolder.trimmingCharacters(in: .whitespacesAndNewlines); guard !folders.contains(name) else { throw MobileError.invalidData("已有同名文件夹") }; try await model.store?.createFolder(name); select(name) } }.disabled(newFolder.trimmingCharacters(in: .whitespaces).isEmpty) }
-        }.navigationTitle("保存位置").accessibilityIdentifier("NOW-5")
+        }.navigationTitle("保存位置")
     }
 }
