@@ -42,8 +42,8 @@ export class StudioApplication {
       reply.send(error);
     });
     const knowledge = await KnowledgeRuntime.create(options.vaultRoot, options.knowledgeBaseId);
-    // 查询参数在这个服务里都是单值。同一个参数出现两次会被解析成数组，各处按字符串读就会崩，所以在入口统一拒掉。
-    app.addHook("onRequest", async (request, reply) => {
+    // 查询参数在这个服务里都是单值。同一个参数出现两次会被解析成数组，各处按字符串读就会崩，所以在校验这一步统一拒掉。
+    app.addHook("preValidation", async (request, reply) => {
       for (const [key, value] of Object.entries(request.query as Record<string, unknown>)) if (Array.isArray(value)) return reply.code(400).send({ error: `查询参数 ${key} 只能出现一次` });
     });
     app.addHook("onRequest", async (request, reply) => {
