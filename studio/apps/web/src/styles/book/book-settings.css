@@ -117,7 +117,7 @@
 .sbd .sfoot { display: flex; gap: 9px; align-items: flex-start; margin: 10px 0 0; padding: 0; background: none; font-size: 13px; line-height: 1.6; color: var(--pencil); }
 .sbd .sfoot .si { flex: none; margin-top: 3px; }
 .sbd .sfoot a, .sbd .sps-link { color: var(--stamp); margin-left: 6px; font-family: var(--serif); font-size: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
-.sbd .sps-link { display: inline-block; margin: 10px 0 0 32px; font-size: 13px; text-underline-offset: auto; }
+.sbd .sps-link { display: inline-block; margin: 10px 0 0 32px; font-size: 13px; text-underline-offset: .22em; }
 .sbd .sps-label { display: block; margin: 16px 0 6px 32px; font-family: var(--hand); font-size: 22px; letter-spacing: .06em; }
 .sbd .sps-label em { font-style: normal; font-family: var(--serif); font-size: 12.5px; color: var(--pencil); margin-left: 10px; letter-spacing: 0; }
 .sbd .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-left: 32px; }
@@ -135,7 +135,7 @@
 }
 .sbd .card b { display: block; font-size: 15px; margin-bottom: 3px; }
 .sbd .card small { display: block; font-size: 12.5px; color: var(--pencil); line-height: 1.5; }
-/* main 的 agent-settings.css 也在这个包里，给 [data-state] 加了底色、给 .ai-data-sharing 里的链接定了下划线距离；活页纸上两项都写回原来的样子。 */
+/* main 的 agent-settings.css 也在这个包里，给 [data-state] 加了底色、给 .ai-data-sharing 里的链接定了下划线距离；活页纸上两项都写回原来的样子（链接的下划线距离沿用 base.css 给 a 的 .22em）。 */
 .sbd .card i { position: absolute; right: 12px; top: 13px; font-style: normal; font-size: 12px; color: var(--pencil); background: transparent; }
 .sbd .card i[data-state=good] { color: var(--ink-2); }
 .sbd .card:hover:not(:disabled) { border-color: var(--ink-2); }
