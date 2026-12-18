@@ -407,4 +407,15 @@ knowledgeBases:
     await expect(writeContentManifest(mac, destination)).resolves.toBe(false);
     expect(await readFile(path.join(destination, CONTENT_MANIFEST_NAME), "utf8")).toBe(written);
   });
+
+  it("rewrites that manifest only once this Mac renames the library", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const destination = await iphoneLibrary(documents, "iphone-1a2b3c4d", "我的生活");
+    await openExistingKnowledgeBase(mac, destination);
+    await renamePersonalKnowledgeBase(mac, "iphone-1a2b3c4d", "新名字");
+    await expect(writeContentManifest(mac, destination)).resolves.toBe(true);
+    const manifest = JSON.parse(await readFile(path.join(destination, CONTENT_MANIFEST_NAME), "utf8"));
+    expect(manifest.knowledgeBases["iphone-1a2b3c4d"]).toEqual({ name: "新名字", paths: { wiki: "app/iphone-1a2b3c4d/wiki", sources: "app/iphone-1a2b3c4d/sources" } });
+    expect(manifest.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
 });
