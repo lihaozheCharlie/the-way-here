@@ -127,14 +127,35 @@ public struct KnowledgeBase: Identifiable, Equatable, Sendable, Codable {
     public func folderPath(_ folder: String) -> String { sourcesPath + "/" + folder }
 }
 
-/// One content folder in the shared iCloud container, with everything the Mac registered in it.
+/// Where a content folder lives. iCloud's Documents folder is the shared location the Mac reads as well;
+/// a device folder stays on this phone until it is moved there.
+public enum LibraryLocation: String, Codable, Sendable {
+    case iCloud, device
+    public static let iCloudContainer = "iCloud.com.thewayhere.shared"
+    public static let appGroup = "group.com.thewayhere.shared"
+    /// The folder inside the system container whose direct children are content folders.
+    public var folder: String { switch self { case .iCloud: return "Documents"; case .device: return "Libraries" } }
+    /// The folder whose direct children are content folders, or nil where the system gives no container.
+    public var root: URL? { systemContainer()?.appendingPathComponent(folder, isDirectory: true) }
+    /// Nil where the system gives no container: no iCloud account here, or no app group.
+    public func systemContainer() -> URL? {
+        switch self {
+        case .iCloud: return FileManager.default.url(forUbiquityContainerIdentifier: Self.iCloudContainer)
+        case .device: return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
+        }
+    }
+}
+
+/// One content folder with everything registered in it. The location says whether the Mac can reach it.
 public struct DiscoveredLibrary: Identifiable, Equatable, Sendable {
+    /// Resolved on the way in, so one folder compares equal however it was reached (`/var` and `/private/var`).
     public var root: URL
     public var manifest: ContentManifest
-    /// Directory name inside the container's Documents folder. Stored as this device's choice, never a stale absolute path.
+    public var location: LibraryLocation
+    /// Folder name inside the location's root. Stored as this device's choice, never a stale absolute path.
     public var directory: String { root.lastPathComponent }
-    public var id: String { directory }
-    public init(root: URL, manifest: ContentManifest) { self.root = root; self.manifest = manifest }
+    public var id: String { location.rawValue + "/" + directory }
+    public init(root: URL, manifest: ContentManifest, location: LibraryLocation) { self.root = root.standardizedFileURL.resolvingSymlinksInPath(); self.manifest = manifest; self.location = location }
 }
 
 /// A record written by this phone. The name is what the Mac uses to recognise it and
@@ -170,7 +191,6 @@ public struct Record: Identifiable, Equatable, Sendable {
     public var id: String { path }
     public var path: String
     public var markdown: String
-    public var modifiedAt: Date
     public var hash: String { MobileProtocol.hash(Data(markdown.utf8)) }
     public var title: String { markdown.split(separator: "\n").first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) } ?? (path as NSString).lastPathComponent.dropLast(3).description }
     /// Display content only; hashes and edits continue to use the complete source.
@@ -181,7 +201,7 @@ public struct Record: Identifiable, Equatable, Sendable {
         return lines.dropFirst(end + 1).joined(separator: "\n").trimmingCharacters(in: .newlines)
     }
     public var excerpt: String { String(bodyMarkdown.split(separator: "\n").filter { !$0.hasPrefix("#") }.joined(separator: " ").prefix(160)) }
-    public init(path: String, markdown: String, modifiedAt: Date = Date()) { self.path = path; self.markdown = markdown; self.modifiedAt = modifiedAt }
+    public init(path: String, markdown: String) { self.path = path; self.markdown = markdown }
 }
 
 public struct Draft: Codable, Identifiable, Equatable, Sendable {

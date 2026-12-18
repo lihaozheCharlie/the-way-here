@@ -58,13 +58,13 @@ struct ShareCaptureView: View {
         do { store = try await Self.library() } catch { self.error = error.localizedDescription }
         loading = false
     }
-    /// The Mac registers the knowledge base; the extension only follows what the app last opened.
+    /// The extension only follows what the app last opened, wherever that knowledge base is kept.
     private static func library() async throws -> KnowledgeBaseStore {
-        let shared = UserDefaults(suiteName: "group.com.thewayhere.shared")
-        guard let directory = shared?.string(forKey: "shared.libraryDirectory"), let id = shared?.string(forKey: "shared.knowledgeBaseId") else { throw MobileError.unavailable("请先打开 The Way Here 并连接知识库，再从其他 App 分享。") }
-        let container = await Task.detached(priority: .userInitiated) { FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.thewayhere.shared") }.value
-        guard let container else { throw MobileError.unavailable("这台 iPhone 的 iCloud 暂时不可用，请稍后再试。") }
-        return try LibraryDiscovery.library(directory: directory, knowledgeBaseId: id, in: container)
+        let shared = UserDefaults(suiteName: LibraryLocation.appGroup)
+        guard let directory = shared?.string(forKey: "shared.libraryDirectory"), let id = shared?.string(forKey: "shared.knowledgeBaseId"), let location = LibraryLocation(rawValue: shared?.string(forKey: "shared.libraryLocation") ?? "") else { throw MobileError.unavailable("请先打开 The Way Here 并连接知识库，再从其他 App 分享。") }
+        let root = await Task.detached(priority: .userInitiated) { location.root }.value
+        guard let root else { throw MobileError.unavailable("这台 iPhone 的 iCloud 暂时不可用，请稍后再试。") }
+        return try LibraryDiscovery.library(directory: directory, knowledgeBaseId: id, under: root)
     }
     private func save() {
         busy = true; error = nil

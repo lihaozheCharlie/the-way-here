@@ -1,7 +1,6 @@
 import SwiftUI
 import TWHCore
-import AVFoundation
-import AppIntents
+import UIKit
 
 @main struct TheWayHereApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -135,8 +134,6 @@ struct RootToolbar: ViewModifier {
         }
     }
 }
-struct SyncStatusLine: View { var body: some View { ShellSyncSummary() } }
-
 struct WelcomeView: View {
     var body: some View {
         NavigationStack {
@@ -146,13 +143,16 @@ struct WelcomeView: View {
                 Text("在生活现场记下来。内容通过你自己的 iCloud 与 Mac 上的 The Way Here 共享。").font(.body).foregroundStyle(.secondary)
                 Label("这里只保存原文，不调用任何模型；整理和构建都在 Mac 上完成。", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
                 Spacer()
-                NavigationLink("连接我的知识库") { LibraryConnectionView(finishesOnboarding: true) }.buttonStyle(PrimaryButton()).accessibilityIdentifier("welcome-connect-library")
-            }.padding(24).background(Theme.canvas).accessibilityElement(children: .contain).accessibilityIdentifier("ONB-1")
+                VStack(spacing: 12) {
+                    NavigationLink("连接现有知识库") { LibraryConnectionView(finishesOnboarding: true) }.buttonStyle(PrimaryButton()).accessibilityIdentifier("welcome-connect-library")
+                    NavigationLink("新建知识库") { NewLibraryView(finishesOnboarding: true) }.buttonStyle(SecondaryButton()).accessibilityIdentifier("welcome-create-library")
+                }
+            }.padding(24).background(Theme.canvas).accessibilityElement(children: .contain)
         }
     }
 }
 
-/// Finds what the Mac put into the shared iCloud container. Nothing is created here.
+/// Finds the knowledge bases in the shared location. None to connect is also where a new one is made.
 struct LibraryConnectionView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var phase
@@ -172,19 +172,55 @@ struct LibraryConnectionView: View {
             ForEach(model.libraries) { located in
                 Button(MobileL10n.format("使用 %@", [located.base.name])) { model.perform { try await model.activate(located); finish() } }.buttonStyle(PrimaryButton()).accessibilityIdentifier("connect-" + located.base.id)
             }
-            if model.container == nil { Button("打开系统设置登录 iCloud") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }.buttonStyle(.bordered) }
+            if model.container == nil { Button("打开系统设置登录 iCloud") { openSystemSettings() }.buttonStyle(.bordered) }
             if model.container != nil && model.libraries.isEmpty { Paper {
                 Text("还没有找到知识库").font(.headline)
                 Text("在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。").font(.subheadline).foregroundStyle(.secondary)
             } }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
+            // Nothing to connect makes creating the way forward, so it takes the primary style then.
+            NavigationLink("新建知识库") { NewLibraryView(finishesOnboarding: finishesOnboarding) }.buttonStyle(model.libraries.isEmpty ? ActionButtonStyle() : ActionButtonStyle(prominent: false)).accessibilityIdentifier("connect-create-library")
             Button("重新查找") { check() }.disabled(checking).accessibilityIdentifier("library-rescan")
-        }.navigationTitle("连接知识库").accessibilityIdentifier("ONB-2")
+        }.navigationTitle("连接知识库")
         .onAppear { check() }.onChange(of: phase) { _, value in if value == .active { check() } }
         .refreshable { await model.bootstrap() }
     }
     private func check() { Task { checking = true; await model.bootstrap(); checking = false } }
     private func finish() { if finishesOnboarding { model.finishOnboarding() } }
+}
+
+/// Makes a knowledge base on this phone. With iCloud it lands in the shared location the Mac reads;
+/// without, it stays here until it is moved there from Settings.
+struct NewLibraryView: View {
+    @EnvironmentObject private var model: AppModel
+    var finishesOnboarding = false
+    @State private var name = ""
+    @State private var creating = false
+    private var onThisPhone: Bool { model.container == nil }
+    var body: some View {
+        Screen {
+            Text("新建知识库").font(Theme.serif(30))
+            Paper {
+                TextField("例如：生活记录", text: $name).accessibilityIdentifier("new-library-name").submitLabel(.done).onSubmit(create)
+                Text(MobileL10n.text(onThisPhone ? "知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置 → 知识库」里把它迁过去，与 Mac 共享。" : "知识库保存在 iCloud 共享位置。Mac 上的 The Way Here 打开「新建知识库」，就能看到并打开它。")).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if onThisPhone { Paper {
+                Label("还没有开启 iCloud", systemImage: "icloud.slash").foregroundStyle(Theme.orange)
+                Button("去系统设置开启 iCloud") { openSystemSettings() }.buttonStyle(.bordered)
+            } }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { BottomActionBar {
+            Button(MobileL10n.text(creating ? "正在创建…" : onThisPhone ? "在本机新建" : "创建")) { create() }.buttonStyle(PrimaryButton()).disabled(creating || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("new-library-create")
+        } }
+        .navigationTitle("新建知识库").navigationBarTitleDisplayMode(.inline)
+    }
+    private func create() {
+        guard !creating else { return }; creating = true
+        Task {
+            defer { creating = false }
+            do { try await model.createLibrary(named: name); if finishesOnboarding { model.finishOnboarding() } } catch { model.error = error.localizedDescription }
+        }
+    }
 }
 
 struct LibrariesView: View {
@@ -198,15 +234,16 @@ struct LibrariesView: View {
             if let failure { Text(MobileL10n.text(failure)).foregroundStyle(.red) }
             ForEach(model.libraries) { located in
                 Button { switching = located.id; failure = nil; Task { do { try await model.activate(located); switching = nil; dismiss() } catch { switching = nil; failure = MobileL10n.format("切换失败，仍在原知识库：%@", [error.localizedDescription]) } } } label: {
-                    HStack { VStack(alignment: .leading) { Text(located.base.name); Text(located.library.directory).font(.caption).foregroundStyle(.secondary) }; Spacer(); if switching == located.id { ProgressView() } else if model.active?.id == located.id { Image(systemName: "checkmark") } }
+                    HStack { VStack(alignment: .leading) { Text(located.base.name); Text(located.library.location == .device ? MobileL10n.format("%@ · 仅这台 iPhone", [located.library.directory]) : located.library.directory).font(.caption).foregroundStyle(.secondary) }; Spacer(); if switching == located.id { ProgressView() } else if model.active?.id == located.id { Image(systemName: "checkmark") } }
                 }.disabled(switching != nil || model.refreshing)
             }
             if model.container == nil { Text("尚未连接 iCloud。请在系统设置里登录，并为 The Way Here 开启 iCloud Drive。").font(.footnote).foregroundStyle(Theme.orange) }
             if model.container != nil && model.libraries.isEmpty { Text("还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
+            NavigationLink("新建知识库") { NewLibraryView() }.accessibilityIdentifier("libraries-create")
             NavigationLink("连接说明") { LibraryConnectionView() }
             Button("重新查找") { model.perform { try await model.discover() } }
-        }.navigationTitle("选择知识库").toolbar { Button("完成") { dismiss() } }.presentationDetents([.medium, .large]).accessibilityElement(children: .contain).accessibilityIdentifier("ONB-3")
+        }.navigationTitle("选择知识库").toolbar { Button("完成") { dismiss() } }.presentationDetents([.medium, .large]).accessibilityElement(children: .contain)
     }
 }
 

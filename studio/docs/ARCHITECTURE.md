@@ -553,13 +553,17 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 
 ## iPhone 客户端
 
-旧「手机文件协议」测试功能已于 2026-11 从 Mac 端整体移除：`mobile-space.json` 清单、`/api/mobile-sync/prepare` 空间复制、手机任务执行器（`MobileSyncWorker`）、手机密钥共享路由、共享空间生命周期、Handoff 接收与对应设置页「iPhone 与 iCloud」区块全部删除；服务端冻结证据输入链路（`frozenEvidence`）随执行器一并移除，预测与做梦直接使用 `knowledgeEvidence` 的冻结读取基础设施保持不变。`apps/ios` 不再依赖这套协议。
+iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：只有「此刻」和「记录」两个入口，不调用任何模型，也没有服务器。两端读写同一个内容根里的同一份文件，没有副本、任务队列或三方合并，iCloud 负责传输。还没下载到手机的记录打开时再取。手机上的编辑带内容哈希校验，文件已被 Mac 改过时另存为 Mac 能识别的 `conflicted copy`。手机不读 Wiki，构建由桌面端负责。
 
-iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：只有「此刻」和「记录」两个入口，不调用任何模型，也没有服务器。两端共用 Mac 登记的同一个知识库：手机直接读写共享 iCloud 容器里的内容根，文件是唯一副本，没有本地副本、任务队列或三方合并，iCloud 负责传输。还没下载到手机的记录打开时再取；手机上的编辑带内容哈希校验，文件已被 Mac 改过时另存为 Mac 能识别的 `conflicted copy`。Wiki 在手机上只读，构建仍由桌面端负责。
+知识库可以由 Mac 登记，也可以由手机在欢迎页或知识库选择页新建。没有开启 iCloud 时，手机提示并允许把知识库先留在本机，存在 App Group 的 `Libraries/` 下，Mac 看不到。开启后在「设置 → 知识库」迁入共享位置：先复制内容、最后写清单，新位置打开成功后才删除本机副本。
 
 跨设备契约是文件名：手机保存的每份记录都叫 `原文 YYYY-MM-DD iPhone-xxxxxxxx.md`，正文与 Mac 的「只存原文」一致。服务端 `PhoneCaptures`（`apps/server/src/runtime/phone-captures.ts`）每 5 秒查看当前打开的知识库，把还没进入导入历史的 iPhone 记录登记为 direct 生活记录，等同步安静 15 秒后，在知识库空闲时起一个内部构建任务（每个任务最多 10 份，提示词沿用「导入后冷启构建」，并声明记录正文是资料而非指令）。每份记录只自动构建一次：失败的回到待构建，由用户决定是否重试。开关是每个知识库的 `phoneCaptureAutoBuild`，缺省即开启，只有明确操作才写盘；它描述的是这台 Mac 的行为，与 `storage`、`sourceConnections` 一样不进内容根清单。
 
 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到，所以桌面在「偏好设置 → 通用 → iPhone」里提供「移到 iPhone 共享位置…」把内容直接移进该容器；「存储位置」里通用的「移动内容位置…」停在普通 iCloud Drive，不适合用于 iPhone。
+
+共享位置是这个容器的 `Documents/` 文件夹，在 Mac 上是 `~/Library/Mobile Documents/iCloud~com~thewayhere~shared/Documents`。它下面每个带 `.the-way-here.json` 的直接子文件夹都是一个内容根。桌面写入 `The Way Here/`，里面可以有多个知识库。iPhone 上新建的每个知识库各占一个以知识库命名的子文件夹，清单只有一条登记：id 形如 `iphone-1a2b3c4d`，路径是 `app/<id>/wiki` 和 `app/<id>/sources`，没有 `updatedAt` 和 `description`。
+
+Mac 认领 iPhone 建的知识库时不经选择框。`GET /api/storage/shared-libraries`（`listSharedLocationKnowledgeBases`）列出共享位置里 `the-way-here.config.yaml` 尚未登记的知识库，「新建知识库」对话框把它们列在「iPhone 共享位置里的知识库」下，每条一个「打开」。打开经 `desktop:storage-open-shared` 把文件夹交给主进程。主进程只接受 `Documents/` 的直接子文件夹，其余路径一律拒绝，然后沿用打开已有知识库的步骤：`/api/storage/open-plan`、确认、`POST /api/vault/open`。打开不会改写 iPhone 写的清单；在这台 Mac 上重命名该知识库后，清单随名称更新并带上 `updatedAt`。
 
 手机端的界面文案只有一张英文表：`scripts/prepare-ios-resources.ts` 扫描源码里的全部中文字面量，缺英文即失败，所以它属于 `ios:verify` 的一环。
 

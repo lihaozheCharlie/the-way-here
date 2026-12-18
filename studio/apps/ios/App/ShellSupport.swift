@@ -25,7 +25,7 @@ struct AppLockGate: View {
         if !failure.isEmpty { Text(MobileL10n.text(failure)).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
         if failures >= 3 { Text("连续验证失败。请在系统验证窗口选择设备密码；若仍无法验证，请检查设备密码设置后重试。").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         Spacer()
-    }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(.regularMaterial).accessibilityIdentifier("STA-8")
+    }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(.regularMaterial)
     .task { guard !attempted else { return }; attempted = true; authenticate() } }
     private func authenticate() {
         guard !verifying, model.locked else { return }; verifying = true; failure = ""; model.error = nil
@@ -35,7 +35,7 @@ struct AppLockGate: View {
     }
 }
 
-enum CaptureQuickAction: String, CaseIterable, Identifiable {
+enum CaptureQuickAction: String, Identifiable {
     case speak, write
     var id: String { rawValue }
     var title: String { switch self { case .speak: return "说一段"; case .write: return "写一段" } }
@@ -105,12 +105,13 @@ struct CaptureQuickMenu: View {
             } }
             Text("滑到选项上松开，或点按选择").font(.caption).foregroundStyle(.secondary)
         }.padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24)).padding(.horizontal, 18).padding(.bottom, 92)
-    }.accessibilityElement(children: .contain).accessibilityIdentifier("NOW-7") }
+    }.accessibilityElement(children: .contain) }
     private func actionFrame(_ action: CaptureQuickAction) -> some View { GeometryReader { geometry in Color.clear.preference(key: CaptureActionFrames.self, value: [action: geometry.frame(in: .global)]) } }
 }
 
 /// iCloud does the syncing; the phone only hands files to it and reports what is still waiting.
 @MainActor func phoneSyncStatus(_ model: AppModel) -> LocalizedStringKey {
+    if model.active?.library.location == .device { return "只在这台 iPhone · 可在设置里迁到 iCloud" }
     if model.container == nil { return "尚未连接 iCloud" }
     if !model.online { return "离线 · 新记录会在这台 iPhone 等待" }
     if model.quotaExceeded { return "iCloud 空间不足 · 原文仍在本机" }
@@ -175,6 +176,6 @@ struct ShellErrorAlert: ViewModifier {
                 Button("重新检查") { model.error = nil; Task { await model.refresh(); if model.error == nil { failures = 0 } } }
                 Button("反馈问题") { model.error = nil; presentShellFeedback(model: model) }
                 Button("知道了", role: .cancel) { model.error = nil }
-            } message: { Text(ShellErrorDescription(message: model.error ?? "").detail(failures: failures)).accessibilityIdentifier("STA-9") }
+            } message: { Text(ShellErrorDescription(message: model.error ?? "").detail(failures: failures)) }
     }
 }

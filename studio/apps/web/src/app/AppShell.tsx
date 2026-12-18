@@ -148,6 +148,7 @@ export function AppShell({ revision }: { revision: number }) {
   const [createKnowledgeBaseOpen, setCreateKnowledgeBaseOpen] = useState(false);
   // Only the desktop app can pick a folder; the browser build has no native picker.
   const canOpenExisting = Boolean(window.desktop?.openStorage);
+  const canOpenShared = Boolean(window.desktop?.openSharedStorage);
   const [deleteKnowledgeBaseTarget, setDeleteKnowledgeBaseTarget] = useState<KnowledgeBaseSummary>();
 
   function mainItemActive(item: (typeof navigation)[number]): boolean {
@@ -243,6 +244,15 @@ export function AppShell({ revision }: { revision: number }) {
       explicitKnowledgeBaseNavigation.current = false;
       setKnowledgeBaseError(reason.message || t("知识库未能打开"));
     }
+  }
+
+  /** The main process confirms a library the iPhone left in the shared location; the page reloads into the library that is active now. */
+  async function openSharedKnowledgeBase(destination: string) {
+    if (!window.desktop?.openSharedStorage || knowledgeBaseSwitching) return;
+    // Null means the confirmation was cancelled.
+    if (!await window.desktop.openSharedStorage(destination)) return;
+    explicitKnowledgeBaseNavigation.current = true;
+    window.location.assign("/");
   }
 
   async function deleteKnowledgeBase() {
@@ -421,7 +431,7 @@ export function AppShell({ revision }: { revision: number }) {
       </aside>}
       {!utilityWindow && !detached && !localConversation ? <FloatingAgentPanel open={inspectorOpen} triggerRef={agentToggleRef}><AgentDock revision={revision} context={inspector.context} /></FloatingAgentPanel> : null}
       {searchWindow.open ? <CommandPalette routes={navigation.flatMap(item => [{ title: item.label, to: item.to }, ...item.children.map(child => ({ title: child.label, to: child.to }))])} onClose={searchWindow.hide} onCapture={openCapture} onSettings={openPreferences} /> : null}
-      {createKnowledgeBaseOpen ? <CreateKnowledgeBaseDialog onClose={() => setCreateKnowledgeBaseOpen(false)} onSubmit={createKnowledgeBase} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} /> : null}
+      {createKnowledgeBaseOpen ? <CreateKnowledgeBaseDialog onClose={() => setCreateKnowledgeBaseOpen(false)} onSubmit={createKnowledgeBase} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} onOpenShared={canOpenShared ? openSharedKnowledgeBase : undefined} /> : null}
       {deleteKnowledgeBaseTarget ? (() => {
         // Its content lives in a folder other devices may use: only this Mac forgets it.
         const external = vault?.externalKnowledgeBases?.includes(deleteKnowledgeBaseTarget.id) ?? false;

@@ -6,7 +6,7 @@ import TWHCore
 enum UITestFixtures {
     static var speechEnabled: Bool { CommandLine.arguments.contains("--uitest") && ProcessInfo.processInfo.environment["TWH_UI_SPEECH_FIXTURE"] == "transcript" }
     static let libraryDirectory = "Fixture Library"
-    static let knowledgeBase = KnowledgeBase(id: "fixture", name: "匿名测试知识库", sourcesPath: "vault/fixture/sources", wikiPath: "vault/fixture/wiki")
+    static let knowledgeBase = KnowledgeBase(id: "fixture", name: "匿名测试知识库", sourcesPath: "app/fixture/sources", wikiPath: "app/fixture/wiki")
     static let opening = " Anonymous speech fixture: these words are simulated for acceptance testing. "
 
     private static let records: [(folder: String, name: String, body: String)] = [

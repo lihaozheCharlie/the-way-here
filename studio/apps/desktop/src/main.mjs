@@ -19,6 +19,7 @@ import { access, mkdir, realpath, readFile, rmdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { localRoute, allowedExternal, trustedSender } from './policy.mjs';
 import { isRevealAllowed } from './reveal-path.mjs';
+import { sharedLocationDestination } from './shared-location.mjs';
 import { t, getLocale, setLocale, readPersistedLocale, persistLocale, getAppearance, setAppearance } from './locale.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studio = path.resolve(here, '../../..');
@@ -233,9 +234,10 @@ function registerIPC() {
   });
   // The iPhone app reads one iCloud container only. Name that destination instead of leaving
   // the person to tell it apart from identically named folders elsewhere in iCloud Drive.
+  const iphoneSharedDocuments = () => path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'iCloud~com~thewayhere~shared', 'Documents');
   handle('desktop:storage-move-iphone', async () => {
     if (process.platform !== 'darwin') throw new Error(t('只有在 macOS 上才能与 iPhone 共享知识库。'));
-    const destination = path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'iCloud~com~thewayhere~shared', 'Documents', 'The Way Here');
+    const destination = path.join(iphoneSharedDocuments(), 'The Way Here');
     const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移到 iPhone 共享位置'), detail: t('把当前知识库的内容移到 iCloud 云盘中 The Way Here 的共享文件夹，iPhone 上的 The Way Here 就能记录和阅读同一份知识库。这台 Mac 改用新位置；原目录保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('目标位置：${destination}', { destination })}`, buttons: [t('继续'), t('取消')], cancelId: 1 });
     if (confirmation.response !== 0) return false;
     if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
@@ -248,6 +250,19 @@ function registerIPC() {
       finally { if (!moved && !existed) await rmdir(destination).catch(() => undefined); }
     } finally { updateReadiness.resume(windows); }
   });
+  /** Null means the person cancelled the confirmation. */
+  async function openContentFrom(destination) {
+    const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/open-plan?destination=${encodeURIComponent(destination)}`));
+    const plan = await planResponse.json();
+    if (!planResponse.ok) throw new Error(plan.error || t('无法读取这个文件夹'));
+    const summary = plan.knowledgeBases.map(entry => entry.action === 'already-open' ? `${entry.name}（${t('已在这台 Mac 上打开')}）` : entry.name).join('\n');
+    const proceed = await dialog.showMessageBox({ type: 'question', message: t('打开这个知识库'), detail: t('位置：${destination}\n\n将打开：\n${summary}\n\n对话历史、任务记录和偏好设置在每台 Mac 上各自独立，不随文件夹移动。', { destination, summary }), buttons: [t('打开'), t('取消')], defaultId: 0, cancelId: 1 });
+    if (proceed.response !== 0) return null;
+    const response = await runtimeClient.request(new Request(origin + '/api/vault/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || t('知识库未能打开'));
+    return result;
+  }
   // Open a folder another Mac put a library into. The main process owns the picker and
   // the confirmation; the page only learns the outcome.
   handle('desktop:storage-open', async () => {
@@ -255,18 +270,17 @@ function registerIPC() {
     try {
       const selection = await dialog.showOpenDialog({ title: t('打开已有知识库'), message: t('选择另一台 Mac 放入知识库的文件夹，例如 iCloud Drive 里的那一个。'), properties: ['openDirectory'], defaultPath: process.platform === 'darwin' ? path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'com~apple~CloudDocs') : undefined });
       if (selection.canceled) return null;
-      const destination = selection.filePaths[0];
-      const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/open-plan?destination=${encodeURIComponent(destination)}`));
-      const plan = await planResponse.json();
-      if (!planResponse.ok) throw new Error(plan.error || t('无法读取这个文件夹'));
-      const summary = plan.knowledgeBases.map(entry => entry.action === 'already-open' ? `${entry.name}（${t('已在这台 Mac 上打开')}）` : entry.name).join('\n');
-      const proceed = await dialog.showMessageBox({ type: 'question', message: t('打开这个知识库'), detail: t('位置：${destination}\n\n将打开：\n${summary}\n\n对话历史、任务记录和偏好设置在每台 Mac 上各自独立，不随文件夹移动。', { destination, summary }), buttons: [t('打开'), t('取消')], defaultId: 0, cancelId: 1 });
-      if (proceed.response !== 0) return null;
-      const response = await runtimeClient.request(new Request(origin + '/api/vault/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || t('知识库未能打开'));
-      return result;
+      return await openContentFrom(selection.filePaths[0]);
     } finally { updateReadiness.resume(windows); }
+  });
+  // A library the iPhone left in the shared location needs no picker. The page names a folder
+  // directly inside that location and nothing else.
+  handle('desktop:storage-open-shared', async (input) => {
+    if (process.platform !== 'darwin') throw new Error(t('只有在 macOS 上才能与 iPhone 共享知识库。'));
+    const destination = sharedLocationDestination(input?.destination, iphoneSharedDocuments());
+    if (!destination) throw new Error(t('这个知识库不在 iPhone 共享位置里。'));
+    if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
+    try { return await openContentFrom(destination); } finally { updateReadiness.resume(windows); }
   });
   handle('desktop:speech-start', async (sender) => {
     if (speech || speechStarting) throw new Error('已有一段录音正在进行');

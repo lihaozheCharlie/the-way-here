@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import YAML from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
-import { createPersonalKnowledgeBase, deletePersonalKnowledgeBase, externalKnowledgeBaseIds, openExistingKnowledgeBase, planExistingKnowledgeBase, renamePersonalKnowledgeBase } from "./knowledge-base-manager.js";
+import { createPersonalKnowledgeBase, deletePersonalKnowledgeBase, externalKnowledgeBaseIds, listSharedLocationKnowledgeBases, openExistingKnowledgeBase, planExistingKnowledgeBase, renamePersonalKnowledgeBase } from "./knowledge-base-manager.js";
 import { DreamStore } from "../dreams/dream-store.js";
 import { loadVaultConfig } from "@the-way-here/wiki-core";
 import { CONTENT_MANIFEST_NAME, writeContentManifest } from "../storage/content-manifest.js";
@@ -322,5 +322,100 @@ knowledgeBases:
     // The folder still holds the library and the manifest the other Mac relies on.
     expect(await readFile(entry, "utf8")).toBe("# 入口\n");
     await expect(access(path.join(destination, CONTENT_MANIFEST_NAME))).resolves.toBeUndefined();
+  });
+});
+
+describe("libraries the iPhone left in the shared location", () => {
+  /** A library the iPhone created: its own folder under `Documents`, one entry, no device-only fields. */
+  async function iphoneLibrary(documents: string, id: string, name: string) {
+    const destination = path.join(documents, name);
+    await mkdir(path.join(destination, `app/${id}/wiki`), { recursive: true });
+    await mkdir(path.join(destination, `app/${id}/sources`), { recursive: true });
+    await writeFile(path.join(destination, CONTENT_MANIFEST_NAME), `{"formatVersion":1,"defaultKnowledgeBase":"${id}","knowledgeBases":{"${id}":{"name":"${name}","paths":{"wiki":"app/${id}/wiki","sources":"app/${id}/sources"}}}}`);
+    return destination;
+  }
+  /** This Mac, knowing only the demo library, next to the `Documents` folder of the iPhone's container. */
+  async function macAndDocuments() {
+    const mac = await mkdtemp(path.join(os.tmpdir(), "the-way-here-mac-")); temporaryRoots.push(mac);
+    const documents = await mkdtemp(path.join(os.tmpdir(), "the-way-here-iphone-documents-")); temporaryRoots.push(documents);
+    await writeFile(path.join(mac, "the-way-here.config.yaml"), `version: 3
+defaultKnowledgeBase: demo
+knowledgeBases:
+  demo:
+    name: Anonymous Demo
+    paths:
+      wiki: app/demo/wiki
+      sources: app/demo/sources
+`, "utf8");
+    return { mac, documents };
+  }
+
+  it("lists each library the iPhone created with its id, name and folder, by name", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const work = await iphoneLibrary(documents, "iphone-0f1e2d3c", "Work notes");
+    const journal = await iphoneLibrary(documents, "iphone-1a2b3c4d", "Journal");
+    await expect(listSharedLocationKnowledgeBases(mac, documents)).resolves.toEqual([
+      { id: "iphone-1a2b3c4d", name: "Journal", destination: journal },
+      { id: "iphone-0f1e2d3c", name: "Work notes", destination: work },
+    ]);
+  });
+
+  it("leaves out a library this Mac has opened from the shared location", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const opened = await iphoneLibrary(documents, "iphone-1a2b3c4d", "我的生活");
+    const second = await iphoneLibrary(documents, "iphone-2b3c4d5e", "第二个");
+    await expect(listSharedLocationKnowledgeBases(mac, documents)).resolves.toHaveLength(2);
+    await openExistingKnowledgeBase(mac, opened);
+    await expect(listSharedLocationKnowledgeBases(mac, documents)).resolves.toEqual([{ id: "iphone-2b3c4d5e", name: "第二个", destination: second }]);
+  });
+
+  it("skips folders without a usable manifest without hiding the library beside them", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const destination = await iphoneLibrary(documents, "iphone-1a2b3c4d", "我的生活");
+    await mkdir(path.join(documents, "Notes"));
+    await writeFile(path.join(documents, "Notes", "draft.md"), "# 不是知识库\n");
+    await mkdir(path.join(documents, "Broken"));
+    await writeFile(path.join(documents, "Broken", CONTENT_MANIFEST_NAME), "{ not json");
+    await writeFile(path.join(documents, ".DS_Store"), "finder");
+    await expect(listSharedLocationKnowledgeBases(mac, documents)).resolves.toEqual([{ id: "iphone-1a2b3c4d", name: "我的生活", destination }]);
+  });
+
+  it("finds nothing where the shared location does not exist", async () => {
+    const { mac, documents } = await macAndDocuments();
+    await expect(listSharedLocationKnowledgeBases(mac, path.join(documents, "absent"))).resolves.toEqual([]);
+  });
+
+  it("plans to open the library the iPhone created once both of its folders are here", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const destination = await iphoneLibrary(documents, "iphone-1a2b3c4d", "我的生活");
+    await expect(planExistingKnowledgeBase(mac, destination)).resolves.toEqual({
+      destination,
+      updatedAt: "",
+      defaultKnowledgeBase: "iphone-1a2b3c4d",
+      knowledgeBases: [{ id: "iphone-1a2b3c4d", name: "我的生活", wiki: "app/iphone-1a2b3c4d/wiki", sources: "app/iphone-1a2b3c4d/sources", action: "open" }],
+    });
+    // A library still downloading is refused rather than opened half empty.
+    await rm(path.join(destination, "app/iphone-1a2b3c4d/sources"), { recursive: true });
+    await expect(planExistingKnowledgeBase(mac, destination)).rejects.toMatchObject({ statusCode: 409, message: "知识库「我的生活」的内容还没有同步到这台 Mac，请等同步完成后重试" });
+  });
+
+  it("leaves the manifest the iPhone wrote untouched when this Mac opens its library", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const destination = await iphoneLibrary(documents, "iphone-1a2b3c4d", "我的生活");
+    const written = await readFile(path.join(destination, CONTENT_MANIFEST_NAME), "utf8");
+    await openExistingKnowledgeBase(mac, destination);
+    await expect(writeContentManifest(mac, destination)).resolves.toBe(false);
+    expect(await readFile(path.join(destination, CONTENT_MANIFEST_NAME), "utf8")).toBe(written);
+  });
+
+  it("rewrites that manifest only once this Mac renames the library", async () => {
+    const { mac, documents } = await macAndDocuments();
+    const destination = await iphoneLibrary(documents, "iphone-1a2b3c4d", "我的生活");
+    await openExistingKnowledgeBase(mac, destination);
+    await renamePersonalKnowledgeBase(mac, "iphone-1a2b3c4d", "新名字");
+    await expect(writeContentManifest(mac, destination)).resolves.toBe(true);
+    const manifest = JSON.parse(await readFile(path.join(destination, CONTENT_MANIFEST_NAME), "utf8"));
+    expect(manifest.knowledgeBases["iphone-1a2b3c4d"]).toEqual({ name: "新名字", paths: { wiki: "app/iphone-1a2b3c4d/wiki", sources: "app/iphone-1a2b3c4d/sources" } });
+    expect(manifest.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 });

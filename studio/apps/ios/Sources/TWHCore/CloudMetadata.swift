@@ -5,7 +5,6 @@ import Foundation
 @MainActor enum CloudMetadata {
     struct Item: Sendable {
         var path: String?
-        var name: String?
         var modifiedAt: Date?
     }
 
@@ -52,7 +51,7 @@ import Foundation
             timeout?.cancel()
             // Read before stopping: the query drops its results once stopped.
             let items = (query.results as? [NSMetadataItem] ?? []).map { item in
-                Item(path: item.value(forAttribute: NSMetadataItemPathKey) as? String, name: item.value(forAttribute: NSMetadataItemFSNameKey) as? String, modifiedAt: item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date)
+                Item(path: item.value(forAttribute: NSMetadataItemPathKey) as? String, modifiedAt: item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date)
             }
             query.stop()
             observers.forEach(NotificationCenter.default.removeObserver)
