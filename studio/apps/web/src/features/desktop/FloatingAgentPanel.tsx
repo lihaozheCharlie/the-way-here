@@ -5,11 +5,10 @@ import "./floating-agent-panel.css";
 import { useI18n } from "../../shared/i18n";
 
 const WIDTH_KEY = "the-way-here.agent-panel-width";
-const DEFAULT_WIDTH = 380;
 const MIN_WIDTH = 340;
 const MAX_WIDTH = 760;
 
-export function FloatingAgentPanel({ open, triggerRef, children, style }: { open: boolean; triggerRef: RefObject<HTMLButtonElement | null>; children: ReactNode; style?: CSSProperties }) {
+export function FloatingAgentPanel({ open, triggerRef, children, style, defaultWidth = 430 }: { open: boolean; triggerRef: RefObject<HTMLButtonElement | null>; children: ReactNode; style?: CSSProperties; defaultWidth?: number }) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLElement>(null);
   const focusInside = useRef(false);
@@ -26,8 +25,8 @@ export function FloatingAgentPanel({ open, triggerRef, children, style }: { open
   const [preferredWidth, setPreferredWidth] = useState(() => {
     try {
       const saved = Number(readPreference(WIDTH_KEY));
-      return Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_WIDTH;
-    } catch { return DEFAULT_WIDTH; }
+      return Number.isFinite(saved) && saved > 0 ? saved : defaultWidth;
+    } catch { return defaultWidth; }
   });
   const [viewportWidth, setViewportWidth] = useState(window.innerWidth);
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null);
@@ -79,7 +78,7 @@ export function FloatingAgentPanel({ open, triggerRef, children, style }: { open
       }}
       onLostPointerCapture={() => { drag.current = null; setResizing(false); }}
       onPointerCancel={() => { drag.current = null; setResizing(false); }}
-      onDoubleClick={() => updateWidth(DEFAULT_WIDTH)}
+      onDoubleClick={() => updateWidth(defaultWidth)}
       onKeyDown={event => {
         const step = event.shiftKey ? 64 : 16;
         const next = event.key === "ArrowLeft" ? width + step : event.key === "ArrowRight" ? width - step : event.key === "Home" ? minWidth : event.key === "End" ? maxWidth : undefined;

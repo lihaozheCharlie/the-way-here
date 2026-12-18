@@ -1,0 +1,28 @@
+/* Preference page layout. AI settings controls are shared with the conversation dialog. */
+.desktop-shell .desktop-preferences { width:100%; max-width:600px; margin:12px auto 0; padding-bottom:20px; }
+.desktop-preferences .preferences-heading h1 { margin:0 0 8px; font-size:22px; font-weight:700; line-height:1.35; }
+.desktop-preferences .preferences-heading p { margin:0; color:var(--ink-soft); font-size:14px; line-height:1.7; }
+.desktop-preferences .preferences-tabs { margin:28px 0; }
+.desktop-preferences .preferences-tabs button { min-width:112px; padding:8px 20px; font-size:13.5px; font-weight:600; }
+.desktop-preferences .preferences-body { display:grid; gap:20px; }
+.desktop-preferences .preferences-group, .desktop-preferences .preferences-ai .agent-settings-body { min-width:0; padding:26px 28px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card); }
+.desktop-preferences .preferences-group-heading { display:flex; align-items:flex-start; gap:12px; margin:0 0 20px; }
+.desktop-preferences .preferences-group-icon { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:9px; background:var(--accent-soft); color:var(--accent-ink); }
+.desktop-preferences .preferences-group-heading h2 { margin:0 0 4px; font-size:15px; font-weight:600; line-height:1.5; }
+.desktop-preferences .preferences-group-heading p { margin:0; color:var(--ink-soft); font-size:13px; line-height:1.65; }
+.desktop-preferences .preference-row { padding:16px 0 0; border-top:1px solid var(--line); gap:24px; }
+.desktop-preferences .preference-locale-row { align-items:center; }
+.desktop-preferences .preference-locale-row .segmented-tabs { width:auto; flex:none; }
+.desktop-preferences .preference-row > span { gap:4px; }
+.desktop-preferences .preference-row b { font-size:14px; font-weight:500; }
+.desktop-preferences .preference-row small { font-size:12.5px; line-height:1.65; }
+.desktop-preferences .preference-row input[type=checkbox] { margin:0; min-height:22px; padding:0; border:0; }
+.desktop-preferences .preference-row input:focus-visible { outline:2px solid var(--accent-ink); outline-offset:3px; }
+.desktop-preferences .preferences-shortcuts { margin:0; }
+.desktop-preferences .preferences-shortcuts > div { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:12px 0; border-top:1px solid var(--line); }
+.desktop-preferences .preferences-shortcuts dt { font-size:14px; }
+.desktop-preferences .preferences-shortcuts dd { margin:0; }
+.desktop-preferences .preferences-shortcuts kbd { display:inline-block; min-width:78px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; color:var(--ink-soft); background:var(--canvas); font:600 12px/1 "SF Mono",Menlo,monospace; text-align:center; }
+.desktop-preferences .preferences-footnote { display:flex; align-items:flex-start; gap:10px; margin:0; padding:13px 15px; background:var(--surface-tinted); border-radius:var(--radius-card-small); color:var(--ink-soft); font-size:13px; line-height:1.65; }
+.desktop-preferences .preferences-footnote .icon { flex:none; margin-top:3px; color:var(--accent-ink); }
+.desktop-preferences .preferences-ai .preferences-group-heading { margin-bottom:24px; }

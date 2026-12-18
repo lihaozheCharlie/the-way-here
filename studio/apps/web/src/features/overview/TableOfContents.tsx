@@ -5,7 +5,7 @@ import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { BookFooter, BookNoticeRow } from "../../shared/book/BookPage";
 import { ChapterCatalog, type CatalogEntry } from "../../shared/book/ChapterCatalog";
 import { useBookTurn } from "../../shared/book/turn";
-import { SearchLine } from "../knowledge/SearchResults";
+import { SearchLine } from "../knowledge/BookSearchResults";
 import { recordLink } from "../sources/BookRecords";
 import { bookRecords, recordKindNames, recordKinds, recordTitle } from "../sources/book-records";
 import { bookPageById, type BookPageId } from "../../shared/book/registry";

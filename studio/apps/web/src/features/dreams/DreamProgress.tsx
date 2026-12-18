@@ -1,7 +1,7 @@
 import type { DreamRun } from "@the-way-here/shared";
 import { BookPage } from "../../shared/book/BookPage";
 import { tr, useI18n } from "../../shared/i18n";
-import { DreamFork } from "./DreamDetail";
+import { DreamFork } from "./BookDreamDetail";
 import { dreamActive, dreamFinished, dreamStatuses, dreamTitle } from "./dream-model";
 
 const phases = [["ground", "钉住 T，封存当时的资料"], ["plan", "规划不同的选择"], ["analyze", "推演各条路径"], ["calibrate", "沿实际选择盲推，用于回测"], ["review", "回到真实时间线核对并整理结果"]] as const;

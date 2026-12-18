@@ -3,6 +3,8 @@ import { VoiceInput } from "./features/desktop/VoiceInput";
 import { InspectorProvider } from "./features/desktop/InspectorContext";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AppShell } from "./app/AppShell";
+import { BookAppShell } from "./app/book/BookAppShell";
+import { useAppearance } from "./shared/appearance";
 import { currentLocale, translate, useI18n } from "./shared/i18n";
 import { useLiveRevision } from "./shared/routing";
 
@@ -31,5 +33,6 @@ export function FatalError({ message }: { message: string }) {
 
 export default function App() {
   const revision = useLiveRevision();
-  return <AppErrorBoundary><VoiceInputContext.Provider value={(onConfirm) => <VoiceInput onConfirm={onConfirm} />}><InspectorProvider><AppShell revision={revision} /></InspectorProvider></VoiceInputContext.Provider></AppErrorBoundary>;
+  const [appearance] = useAppearance();
+  return <AppErrorBoundary><VoiceInputContext.Provider value={(onConfirm) => <VoiceInput onConfirm={onConfirm} />}><InspectorProvider>{appearance === "book" ? <BookAppShell revision={revision} /> : <AppShell revision={revision} />}</InspectorProvider></VoiceInputContext.Provider></AppErrorBoundary>;
 }

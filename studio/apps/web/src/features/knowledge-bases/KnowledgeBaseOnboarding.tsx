@@ -10,18 +10,16 @@ export function DemoKnowledgeBaseNotice({ hasPersonalKnowledgeBase, onCreate, on
   onOpenPersonal: () => void;
 }) {
   const { t } = useI18n();
-  const sentence = hasPersonalKnowledgeBase
-    ? t("这里是匿名故事，适合随便逛逛。你自己的笔记本与它完全分开。")
-    : t("这里是一段匿名故事。准备好之后，可以建立只属于你的笔记本；你说过的话不会和演示内容混在一起。");
   return <section className={`demo-kb-notice${hasPersonalKnowledgeBase ? " is-established" : ""}`} aria-labelledby="demo-kb-notice-title">
     <div className="demo-kb-notice-mark"><Icon name="library" size={19} /></div>
     <div>
       <strong id="demo-kb-notice-title">{t("先看看我会怎样记住一段生活")}</strong>
-      {/* 手记里只占页眉的一行，写不下时省略，全文放在 title 里。 */}
-      <p title={sentence}>{sentence}</p>
+      <p>{hasPersonalKnowledgeBase
+        ? t("这里是匿名故事，适合随便逛逛。你自己的空间与它完全分开。")
+        : t("这里是一段匿名故事。准备好之后，可以建立只属于你的空间；你说过的话不会和演示内容混在一起。")}</p>
     </div>
     <button type="button" className={hasPersonalKnowledgeBase ? "secondary-action" : "primary-action"} onClick={hasPersonalKnowledgeBase ? onOpenPersonal : onCreate}>
-      {hasPersonalKnowledgeBase ? t("回到我的笔记本") : t("开始我的笔记本")}<Icon name="arrow" size={15} />
+      {hasPersonalKnowledgeBase ? t("回到我的空间") : t("开始我的空间")}<Icon name="arrow" size={15} />
     </button>
   </section>;
 }
@@ -57,14 +55,14 @@ export function CreateKnowledgeBaseDialog({ onClose, onSubmit, onOpenExisting }:
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
-    if (!name.trim()) { setError(tr("请输入笔记本名称")); inputRef.current?.focus(); return; }
+    if (!name.trim()) { setError(tr("请输入空间名称")); inputRef.current?.focus(); return; }
     setSaving(true);
     setError("");
     try {
       await onSubmit(name.trim());
     } catch (reason: any) {
       setSaving(false);
-      setError(reason.message || tr("笔记本暂时无法创建，请稍后再试"));
+      setError(reason.message || tr("个人空间暂时无法创建，请稍后再试"));
     }
   }
 
@@ -73,17 +71,17 @@ export function CreateKnowledgeBaseDialog({ onClose, onSubmit, onOpenExisting }:
       <form onSubmit={submit}>
         <header>
           <div className="kb-dialog-symbol"><Icon name="library" size={22} /></div>
-          <div><h2 id="kb-dialog-title">{t("新建笔记本")}</h2><p id="kb-dialog-description">{t("给这个笔记本起个名字，之后可以在偏好设置里重命名。")}</p></div>
+          <div><h2 id="kb-dialog-title">{t("新建知识库")}</h2><p id="kb-dialog-description">{t("给这个空间起个名字，之后可以在偏好设置里重命名。")}</p></div>
           <button type="button" className="icon-button" onClick={onClose} disabled={saving} aria-label={t("关闭")}><Icon name="close" size={18} /></button>
         </header>
         <div className="kb-dialog-body">
-          <label htmlFor="knowledge-base-name">{t("笔记本名称")}</label>
+          <label htmlFor="knowledge-base-name">{t("空间名称")}</label>
           <TextInput ref={inputRef} id="knowledge-base-name" value={name} maxLength={40} disabled={saving} aria-invalid={Boolean(error)} aria-describedby={error ? "knowledge-base-name-error" : undefined} onFocus={(event) => event.currentTarget.select()} onChange={(event) => { setName(event.target.value); setError(""); }} />
-          <p>{t("创建后会打开一个空白笔记本。演示内容不会被复制，你可以从第一句话慢慢开始。")}</p>
+          <p>{t("创建后会打开一个空白空间。演示内容不会被复制，你可以从第一句话慢慢开始。")}</p>
           {error ? <div id="knowledge-base-name-error" className="kb-dialog-error" role="alert">{tr(error)}</div> : null}
           {onOpenExisting ? <div className="kb-dialog-existing">
-            <p>{t("在另一台 Mac 上已经有笔记本？")}</p>
-            <button type="button" className="secondary-action" disabled={saving} onClick={onOpenExisting}>{t("打开已有笔记本")}</button>
+            <p>{t("在另一台 Mac 上已经有知识库？")}</p>
+            <button type="button" className="secondary-action" disabled={saving} onClick={onOpenExisting}>{t("打开已有知识库")}</button>
           </div> : null}
         </div>
         <footer>

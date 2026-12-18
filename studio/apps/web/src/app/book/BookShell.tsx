@@ -5,7 +5,7 @@ import { currentLocale, useI18n } from "../../shared/i18n";
 import { leatherFor, spineLabel, volumeLabel } from "../../shared/book/volume";
 import { PageTurnHost, usePageLeaf } from "./PageTurn";
 import { useStageScale } from "./stageScale";
-import { updateNotice, useUpdates } from "../../features/desktop/AppUpdates";
+import { updateNotice, useUpdates } from "../../features/desktop/BookAppUpdates";
 
 export type BookLibrary = { id: string; name: string };
 

@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AgentGlobalSettings, AgentProviderPreset, AgentRuntimeDescriptor, UpdateAgentGlobalSettings } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
-import { HandText, Icon } from "../../shared/ui";
+import { Icon } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
-import { tr, useI18n } from "../../shared/i18n";
+import { useI18n } from "../../shared/i18n";
 import "./model-onboarding.css";
 
 const dismissedKey = "the-way-here.model-onboarding.dismissed";
@@ -74,10 +74,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-    // 先落在要填的第一栏上，没有可填的就落在弹窗本身。落在关闭按钮上时，一打开就在 × 上画着框，像是让人去点它。
-    const dialog = dialogRef.current;
-    (dialog?.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=radio]), select, textarea") || dialog)?.focus();
+    if (open) dialogRef.current?.querySelector<HTMLElement>("button, select, input")?.focus();
   }, [open, step]);
 
   const requestClose = () => {
@@ -137,7 +134,7 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
   return <>
     {dismissed ? <div className="model-onboarding-strip" role="status"><Icon name="info" size={15} />{t("尚未配置 AI 模型，部分功能不可用")}<button type="button" onClick={onOpenPreferences}>{t("去配置")}</button></div> : null}
     {open ? <div className="model-onboarding-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) requestClose(); }}>
-      <section ref={dialogRef} tabIndex={-1} className={`model-onboarding-dialog${step === "leave" ? " is-leaving" : ""}`} role="dialog" aria-modal="true" aria-labelledby={step === "setup" ? "model-onboarding-title" : "model-onboarding-leave-title"} aria-describedby={step === "setup" ? "model-onboarding-description" : "model-onboarding-leave-description"} onKeyDown={event => {
+      <section ref={dialogRef} className={`model-onboarding-dialog${step === "leave" ? " is-leaving" : ""}`} role="dialog" aria-modal="true" aria-labelledby={step === "setup" ? "model-onboarding-title" : "model-onboarding-leave-title"} aria-describedby={step === "setup" ? "model-onboarding-description" : "model-onboarding-leave-description"} onKeyDown={event => {
         if (event.key !== "Tab") return;
         const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)") || [])];
         if (!controls.length) return;
@@ -148,14 +145,14 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
       }}>
         {step === "leave" ? <>
           <div className="model-onboarding-icon"><Icon name="info" size={24} /></div>
-          <h2 id="model-onboarding-leave-title"><HandText text={t("稍后再配置 AI 模型？")} /></h2>
+          <h2 id="model-onboarding-leave-title">{t("稍后再配置 AI 模型？")}</h2>
           <p id="model-onboarding-leave-description" className="model-onboarding-warning"><Icon name="info" size={16} />{t("暂不配置将无法理解你的经历、生成理解卡片，也无法对话。")}</p>
           <label className="model-onboarding-never-remind"><input type="checkbox" checked={neverRemind} onChange={event => setNeverRemind(event.target.checked)} />{t("不再提醒我")}</label>
           <footer className="model-onboarding-leave-actions"><button className="model-onboarding-primary" type="button" onClick={() => setStep("setup")}>{t("继续配置")}</button><button type="button" onClick={postpone}>{t("稍后配置")}</button></footer>
         </> : <>
         <button className="model-onboarding-close" type="button" aria-label={t("关闭")} disabled={saving} onClick={requestClose}>×</button>
         <div className="model-onboarding-icon"><Icon name="spark" size={24} /></div>
-        <h2 id="model-onboarding-title"><HandText text={t("先配置 AI 模型")} /></h2>
+        <h2 id="model-onboarding-title">{t("让 The Way Here 先认识你的思考方式")}</h2>
         <p id="model-onboarding-description">{t("配置一次即可，之后可随时在「偏好设置 → AI 助手」更换。")}</p>
         {mode !== "api" ? <>
           <p className="model-onboarding-detection is-found"><Icon name="check" size={16} />{t("检测到本机可用的 Codex")}</p>
@@ -163,10 +160,10 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
           <button className="model-onboarding-switch" type="button" onClick={() => switchTo("api")}>{t("改用第三方模型 API Key →")}</button>
         </> : <>
           <div className="model-onboarding-choice"><span className="model-onboarding-radio" /><div><strong>{t("使用第三方模型 API Key")} <em>{t("推荐")}</em></strong><p>{t("推荐 DeepSeek、智谱 GLM，也支持通义千问、Kimi、OpenAI 等厂商。")}</p><div className="model-onboarding-links">{["deepseek", "zhipu"].map(id => <ProviderKeyLink key={id} providerId={id}>{t(id === "deepseek" ? "申请 DeepSeek Key" : "申请智谱 GLM Key")} ↗</ProviderKeyLink>)}</div></div></div>
-          <label className="model-onboarding-field">{t("模型厂商")}<select value={selectedProvider?.id || providerId} onChange={event => { setProviderId(event.target.value); setKey(""); }}>{providers?.map(provider => <option key={provider.id} value={provider.id}>{tr(provider.displayName)}</option>)}</select></label>
-          {selectedProvider && !["deepseek", "zhipu"].includes(selectedProvider.id) ? <ProviderKeyLink className="model-onboarding-provider-link" providerId={selectedProvider.id}>{t("前往 ${name} 申请 API Key", { name: tr(selectedProvider.displayName) })} ↗</ProviderKeyLink> : null}
+          <label className="model-onboarding-field">{t("模型厂商")}<select value={selectedProvider?.id || providerId} onChange={event => { setProviderId(event.target.value); setKey(""); }}>{providers?.map(provider => <option key={provider.id} value={provider.id}>{provider.displayName}</option>)}</select></label>
+          {selectedProvider && !["deepseek", "zhipu"].includes(selectedProvider.id) ? <ProviderKeyLink className="model-onboarding-provider-link" providerId={selectedProvider.id}>{t("前往 ${name} 申请 API Key", { name: selectedProvider.displayName })} ↗</ProviderKeyLink> : null}
           <label className="model-onboarding-field">{t("粘贴 API Key")}<input type="password" autoComplete="new-password" value={key} onChange={event => setKey(event.target.value)} placeholder={t("粘贴从厂商官网获取的 API Key")} /></label>
-          <p className="model-onboarding-hint">{t("密钥只保存在这台电脑上，点「确认并开始使用」后生效。")}</p>
+          <p className="model-onboarding-hint">{t("密钥保存在本机服务的配置文件中，提交后才会生效。")}</p>
         </>}
         {mode !== "codex" && codex?.available && <button className="model-onboarding-switch" type="button" onClick={() => switchTo("codex")}>{t("改用本机 Codex →")}</button>}
         {error ? <p className="model-onboarding-error" role="alert">{t(error)}</p> : null}

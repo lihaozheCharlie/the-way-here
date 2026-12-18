@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { updateNotice } from "./AppUpdates";
+import { updateNotice } from "./BookAppUpdates";
 
 const t = (key: string) => key;
 const base = { version: "0.1.14", progress: 0 };

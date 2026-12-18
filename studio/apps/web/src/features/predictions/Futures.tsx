@@ -10,7 +10,8 @@ import { pagerFromEnd, useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { TextArea } from "../../shared/form-controls";
 import { demoJsonText, tr, useI18n } from "../../shared/i18n";
-import { ScenarioBasis, ScenarioReason, scenarioProbability } from "./ScenarioEvidence";
+import { scenarioProbability } from "./ScenarioEvidence";
+import { ScenarioBasis, ScenarioReason } from "./ScenarioBasis";
 
 const stageLabels = { months0_3: "0–3 个月 · 决定期", months3_12: "3–12 个月 · 扛压期", years1_3: "1–3 年 · 验证期", years3_5: "3–5 年 · 分化期" };
 const dimensions: LifeDimension[] = ["health", "work", "play", "love"];

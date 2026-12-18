@@ -11,7 +11,7 @@ import { PageAgentContext } from "../desktop/InspectorContext";
 import { openDesktopWindow } from "../desktop/bridge";
 import { openContextAgent } from "../collaboration/model";
 import { api } from "../../api";
-import { CaptureFolderDialog, CaptureHistoryDialog } from "./CaptureDialogs";
+import { CaptureFolderDialog, CaptureHistoryDialog } from "./BookCaptureDialogs";
 import { PhotoCaptureHistory } from "./PhotoCaptureHistory";
 import { talkingQuestions } from "./talking-questions";
 import { useCaptureDraft } from "./useCaptureDraft";

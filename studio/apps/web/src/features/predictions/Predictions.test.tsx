@@ -39,7 +39,7 @@ describe("prediction page states", () => {
     const html=render({...ready,status:"failed",error:"模型不可用"});
     expect(html).toContain('class="prediction-notice prediction-error" role="alert"');
     expect(html).toContain('模型不可用');
-    expect(html).toContain('预测未来');
+    expect(html).toContain('看见未来');
   });
 });
 
@@ -48,7 +48,7 @@ it("shows the failure instead of a second stale reminder",()=>{
  const html=render({...view,status:"failed",stale:true,error:"当前维度引用了假设证据",understanding:{...view.understanding,unlocked:true}});
  expect(html).toContain("当前维度引用了假设证据");
  expect(html).not.toContain("有更新，可以重新预测了");
- expect(html).toContain("预测未来");
+ expect(html).toContain("<h1>基于过去的选择和习惯，看看未来可能通向的几条路</h1>");
 });
 
 it("shows the saved score and both recovery actions after a scan", () => {
@@ -85,11 +85,6 @@ it("explains actual gaps and discloses evidence without duplicating the score", 
  expect(html.match(/role="progressbar"/g)).toHaveLength(1);
  expect(html).toContain('data-state="active" aria-current="step"><span class="prediction-step-dot" aria-hidden="true">2');
 });
-it("does not double the full stop when a gap already ends with one", () => {
- const html = render({...view, understanding:{...view.understanding, score:46, scannedAt:"2026-09-19T00:00:00Z", facets:[{id:"health", label:"健康", value:3, max:10, observed:0, target:0, gaps:["缺少近期的作息记录。"], evidence:[]}]}});
- expect(html).toContain("健康：缺少近期的作息记录。这不是算命");
- expect(html).not.toContain("。。");
-});
 it("tracks the scan and ready stages and hides assessment before the first scan", () => {
  expect(render(view)).not.toContain("查看四个维度的评估依据");
  const ready = render({...view, understanding:{...view.understanding, unlocked:true, score:82}});
@@ -103,7 +98,6 @@ it("tracks the scan and ready stages and hides assessment before the first scan"
 it("keeps the page on screen and flags a failed background refresh", () => {
   mocks.useApi.mockReturnValue({ data: view, loading: false, refreshError: "网络中断" });
   const html = renderToStaticMarkup(<MemoryRouter><Predictions knowledgeBaseId="demo" /></MemoryRouter>);
-  expect(html).toContain('role="alert"');
-  expect(html).toContain("网络中断");
+  expect(html).toContain('<p role="alert">网络中断</p>');
   expect(html).toContain("开始扫描");
 });

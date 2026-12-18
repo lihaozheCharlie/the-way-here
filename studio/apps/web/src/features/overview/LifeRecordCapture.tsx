@@ -1,6 +1,6 @@
 import { readPreference, writePreference } from "../../shared/preference-storage";
 import { useEffect, useId, useRef, useState } from "react";
-import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { isTerminalRunStatus, type WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { TextArea } from "../../shared/form-controls";
@@ -8,10 +8,8 @@ import { pageHref, returnContextFor } from "../../shared/routing";
 import { Icon } from "../../shared/ui";
 import { openContextAgent } from "../collaboration/model";
 import { wikiPageIdFromChange } from "../collaboration/wiki-change-link";
-import { openDesktopWindow } from "../desktop/bridge";
 import { CaptureVoice } from "../desktop/CaptureVoice";
 import { CaptureFolderDialog, CaptureHistoryDialog } from "./CaptureDialogs";
-import { diaryModelReadyNow } from "./diary-model";
 import { useCaptureDraft } from "./useCaptureDraft";
 import { PhotoCaptureHistory } from "./PhotoCaptureHistory";
 import { PhotoLibrarySearch, photoLibraryBridge } from "./PhotoLibraryCard";
@@ -23,16 +21,13 @@ import "./life-record-capture.css";
 export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { knowledgeBaseId: string; standalone?: boolean }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
-  const [params] = useSearchParams();
-  const [source, setSource] = useState<"write" | "photo">(params.get("source") === "photo" ? "photo" : "write");
+  const [source, setSource] = useState<"write" | "photo">("write");
   const [photoCount, setPhotoCount] = useState(0);
   const photoFolderKey = `photo-capture.folder.${knowledgeBaseId}`;
   const [photoDefaultFolder, setPhotoDefaultFolder] = useState(() => readPreference(photoFolderKey) || "照片记忆");
   const [photoFolder, setPhotoFolder] = useState(photoDefaultFolder);
   const [photoStatus, setPhotoStatus] = useState(tr("照片库不会被改动，也不会发送给 AI"));
-  // 找照片从「此刻」搬到了随手记窗口，窗口里也要能搜系统照片库；只在装了照片桥的 Mac 客户端里有。
-  const photosBridge = photoLibraryBridge();
-  const navigate = useNavigate();
+  const photosBridge = !standalone ? photoLibraryBridge() : undefined;
   const legacyKey = `${standalone ? "desktop" : "today"}.capture.${knowledgeBaseId}`;
   const capture = useCaptureDraft(knowledgeBaseId, legacyKey);
   const { draft, key } = capture;
@@ -40,7 +35,7 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   const [run, setRun] = useState<WikiRun>();
   const [starting, setStarting] = useState(false), [voiceActive, setVoiceActive] = useState(false), [preview, setPreview] = useState("");
   const [dialog, setDialog] = useState<"history" | "folder" | "photo-folder" | null>(null), [error, setError] = useState("");
-  const [savingOriginal, setSavingOriginal] = useState(false), [savedOriginalId, setSavedOriginalId] = useState(""), [needsModel, setNeedsModel] = useState(false);
+  const [savingOriginal, setSavingOriginal] = useState(false), [savedOriginalId, setSavedOriginalId] = useState("");
   const submitting = useRef(false), input = useRef<HTMLTextAreaElement>(null), transcriptView = useRef<HTMLDivElement>(null);
   const voiceRange = useRef({ start: 0, end: 0, text: "" });
   const headingId = useId();
@@ -79,9 +74,6 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   function openPreferences() {
     window.dispatchEvent(new Event("open-preferences"));
   }
-  function openModelSettings() {
-    if (window.desktop) void openDesktopWindow("/preferences?tab=ai", "settings"); else navigate("/preferences?tab=ai");
-  }
   function talkAboutDraft() {
     if (!draft.text.trim() || standalone) return;
     openContextAgent({
@@ -93,7 +85,7 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   }
   async function saveOriginal() {
     if (!draft.text.trim() || busy || voiceActive || draft.status === "saved" || submitting.current) return;
-    submitting.current = true; setSavingOriginal(true); setError(""); setNeedsModel(false); setSavedOriginalId("");
+    submitting.current = true; setSavingOriginal(true); setError(""); setSavedOriginalId("");
     try {
       const savedDraft = await capture.flush();
       const page = await api<{ id: string }>("/api/capture/original", { method: "POST", body: JSON.stringify({
@@ -107,9 +99,8 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
   }
   async function submit() {
     if (!draft.text.trim() || busy || voiceActive || submitting.current) return;
-    submitting.current = true; setStarting(true); setError(""); setNeedsModel(false); setRun(undefined); setSavedOriginalId("");
+    submitting.current = true; setStarting(true); setError(""); setRun(undefined); setSavedOriginalId("");
     try {
-      if (!(await diaryModelReadyNow())) { setNeedsModel(true); return; }
       const savedDraft = await capture.flush();
       const next = await api<WikiRun>("/api/runs", { method: "POST", body: JSON.stringify({
         knowledgeBaseId, mode: "read", title: "整理当天日记", sourceModule: standalone ? "随手记" : "此刻", prompt: "请将原话整理成当天的日记。", displayPrompt: draft.text,
@@ -131,7 +122,7 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
       <span className={`capture-sources-indicator${source === "photo" ? " is-photo" : ""}`} aria-hidden="true" />
       {([['write',tr("说或写"),'edit'],['photo',tr("找照片"),'image']] as const).map(([id,label,icon]) => <button key={id} type="button" role="tab" id={`${headingId}-tab-${id}`} aria-selected={source === id} aria-controls={`${headingId}-panel-${id}`} tabIndex={source === id ? 0 : -1} disabled={voiceActive || busy} onClick={() => setSource(id)}><Icon name={icon} size={16} />{t(label)}{id === "photo" && photoCount > 0 && <span className="capture-source-count">{photoCount}</span>}</button>)}
     </div>}
-    <div className="capture-write" hidden={source !== "write"} role={photosBridge ? "tabpanel" : undefined} id={`${headingId}-panel-write`} aria-labelledby={photosBridge ? `${headingId}-tab-write` : undefined}>
+    <div hidden={source !== "write"} role={photosBridge ? "tabpanel" : undefined} id={`${headingId}-panel-write`} aria-labelledby={photosBridge ? `${headingId}-tab-write` : undefined}>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>
       <div className="capture-editor-body">
         {voiceActive ? <div className="capture-live-editor" ref={transcriptView} role="textbox" aria-label={t("此刻的记录，语音临时转写")} aria-readonly="true" tabIndex={0}>{voiceRange.current.text.slice(0,voiceRange.current.start)}<span className="capture-temporary-text">{preview || t("正在听…")}</span>{voiceRange.current.text.slice(voiceRange.current.end)}</div> : <TextArea ref={input} voice={false} rows={5} maxLength={50_000} disabled={busy} aria-label={t("此刻的记录")} placeholder={t("此刻发生了什么？写下来，或说一段……")} value={draft.text} onChange={event => { capture.setText(event.target.value); setRun(undefined); setSavedOriginalId(""); }} onKeyDown={event => {
@@ -150,33 +141,23 @@ export function LifeRecordCapture({ knowledgeBaseId, standalone = false }: { kno
           capture.setText(`${base.slice(0,start)}${text}${base.slice(end)}`);
           setRun(undefined);
           requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(start+text.length,start+text.length); });
-        }} actions={<>{!standalone && draft.text.trim() && <button type="button" className="capture-chat" disabled={busy || voiceActive || !capture.ready} onClick={talkAboutDraft}>{t("先聊聊这段")}</button>}<button type="button" className="capture-stash" disabled={!draft.text.trim() || busy || voiceActive || !capture.ready} onClick={() => { setStarting(true); void capture.stash().then(() => setRun(undefined)).catch(capture.fail).finally(() => setStarting(false)); }}>{t("暂存")}</button>{draft.status !== "saved" && <button type="button" className="capture-stash" disabled={!draft.text.trim() || busy || voiceActive || !capture.ready} onClick={() => void saveOriginal()}>{savingOriginal ? t("正在保存原文…") : t("只存原文")}</button>}<button type="submit" className="desktop-primary" disabled={!draft.text.trim() || busy || voiceActive || !capture.ready}><Icon name="journal" size={18} />{savingOriginal ? t("正在保存原文…") : busy ? t("正在整理…") : t("整理成日记")}</button></>} />
+        }} actions={<>{!standalone && draft.text.trim() && <button type="button" className="capture-chat" disabled={busy || voiceActive || !capture.ready} onClick={talkAboutDraft}>{t("先聊聊这段")}</button>}{draft.text.trim() && <button type="button" className="capture-stash" disabled={busy || voiceActive || !capture.ready} onClick={() => { setStarting(true); void capture.stash().then(() => setRun(undefined)).catch(capture.fail).finally(() => setStarting(false)); }}>{t("暂存")}</button>}{draft.status !== "saved" && <button type="button" className="capture-stash" disabled={!draft.text.trim() || busy || voiceActive || !capture.ready} onClick={() => void saveOriginal()}>{savingOriginal ? t("正在保存原文…") : t("只存原文、稍后再整理")}</button>}<button type="submit" className="desktop-primary" disabled={!draft.text.trim() || busy || voiceActive || !capture.ready}><Icon name="journal" size={18} />{savingOriginal ? t("正在保存原文…") : busy ? t("正在整理…") : t("整理成日记")}</button></>} />
       </div>
       <footer className="capture-footer"><button type="button" disabled={busy || voiceActive || !capture.ready || draft.status === "saved"} className="capture-destination" title={draft.status === "saved" ? t("继续补充将更新原文件；移动文件请在生活记录中操作") : t("选择保存目录")} onClick={() => setDialog("folder")}><Icon name="folder" size={16} /><span>{t("保存到")} <span>{t("生活记录")} / <strong>{demo.folder(draft.folder)}</strong></span></span>{draft.status !== "saved" && <Icon name="down" size={13} />}</button><span role="status">{voiceActive ? t("浅灰文字为临时转写，完成录音后会校准") : busy ? t("正在整理，原话已保留") : capture.status}</span></footer>
     </form>
-    {/* 存好了、没存上、没整理成，都写在这块说明的位置：窗口就这么高，写在两张纸后面的那一行人在窗口里看不到。 */}
-    {needsModel
-      ? <p className="capture-trust capture-error capture-needs-model" role="alert">{t("还没有配置 AI 模型，暂时不能整理成日记。你写的原话已留在本机。")}<button type="button" onClick={openModelSettings}>{t("去配置")}</button></p>
-      : error || capture.error
-      ? <p className="capture-trust capture-error capture-needs-model" role="alert">{tr(error || capture.error || "")}</p>
-      : run?.status === "completed" && run.result?.outputPageId
-      ? <p role="status" className="capture-trust capture-needs-model capture-saved">{t("已整理成日记并保存在本机。")}<NavLink to={pageHref(run.result.outputPageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink>{(run.changes || []).filter((change) => change.kind !== "deleted" && wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)).map((change) => {
-        const pageId = wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)!;
-        return <NavLink key={change.path} to={pageHref(pageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("理解有更新")}</NavLink>;
-      })}</p>
-      : savedOriginalId
-      ? <p role="status" className="capture-trust capture-needs-model capture-saved">{t("原文已留在本机，没有发给模型。")}<NavLink to={pageHref(savedOriginalId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink></p>
-      : <p className="capture-trust">{t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在")}<button type="button" onClick={openPreferences}>{t("偏好设置")}</button>{t("里更换或停用。")}</p>}
+    <p className="capture-trust">{t("整理成日记会把这段文字发给当前模型，只用来写成一篇日记。只存原文则留在本机，不发送。模型可以在")}<button type="button" onClick={openPreferences}>{t("偏好设置")}</button>{t("里更换或停用。")}</p>
     </div>
-    {source === "photo" && !photosBridge && <div className="capture-photo-unavailable" role="status">
-      <p>{t("照片库目前仅支持 macOS 桌面应用")}</p>
-      <button type="button" className="btn" onClick={() => navigate("/sources/files?import=true")}>{t("导入资料")} <Icon name="arrow" size={14} /></button>
-    </div>}
     {photosBridge && <div hidden={source !== "photo"} role="tabpanel" id={`${headingId}-panel-photo`} aria-labelledby={`${headingId}-tab-photo`}>
       <div className="capture-editor-body"><PhotoLibrarySearch bridge={photosBridge} knowledgeBaseId={knowledgeBaseId} destination={photoFolder} onDestination={setPhotoFolder} onStatus={setPhotoStatus} onSelectionCount={setPhotoCount} active={source === "photo"} /></div>
       <footer className="capture-footer"><button type="button" className="capture-destination" disabled={busy} title={t("选择照片记忆保存目录")} onClick={() => setDialog("photo-folder")}><Icon name="folder" size={16} /><span>{t("保存到")} <span>{t("生活记录")} / <strong>{demo.folder(photoFolder)}</strong></span></span><Icon name="down" size={13} /></button><span role="status">{t(photoStatus)}</span></footer>
     </div>}
-    {dialog === "history" && <CaptureHistoryDialog photoHistory={photosBridge ? <PhotoCaptureHistory knowledgeBaseId={knowledgeBaseId} closeHistory={() => setDialog(null)} /> : undefined} entries={capture.history} restore={capture.restore} remove={capture.remove} close={() => setDialog(null)} />}
+    {(error || capture.error) && <p className="capture-error" role="alert">{tr(error || capture.error || "")}</p>}
+    {savedOriginalId && <p role="status" className="capture-saved">{t("原文已留在本机，没有发给模型。")}<NavLink to={pageHref(savedOriginalId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink></p>}
+    {run?.status === "completed" && run.result?.outputPageId && <p role="status" className="capture-saved">{t("已整理成日记并保存在本机。")}<NavLink to={pageHref(run.result.outputPageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("查看记录")} <Icon name="arrow" size={14} /></NavLink>{(run.changes || []).filter((change) => change.kind !== "deleted" && wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)).map((change) => {
+      const pageId = wikiPageIdFromChange(change.path, run.configSnapshot?.paths.wiki)!;
+      return <NavLink key={change.path} to={pageHref(pageId)} state={returnContextFor(standalone ? "/capture" : "/")}>{t("理解有更新")}</NavLink>;
+    })}</p>}
+    {dialog === "history" && <CaptureHistoryDialog photoHistory={!standalone ? <PhotoCaptureHistory knowledgeBaseId={knowledgeBaseId} closeHistory={() => setDialog(null)} /> : undefined} entries={capture.history} restore={capture.restore} remove={capture.remove} close={() => setDialog(null)} />}
     {dialog === "photo-folder" && <CaptureFolderDialog knowledgeBaseId={knowledgeBaseId} folder={photoFolder} defaultFolder={photoDefaultFolder} choose={async (folder, makeDefault) => { setPhotoFolder(folder); if (makeDefault) { writePreference(photoFolderKey, folder); setPhotoDefaultFolder(folder); } }} close={() => setDialog(null)} />}
     {dialog === "folder" && <CaptureFolderDialog knowledgeBaseId={knowledgeBaseId} folder={draft.folder} defaultFolder={capture.defaultFolder} choose={capture.chooseFolder} close={() => setDialog(null)} />}
   </section>;

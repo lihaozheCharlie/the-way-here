@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "@fontsource-variable/noto-sans-sc";
 import App from "./App";
+import { applyAppearance, readAppearance } from "./shared/appearance";
 import { currentLocale } from "./shared/i18n";
 import "./styles/theme-tokens.css";
 import "./styles/base.css";
@@ -18,6 +19,8 @@ import "./styles/letters-redesign.css";
 import "./styles/agent-conversation.css";
 
 if (currentLocale() === "en") document.title = "The Way Here";
+// 第一帧就是对的外观：等 React 挂完再改 <html>，手记会先闪一下蓝白界面。
+applyAppearance(readAppearance());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -29,6 +32,7 @@ createRoot(document.getElementById("root")!).render(
 
 import "./styles/desktop.css";
 import "./styles/desktop-redesign.css";
+import "./styles/questions-redesign.css";
 
 import "./shared/document.css";
 import "./styles/source-navigation.css";

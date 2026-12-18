@@ -1,0 +1,11 @@
+.sbd .storage-list { margin:0; padding:0; list-style:none; }
+.sbd .storage-row { padding:2px 0 6px; }
+.sbd .storage-text { display:grid; gap:2px; min-width:0; }
+.sbd .storage-side { display:flex; align-items:center; gap:12px; flex:none; }
+.sbd .storage-size { color:var(--pencil); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sbd .storage-path { display:block; margin:4px 0 0 32px; color:var(--pencil); font-family:var(--type); font-size:12px; line-height:1.6; overflow-wrap:anywhere; user-select:text; }
+.sbd .storage-issues { margin:4px 0 0 32px; display:grid; gap:2px; }
+.sbd .storage-issue { margin:0; color:var(--pencil); font-size:13px; line-height:1.6; }
+.sbd .storage-issue-conflict { color:var(--stamp); }
+.sbd .storage-notice { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0; padding:8px 0 8px 32px; color:var(--pencil); font-size:13px; line-height:1.6; }
+.sbd .storage-feedback { margin:6px 0 0 32px; color:var(--stamp); font-size:13px; line-height:1.6; }

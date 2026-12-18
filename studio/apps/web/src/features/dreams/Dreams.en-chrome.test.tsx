@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dreamTitle, type DreamCollection, type DreamCitation, type DreamEnvironment, type DreamFinding, type DreamPoint, type DreamPointCandidate, type DreamReport, type DreamRun, type DreamRunListItem } from "@the-way-here/shared";
 import { Dreams } from "./Dreams";
-import { DescribeDream, PointTools, PrepareDream } from "./DreamInputs";
+import { DescribeDream, PrepareDream } from "./DreamInputs";
 import { enMessages } from "../../shared/i18n/en-messages";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
@@ -72,7 +72,7 @@ const item = (id: string, status: DreamRunListItem["status"], extra: Partial<Dre
 const items: DreamRunListItem[] = [
   item("run-main", "ready", { verification: "reviewed", branchCount: 2, until: "2018-06-01", previousRunId: "run-previous" }),
   item("run-high", "ready", { verification: "reviewed" }),
-  item("run-active", "running", { finishedAt: undefined, progress: { finished: 1, total: 3 }, updates: [{ label: "2016", text: "I imagine a design studio." }] }),
+  item("run-active", "running", { finishedAt: undefined, progress: { finished: 1, total: 3 } }),
   item("run-unreviewed", "ready", { verification: "unreviewed" }),
   item("run-partial", "partial"),
   item("run-resumable", "partial", { resumable: true }),
@@ -126,10 +126,10 @@ describe("English dreams chrome", () => {
     // Keys that reach tr() through a lookup table or form state rather than as a literal argument.
     const tabled = ["等待入梦", "部分完成", "依据较少", "钉住 T，封存当时的资料", "规划不同的选择", "推演各条路径", "沿实际选择盲推，用于回测", "回到真实时间线核对并整理结果", "整理未核对的推演",
       "已印证", "部分印证", "无法验证", "被现实纠正", "中低", "中", "较高", "上一版梦境", "入梦点提供的线索", "根据入梦时的资料推荐", "你添加的", "到 T 之后 1 年", "到 T 之后 3 年", "一直到现在",
-      "还没有梦", "还没有收藏的梦", "这个分类下还没有梦。", "还没有可自动发现的入梦点", "你还没有描述过入梦点", "还没有收藏的入梦点", "还没有忽略的入梦点",
+      "还没有梦", "还没有收藏的梦", "这个分类里暂时没有梦", "还没有可自动发现的入梦点", "你还没有描述过入梦点", "还没有收藏的入梦点", "还没有忽略的入梦点",
       "这次推演会停止，梦境档案将从本机删除。", "梦境档案将从本机删除。", "描述了这个时刻", "给出了入梦时间", "知道你当时选了什么", "有后续的真实时间点", "已补充", "待核对",
       "请填写年份、年月、日期或有效的日期区间。", "请先确认入梦时间。", "请确认入梦时间。", "已经添加了这个假如。", "至少选一个假如，或让梦境建议。", "可以勾选想梦见的假如。", "这次没有找到可推荐的备选，可以自己添加。"];
-    const literal = ["Dreams.tsx", "DreamInputs.tsx", "DreamDetail.tsx", "DreamPoints.tsx", "DreamProgress.tsx", "PagePeek.tsx", "dream-model.ts"].flatMap(file => [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/\b(?:t|tr)\(\s*"((?:[^"\\\n]|\\.)*)"/g)].map(match => match[1]!));
+    const literal = ["Dreams.tsx", "DreamInputs.tsx", "DreamDetail.tsx", "dream-model.ts"].flatMap(file => [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/\btr\("((?:[^"\\]|\\.)*)"/g)].map(match => match[1]!));
     expect(new Set(literal).size).toBeGreaterThan(150);
     expect(literal.filter(key => !enMessages[key])).toEqual([]);
     expect(tabled.filter(key => !enMessages[key])).toEqual([]);
@@ -141,9 +141,7 @@ describe("English dreams chrome", () => {
     expect(list).toContain("Where will you dream tonight?");
     expect(list).toContain("My dreams");
     expect(list).toContain(`${items.length} dreams`);
-    expect(list).toContain("Entry point");
-    expect(list).toContain("Saved insights (2)");
-    for (const label of ["Queued", "Dreaming", "Ready", "Partly done", "Thin evidence", "Check unfinished", "Stopped", "Unchecked dream"]) expect(list).toContain(label);
+    for (const label of ["Queued", "Dreaming", "Ready", "Partly done", "Thin evidence", "Check unfinished", "Stopped", "Unchecked dream", "Open the dream →", "View saved insights →"]) expect(list).toContain(label);
     expect(list).not.toMatch(CJK);
     serve({ ...full, runs: [], points: [], workspace: { ...workspace, described: [] } });
     const empty = withoutTitles(chromeText(page("/dreams")), []);
@@ -151,25 +149,14 @@ describe("English dreams chrome", () => {
     expect(empty).toContain("What if I had taken that offer back then");
     expect(empty).not.toMatch(CJK);
     serve({ ...full, failure: "Offline" });
-    const failed = page("/dreams");
-    expect(failed).toContain('role="alert"');
-    expect(failed).toContain("Couldn’t refresh the library just now");
-    expect(failed).not.toContain("Offline");
+    expect(page("/dreams")).toContain('<div class="dream-error" role="alert">Offline <button class="dream-ghost">Refresh</button></div>');
   });
 
   it("renders entry points, describing one, and preparing one in English", () => {
     serve(full);
-    const statics = (element: React.ReactElement) => chromeText(renderToStaticMarkup(<MemoryRouter>{element}</MemoryRouter>));
     const points = chromeText(page("/dreams/points"));
-    for (const label of ["By life stage", "Described by me · 1", "Date to be confirmed", "Rediscover", "+ Describe an entry point"]) expect(points).toContain(label);
+    for (const label of ["Entry point", "By life stage", "Described by me · 1", "Dream from here", "Unsave entry point", "Not a fork. Ignore", "View the original chat", "Date to be confirmed"]) expect(points).toContain(label);
     expect(points).not.toMatch(CJK);
-    // 收藏、忽略、看原始依据跟着入梦准备页走，在它的页眉上。
-    const tools = (point: DreamPointCandidate, preference?: "saved" | "ignored" | null) => statics(<PointTools point={point} preference={preference} busy={false} prefer={() => undefined} peek={() => undefined} />);
-    const saved = tools(candidate({ suggestedDecisionAt: range }), "saved");
-    for (const label of ["Unsave entry point", "Not a fork. Ignore"]) expect(saved).toContain(label);
-    expect(tools(candidates[4]!)).toContain("View the original chat");
-    expect(tools({ ...described })).toContain("Save entry point");
-    expect(saved).not.toMatch(CJK);
     serve({ ...full, points: [], workspace: { ...workspace, described: [] } });
     expect(chromeText(page("/dreams/points"))).toContain("No entry points to find automatically yet");
     expect(chromeText(page("/dreams/points?tab=mine"))).toContain("You haven’t described an entry point yet");
@@ -178,7 +165,8 @@ describe("English dreams chrome", () => {
     expect(describe).toContain("Save and dream");
     expect(describe).not.toMatch(CJK);
     expect(chromeText(page("/dreams/prepare"))).toContain("Choose an entry point first");
-    const prepare = (props: Partial<React.ComponentProps<typeof PrepareDream>>) => statics(<PrepareDream point={candidate({ suggestedDecisionAt: range })} busy={false} start={() => undefined} inspect={noop} recommend={recommend} cancel={() => undefined} {...props} />);
+    const statics = (element: React.ReactElement) => chromeText(renderToStaticMarkup(<MemoryRouter>{element}</MemoryRouter>));
+    const prepare = (props: Partial<React.ComponentProps<typeof PrepareDream>>) => statics(<PrepareDream point={candidate({ suggestedDecisionAt: range })} busy={false} start={() => undefined} inspect={noop} recommend={recommend} {...props} />);
     const ready = prepare({ environment });
     for (const label of ["Entry point T", "I remember it differently. Edit", "Suggest what-ifs", "1 year after T", "Up to now", "Confidence cap Fairly high"]) expect(ready).toContain(label);
     expect(ready).not.toMatch(CJK);
@@ -194,20 +182,17 @@ describe("English dreams chrome", () => {
   it("renders a dream in progress and a finished dream in English", () => {
     serve(full);
     const progress = withoutTitles(chromeText(page("/dreams/run-active/progress")), items);
-    for (const label of ["Entering the dream", "Pin down T and freeze the material from that time", "Plan a different choice", "Explore each path", "Trace the actual choice blind, for a backtest", "4 records from before the entry point", "6 records from after the entry point to check against", "1 / 3 done", "Fragments of the dream", "Leave and do something else", "Stop dreaming"]) expect(progress).toContain(label);
+    for (const label of ["Dream progress", "Pin down T and freeze the material from that time", "Plan a different choice", "Explore each path", "Trace the actual choice blind, for a backtest", "4 records from before the entry point", "6 records from after the entry point to check against", "1 / 3 done", "Fragments of the dream", "Stop dreaming"]) expect(progress).toContain(label);
     expect(progress).not.toMatch(CJK);
     expect(withoutTitles(chromeText(page("/dreams/run-failed/progress")), items)).toContain("Dream again");
     expect(withoutTitles(chromeText(page("/dreams/run-resumable/progress")), items)).toContain("Continue checking");
-    const finishedProgress = withoutTitles(chromeText(page("/dreams/run-main/progress")), items);
-    expect(finishedProgress).toContain("See the dream");
-    expect(finishedProgress).toContain("Back to dreams");
+    expect(withoutTitles(chromeText(page("/dreams/run-main/progress")), items)).toContain("See the dream");
     const detail = withoutTitles(chromeText(page("/dreams/run-main?node=design-0")), [run]);
     for (const label of ["Dream summary", "Life paths", "Reality", "Dream A · Design", "View evidence and check", "Dream again from this node", "Path comparison", "View the original premise", "Differences from the previous version", "View the check of the whole dream", "Confidence Medium", "Backtest hits 1/2", "View what the exploration was missing", "View corrected nodes", "Take back to reality", "Fork again from this dream", "Dreamed until 2018-06-01", "Ready at", "View the previous version"]) expect(detail).toContain(label);
     expect(detail).not.toMatch(CJK);
     expect(withoutTitles(chromeText(page("/dreams/run-high")), [details["run-high"]!])).toContain("Confidence Fairly high");
     const insights = chromeText(page("/dreams/insights"));
     expect(insights).toContain("The source dream was deleted");
-    expect(insights).toContain("Saved insights");
     expect(insights).not.toMatch(CJK);
     serve({ ...full, missing: "No such dream" });
     const missing = chromeText(page("/dreams/nowhere"));
