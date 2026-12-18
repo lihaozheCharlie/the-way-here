@@ -4,7 +4,10 @@
 [data-appearance="book"] .import-modal-body { padding-bottom: 0; }
 /* 正文比窗口高时，底边渐隐，看得出下面还有；滚动条在不动的时候是看不见的。::after 顶替 16px 的下内边距：滚到底它回到最后一行下面，不盖住它。 */
 [data-appearance="book"] .import-modal-body::after { content:""; position:sticky; bottom:0; display:block; height:16px; background:linear-gradient(transparent, var(--surface) 60%); pointer-events:none; }
-[data-appearance="book"] .desktop-shell .source-vault.file-browser-workspace .file-browser-item .source-record-copy > .file-browser-name { font-size: 13.5px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; }
+/* 文件名两行截断。main 那条单行规则里的 text-overflow: ellipsis 在两行截断下没有可见作用，但分支上算出来是 clip，这里写回。 */
+[data-appearance="book"] .desktop-shell .source-vault.file-browser-workspace .file-browser-item .source-record-copy > .file-browser-name { font-size: 13.5px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; text-overflow: clip; }
+/* 手记的对话页铺满窗口，底下垫一层纸色；默认外观的对话页保持透明。 */
+[data-appearance="book"] .desktop-shell .page-frame:has(.conversation-window) { background: var(--panel); }
 /* 隐私页（/privacy）在手记里是铺满窗口的正文，取值来自 desktop.css 给 .desktop-preferences 的那一条。
    main 的 preferences.css 回来以后会把它当成偏好设置页，套上 600px 宽的卡片版式；这里按分支上的取值逐项收回。 */
 [data-appearance="book"] .desktop-shell .desktop-preferences { min-width: auto; max-width: 760px; margin: auto; padding: 0; }
