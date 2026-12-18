@@ -124,7 +124,9 @@ export class SourceConnections {
   private async changeConfig(id: string, transform: (connections: SourceConnection[]) => SourceConnection[]) {
     await this.knowledge.serializeMutation(async () => {
       const filename = path.join(this.knowledge.vaultRoot, "the-way-here.config.yaml");
-      const document = YAML.parseDocument(await readFile(filename, "utf8"));
+      // 配置文件不在就当作空的：下面「配置已变化」那一句会把它回成 409，而不是一个读文件失败的 500。
+      const text = await readFile(filename, "utf8").catch((error: NodeJS.ErrnoException) => { if (error?.code !== "ENOENT") throw error; return ""; });
+      const document = YAML.parseDocument(text);
       if (document.errors.length || !document.hasIn(["knowledgeBases", id])) throw new KnowledgeBaseRequestError(409, "知识库配置已变化，请刷新后重试");
       const config = await loadVaultConfig(this.knowledge.vaultRoot, id);
       const next = transform(config.sourceConnections || []);

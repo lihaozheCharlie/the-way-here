@@ -44,16 +44,19 @@ export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: Kno
     catch (error) { if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error:error.message }); throw error; }
   });
   app.delete<{ Params: { knowledgeBaseId: string } }>("/api/vault/:knowledgeBaseId", async (request, reply) => {
+    const id = request.params.knowledgeBaseId;
     try {
-      if (await hasActiveKnowledgeBaseRun(request.params.knowledgeBaseId)) return reply.code(409).send({ error: "这个知识库还有 Agent 任务正在运行，请结束任务后再删除" });
-      return await knowledge.deleteKnowledgeBase(request.params.knowledgeBaseId);
+      // 只有登记过的知识库才可能有任务在跑；其余的 id 交给删除自己去回答 ID 无效、不存在或是演示库。
+      if (knowledge.index.config.knowledgeBases.some((base) => base.id === id) && await hasActiveKnowledgeBaseRun(id)) return reply.code(409).send({ error: "这个知识库还有 Agent 任务正在运行，请结束任务后再删除" });
+      return await knowledge.deleteKnowledgeBase(id);
     } catch (error) {
       if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message });
       throw error;
     }
   });
-  app.post<{ Body: { knowledgeBaseId?: string } }>("/api/vault/select", async (request, reply) => {
-    const nextId = request.body?.knowledgeBaseId?.trim();
+  app.post<{ Body: { knowledgeBaseId?: unknown } }>("/api/vault/select", async (request, reply) => {
+    const requested = request.body?.knowledgeBaseId;
+    const nextId = typeof requested === "string" ? requested.trim() : "";
     if (!nextId) return reply.code(400).send({ error: "请选择要打开的知识库" });
     try {
       await knowledge.activate(nextId);

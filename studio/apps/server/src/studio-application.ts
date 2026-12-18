@@ -6,7 +6,7 @@ import { PredictionService } from "./runtime/prediction-service.js";
 import { registerPredictionRoutes } from "./routes/prediction-routes.js";
 import { registerAgentSettingsRoutes } from "./routes/agent-settings-routes.js";
 import { registerStorageRoutes } from "./routes/storage-routes.js";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import { registerContentRoutes } from "./routes/content-routes.js";
 import { registerImportRoutes } from "./routes/import-routes.js";
 import { registerRunRoutes } from "./routes/run-routes.js";
@@ -19,6 +19,8 @@ import { RunCoordinator } from "./runtime/run-coordinator.js";
 export type StudioApplicationOptions = {
   vaultRoot: string;
   knowledgeBaseId?: string;
+  /** 关掉请求日志，给要起真实装配的测试用。 */
+  log?: boolean;
 };
 
 export class StudioApplication {
@@ -32,8 +34,18 @@ export class StudioApplication {
   ) {}
 
   static async create(options: StudioApplicationOptions): Promise<StudioApplication> {
-    const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
+    const app = Fastify({ logger: options.log !== false, bodyLimit: 2 * 1024 * 1024 });
+    // 各个服务抛出的请求错误带着自己的状态码。处理函数没接住时也把原因原样回给界面（界面只读 error），
+    // 不让它落成 Fastify 默认的 {statusCode, error, message}；Fastify 自己的错误（带 code）和意外的异常照旧。
+    app.setErrorHandler<FastifyError>((error, _request, reply) => {
+      if (typeof error.statusCode === "number" && error.statusCode >= 400 && !error.code) return reply.code(error.statusCode).send({ error: error.message });
+      reply.send(error);
+    });
     const knowledge = await KnowledgeRuntime.create(options.vaultRoot, options.knowledgeBaseId);
+    // 查询参数在这个服务里都是单值。同一个参数出现两次会被解析成数组，各处按字符串读就会崩，所以在入口统一拒掉。
+    app.addHook("onRequest", async (request, reply) => {
+      for (const [key, value] of Object.entries(request.query as Record<string, unknown>)) if (Array.isArray(value)) return reply.code(400).send({ error: `查询参数 ${key} 只能出现一次` });
+    });
     app.addHook("onRequest", async (request, reply) => {
       const expected = request.headers["x-twh-knowledge-base"];
       const contentWrite = !["GET", "HEAD", "OPTIONS"].includes(request.method) && !/^\/api\/(?:vault|agent-)/.test(request.url);

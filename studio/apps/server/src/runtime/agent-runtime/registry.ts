@@ -80,7 +80,8 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
   }
 
   private async applySettings(input: UpdateAgentGlobalSettings): Promise<AgentGlobalSettings> {
-    if (input.runtimeId === "pi" && !this.enabled.pi) throw new AgentSettingsValidationError("此工作区未启用第三方模型运行方式");
+    // 请求体可能是 null：这一句不能先抛 TypeError，交给存储层的校验拒成 400。
+    if (input?.runtimeId === "pi" && !this.enabled.pi) throw new AgentSettingsValidationError("此工作区未启用第三方模型运行方式");
     const previousKey = this.globalSettings.provider?.apiKey;
     const next = await this.settingsStore.update(input);
     this.globalSettings = next;

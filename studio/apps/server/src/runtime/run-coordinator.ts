@@ -247,9 +247,9 @@ export class RunCoordinator {
     }, undefined, thread.map((run) => run.id));
   }
 
-  async steer(id: string, prompt: string | undefined): Promise<WikiRun | undefined> {
+  async steer(id: string, prompt: unknown): Promise<WikiRun | undefined> {
     const run = await this.runs.get(id);
-    if (!prompt?.trim()) throw new RunRequestError(400, "请输入追加说明");
+    if (typeof prompt !== "string" || !prompt.trim()) throw new RunRequestError(400, "请输入追加说明");
     const ref = refOf(run);
     await this.runtimes.require(ref.runtimeId).steer(ref, prompt.trim());
     await this.runs.addEvent(id, { kind: "user", message: prompt.trim() });

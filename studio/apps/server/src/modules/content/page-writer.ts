@@ -98,10 +98,9 @@ export class PageWriter {
     return moveSource(this.knowledge, input, this.onSourceRenamed);
   }
 
-  async rename(pageId: string | undefined, fileName: string | undefined, expectedModifiedAt?: string): Promise<WikiPage> {
-    const page = pageId ? this.knowledge.index.get(pageId) : undefined;
-    if (!page) throw new ContentRequestError(404, "页面不存在，请刷新后重试");
-    if (!fileName?.trim()) throw new ContentRequestError(400, "请输入文件名后再保存");
+  async rename(pageId: unknown, fileName: unknown, expectedModifiedAt?: unknown): Promise<WikiPage> {
+    const page = this.page(pageId, "页面不存在，请刷新后重试");
+    if (typeof fileName !== "string" || !fileName.trim()) throw new ContentRequestError(400, "请输入文件名后再保存");
     const absolutePath = page.externalSource ? await sourceFile(this.knowledge.vaultRoot, this.knowledge.index.config, page) : this.editablePath(page.relativePath, "路径超出可编辑目录，请检查知识库配置");
     await this.assertCurrent(absolutePath, expectedModifiedAt);
     let target: string;
@@ -136,9 +135,9 @@ export class PageWriter {
     return updated;
   }
 
-  async deleteSource(pageId: string | undefined, expectedModifiedAt?: string): Promise<{ ok: true; pageId: string }> {
-    const page = pageId ? this.knowledge.index.get(pageId) : undefined;
-    if (!page || !page.isSource) throw new ContentRequestError(404, "生活记录不存在，请刷新后重试");
+  async deleteSource(pageId: unknown, expectedModifiedAt?: unknown): Promise<{ ok: true; pageId: string }> {
+    const page = this.page(pageId, "生活记录不存在，请刷新后重试");
+    if (!page.isSource) throw new ContentRequestError(404, "生活记录不存在，请刷新后重试");
     const sourceRoot = resolveContentPath(this.knowledge.vaultRoot, this.knowledge.index.config, this.knowledge.index.config.paths.sources);
     const absolutePath = await sourceFile(this.knowledge.vaultRoot, this.knowledge.index.config, page);
     if (!page.externalSource && !isPathInside(sourceRoot, absolutePath)) throw new ContentRequestError(403, "只能删除生活记录中的文件");
@@ -212,9 +211,8 @@ export class PageWriter {
     return { ok: true, modifiedAt: updated?.modifiedAt, sha256: createHash("sha256").update(markdown).digest("hex") };
   }
 
-  async openInEditor(pageId: string | undefined, reveal = false): Promise<{ ok: true }> {
-    const page = pageId ? this.knowledge.index.get(pageId) : undefined;
-    if (!page) throw new ContentRequestError(404, "页面不存在");
+  async openInEditor(pageId: unknown, reveal = false): Promise<{ ok: true }> {
+    const page = this.page(pageId, "页面不存在");
     const absolutePath = page.externalSource?.status === "available" ? page.externalSource.originalPath : resolveContentPath(this.knowledge.vaultRoot, this.knowledge.index.config, page.relativePath);
     if (page.externalSource?.status === "unavailable") throw new ContentRequestError(404, "原始来源不可用，请检查目录连接");
     const configuredEditor = reveal ? undefined : process.env.THE_WAY_HERE_EDITOR?.trim();
@@ -251,8 +249,17 @@ export class PageWriter {
     return absolutePath;
   }
 
-  private async assertCurrent(absolutePath: string, expectedModifiedAt?: string): Promise<void> {
+  // 不带修改时间就不查（界面里新建后立刻改名会这样）；带了就得是有效时间，0、false 这类值不能让过期检查悄悄消失。
+  private async assertCurrent(absolutePath: string, expectedModifiedAt?: unknown): Promise<void> {
+    if (expectedModifiedAt !== undefined && (typeof expectedModifiedAt !== "string" || !Number.isFinite(Date.parse(expectedModifiedAt)))) throw new ContentRequestError(400, "缺少有效的修改时间，请刷新后重试");
     const currentStat = await stat(absolutePath);
     if (expectedModifiedAt && currentStat.mtime.toISOString() !== expectedModifiedAt) throw new ContentRequestError(409, "文件已被其他程序修改，请刷新后重试");
+  }
+
+  private page(pageId: unknown, missing: string): WikiPage {
+    if (typeof pageId !== "string" || !pageId.trim()) throw new ContentRequestError(400, "缺少有效的文件标识，请刷新后重试");
+    const page = this.knowledge.index.get(pageId);
+    if (!page) throw new ContentRequestError(404, missing);
+    return page;
   }
 }

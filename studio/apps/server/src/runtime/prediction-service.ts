@@ -3,6 +3,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PredictionStore } from "./prediction-store.js";
 import { executableTool } from "../services/bundled-tools.js";
+import { KnowledgeBaseRequestError } from "../modules/knowledge-bases/knowledge-base-manager.js";
 import { WikiIndex, buildEvidenceProfiles, parseRetrievalPolicy } from "@the-way-here/wiki-core";
 import { parseStoredLifePredictionReport, parseLifePredictionReport, parsePredictionOutline, parsePredictionDetail, type PredictionOutline, parseUnderstandingScan, parseLifeSearchPolicy, searchPredictionLifeEvidence, PredictionValidationError, applyPredictionRepairs, type UnderstandingPolicy } from "@the-way-here/life-views";
 import type { LifePredictionReport, LifeScenario, PredictionThoughtKind, PredictionView, UnderstandingScore, VaultConfig, WikiPage, AgentReasoningEffort, AgentRuntimeId } from "@the-way-here/shared";
@@ -84,16 +85,21 @@ export class PredictionService {
     const index = new WikiIndex(this.knowledge.vaultRoot, id);
     await index.rebuild();
     const pages = index.list().map(page => index.get(page.id)!).filter(Boolean).sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-    const policy = JSON.parse(await readFile(path.join(this.knowledge.vaultRoot, scanSkillPath, "references/scoring.json"), "utf8")) as UnderstandingPolicy;
-    const read = (file:string)=>readFile(path.join(this.knowledge.vaultRoot,skillPath,file),"utf8");
-    const readScan = (file:string)=>readFile(path.join(this.knowledge.vaultRoot,scanSkillPath,file),"utf8");
-    const readRetrieval = (file:string)=>readFile(path.join(this.knowledge.vaultRoot,retrievalPath,file),"utf8");
+    const policy = JSON.parse(await this.rule(`${scanSkillPath}/references/scoring.json`)) as UnderstandingPolicy;
+    const read = (file:string)=>this.rule(`${skillPath}/${file}`);
+    const readScan = (file:string)=>this.rule(`${scanSkillPath}/${file}`);
+    const readRetrieval = (file:string)=>this.rule(`${retrievalPath}/${file}`);
     const [skill,schema,searchRules,scanSkill,scanRules,retrievalRules,reader,commonRetrieval,sourcePolicy,toolGuide,stageRules] = await Promise.all([read("SKILL.md"),read("references/output.md"),read("references/life-search.json"),readScan("SKILL.md"),readScan("references/understanding.md"),read("references/retrieval.md"),readFile(process.env.TWH_BUNDLED_ENGINE ? executableTool(`${retrievalPath}/scripts/evidence_reader.py`, this.knowledge.vaultRoot) : path.join(this.knowledge.vaultRoot,retrievalPath,"scripts/evidence_reader.py"),"utf8"),readRetrieval("SKILL.md"),readRetrieval("references/source-policy.json"),readRetrieval("references/tools.md"),read("references/stages.md")]);
     const corpus = [index.config.paths,pages.map(page=>[page.id,page.markdown,page.start,page.end])];
     const digest = (parts:unknown[])=>createHash("sha256").update(JSON.stringify(parts)).digest("hex");
     const hash = digest([4,stageRules,corpus,skill,schema,searchRules,retrievalRules,reader,commonRetrieval,sourcePolicy,toolGuide,inputThoughts ?? stored.thoughts ?? "",inputKind ?? stored.thoughtKind ?? "update"]);
     const scanHash = digest([3,corpus,scanSkill,scanRules,policy.assessment,commonRetrieval,sourcePolicy,reader,toolGuide]);
     return {pages,config:index.config,hash,scanHash,policy,skill,schema,searchRules,scanSkill,scanRules,retrievalRules,reader,commonRetrieval,sourcePolicy,toolGuide,stageRules};
+  }
+  // 规则文件不在（这个文件夹没带知识引擎，或文件还没下载到这台 Mac）时说清楚原因，不让它变成一个 500。
+  private async rule(file: string) {
+    try { return await readFile(path.join(this.knowledge.vaultRoot, file), "utf8"); }
+    catch (error) { if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error; throw new KnowledgeBaseRequestError(409, `工作区里找不到知识引擎的文件（${file}），请确认这个知识空间完整后再试`); }
   }
   async hasActive(id: string): Promise<boolean> { return this.queues.has(id) || (await this.load(id)).status === "running"; }
   cancel(id: string): Promise<void> {
