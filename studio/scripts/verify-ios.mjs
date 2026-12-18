@@ -21,7 +21,7 @@ function run(command, args, capture = false) {
   if (result.status !== 0) throw new Error(`${command} failed${capture ? ': ' + result.stderr : ''}`);
   return result.stdout;
 }
-const record = { coreVerified: false, coreXCTestVerified: false, swiftSyntaxVerified: false, iosBuildVerified: false, simulatorVerified: false, checkedAt: new Date().toISOString() };
+const record = { coreXCTestVerified: false, swiftSyntaxVerified: false, iosBuildVerified: false, simulatorVerified: false, checkedAt: new Date().toISOString() };
 await mkdir(path.join(studio, '.runtime/ios'), { recursive: true });
 const saveRecord = () => writeFile(path.join(studio, '.runtime/ios/verification.json'), JSON.stringify(record, null, 2));
 await saveRecord();
@@ -30,7 +30,7 @@ if (!process.env.DEVELOPER_DIR) {
   try { await access('/Applications/Xcode.app/Contents/Developer'); process.env.DEVELOPER_DIR = '/Applications/Xcode.app/Contents/Developer'; } catch {}
 }
 const appInfo = JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', path.join(ios, 'Configuration/App-Info.plist')], true));
-if (Object.hasOwn(appInfo, 'UIApplicationShortcutItems')) throw new Error('Static UIApplicationShortcutItems would displace dynamic unread shortcuts; remove them from App-Info.plist.');
+if (Object.hasOwn(appInfo, 'UIApplicationShortcutItems')) throw new Error('Static UIApplicationShortcutItems would override the ones AppModel registers; remove them from App-Info.plist.');
 run(process.execPath, ['--import', './apps/server/node_modules/tsx/dist/loader.mjs', 'scripts/prepare-ios-resources.ts']);
 run('python3', ['scripts/generate-ios-project.py']);
 run('plutil', ['-lint', path.join(ios, 'TheWayHere.xcodeproj/project.pbxproj')]);
@@ -50,9 +50,8 @@ async function sourceDigest() {
 }
 record.sourceDigest = await sourceDigest();
 record.swiftSyntaxVerified = true; await saveRecord();
-run('swift', ['run', '--package-path', ios, '--scratch-path', path.join(studio, '.runtime/ios-core-build'), 'verify-mobile-core']);
 run('swift', ['test', '--package-path', ios, '--scratch-path', path.join(studio, '.runtime/ios-core-build')]);
-record.coreVerified = true; record.coreXCTestVerified = true; await saveRecord();
+record.coreXCTestVerified = true; await saveRecord();
 const check = spawnSync('xcodebuild', ['-version'], { encoding: 'utf8', env: process.env });
 if (check.status !== 0) {
   await writeFile(path.join(studio, '.runtime/ios/verification.json'), JSON.stringify(record, null, 2));

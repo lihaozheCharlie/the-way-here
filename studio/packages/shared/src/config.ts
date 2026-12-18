@@ -1,6 +1,8 @@
 import { type AgentRuntimeConfig, type AgentRuntimeDescriptor } from "./agents.js";
 
 export const EXTERNAL_SOURCE_FOLDER = "外部来源";
+/** The iCloud container the iPhone app reads. Under `Mobile Documents` its folder name replaces each dot with a tilde. */
+export const IPHONE_ICLOUD_CONTAINER = "iCloud.com.thewayhere.shared";
 
 export interface SourceConnection {
   id: string;
@@ -12,6 +14,8 @@ export interface SourceConnection {
 
 export interface VaultConfig {
   sourceConnections?: SourceConnection[];
+  /** Whether records the iPhone saves are built as they arrive. Absent means yes; only a deliberate choice is stored. */
+  phoneCaptureAutoBuild?: boolean;
   version: number;
   name: string;
   knowledgeBaseId: string;

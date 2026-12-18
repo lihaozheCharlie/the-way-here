@@ -248,3 +248,15 @@ iCloud 实测补充上一节的待验收项：同一目录在几分钟内删除�
 `desktop:site` 44 秒完成：经 `api.github.com` 核对公开 DMG 的大小、下载地址与服务端 SHA-256，再对公开资产做匿名首尾 64 KB Range 探测（`HTTP 206`、`Content-Range` 与字节一致），生成页面后经 Git Data API 快进更新 `gh-pages`（提交 `9ef239f525b71f18c5f46567cc413ef5587f4812`），Pages 构建成功，根目录与 `/download/` 三页从公开地址读回与本地逐字节一致，下载页显示 0.1.14、266 MB、系统要求与更新说明。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/)
 
 脚本之外另行回验：`update.json`、`latest-mac.yml` 与 `SHA256SUMS.txt` 分别经 API 资产地址（直连）和客户端使用的固定 `github.com` 地址取回，均与本地产物逐字节一致；下载按钮指向的地址匿名请求返回 `206`，首 64 KB 与已公证 DMG 相同；用客户端的 `UpdateChecker` 对真实更新源检查，0.1.13 为 available（下载地址即本次资产），0.1.14 为 current。固定 `github.com` 地址在这台机器的网络下直连会超时，这一步回验用了系统代理；发版三步没有使用代理，只有向 `github.com` 推送源码仍需要代理或 `gh` 凭据的 HTTPS 推送。
+
+## 0.1.15 发布验收（2026-12-11）
+
+本版改进自定义模型构建 Wiki 的效率（提交 `948e8df`）：内容根之外的 Skill 文件可以直接读取，`edit_file` 未命中时指出最接近的行，来源快照把管道区块的变化记为 APPEND，实体审计与工具测试的临时文件不再带点前缀。发布前在 `studio/` 跑过类型检查、各包测试与构建，匿名 demo 库的质量门 9 步通过。
+
+发布当晚本机系统代理对 Apple 的签名与公证服务不通：时间戳服务器经代理 6 次只通 1 次，直连 6 次全通。`codesign` 和 `notarytool` 跟随系统代理，前三次构建因此分别在签名和预检阶段中断。用户同意后，发布期间用 `networksetup` 关闭各网络服务的 HTTP 与 HTTPS 代理，结束时原样恢复，随后三步一次通过。系统代理开着时出现 `A timestamp was expected but was not found` 或公证服务连接丢失，先对比直连与经代理的可达性，不要改签名配置。
+
+`verify-installed-desktop.mjs` 的断言原先只等匹配器默认的 5 秒，没有沿用页面设置的 20 秒；机器忙于签名和附票时，全新安装的首次打开会显示「正在打开此刻」超过 5 秒而被判失败。断言现在统一等待 20 秒。
+
+`desktop:release` 未设代理，15 分 28 秒完成。应用公证 `a863d866-a461-41c3-bf66-314cfd1ee73a`、DMG 公证 `370fde27-b2a6-4d11-8066-b79bd44dfc51` 均为 Accepted，票据与 Gatekeeper 通过。DMG 265390665 字节，SHA-256 `efd1682ed9fbc05076fd4bb1e9d71dfa83bb4d5cbdc62978c3adbc6feba903b4`；ZIP 270755918 字节。`release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、偏好保留与原生自动更新替换均通过。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.15)
+
+`desktop:publish` 与 `desktop:site` 同样未设代理，均一次成功，两步合计不到 4 分钟。GitHub 公开的五个资产大小与 SHA-256 和本地产物逐一相同；`releases/latest/download/` 下的 `update.json` 与 `latest-mac.yml` 都指向 0.1.15。官网 `gh-pages` 提交 `e13ccc79cef27ddb8c1d43b5eec93556316e5b0a`，根目录与 `/download/` 三页均返回 200，下载页显示 0.1.15、266 MB 与本版更新说明。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/) 验收用的进程、用户目录和挂载均已清理，没有覆盖或重启用户正在使用的应用。

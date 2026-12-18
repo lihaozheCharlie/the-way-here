@@ -5,7 +5,6 @@
 <key>com.apple.developer.icloud-container-identifiers</key><array><string>iCloud.com.thewayhere.shared</string></array>
 <key>com.apple.developer.ubiquity-container-identifiers</key><array><string>iCloud.com.thewayhere.shared</string></array>
 <key>com.apple.developer.icloud-services</key><array><string>CloudDocuments</string></array>
-<!-- Match the Mac's public iCloud Drive environment. Acceptance remains UUID-isolated. -->
+<!-- The container's environment follows the Mac app's declaration. UI tests use a local folder instead. -->
 <key>com.apple.developer.icloud-container-environment</key><string>Production</string>
-<key>keychain-access-groups</key><array><string>$(AppIdentifierPrefix)com.thewayhere.shared</string></array>
 </dict></plist>

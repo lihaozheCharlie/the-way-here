@@ -20,7 +20,7 @@ test('packaged server dependencies keep relative links when copied into the app'
       electronPlatformName: 'darwin',
       appOutDir,
       packager: { projectDir, appInfo: { productFilename: 'The Way Here' } },
-    }, {mobileKeychain:{env:{}},nodeRuntime:async context=>{nodeContext=context;}});
+    }, {nodeRuntime:async context=>{nodeContext=context;}});
     assert.equal(nodeContext.packager.projectDir,projectDir);
     assert.equal(nodeContext.appOutDir,appOutDir);
     const destination = path.join(appOutDir, 'The Way Here.app/Contents/Resources/server/node_modules/sample');

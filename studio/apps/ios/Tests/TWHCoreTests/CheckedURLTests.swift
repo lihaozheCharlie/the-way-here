@@ -28,22 +28,6 @@ final class CheckedURLTests: XCTestCase {
             }
         }
     }
-    func testRealFileSyncAcceptsTheSecondPassAndStillUploadsExactBytes() async throws {
-        let base = try fixture(); defer { try? FileManager.default.removeItem(at: base) }
-        let local = base.appendingPathComponent("Local"), cloud = base.appendingPathComponent("Cloud")
-        let manifest = SpaceManifest(id: "anonymous-system-alias", name: "Anonymous")
-        let store = try SpaceStore(root: local, manifest: manifest, deviceId: "anonymous-device")
-        try await store.initialize()
-        let source = try await store.saveOriginal(text: "ANONYMOUS_FIRST_SYNC", folder: "Anonymous")
-        let engine = FileSync(local: local, cloud: cloud, ledger: base.appendingPathComponent("ledger.json"))
-        _ = try await engine.synchronize(allowPhotos: true)
-        let before = try await store.read(source)
-        try await store.saveEdit(path: source, expectedHash: MobileProtocol.hash(before), markdown: "ANONYMOUS_SECOND_SYNC")
-        _ = try await engine.synchronize(allowPhotos: true)
-        XCTAssertEqual(try String(contentsOf: cloud.appendingPathComponent(source), encoding: .utf8), "ANONYMOUS_SECOND_SYNC")
-        let remote = try JSONDecoder().decode(SpaceManifest.self, from: Data(contentsOf: cloud.appendingPathComponent("mobile-space.json")))
-        XCTAssertEqual(remote.id, manifest.id)
-    }
     func testTraversalAndEveryChildLinkAreRejectedIncludingMissingLeaves() throws {
         let base = try fixture(); defer { try? FileManager.default.removeItem(at: base) }
         let root = base.appendingPathComponent("Root"), outside = base.appendingPathComponent("Outside")

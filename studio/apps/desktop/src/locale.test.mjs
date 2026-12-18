@@ -16,6 +16,8 @@ test('dialogs that take values show the values in both locales and never a place
         const values = Object.fromEntries(names.map(name => [name, `<${name}>`]));
         const filled = t(template, values);
         assert.doesNotMatch(filled, /\$\{[^}]+\}|(?<!\$)\{[^}]+\}/, `${locale}: ${filled}`);
+        // An English dialog that shows its Chinese template has no English entry.
+        if (locale === 'en') assert.doesNotMatch(filled, /[\u3400-\u9fff]/, `English fell back to Chinese: ${filled}`);
         for (const name of names) if (template.includes(`\${${name}}`)) assert.ok(filled.includes(`<${name}>`), `${locale}: ${name} is missing from ${filled}`);
       }
     }

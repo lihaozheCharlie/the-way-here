@@ -33,6 +33,7 @@ knowledgeBases:
       rules: app/personal/rules.json
     validation:
       commands: []
+    phoneCaptureAutoBuild: false
     sourceConnections:
       - id: c1
         path: /Users/example/Documents/notes
@@ -187,7 +188,7 @@ describe("reading a content manifest", () => {
       formatVersion: 1,
       updatedAt: "2026-12-07T00:00:00.000Z",
       knowledgeBases: {
-        alpha: { name: "Alpha", storage: { contentRoot: "/Users/someone/elsewhere" }, sourceConnections: [{ id: "x" }], paths: { wiki: "app/alpha/wiki", sources: "app/alpha/sources" } },
+        alpha: { name: "Alpha", storage: { contentRoot: "/Users/someone/elsewhere" }, sourceConnections: [{ id: "x" }], phoneCaptureAutoBuild: true, paths: { wiki: "app/alpha/wiki", sources: "app/alpha/sources" } },
       },
     }));
     const manifest = await readContentManifest(content);

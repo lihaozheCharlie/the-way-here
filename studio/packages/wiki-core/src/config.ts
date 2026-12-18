@@ -177,11 +177,13 @@ export async function loadVaultConfig(vaultRoot: string, requestedKnowledgeBase?
   }
   const views = { ...DEFAULT_CONFIG.views, ...(isRecord(raw.views) ? raw.views : {}), ...(isRecord(selected.views) ? selected.views : {}) };
   if (Object.values(views).some((value) => typeof value !== "boolean")) throw new Error("配置 views 的值必须是布尔值");
+  if (selected.phoneCaptureAutoBuild !== undefined && typeof selected.phoneCaptureAutoBuild !== "boolean") throw new Error(`知识库 ${knowledgeBaseId} 的 phoneCaptureAutoBuild 必须是布尔值`);
   const agents = normalizeAgentConfig(raw, selected);
   return {
     ...DEFAULT_CONFIG,
     ...raw,
     ...selected,
+    phoneCaptureAutoBuild: selected.phoneCaptureAutoBuild,
     version,
     knowledgeBaseId: configuredBases ? knowledgeBaseId : "default",
     knowledgeBases,

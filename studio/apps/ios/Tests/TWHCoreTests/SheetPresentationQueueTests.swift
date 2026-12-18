@@ -2,13 +2,13 @@ import XCTest
 @testable import TWHCore
 
 final class SheetPresentationQueueTests: XCTestCase {
-    func testSpaceSwitchWaitsForRealDismissalBeforeOpeningBoundRoute() {
+    func testAClosingSheetIsReplacedOnlyAfterItsDismissal() {
         var queue = SheetPresentationQueue<String>()
-        queue.request("space-A:verification"); queue.didAppear()
-        queue.request(nil); queue.request("space-A:person")
+        queue.request("settings"); queue.didAppear()
+        queue.request(nil); queue.request("writing")
         XCTAssertNil(queue.displayed)
         queue.didDismiss()
-        XCTAssertEqual(queue.displayed, "space-A:person")
+        XCTAssertEqual(queue.displayed, "writing")
     }
     func testRequestWhilePresentingCannotLoseDismissalCallback() {
         var queue = SheetPresentationQueue<String>()

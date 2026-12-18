@@ -1,14 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// One native editor owns text selection; programmatic recognition updates do
-/// not invoke the manual-edit callback or reset the user's caret.
+/// Recognition rewrites the text without moving the caret; typing goes straight to the binding.
 struct CaptureNativeEditor: UIViewRepresentable {
     @Binding var text: String
     var label: String
     var uncertainWords: [String] = []
     var initialFocus = false
-    var onSelection: ((NSRange) -> Void)? = nil
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView(); view.delegate = context.coordinator
@@ -42,16 +40,10 @@ struct CaptureNativeEditor: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: CaptureNativeEditor
         var isApplyingUpdate = false
-        private var lastReportedSelection: NSRange?
         init(_ parent: CaptureNativeEditor) { self.parent = parent }
         func textViewDidChange(_ view: UITextView) {
             guard !isApplyingUpdate, parent.text != view.text else { return }
             parent.text = view.text
-        }
-        func textViewDidChangeSelection(_ view: UITextView) {
-            guard !isApplyingUpdate, lastReportedSelection != view.selectedRange else { return }
-            lastReportedSelection = view.selectedRange
-            parent.onSelection?(view.selectedRange)
         }
     }
 }

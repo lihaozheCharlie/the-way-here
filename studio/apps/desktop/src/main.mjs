@@ -15,7 +15,7 @@ import { attachSecretService } from './secret-service.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constants } from 'node:fs';
-import { access, realpath, readFile } from 'node:fs/promises';
+import { access, mkdir, realpath, readFile, rmdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { localRoute, allowedExternal, trustedSender } from './policy.mjs';
 import { isRevealAllowed } from './reveal-path.mjs';
@@ -89,9 +89,7 @@ function openWindow(route, kind = 'reader') {
   route = localRoute(route);
   if (['settings', 'capture'].includes(kind)) { const existing = [...windows].find((win) => win.kind === kind); if (existing) { existing.show(); existing.focus(); return; } }
   const compact = kind === 'capture';
-  // 随手记窗口默认开到写上字也读得到底下说明的高度（英文的按钮要占三行）；屏幕比它矮时，让到屏幕工作区以内。
-  const compactHeight = Math.min(760, screen.getPrimaryDisplay().workArea.height - 24);
-  const win = new BrowserWindow({ title: 'The Way Here', width: compact ? 420 : kind === 'settings' ? 800 : 1380, height: compact ? compactHeight : 900, ...readWindowBounds(userPreferences, workspace, kind, screen.getAllDisplays().map(display => display.workArea)), minWidth: compact ? 380 : kind === 'settings' ? 700 : 900, minHeight:480, alwaysOnTop:compact, skipTaskbar:compact, show:false, titleBarStyle:'hiddenInset', trafficLightPosition:{x:14,y:12}, backgroundColor:'#f3f7fd', webPreferences:{ preload:path.join(here,'preload.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false, spellcheck:true, backgroundThrottling:kind !== 'main' } });
+  const win = new BrowserWindow({ title: 'The Way Here', width: compact ? 420 : kind === 'settings' ? 800 : 1380, height: compact ? 580 : 900, ...readWindowBounds(userPreferences, workspace, kind, screen.getAllDisplays().map(display => display.workArea)), minWidth: compact ? 380 : kind === 'settings' ? 700 : 900, minHeight:480, alwaysOnTop:compact, skipTaskbar:compact, show:false, titleBarStyle:'hiddenInset', trafficLightPosition:{x:14,y:12}, backgroundColor:'#f3f7fd', webPreferences:{ preload:path.join(here,'preload.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false, spellcheck:true, backgroundThrottling:kind !== 'main' } });
   win.kind = kind; windows.add(win);
   rememberWindowBounds(win, userPreferences, workspace, kind);
   win.webContents.setWindowOpenHandler(({url}) => { if (trustedSender(url, origin)) openWindow(new URL(url).pathname + new URL(url).search); else if (allowedExternal(url)) void shell.openExternal(url); return {action:'deny'}; });
@@ -177,6 +175,22 @@ function registerIPC() {
     const error = await shell.openPath(targetPath);
     if (error) throw new Error(error);
   });
+  /** Move the open library's content into a folder that already exists, then restart into it. */
+  async function moveContentTo(destination) {
+    const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/migration-plan?destination=${encodeURIComponent(destination)}`));
+    const plan = await planResponse.json();
+    if (!planResponse.ok) throw new Error(plan.error || t('无法生成迁移计划'));
+    if (!plan.entries?.length) throw new Error(t('没有需要移动的知识库内容'));
+    const summary = plan.entries.map(entry => `${entry.name} · ${entry.fileCount} 项`).join('\n');
+    const proceed = await dialog.showMessageBox({ type: 'question', message: t('确认移动内容'), detail: t('目标位置：${destination}\n\n将移动：\n${summary}\n\n保持不动：其他知识库、演示知识库、对话历史、任务快照、录音缓存与 AI 配置。', { destination, summary }) + '\n\n' + t('迁移期间请保持电脑联网与供电，不要关闭应用。'), buttons: [t('开始迁移'), t('取消')], cancelId: 1 });
+    if (proceed.response !== 0) return false;
+    const migrateResponse = await runtimeClient.request(new Request(origin + '/api/storage/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
+    const result = await migrateResponse.json();
+    if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
+    await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination }) });
+    await saveWorkspace(app.getPath('userData'), workspace);
+    app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
+  }
   handle('desktop:storage-move', async () => {
     const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把当前知识库的原始文件、生成的 Wiki、梦境档案与预测结果复制到你选择的新位置，并让这台 Mac 改用新位置。对话历史、任务快照、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`, buttons: [t('选择位置'), t('取消')], cancelId: 1 });
     if (confirmation.response !== 0) return false;
@@ -184,20 +198,24 @@ function registerIPC() {
     try {
       const selection = await dialog.showOpenDialog({ title: t('选择新的内容存储位置'), message: t('选择一个空的或专用文件夹，例如 iCloud Drive 中的 The Way Here。'), properties: ['openDirectory', 'createDirectory'], defaultPath: process.platform === 'darwin' ? path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'com~apple~CloudDocs') : undefined });
       if (selection.canceled) return false;
-      const destination = selection.filePaths[0];
-      const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/migration-plan?destination=${encodeURIComponent(destination)}`));
-      const plan = await planResponse.json();
-      if (!planResponse.ok) throw new Error(plan.error || t('无法生成迁移计划'));
-      if (!plan.entries?.length) throw new Error(t('没有需要移动的知识库内容'));
-      const summary = plan.entries.map(entry => `${entry.name} · ${entry.fileCount} 项`).join('\n');
-      const proceed = await dialog.showMessageBox({ type: 'question', message: t('确认移动内容'), detail: t('目标位置：${destination}\n\n将移动：\n${summary}\n\n保持不动：其他知识库、演示知识库、对话历史、任务快照、录音缓存与 AI 配置。', { destination, summary }) + '\n\n' + t('迁移期间请保持电脑联网与供电，不要关闭应用。'), buttons: [t('开始迁移'), t('取消')], cancelId: 1 });
-      if (proceed.response !== 0) return false;
-      const migrateResponse = await runtimeClient.request(new Request(origin + '/api/storage/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
-      const result = await migrateResponse.json();
-      if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
-      await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。', { destination }) });
-      await saveWorkspace(app.getPath('userData'), workspace);
-      app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
+      return await moveContentTo(selection.filePaths[0]);
+    } finally { updateReadiness.resume(windows); }
+  });
+  // The iPhone app reads one iCloud container only. Name that destination instead of leaving
+  // the person to tell it apart from identically named folders elsewhere in iCloud Drive.
+  handle('desktop:storage-move-iphone', async () => {
+    if (process.platform !== 'darwin') throw new Error(t('只有在 macOS 上才能与 iPhone 共享知识库。'));
+    const destination = path.join(app.getPath('home'), 'Library', 'Mobile Documents', 'iCloud~com~thewayhere~shared', 'Documents', 'The Way Here');
+    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移到 iPhone 共享位置'), detail: t('把当前知识库的内容移到 iCloud 云盘中 The Way Here 的共享文件夹，iPhone 上的 The Way Here 就能记录和阅读同一份知识库。这台 Mac 改用新位置；原目录保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('目标位置：${destination}', { destination })}`, buttons: [t('继续'), t('取消')], cancelId: 1 });
+    if (confirmation.response !== 0) return false;
+    if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
+    try {
+      // The migration needs the folder to exist. One made here and not moved into is taken away again.
+      const existed = await access(destination).then(() => true, () => false);
+      if (!existed) await mkdir(destination, { recursive: true });
+      let moved = false;
+      try { moved = await moveContentTo(destination); return moved; }
+      finally { if (!moved && !existed) await rmdir(destination).catch(() => undefined); }
     } finally { updateReadiness.resume(windows); }
   });
   // Open a folder another Mac put a library into. The main process owns the picker and

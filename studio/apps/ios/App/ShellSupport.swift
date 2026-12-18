@@ -2,9 +2,8 @@ import SwiftUI
 import TWHCore
 import LocalAuthentication
 import UIKit
-import UserNotifications
 
-/// The lock surface never displays cached record titles, previews, or space names.
+/// The lock surface never displays cached record titles, previews, or knowledge base names.
 struct AppLockGate: View {
     @EnvironmentObject private var model: AppModel
     @State private var verifying = false
@@ -37,10 +36,10 @@ struct AppLockGate: View {
 }
 
 enum CaptureQuickAction: String, CaseIterable, Identifiable {
-    case speak, write, photos, importFile
+    case speak, write
     var id: String { rawValue }
-    var title: String { switch self { case .speak: return "说一段"; case .write: return "写一段"; case .photos: return "找照片"; case .importFile: return "导入资料" } }
-    var symbol: String { switch self { case .speak: return "mic.fill"; case .write: return "square.and.pencil"; case .photos: return "photo"; case .importFile: return "square.and.arrow.down" } }
+    var title: String { switch self { case .speak: return "说一段"; case .write: return "写一段" } }
+    var symbol: String { switch self { case .speak: return "mic.fill"; case .write: return "square.and.pencil" } }
 }
 struct CaptureActionFrames: PreferenceKey {
     static var defaultValue: [CaptureQuickAction: CGRect] = [:]
@@ -98,61 +97,44 @@ struct CaptureQuickMenu: View {
     var body: some View { ZStack(alignment: .bottom) {
         Color.black.opacity(0.22).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: close).accessibilityLabel("关闭采集菜单").accessibilityAddTraits(.isButton)
         VStack(spacing: 18) {
-            HStack(alignment: .top, spacing: 28) { ForEach([CaptureQuickAction.speak, .write, .photos]) { action in
+            HStack(alignment: .top, spacing: 28) { ForEach([CaptureQuickAction.speak, .write]) { action in
                 Button { choose(action) } label: { VStack(spacing: 10) {
                     Image(systemName: action.symbol).font(.title2).foregroundStyle(selected == action ? .white : Theme.blue).frame(width: 62, height: 62).background(selected == action ? Theme.blue : Color(uiColor: .systemBackground), in: Circle())
                     Text(LocalizedStringKey(action.title)).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                 }.frame(minWidth: 72, minHeight: 98) }.buttonStyle(.plain).background(actionFrame(action))
             } }
-            Button("导入资料", systemImage: "square.and.arrow.down") { choose(.importFile) }.font(.subheadline).frame(minWidth: 160, minHeight: 44).background(.regularMaterial, in: Capsule()).overlay { Capsule().stroke(selected == .importFile ? Theme.blue : .clear, lineWidth: 2) }.background(actionFrame(.importFile))
             Text("滑到选项上松开，或点按选择").font(.caption).foregroundStyle(.secondary)
         }.padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24)).padding(.horizontal, 18).padding(.bottom, 92)
     }.accessibilityElement(children: .contain).accessibilityIdentifier("NOW-7") }
     private func actionFrame(_ action: CaptureQuickAction) -> some View { GeometryReader { geometry in Color.clear.preference(key: CaptureActionFrames.self, value: [action: geometry.frame(in: .global)]) } }
 }
 
+/// iCloud does the syncing; the phone only hands files to it and reports what is still waiting.
 @MainActor func phoneSyncStatus(_ model: AppModel) -> LocalizedStringKey {
-    if !model.online { return "离线 · 内容保留在本机" }
-    if model.latestSyncReport?.cloudQuotaExceeded == true { return "iCloud 空间不足 · 原文仍在本机" }
-    if model.active?.cloud == nil { return "仅保存在这台 iPhone" }
-    if model.syncing { return "正在同步 iCloud 文件" }
-    if let report = model.latestSyncReport {
-        if report.conflicts > 0 { return "同步冲突副本已保留" }
-        if !report.pendingFiles.isEmpty || report.pendingPhotos > 0 || report.pendingCloudUploads > 0 { return "有文件等待 iCloud 上传" }
-    }
-    return "文件已交给 iCloud · 上传由系统继续"
+    if model.container == nil { return "尚未连接 iCloud" }
+    if !model.online { return "离线 · 新记录会在这台 iPhone 等待" }
+    if model.quotaExceeded { return "iCloud 空间不足 · 原文仍在本机" }
+    if model.pendingUploads > 0 { return "有记录等待 iCloud 上传" }
+    if model.refreshing { return "正在与 iCloud 核对" }
+    return "已交给 iCloud · 同步由系统继续"
 }
 
 struct ShellSyncSummary: View {
     @EnvironmentObject private var model: AppModel
     var compact = false
     @State private var details = false
-    private var color: Color { model.latestSyncReport?.cloudQuotaExceeded == true ? .red : !model.online ? Theme.orange : .secondary }
+    private var color: Color { model.quotaExceeded ? .red : !model.online || model.container == nil ? Theme.orange : .secondary }
     var body: some View { Button { details = true } label: { VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 7) {
-            Image(systemName: model.latestSyncReport?.cloudQuotaExceeded == true ? "icloud.slash" : model.online ? "icloud" : "wifi.slash")
+            Image(systemName: model.quotaExceeded ? "icloud.slash" : model.container == nil ? "icloud.and.arrow.down" : model.online ? "icloud" : "wifi.slash")
             Text(phoneSyncStatus(model))
             Spacer(minLength: 8)
-            if model.syncing { ProgressView().controlSize(.small) } else { Image(systemName: "chevron.right").font(.caption2) }
+            if model.refreshing { ProgressView().controlSize(.small) } else { Image(systemName: "chevron.right").font(.caption2) }
         }
-        if !compact, model.syncing, let report = model.latestSyncReport, report.totalDocuments > 0 { ProgressView(value: Double(report.availableDocuments), total: Double(max(1,report.totalDocuments))); Text(MobileL10n.format("已下载 %@ / %@ 份", [String(report.availableDocuments),String(report.totalDocuments)])) }
-    }.font(.caption).foregroundStyle(color).padding(.vertical, 5).frame(minHeight: 36) }.buttonStyle(.plain).accessibilityLabel("查看 iCloud 同步状态")
-    .sheet(isPresented: $details) { NavigationStack { ShellSyncDetails().environmentObject(model).toolbar { Button("完成") { details = false } } } } }
+        if !compact, model.pendingUploads > 0 { Text(MobileL10n.format("%@ 条记录还在本机，联网后自动上传", [String(model.pendingUploads)])) }
+    }.font(.caption).foregroundStyle(color).padding(.vertical, 5).frame(minHeight: 36).multilineTextAlignment(.leading) }.buttonStyle(.plain).accessibilityLabel("查看 iCloud 同步状态")
+    .sheet(isPresented: $details) { NavigationStack { SyncSettingsView().environmentObject(model) }.toolbar { Button("完成") { details = false } } } }
 }
-struct ShellSyncDetails: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    var body: some View { List {
-        Section("同步状态") { Text(phoneSyncStatus(model)); if !model.online { Text("离线时仍可记录与阅读，搜索只使用本机已有内容。").font(.footnote) }; if model.active?.cloud == nil { Text("这个空间的内容保留在本机，可在同步设置中连接已有 iCloud 云盘。").font(.footnote) } }
-        if model.latestSyncReport?.cloudQuotaExceeded == true { Section("iCloud 空间不足") { Text("照片等附件等待上传，文字与原文件仍在本机。请在系统设置 → Apple 账号 → iCloud 管理存储。"); Button("打开应用系统设置") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }; Button("先只记录文字") { beginWriting() }; Text("iOS 未提供可保证直达 iCloud 容量页的公开链接；请按上述路径管理。").font(.caption) } }
-        if model.syncing { Section("首次同步") { if let report = model.latestSyncReport, report.totalDocuments > 0 { ProgressView(value: Double(report.availableDocuments), total: Double(report.totalDocuments)); Text(MobileL10n.format("已下载 %@ / %@ 份", [String(report.availableDocuments), String(report.totalDocuments)])) }; Button("先去记一笔") { beginWriting() }; Text("同步会继续进行，图片在阅读时按需加载。").font(.footnote) } }
-        LongPendingSyncNotice()
-        NavigationLink("同步设置与待上传文件") { SyncSettingsView() }
-        Button("立即重新检查") { Task { await model.refresh() } }.disabled(model.syncing)
-    }.navigationTitle("iCloud 同步").accessibilityIdentifier("STA-2") }
-    private func beginWriting() { let space = model.active?.id; dismiss(); Task { try? await Task.sleep(for: .milliseconds(300)); guard model.active?.id == space else { return }; model.presented = .writing } }
-}
-
 @MainActor func presentShellFeedback(model: AppModel) {
     // Present from the current sheet's host, preserving its draft and navigation stack.
     Task { try? await Task.sleep(for: .milliseconds(300)); guard !model.locked,
@@ -168,47 +150,31 @@ struct ShellErrorDescription {
     let message: String
     var title: String {
         let value = message.lowercased()
-        if ["network", "offline", "网络", "联网", "连接", "icloud"].contains(where: value.contains) { return "暂时没有连接成功" }
+        if ["network", "offline", "网络", "联网", "连接", "icloud", "下载"].contains(where: value.contains) { return "暂时没有连接成功" }
         if ["decode", "parse", "utf-8", "解析", "格式", "编码"].contains(where: value.contains) { return "这份内容暂时无法读取" }
-        if ["permission", "denied", "授权", "权限", "只读", "钥匙串"].contains(where: value.contains) { return "需要检查访问权限" }
+        if ["permission", "denied", "授权", "权限"].contains(where: value.contains) { return "需要检查访问权限" }
         return "这一步没有完成"
     }
     func detail(failures: Int) -> String {
-        var value = MobileL10n.text(message) + "\n\n" + MobileL10n.text("已有记录不会因这次错误被清空。请保留当前输入，并在原页面重试。");
+        var value = MobileL10n.text(message) + "\n\n" + MobileL10n.text("已有记录不会因这次错误被清空。请保留当前输入，并在原页面重试。")
         if failures >= 3 { value += "\n\n" + MobileL10n.text("已经连续失败 3 次。请查看同步状态；若仍无法恢复，请重启 App 或反馈问题。") }
         return value
     }
 }
 
-struct LongPendingSyncNotice: View {
-    @EnvironmentObject private var model: AppModel
-    @State private var backup: URL?
-    @State private var exporting = false
-    private var overdue: Bool {
-        guard let id = model.active?.id, let raw = UserDefaults.standard.string(forKey: "sync.pendingSince." + id), let date = MobileProtocol.date(raw) else { return false }
-        return Date().timeIntervalSince(date) >= 14 * 86400
-    }
-    var body: some View { Group { if overdue {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("有内容等待同步已超过 14 天", systemImage: "exclamationmark.triangle").foregroundStyle(Theme.orange)
-            Text("请先导出本机空间备份，再在系统设置 → Apple 账号 → iCloud 检查存储与同步。原文件与草稿仍保留在本机。").font(.footnote)
-            Button { guard !exporting, let bound = model.boundSpace else { return }; exporting = true; model.perform { defer { exporting = false }; let archive = try await bound.store.exportArchive(); if model.active?.id == bound.manifest.id { backup = archive } } } label: { if exporting { ProgressView("正在准备备份…") } else { Text("准备导出本机备份") } }
-            if let backup { ShareLink(item: backup) { Label("分享空间备份", systemImage: "square.and.arrow.up") } }
-            Text("备份含私人内容，请确认接收方。iOS 不向 App 提供完整 iCloud 容量信息。").font(.caption).foregroundStyle(.secondary)
-        }.accessibilityIdentifier("STA-3-long-pending")
-    } }.onChange(of: model.active?.id) { _, _ in backup = nil } }
-}
-
-/// Present recovery on the visible sheet so dismissing an alert never discards its form.
+/// Recovery for a failed step, wherever the error happened. On a sheet it is present on that
+/// sheet, so dismissing an alert never discards the form below it.
 struct ShellErrorAlert: ViewModifier {
     @EnvironmentObject private var model: AppModel
     @State private var failures = 0
+    /// The window holds back while a sheet is open: the sheet shows the same alert above itself.
+    var suppressed = false
     func body(content: Content) -> some View {
         content.onChange(of: model.error) { _, value in if value != nil { failures += 1 } }
-            .alert(MobileL10n.text(ShellErrorDescription(message: model.error ?? "").title), isPresented: Binding(get: { model.error != nil && !model.locked }, set: { if !$0 { model.error = nil } })) {
-                Button("重新检查同步") { model.error = nil; Task { await model.refresh(); if model.error == nil { failures = 0 } } }
+            .alert(MobileL10n.text(ShellErrorDescription(message: model.error ?? "").title), isPresented: Binding(get: { model.error != nil && !model.locked && !model.invalidAcceptanceConfiguration && !suppressed }, set: { if !$0 { model.error = nil } })) {
+                Button("重新检查") { model.error = nil; Task { await model.refresh(); if model.error == nil { failures = 0 } } }
                 Button("反馈问题") { model.error = nil; presentShellFeedback(model: model) }
                 Button("知道了", role: .cancel) { model.error = nil }
-            } message: { Text(ShellErrorDescription(message: model.error ?? "").detail(failures: failures)) }
+            } message: { Text(ShellErrorDescription(message: model.error ?? "").detail(failures: failures)).accessibilityIdentifier("STA-9") }
     }
 }

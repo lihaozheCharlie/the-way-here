@@ -1,61 +1,161 @@
 import XCTest
 
+/// Anonymous, local-only fixtures: a folder stands in for the iCloud container, and no model exists.
 final class MobileFlowTests: XCTestCase {
-    private func launch(_ fixture: String, language: String = "zh-Hans") -> XCUIApplication {
+    override func setUp() { super.setUp(); continueAfterFailure = false }
+    private func launch(_ fixture: String = "flow-" + UUID().uuidString.lowercased(), lock: Bool = false, speech: Bool = false, language: String = "zh-Hans") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitest", "-onboarding.complete", "YES", "-privacy.lock", "NO", "-language.interface", language, "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launchArguments = ["--uitest", "-onboarding.complete", "YES", "-privacy.lock", lock ? "YES" : "NO", "-language.interface", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language == "en" ? "en_US" : "zh_CN"]
         app.launchEnvironment["TWH_UI_TEST_FIXTURE"] = fixture
+        if speech { app.launchEnvironment["TWH_UI_SPEECH_FIXTURE"] = "transcript" }
         app.launch(); return app
     }
-    func testCaptureSurvivesRestartWithoutCloudOrModel() {
-        let fixture = "capture-" + UUID().uuidString.lowercased(), app = launch(fixture)
-        let input = app.textViews["此刻发生了什么"]
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText("Anonymous iPhone capture fixture")
-        app.buttons["只存原文"].tap()
-        app.buttons["记录"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Anonymous iPhone capture fixture")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        app.terminate(); app.launch(); app.buttons["记录"].tap()
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "phone-records"; shot.lifetime = .keepAlways; add(shot)
+    private func contains(_ element: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue((element.value as? String)?.contains(text) == true, "\(element.value ?? "nil") should contain \(text)", file: file, line: line)
     }
-    func testDraftAndNavigationKeepOriginalContent() {
-        let app = launch("draft-" + UUID().uuidString.lowercased())
+    func testCaptureIsSavedAsAPhoneRecordAndSurvivesRestart() {
+        let fixture = "capture-" + UUID().uuidString.lowercased(), app = launch(fixture), text = "Anonymous iPhone capture fixture"
         let input = app.textViews["此刻发生了什么"]
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText("A draft remains in its own space")
-        app.buttons["暂存"].tap(); app.buttons["理解"].tap(); app.buttons["此刻"].tap()
-        XCTAssertTrue((input.value as? String)?.contains("A draft remains") == true)
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText(text)
+        app.buttons["capture-save-original"].tap()
+        XCTAssertTrue(app.staticTexts["已保存原文"].waitForExistence(timeout: 15))
         app.terminate(); app.launch()
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); XCTAssertTrue((input.value as? String)?.contains("A draft remains") == true)
+        app.buttons["tab-records"].tap()
+        // The name is the cross-device contract: the Mac builds exactly these files.
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "record-原文 ", text)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
     }
-    func testSettingsAndSearchHaveNativeNavigation() {
-        let app = launch("navigation-" + UUID().uuidString.lowercased())
+    func testDraftIsKeptAcrossRelaunchWithoutReachingTheKnowledgeBase() {
+        let app = launch(), text = "A draft stays on this phone"
+        let input = app.textViews["此刻发生了什么"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText(text)
+        app.buttons["暂存"].tap()
+        XCTAssertTrue(app.staticTexts["草稿已保留"].waitForExistence(timeout: 10))
+        app.terminate(); app.launch()
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); contains(input, text)
+        app.buttons["tab-records"].tap()
+        let record = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "record-", text)).firstMatch
+        XCTAssertFalse(record.waitForExistence(timeout: 5))
+    }
+    func testWritingEntrySavesIntoTheChosenFolder() {
+        let app = launch(), text = "Written from the writing entry"
+        let trigger = app.buttons["central-capture-button"]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 20)); trigger.press(forDuration: 0.6)
+        let write = app.buttons.matching(NSPredicate(format: "label == %@", "写一段")).firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10)); write.tap()
+        let editor = app.textViews["记录正文"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15)); editor.typeText(text)
+        app.buttons["writing-save"].tap()
+        XCTAssertTrue(app.navigationBars["此刻"].waitForExistence(timeout: 15))
+        app.buttons["tab-records"].tap()
+        XCTAssertTrue(app.buttons["按文件夹浏览"].waitForExistence(timeout: 15)); app.buttons["按文件夹浏览"].tap()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "随手记")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 10)); folder.tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "record-原文 ", text)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+    }
+    func testReadingAndEditingARecordTheMacWrote() {
+        let app = launch(), added = " Edited on the phone."
+        app.buttons["tab-records"].tap()
+        let row = app.descendants(matching: .any)["record-2026-11-20.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20)); row.tap()
+        let paragraph = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "quiet morning note")).firstMatch
+        XCTAssertTrue(paragraph.waitForExistence(timeout: 15))
+        app.buttons["record-edit"].tap()
+        let body = app.textViews["record-editor-body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 10)); body.tap(); body.typeText(added)
+        app.buttons["record-editor-save"].tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Edited on the phone")).firstMatch.waitForExistence(timeout: 15))
+    }
+    func testDeletingAMovesTheRecordToRecentlyDeletedAndBack() {
+        let app = launch()
+        app.buttons["tab-records"].tap()
+        let row = app.descendants(matching: .any)["record-2026-12-01.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20)); row.tap()
+        XCTAssertTrue(app.buttons["record-edit"].waitForExistence(timeout: 15))
+        app.buttons["更多"].tap()
+        let remove = app.buttons.matching(NSPredicate(format: "label == %@", "删除")).firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5)); remove.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "移到最近删除")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15))
+        app.buttons["设置"].tap()
+        let privacy = app.buttons.matching(NSPredicate(format: "label == %@", "隐私与安全")).firstMatch
+        XCTAssertTrue(privacy.waitForExistence(timeout: 10)); privacy.tap()
+        let trash = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "最近删除")).firstMatch
+        XCTAssertTrue(trash.waitForExistence(timeout: 10)); trash.tap()
+        let restore = app.buttons.matching(NSPredicate(format: "label == %@", "恢复")).firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 10)); restore.tap()
+        XCTAssertTrue(restore.waitForNonExistence(timeout: 15))
+        back(app, to: "隐私与安全"); back(app, to: "设置")
+        app.buttons["完成"].firstMatch.tap()
+        app.buttons["tab-records"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+    }
+    /// The leading navigation-bar button is the system Back control.
+    private func back(_ app: XCUIApplication, to title: String, file: StaticString = #filePath, line: UInt = #line) {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), file: file, line: line)
+    }
+    func testSearchFindsARecordAlreadyOnThisPhone() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["搜索"].waitForExistence(timeout: 20)); app.buttons["搜索"].tap()
+        let field = app.textFields["record-search-input"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10)); field.tap(); field.typeText("quiet")
+        XCTAssertTrue(app.descendants(matching: .any)["search-result-2026-11-20.md"].firstMatch.waitForExistence(timeout: 15))
+        app.navigationBars["搜索"].buttons["取消"].tap()
+    }
+    func testSettingsAndLibraryPickerOpenFromTheToolbar() {
+        let app = launch()
         XCTAssertTrue(app.buttons["设置"].waitForExistence(timeout: 20)); app.buttons["设置"].tap()
-        XCTAssertTrue(app.staticTexts["同步与 iCloud"].waitForExistence(timeout: 10)); app.buttons["完成"].tap()
-        app.buttons["搜索"].tap(); XCTAssertTrue(app.textFields["record-search-input"].waitForExistence(timeout: 10) || app.searchFields.firstMatch.exists)
+        for title in ["同步与 iCloud", "语音与输入", "语言", "隐私与安全", "通知", "关于与帮助", "系统快捷入口"] {
+            XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 10), title)
+        }
+        // Phone capture is the only thing this app does with a model-free library.
+        XCTAssertFalse(app.buttons["模型"].exists); XCTAssertFalse(app.buttons["理解"].exists)
+        app.buttons["完成"].firstMatch.tap()
+        let picker = app.buttons["选择知识库"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10)); picker.tap()
+        XCTAssertTrue(app.staticTexts["匿名测试知识库"].waitForExistence(timeout: 10))
+        app.buttons["完成"].firstMatch.tap()
     }
-    func testEnglishSettingsAndSearch() {
-        let app = launch("english-" + UUID().uuidString.lowercased(), language: "en")
+    func testLockedAppShowsOnlyTheUnlockScreen() {
+        let app = launch(lock: true)
+        let gate = app.staticTexts["The Way Here 已锁定"]
+        XCTAssertTrue(gate.waitForExistence(timeout: 20))
+        // Nothing of the library is exposed while locked, whoever is doing the verifying.
+        XCTAssertFalse(app.buttons["tab-now"].exists)
+        XCTAssertFalse(app.buttons["central-capture-button"].exists)
+        XCTAssertFalse(app.textViews["此刻发生了什么"].exists)
+        // The first attempt is made on arrival. Where the system can refuse it at once, a
+        // simulator without a passcode, the button comes back; where the system keeps its own
+        // prompt up instead, the gate simply stays. Either way a tap opens nothing.
+        let unlock = app.buttons["unlock-records"]
+        if unlock.waitForExistence(timeout: 8) {
+            unlock.tap()
+            XCTAssertTrue(gate.waitForExistence(timeout: 10))
+        }
+        XCTAssertFalse(app.buttons["tab-now"].exists)
+        XCTAssertFalse(app.textViews["此刻发生了什么"].exists)
+    }
+    func testSpeakEntryFillsTheDraftWithSimulatedSpeech() {
+        let app = launch(speech: true)
+        let trigger = app.buttons["central-capture-button"]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 20)); trigger.tap()
+        let transcript = app.textViews["实时识别文字，可修改"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 15)); contains(transcript, "simulated for acceptance")
+        app.buttons.matching(NSPredicate(format: "label == %@", "完成")).firstMatch.tap()
+        let editor = app.textViews["记录正文"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15)); contains(editor, "simulated for acceptance")
+    }
+    func testEnglishInterfaceUsesTheTranslatedShell() {
+        let app = launch(language: "en")
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 20)); app.buttons["Settings"].tap()
-        let settings = app.navigationBars["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Sync and iCloud"].waitForExistence(timeout: 10))
-        let done = settings.buttons["Done"]; XCTAssertTrue(done.exists); XCTAssertTrue(done.isHittable); done.tap()
-        let settingsGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: settings); wait(for: [settingsGone], timeout: 10)
-        let search = app.buttons["Search"]; XCTAssertTrue(search.waitForExistence(timeout: 10)); XCTAssertTrue(search.isHittable); search.tap()
-        let searchBar = app.navigationBars["Search"]
-        XCTAssertTrue(searchBar.waitForExistence(timeout: 10))
-        let input = app.textFields["record-search-input"]; XCTAssertTrue(input.exists)
-        XCTAssertEqual(input.placeholderValue, "Records, understanding, or people")
-        let cancel = searchBar.buttons["Cancel"]; XCTAssertTrue(cancel.isHittable); cancel.tap()
-        let searchGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: searchBar); wait(for: [searchGone], timeout: 10)
-        // A malformed public deep link raises the real root alert without accessing any content.
-        app.open(URL(string: "thewayhere://document")!)
-        let alert = app.alerts["This step was not completed"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        XCTAssertTrue(alert.buttons["Check sync again"].exists)
-        XCTAssertTrue(alert.buttons["Report a problem"].exists)
-        alert.buttons["Got it"].tap()
+        XCTAssertTrue(app.buttons["Sync and iCloud"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Privacy and security"].waitForExistence(timeout: 10))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 10)); app.buttons["Records"].tap()
+        XCTAssertTrue(app.buttons["Browse folders"].waitForExistence(timeout: 10))
     }
-
 }

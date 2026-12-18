@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -299,6 +299,48 @@ describe("Pi workspace tools", () => {
     sha256 = version(shown(await editor.execute("links", { path: diary, expectedSha256: sha256, edits: linked })));
     await appender.execute("more", { path: diary, expectedSha256: sha256, content: "- [[wiki/11 状态/放松]]\n" });
     expect(await readFile(path.join(root, diary), "utf8")).toBe(`---\ntags:\n  - "日记"\n  - "类型/日记"\n---\n\n${original}\n## 相关日记\n\n- [[日记/昨天]]\n\n## 关联\n\n- [[wiki/01 主线/散步]]\n- [[wiki/04 循环/休息]]\n- [[wiki/11 状态/放松]]\n`);
+  });
+
+  it("reads by the absolute path list_files reports for a Skill outside the content base", async () => {
+    const root = await workspaceFixture();
+    const content = await mkdtemp(path.join(os.tmpdir(), "the-way-here-content-"));
+    temporaryRoots.push(content);
+    const outside = {
+      ...config,
+      storage: { contentRoot: content },
+      paths: { ...config.paths, wiki: "wiki", sources: "sources" },
+    } as VaultConfig;
+    const skillPath = path.join(root, config.paths.skills, "build", "SKILL.md");
+    await mkdir(path.dirname(skillPath), { recursive: true });
+    await mkdir(path.join(content, "wiki"), { recursive: true });
+    await mkdir(path.join(content, "sources"), { recursive: true });
+    await writeFile(skillPath, "# 构建规则\n", "utf8");
+    // list_files reports real paths, so the model hands back a real path even under a symlinked temporary folder.
+    const skill = await realpath(skillPath);
+    const tools = createPiTools({ cwd: root, config: outside, mode: "write" }, false);
+    const listed = shown(await pick(tools, "list_files").execute("list", {}));
+    expect(listed).toContain(skill);
+    expect(JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: skill }))).content).toBe("# 构建规则\n");
+    await expect(pick(tools, "read_file").execute("outside", { path: path.join(os.tmpdir(), "elsewhere.md") })).rejects.toThrow("文件路径必须相对内容根");
+    await expect(pick(tools, "read_file").execute("hidden", { path: path.join(await realpath(root), ".git", "config") })).rejects.toThrow("隐藏文件或目录");
+    const { sha256 } = JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: skill })));
+    await expect(pick(tools, "append_file").execute("write-skill", { path: skill, expectedSha256: sha256, content: "more" })).rejects.toThrow("允许目录");
+  });
+
+  it("points a missed edit at the closest line and reports every miss at once", async () => {
+    const root = await workspaceFixture();
+    const tools = createPiTools({ cwd: root, config, mode: "write" }, false);
+    await writeFile(path.join(root, config.paths.wiki, "page.md"), "---\nend: 2026-12-06\nlocation: []\nsource:\n  - \"日记/2026.12.06 一天\"\n---\n\n# 标题\n\n正文。\n", "utf8");
+    const read = JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: "vault/demo/wiki/page.md" })));
+    const edits = [
+      { oldText: "可追溯的演示知识。", newText: "x" },
+      { oldText: "end: 2026-12-05", newText: "end: 2026-12-09" },
+    ];
+    const failure = await pick(tools, "edit_file").execute("edit", { path: read.path, expectedSha256: read.sha256, edits }).catch((error: Error) => error.message);
+    expect(failure).toContain("第 1 处修改没有找到 oldText");
+    expect(failure).toContain("第 2 处修改没有找到 oldText");
+    expect(failure).toContain('最接近的是第 2 行："end: 2026-12-06"');
+    expect(await readFile(path.join(root, config.paths.wiki, "page.md"), "utf8")).toContain("end: 2026-12-06");
   });
 
   it("keeps hidden entries such as .git and .obsidian out of reach", async () => {
