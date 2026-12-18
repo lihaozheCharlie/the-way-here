@@ -2430,7 +2430,8 @@ export const enMessages: Record<string, string> = {
   "AI 可能发送输入、日记片段、知识页面、照片预览、账单及历史对话，以回答、整理和更新知识。AI 可读取当前知识库和你授权目录中的任务相关资料，发送范围可能超过当前输入框。": "AI may send what you type, diary excerpts, knowledge pages, photo previews, bills, and past chats in order to answer, organize, and update knowledge. AI can read task material in the current library and folders you’ve allowed. What gets sent may be more than the current box.",
   "AI 正在起草，完成后会填回当前线索。": "AI is drafting. It’ll fill in this thread when it’s done.",
   "Wiki 更新": "Wiki updates",
-  "。": ".",
+  // 单独拿出来当胶水的句号（{t(前一句)}{t("。")}{t(后一句)}）：英文句号后面要带一个空格，不然两句会粘在一起。
+  "。": ". ",
   "外部来源": "External sources",
   "需要文件夹权限": "Folder access needed",
   "无法读写文件，请在系统设置中允许 The Way Here 访问该文件夹，然后重试。": "Can’t read or write files. Allow The Way Here to access that folder in System Settings, then try again.",
