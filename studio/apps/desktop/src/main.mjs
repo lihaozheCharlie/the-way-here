@@ -89,7 +89,10 @@ function openWindow(route, kind = 'reader') {
   route = localRoute(route);
   if (['settings', 'capture'].includes(kind)) { const existing = [...windows].find((win) => win.kind === kind); if (existing) { existing.show(); existing.focus(); return; } }
   const compact = kind === 'capture';
-  const win = new BrowserWindow({ title: 'The Way Here', width: compact ? 420 : kind === 'settings' ? 800 : 1380, height: compact ? 580 : 900, ...readWindowBounds(userPreferences, workspace, kind, screen.getAllDisplays().map(display => display.workArea)), minWidth: compact ? 380 : kind === 'settings' ? 700 : 900, minHeight:480, alwaysOnTop:compact, skipTaskbar:compact, show:false, titleBarStyle:'hiddenInset', trafficLightPosition:{x:14,y:12}, backgroundColor:'#f3f7fd', webPreferences:{ preload:path.join(here,'preload.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false, spellcheck:true, backgroundThrottling:kind !== 'main' } });
+  const book = appearanceOf() === 'book';
+  // 手记的随手记窗口默认开到写上字也读得到底下说明的高度（英文的按钮要占三行）；屏幕比它矮时，让到屏幕工作区以内。
+  const compactHeight = Math.min(760, screen.getPrimaryDisplay().workArea.height - 24);
+  const win = new BrowserWindow({ title: 'The Way Here', width: compact ? 420 : kind === 'settings' ? 800 : 1380, height: compact ? (book ? compactHeight : 580) : 900, ...readWindowBounds(userPreferences, workspace, kind, screen.getAllDisplays().map(display => display.workArea)), minWidth: compact ? 380 : kind === 'settings' ? 700 : 900, minHeight:480, alwaysOnTop:compact, skipTaskbar:compact, show:false, titleBarStyle:'hiddenInset', trafficLightPosition:{x:14,y:12}, backgroundColor: book ? '#c99d6b' : '#f3f7fd', webPreferences:{ preload:path.join(here,'preload.cjs'), sandbox:true, contextIsolation:true, nodeIntegration:false, spellcheck:true, backgroundThrottling:kind !== 'main' } });
   win.kind = kind; windows.add(win);
   rememberWindowBounds(win, userPreferences, workspace, kind);
   win.webContents.setWindowOpenHandler(({url}) => { if (trustedSender(url, origin)) openWindow(new URL(url).pathname + new URL(url).search); else if (allowedExternal(url)) void shell.openExternal(url); return {action:'deny'}; });
@@ -119,13 +122,29 @@ async function startRuntime() {
   return runtimeClient;
 }
 
+// 外观是应用级偏好，不分工作区。程序坞图标和关于面板跟它走：手记外观用那本笔记本的图标。
+// 页面自己一启动就按同一个偏好选外壳；这里只管页面画出来之前就看得见的那几样。
+function appearanceOf() { return userPreferences.get(workspace, 'desktop.appearance') === 'book' ? 'book' : 'default'; }
+function showAppearanceIcon(appearance) {
+  const file = `app-icon${appearance === 'book' ? '-book' : ''}.png`;
+  const iconPath = app.isPackaged ? path.join(process.resourcesPath,'native',file) : path.join(studio,'apps/desktop/dist',file);
+  const image = nativeImage.createFromPath(iconPath);
+  // 图标文件不在（开发包没生成过）就保持现在的图标，不要把程序坞清空。
+  if (image.isEmpty()) return;
+  app.dock?.setIcon(image);
+  app.setAboutPanelOptions({ applicationName: 'The Way Here', iconPath });
+}
+
 function registerIPC() {
   ipcMain.on('desktop:preference', (event, operation, key, value, source) => {
     try {
       if (!trustedSender(event.senderFrame?.url, origin)) throw new Error('不受信任的页面');
       if (!['get', 'set'].includes(operation)) throw new Error('Invalid preference operation');
       event.returnValue = { value: operation === 'get' ? userPreferences.get(workspace, key) : userPreferences.set(workspace, key, value, source) };
-      if (operation === 'set') for (const win of windows) if (!win.isDestroyed()) win.webContents.send('desktop:preference-changed', key);
+      if (operation === 'set') {
+        for (const win of windows) if (!win.isDestroyed()) win.webContents.send('desktop:preference-changed', key);
+        if (key === 'desktop.appearance') showAppearanceIcon(appearanceOf());
+      }
     } catch (error) { event.returnValue = { error: error.message }; }
   });
   function handle(name, fn, withSender = false) { ipcMain.handle(name, (event,...args) => { if (!trustedSender(event.senderFrame?.url,origin)) throw new Error(t('不受信任的页面')); return withSender ? fn(event.sender, ...args) : fn(...args); }); }
@@ -187,7 +206,10 @@ function registerIPC() {
     const migrateResponse = await runtimeClient.request(new Request(origin + '/api/storage/migrate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destination, confirmed: true }) }));
     const result = await migrateResponse.json();
     if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
-    await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination }) });
+    // 这句话指着界面上的两个按钮，两种外观叫法不一样。
+    await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: appearanceOf() === 'book'
+      ? t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。', { destination })
+      : t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination }) });
     await saveWorkspace(app.getPath('userData'), workspace);
     app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
   }
@@ -343,9 +365,7 @@ app.whenReady().then(async () => {
   });
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(trustedSender(contents?.getURL(),origin) && permission === 'media'));
   session.defaultSession.setPermissionCheckHandler((contents, permission) => trustedSender(contents?.getURL(),origin) && permission === 'media');
-  const iconPath = app.isPackaged ? path.join(process.resourcesPath,'native/app-icon.png') : path.join(studio,'apps/desktop/dist/app-icon.png');
-  app.dock?.setIcon(nativeImage.createFromPath(iconPath));
-  app.setAboutPanelOptions({ applicationName: 'The Way Here', iconPath });
+  showAppearanceIcon(appearanceOf());
   const installer = createMacInstaller({ onError:() => updates?.installationFailed() });
   updates = new UpdateChecker({ version:app.getVersion(), arch:process.arch, systemVersion:process.getSystemVersion(), enabled:app.isPackaged, installer, canInstall:safeToInstallUpdate, fetch:(url, options) => net.fetch(url, { ...options, bypassCustomProtocolHandlers:true }), onChange:state => {
     if (state.status === 'install-error') { quitting = false; updateReadiness.resume(windows); }

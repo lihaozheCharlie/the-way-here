@@ -32,6 +32,10 @@ test('explicit preferences survive restarts and new browser origins without defa
   assert.equal(upgraded.get('/another/workspace', 'photo-capture.folder.demo'), null);
   assert.equal(upgraded.set(workspace, 'desktop.notifications', 'true', 'legacy-import'), 'false');
   assert.equal(new UserPreferences(root).get(workspace, 'the-way-here.agent-panel-width'), '480');
+  // 外观是应用级的：没选过就没有记录（不写默认值），选过之后换工作区、重开都还在。
+  assert.equal(upgraded.get('/another/workspace', 'desktop.appearance'), null);
+  upgraded.set(workspace, 'desktop.appearance', 'book');
+  assert.equal(new UserPreferences(root).get('/another/workspace', 'desktop.appearance'), 'book');
   assert.throws(() => upgraded.set(workspace, 'apiKey', 'secret'));
   const previous = JSON.parse(await readFile(preferences.file + '.previous', 'utf8'));
   assert.equal(previous.version, 1);

@@ -3222,7 +3222,7 @@ export const enMessages: Record<string, string> = {
   "迁移期间请保持电脑联网与供电，不要关闭应用。": "Keep this Mac online and powered while the migration runs, and keep the app open.",
   "开始迁移": "Start Migration",
   "迁移完成": "Migration finished",
-  "内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。": "Content was copied to $${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy. To maintain this library from another Mac as well, choose “Open an existing library” when creating a library there and pick the same folder.",
+  "内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。": "Content was copied to ${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy. To maintain this library from another Mac as well, choose “Open an existing library” when creating a library there and pick the same folder.",
   "内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。": "Content was copied to ${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy. To maintain this library from another Mac as well, choose “Open an existing library” when creating a library there and pick the same folder.",
   "请先保存内容并完成正在进行的任务。": "Save your work and finish active tasks first.",
   "移到 iPhone 共享位置": "Move to the iPhone shared location",
