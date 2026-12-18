@@ -111,6 +111,7 @@ struct CaptureQuickMenu: View {
 
 /// iCloud does the syncing; the phone only hands files to it and reports what is still waiting.
 @MainActor func phoneSyncStatus(_ model: AppModel) -> LocalizedStringKey {
+    if model.active?.library.location == .device { return "只在这台 iPhone · 可在设置里迁到 iCloud" }
     if model.container == nil { return "尚未连接 iCloud" }
     if !model.online { return "离线 · 新记录会在这台 iPhone 等待" }
     if model.quotaExceeded { return "iCloud 空间不足 · 原文仍在本机" }

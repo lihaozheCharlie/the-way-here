@@ -19,7 +19,7 @@ struct NowView: View {
                     if compact { Label(model.draftText.isEmpty ? MobileL10n.text("第 1 天 · 从此刻开始") : MobileL10n.text("草稿已保留"), systemImage: "heart").font(.caption).foregroundStyle(Theme.blue) }
                     else { Paper {
                         Text("此刻有什么，\n都可以说说").font(Theme.serif(25)).fixedSize(horizontal: false, vertical: true)
-                        Text("说下来或写下来。原文经 iCloud 送到 Mac，整理和构建都在那里完成。").font(.subheadline).foregroundStyle(.secondary)
+                        Text(MobileL10n.text(model.active?.library.location == .device ? "说下来或写下来。这个知识库现在只在这台 iPhone 上，迁到 iCloud 后才会送到 Mac。" : "说下来或写下来。原文经 iCloud 送到 Mac，整理和构建都在那里完成。")).font(.subheadline).foregroundStyle(.secondary)
                     } }
                 }
                 Paper {

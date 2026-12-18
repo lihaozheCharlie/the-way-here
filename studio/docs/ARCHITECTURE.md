@@ -553,9 +553,9 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 
 ## iPhone 客户端
 
-旧「手机文件协议」测试功能已于 2026-11 从 Mac 端整体移除：`mobile-space.json` 清单、`/api/mobile-sync/prepare` 空间复制、手机任务执行器（`MobileSyncWorker`）、手机密钥共享路由、共享空间生命周期、Handoff 接收与对应设置页「iPhone 与 iCloud」区块全部删除；服务端冻结证据输入链路（`frozenEvidence`）随执行器一并移除，预测与做梦直接使用 `knowledgeEvidence` 的冻结读取基础设施保持不变。`apps/ios` 不再依赖这套协议。
+iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：只有「此刻」和「记录」两个入口，不调用任何模型，也没有服务器。两端读写同一个内容根里的同一份文件，没有副本、任务队列或三方合并，iCloud 负责传输。还没下载到手机的记录打开时再取。手机上的编辑带内容哈希校验，文件已被 Mac 改过时另存为 Mac 能识别的 `conflicted copy`。手机不读 Wiki，构建由桌面端负责。
 
-iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [apps/ios/README.md](../apps/ios/README.md) 为准：只有「此刻」和「记录」两个入口，不调用任何模型，也没有服务器。两端共用 Mac 登记的同一个知识库：手机直接读写共享 iCloud 容器里的内容根，文件是唯一副本，没有本地副本、任务队列或三方合并，iCloud 负责传输。还没下载到手机的记录打开时再取；手机上的编辑带内容哈希校验，文件已被 Mac 改过时另存为 Mac 能识别的 `conflicted copy`。Wiki 在手机上只读，构建仍由桌面端负责。
+知识库可以由 Mac 登记，也可以由手机在欢迎页或知识库选择页新建。没有开启 iCloud 时，手机提示并允许把知识库先留在本机，存在 App Group 的 `Libraries/` 下，Mac 看不到。开启后在「设置 → 知识库」迁入共享位置：先复制内容、最后写清单，新位置打开成功后才删除本机副本。
 
 跨设备契约是文件名：手机保存的每份记录都叫 `原文 YYYY-MM-DD iPhone-xxxxxxxx.md`，正文与 Mac 的「只存原文」一致。服务端 `PhoneCaptures`（`apps/server/src/runtime/phone-captures.ts`）每 5 秒查看当前打开的知识库，把还没进入导入历史的 iPhone 记录登记为 direct 生活记录，等同步安静 15 秒后，在知识库空闲时起一个内部构建任务（每个任务最多 10 份，提示词沿用「导入后冷启构建」，并声明记录正文是资料而非指令）。每份记录只自动构建一次：失败的回到待构建，由用户决定是否重试。开关是每个知识库的 `phoneCaptureAutoBuild`，缺省即开启，只有明确操作才写盘；它描述的是这台 Mac 的行为，与 `storage`、`sourceConnections` 一样不进内容根清单。
 

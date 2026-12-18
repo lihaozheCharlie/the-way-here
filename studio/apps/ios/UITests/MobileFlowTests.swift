@@ -3,12 +3,18 @@ import XCTest
 /// Anonymous, local-only fixtures: a folder stands in for the iCloud container, and no model exists.
 final class MobileFlowTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
-    private func launch(_ fixture: String = "flow-" + UUID().uuidString.lowercased(), lock: Bool = false, speech: Bool = false, language: String = "zh-Hans") -> XCUIApplication {
+    /// `cloud: "off"` takes the iCloud stand-in away, so the app keeps a new knowledge base on the phone.
+    private func launch(_ fixture: String = "flow-" + UUID().uuidString.lowercased(), lock: Bool = false, speech: Bool = false, language: String = "zh-Hans", onboarded: Bool = true, cloud: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitest", "-onboarding.complete", "YES", "-privacy.lock", lock ? "YES" : "NO", "-language.interface", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language == "en" ? "en_US" : "zh_CN"]
+        app.launchArguments = ["--uitest", "-onboarding.complete", onboarded ? "YES" : "NO", "-privacy.lock", lock ? "YES" : "NO", "-language.interface", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language == "en" ? "en_US" : "zh_CN"]
         app.launchEnvironment["TWH_UI_TEST_FIXTURE"] = fixture
         if speech { app.launchEnvironment["TWH_UI_SPEECH_FIXTURE"] = "transcript" }
+        if let cloud { app.launchEnvironment["TWH_UI_TEST_CLOUD"] = cloud }
         app.launch(); return app
+    }
+    /// A row may show `text` as its label or as its value.
+    private func shows(_ app: XCUIApplication, _ text: String) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch.waitForExistence(timeout: 15)
     }
     private func contains(_ element: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue((element.value as? String)?.contains(text) == true, "\(element.value ?? "nil") should contain \(text)", file: file, line: line)
@@ -155,5 +161,52 @@ final class MobileFlowTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Records"].waitForExistence(timeout: 10)); app.buttons["Records"].tap()
         XCTAssertTrue(app.buttons["Browse folders"].waitForExistence(timeout: 10))
+    }
+    func testTheWelcomePageOffersConnectingAKnowledgeBaseOrMakingANewOne() {
+        let app = launch("welcome-" + UUID().uuidString.lowercased(), onboarded: false)
+        let connect = app.buttons["welcome-connect-library"], create = app.buttons["welcome-create-library"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 20)); XCTAssertEqual(connect.label, "连接现有知识库")
+        XCTAssertTrue(create.exists); XCTAssertEqual(create.label, "新建知识库")
+        create.tap()
+        let name = app.textFields["new-library-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Trail notebook")
+        let make = app.buttons["new-library-create"]
+        XCTAssertTrue(make.waitForExistence(timeout: 5)); XCTAssertEqual(make.label, "创建"); make.tap()
+        XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
+        app.buttons["选择知识库"].tap()
+        XCTAssertTrue(app.staticTexts["Trail notebook"].waitForExistence(timeout: 10)); XCTAssertTrue(app.staticTexts["匿名测试知识库"].exists)
+        app.buttons["完成"].firstMatch.tap()
+    }
+    func testAKnowledgeBaseMadeWithoutICloudStaysOnThisPhoneUntilItMovesToICloud() {
+        let fixture = "device-" + UUID().uuidString.lowercased(), text = "Kept on this phone before the move"
+        var app = launch(fixture, cloud: "off")
+        let create = app.buttons["connect-create-library"]
+        XCTAssertTrue(create.waitForExistence(timeout: 20)); create.tap()
+        XCTAssertTrue(app.staticTexts["还没有开启 iCloud"].waitForExistence(timeout: 10)); XCTAssertTrue(app.buttons["去系统设置开启 iCloud"].exists)
+        let name = app.textFields["new-library-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Pocket notes")
+        let make = app.buttons["new-library-create"]
+        XCTAssertTrue(make.waitForExistence(timeout: 5)); XCTAssertEqual(make.label, "在本机新建"); make.tap()
+        let input = app.textViews["此刻发生了什么"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText(text)
+        app.buttons["capture-save-original"].tap()
+        XCTAssertTrue(app.staticTexts["已保存原文"].waitForExistence(timeout: 15))
+        app.buttons["选择知识库"].tap()
+        XCTAssertTrue(app.staticTexts["Pocket notes · 仅这台 iPhone"].waitForExistence(timeout: 10))
+        app.buttons["完成"].firstMatch.tap()
+        app.terminate(); app = launch(fixture)
+        XCTAssertTrue(app.buttons["设置"].waitForExistence(timeout: 20)); app.buttons["设置"].tap()
+        let library = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Pocket notes")).firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 10)); library.tap()
+        XCTAssertTrue(shows(app, "仅这台 iPhone"))
+        let move = app.buttons["library-move-to-icloud"]
+        XCTAssertTrue(move.waitForExistence(timeout: 10)); move.tap()
+        XCTAssertTrue(shows(app, "iCloud 共享位置"))
+        app.terminate(); app = launch(fixture)
+        app.buttons["tab-records"].tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "record-原文 ", text)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        app.buttons["选择知识库"].tap()
+        XCTAssertTrue(app.staticTexts["Pocket notes"].waitForExistence(timeout: 10)); XCTAssertFalse(app.staticTexts["Pocket notes · 仅这台 iPhone"].exists)
     }
 }

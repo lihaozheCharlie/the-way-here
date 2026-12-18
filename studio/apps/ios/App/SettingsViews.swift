@@ -19,20 +19,38 @@ struct SettingsView: View {
         }.navigationTitle(Text(MobileL10n.text("设置"))).navigationBarTitleDisplayMode(.inline).toolbar { Button("完成") { dismiss() } }
     }
 }
-/// The knowledge base belongs to the Mac. This page explains that rather than offering to change it.
+/// Where the open knowledge base lives, and for one kept on this phone, the way into the shared location.
 struct LibrarySettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var moving = false
+    private var onThisPhone: Bool { model.active?.library.location == .device }
     var body: some View { Form {
         Section("当前知识库") {
             if let active = model.active {
                 LabeledContent("名称", value: active.base.name)
-                LabeledContent("iCloud 文件夹", value: active.library.directory)
+                LabeledContent("位置", value: MobileL10n.text(onThisPhone ? "仅这台 iPhone" : "iCloud 共享位置"))
+                LabeledContent("文件夹", value: active.library.directory)
                 LabeledContent("生活记录位置", value: active.base.sourcesPath)
             }
             Text("知识库由 Mac 管理。这里可以记录和阅读；整理、重命名和 Wiki 构建请在 Mac 上进行。").font(.footnote).foregroundStyle(.secondary)
         }
+        if onThisPhone { Section("迁到 iCloud") {
+            Text("迁入共享位置后，Mac 上的 The Way Here 就能打开这个知识库，记录通过 iCloud 同步。草稿和最近删除不受影响。").font(.subheadline)
+            if model.container == nil {
+                Text(MobileL10n.text("iCloud 还没有开启。开启后回到这里迁移。")).foregroundStyle(Theme.orange)
+                Button("打开应用系统设置") { openSystemSettings() }
+            }
+        } }
         Section { NavigationLink("选择其他知识库") { LibrariesView() }; Button("重新查找") { model.perform { try await model.discover() } } }
-    }.navigationTitle("知识库").navigationBarTitleDisplayMode(.inline) }
+    }.navigationTitle("知识库").navigationBarTitleDisplayMode(.inline)
+    .safeAreaInset(edge: .bottom, spacing: 0) { if onThisPhone && model.container != nil { BottomActionBar {
+        Button(MobileL10n.text(moving ? "正在迁移…" : "迁到 iCloud")) { move() }.buttonStyle(PrimaryButton()).disabled(moving || model.refreshing).accessibilityIdentifier("library-move-to-icloud")
+    } } }
+    }
+    private func move() {
+        guard !moving else { return }; moving = true
+        Task { defer { moving = false }; do { try await model.moveToICloud() } catch { model.error = error.localizedDescription } }
+    }
 }
 struct SyncSettingsView: View {
     @EnvironmentObject private var model: AppModel
@@ -100,7 +118,7 @@ struct PrivacySettingsView: View {
             Picker("重新锁定", selection: $minutes) { Text("立即").tag(0); Text("1 分钟后").tag(1); Text("5 分钟后").tag(5) }; Toggle("切后台隐藏内容预览", isOn: $hide)
             Text("打开或回到前台时验证；系统生物识别失败后可使用设备密码。").font(.caption)
         }
-        Section("数据在哪") { Text("记录只保存在你自己的 iCloud 里，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。").font(.subheadline); Text("草稿和最近删除只留在这台 iPhone。").font(.footnote).foregroundStyle(.secondary) }
+        Section("数据在哪") { Text("记录只保存在你自己的 iCloud 或这台 iPhone 上，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。").font(.subheadline); Text("草稿和最近删除只留在这台 iPhone。").font(.footnote).foregroundStyle(.secondary) }
         NavigationLink("最近删除 · 保留 30 天") { TrashView() }
         Section("本机诊断") { NavigationLink("预览与分享诊断信息") { DiagnosticsView() }; Text("仅在你选择分享时导出，不自动发送；不包含记录或文件路径。").font(.caption) }
     }.navigationTitle("隐私与安全").navigationBarTitleDisplayMode(.inline) }
@@ -141,7 +159,7 @@ struct NotificationSettingsView: View {
         do { try await center.add(UNNotificationRequest(identifier: "capture.daily", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 21), repeats: true))) } catch { daily = false; status = error.localizedDescription }
     }
 }
-private func openSystemSettings() { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+func openSystemSettings() { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
 struct AboutView: View {
     @State private var feedback = false
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development" }

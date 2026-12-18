@@ -220,8 +220,9 @@ final class KnowledgeBaseStoreTests: XCTestCase {
         for name in ["NotALibrary", "Broken", ".Hidden"] { try FileManager.default.createDirectory(at: container.appendingPathComponent(name), withIntermediateDirectories: true) }
         try Data("not json".utf8).write(to: container.appendingPathComponent("Broken/" + ContentManifest.filename))
         try Data(macManifest.utf8).write(to: container.appendingPathComponent(".Hidden/" + ContentManifest.filename))
-        let scan = try LibraryDiscovery.scan(under: container)
+        let scan = try LibraryDiscovery.scan(under: container, location: .iCloud)
         XCTAssertEqual(scan.libraries.map(\.directory), ["The Way Here"])
+        XCTAssertEqual(scan.libraries.map(\.location), [.iCloud])
         XCTAssertEqual(scan.problems, ["Broken"])
         XCTAssertEqual(scan.libraries.first?.manifest.bases, [base])
         let store = try KnowledgeBaseStore(root: try XCTUnwrap(scan.libraries.first?.root), base: base)
@@ -230,19 +231,19 @@ final class KnowledgeBaseStoreTests: XCTestCase {
         try FileManager.default.removeItem(at: shared.appendingPathComponent(ContentManifest.filename))
         let gone = await failure { _ = try await store.manifest() }
         XCTAssertNotNil(gone)
-        let absent = try LibraryDiscovery.scan(under: container.appendingPathComponent("absent"))
+        let absent = try LibraryDiscovery.scan(under: container.appendingPathComponent("absent"), location: .iCloud)
         XCTAssertTrue(absent.libraries.isEmpty)
     }
     func testTheShareExtensionOpensTheLibraryTheAppLastOpened() throws {
         let container = try temporary("container")
-        let shared = container.appendingPathComponent("Documents/The Way Here")
+        let documents = container.appendingPathComponent("Documents"), shared = documents.appendingPathComponent("The Way Here")
         try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
         try Data(macManifest.utf8).write(to: shared.appendingPathComponent(ContentManifest.filename))
         // The Mac's folder name has spaces. It is one folder name, not an id.
-        let store = try LibraryDiscovery.library(directory: "The Way Here", knowledgeBaseId: "anonymous", in: container)
+        let store = try LibraryDiscovery.library(directory: "The Way Here", knowledgeBaseId: "anonymous", under: documents)
         XCTAssertEqual(store.base, base)
         for (directory, id) in [("", "anonymous"), ("..", "anonymous"), ("Other", "anonymous"), ("The Way Here", "missing"), ("The Way Here", "bad id")] {
-            XCTAssertThrowsError(try LibraryDiscovery.library(directory: directory, knowledgeBaseId: id, in: container), "\(directory) / \(id)")
+            XCTAssertThrowsError(try LibraryDiscovery.library(directory: directory, knowledgeBaseId: id, under: documents), "\(directory) / \(id)")
         }
     }
     func testHistoryStaysOnThisPhoneAndInsideItsKnowledgeBase() async throws {

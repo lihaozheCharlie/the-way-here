@@ -5,8 +5,9 @@ import Network
 import UIKit
 import WidgetKit
 
-/// The one knowledge base this phone captures into and reads from lives in the Mac's
-/// content folder inside the shared iCloud container; no model runs on this phone.
+/// The one knowledge base this phone captures into and reads from lives in a content folder:
+/// in the iPhone shared location on iCloud, which the Mac reads as well, or on this phone until
+/// it moves there. No model runs on this phone.
 @MainActor final class AppModel: ObservableObject {
     struct Located: Identifiable, Equatable, Sendable {
         var library: DiscoveredLibrary
@@ -34,7 +35,7 @@ import WidgetKit
     @Published var folder = "随手记"
     @Published var draftId = UUID().uuidString.lowercased()
     @Published var onboarding = !UserDefaults.standard.bool(forKey: "onboarding.complete")
-    /// The Documents folder of the iCloud container shared with the Mac. Nil until iCloud is available here.
+    /// iCloud's Documents folder, the shared location the Mac reads as well. Nil while iCloud is unavailable here.
     @Published var container: URL?
     @Published var pendingUploads = 0
     @Published var quotaExceeded = false
@@ -72,10 +73,12 @@ import WidgetKit
     /// Drafts and trash stay on this device, in the folder shared with the extensions.
     private var stateRoot: URL {
         if let fixtureRoot { return fixtureRoot.appendingPathComponent("State") }
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.thewayhere.shared") ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return LibraryLocation.device.systemContainer() ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     }
     private func historyStore(for id: String) throws -> CaptureHistoryStore { try CaptureHistoryStore(directory: stateRoot.appendingPathComponent("CaptureHistory"), knowledgeBaseId: id) }
     private func trashStore(for id: String) -> TrashStore { TrashStore(directory: stateRoot.appendingPathComponent("Trash/" + id)) }
+    /// Content folders made on this phone, beside the drafts where the extensions can reach them.
+    private var deviceContainer: URL { stateRoot.appendingPathComponent(LibraryLocation.device.folder, isDirectory: true) }
 
     func bootstrap() async {
         guard !invalidAcceptanceConfiguration else { error = "Acceptance configuration is invalid. Real libraries were not opened."; return }
@@ -84,10 +87,10 @@ import WidgetKit
         do {
             if let fixtureRoot {
                 try UITestFixtures.install(at: fixtureRoot)
-                container = fixtureRoot.appendingPathComponent("Documents")
+                container = ProcessInfo.processInfo.environment["TWH_UI_TEST_CLOUD"] == "off" ? nil : fixtureRoot.appendingPathComponent("Documents")
             } else {
                 // Container discovery may block on the OS; keep it off the main actor.
-                let found = await Task.detached(priority: .userInitiated) { FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.thewayhere.shared")?.appendingPathComponent("Documents") }.value
+                let found = await Task.detached(priority: .userInitiated) { LibraryLocation.iCloud.root }.value
                 if container == nil || found != nil { container = found }
                 if let found {
                     try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
@@ -114,12 +117,46 @@ import WidgetKit
         publishSystemEntries()
     }
 
+    /// Reads both locations. Reading iCloud-backed files can block, so this stays off the main actor.
     func discover() async throws {
-        guard let container else { libraries = []; unreadableLibraries = []; return }
-        // Reading the manifests touches iCloud files, so it stays off the main actor.
-        let scan = try await Task.detached(priority: .userInitiated) { try LibraryDiscovery.scan(under: container) }.value
-        unreadableLibraries = scan.problems
-        libraries = scan.libraries.flatMap { library in library.manifest.bases.map { Located(library: library, base: $0) } }
+        let iCloud = container, device = deviceContainer
+        let (found, problems) = try await Task.detached(priority: .userInitiated) {
+            var found: [Located] = [], problems: [String] = []
+            for (root, location) in [(iCloud, LibraryLocation.iCloud), (device, .device)] {
+                guard let root else { continue }
+                let scan = try LibraryDiscovery.scan(under: root, location: location)
+                found += scan.libraries.flatMap { library in library.manifest.bases.map { Located(library: library, base: $0) } }
+                problems += scan.problems
+            }
+            return (found, problems)
+        }.value
+        unreadableLibraries = problems
+        // A copy still on this phone for a knowledge base already in iCloud is a move that stopped before cleanup.
+        libraries = found.filter { located in located.library.location == .iCloud || !found.contains { $0.base.id == located.base.id && $0.library.location == .iCloud } }
+    }
+
+    /// Makes a knowledge base where this phone keeps them: the shared location when iCloud is available here, this phone otherwise.
+    func createLibrary(named name: String) async throws {
+        let location: LibraryLocation = container == nil ? .device : .iCloud
+        let root = container ?? deviceContainer
+        let created = try await Task.detached(priority: .userInitiated) { try LibraryCreation.create(named: name, under: root, location: location) }.value
+        try await discover()
+        guard let located = libraries.first(where: { $0.library == created }) else { throw MobileError.unavailable("知识库没有创建成功，请重试。") }
+        try await activate(located)
+    }
+
+    /// Moves the open library from this phone into the shared location. The copy opens before the original goes.
+    func moveToICloud() async throws {
+        guard let active, active.library.location == .device else { return }
+        guard let container else { throw MobileError.unavailable("iCloud 还没有开启。请在系统设置登录 Apple 账号，并为 The Way Here 开启 iCloud Drive。") }
+        try await saveDraft()
+        let source = active.library
+        let moved = try await Task.detached(priority: .userInitiated) { try LibraryCreation.copy(source, to: container) }.value
+        try await discover()
+        guard let located = libraries.first(where: { $0.library == moved }) else { throw MobileError.unavailable("知识库没有打开成功，本机的内容已保留。") }
+        try await activate(located)
+        try await Task.detached(priority: .userInitiated) { try FileManager.default.removeItem(at: source.root) }.value
+        message = "已迁到 iCloud"
     }
 
     func activate(_ located: Located) async throws {
@@ -316,7 +353,8 @@ import WidgetKit
         shared?.set(active != nil, forKey: "widget.configured")
         shared?.set(hidePreview ? "给此刻留一段话" : records.first?.title ?? "给此刻留一段话", forKey: "widget.title")
         shared?.set(defaults.string(forKey: "language.interface") ?? "system", forKey: "language.interface")
-        // The extension resolves these against the container itself; no absolute path is kept.
+        // The extension resolves these against the location's own container; no absolute path is kept.
+        shared?.set(active?.library.location.rawValue, forKey: "shared.libraryLocation")
         shared?.set(active?.library.directory, forKey: "shared.libraryDirectory")
         shared?.set(active?.base.id, forKey: "shared.knowledgeBaseId")
         shared?.set(defaults.string(forKey: "folder." + (active?.base.id ?? "")) ?? "随手记", forKey: "shared.captureFolder")

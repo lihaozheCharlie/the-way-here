@@ -1,3 +1,4 @@
+"%@ · 仅这台 iPhone" = "%@ · On this iPhone only";
 "%@ 份记录" = "%@ records";
 "%@ 字" = "%@ characters";
 "%@ 条记录还在本机，联网后自动上传" = "%@ records are still on this iPhone and will upload when online";
@@ -12,10 +13,12 @@
 "The Way Here 已锁定" = "The Way Here is locked";
 "iCloud Drive 已可用。系统不会向 App 提供 Apple 账号邮箱或完整容量信息。" = "iCloud Drive is available. The system does not give the app your Apple Account email or full storage details.";
 "iCloud 会把它同步到 Mac，整理和构建在 Mac 上进行。" = "iCloud syncs it to the Mac, where organizing and building happen.";
-"iCloud 文件夹" = "iCloud folder";
+"iCloud 共享位置" = "iCloud shared location";
 "iCloud 状态" = "iCloud status";
 "iCloud 空间不足 · 原文仍在本机" = "iCloud is full · Records stay on this phone";
 "iCloud 空间已满，新记录留在本机，空间释放后自动上传。" = "iCloud is full. New records stay on this iPhone and upload once space is freed.";
+"iCloud 还没有开启。开启后回到这里迁移。" = "iCloud is off. Turn it on, then come back here to move.";
+"iCloud 还没有开启。请在系统设置登录 Apple 账号，并为 The Way Here 开启 iCloud Drive。" = "iCloud is off. Sign in with your Apple Account under Settings and turn on iCloud Drive for The Way Here.";
 "iOS 17+ · 与 Mac 共享同一个知识库" = "iOS 17+ · Shares one knowledge base with the Mac";
 "iOS 没有公开直达操作按钮设置的链接，请按上方路径选择。" = "iOS has no direct link to Action Button settings. Follow the steps above.";
 "iPhone 版本" = "iPhone version";
@@ -25,8 +28,10 @@
 "中文" = "Chinese";
 "仅在你选择分享时导出，不自动发送；不包含记录或文件路径。" = "Exported only when you choose to share, never sent automatically. Contains no records or file paths.";
 "仅本机识别" = "On-device recognition only";
+"仅这台 iPhone" = "On this iPhone only";
 "今天最让我在意的是…" = "What stayed with me today…";
 "从其他 App 的系统分享面板选择 The Way Here，分享的文字会直接存进当前知识库。" = "Choose The Way Here from another app’s share sheet and the shared text is saved straight into the current knowledge base.";
+"位置" = "Location";
 "低电量模式可能延后上传" = "Low Power Mode may delay uploads";
 "使用 %@" = "Use %@";
 "使用 Face ID" = "Use Face ID";
@@ -36,6 +41,7 @@
 "使用设备密码" = "Use device passcode";
 "使用设备密码保护" = "Protect with device passcode";
 "使用设备密码继续" = "Continue with device passcode";
+"例如：生活记录" = "For example: Daily life";
 "保存中…" = "Saving…";
 "保存位置" = "Save location";
 "保存到" = "Save to";
@@ -76,6 +82,7 @@
 "原文已交给 iCloud。整理和 Wiki 构建在 Mac 上进行。" = "The original has been handed to iCloud. Organizing and Wiki building happen on the Mac.";
 "原文已保存" = "Original saved";
 "去系统设置开启" = "Turn on in Settings";
+"去系统设置开启 iCloud" = "Turn on iCloud in Settings";
 "反馈与建议" = "Feedback and suggestions";
 "反馈问题" = "Report a problem";
 "取消" = "Cancel";
@@ -83,6 +90,7 @@
 "另一台设备的版本" = "Version from the other device";
 "只保存你分享的文字和链接，经 iCloud 直接送往 Mac，不经过模型。" = "Only the text and links you share are saved. They go straight to the Mac through iCloud, with no model involved.";
 "只保存原文，不调用模型。" = "Only the original is saved. No model is called.";
+"只在这台 iPhone · 可在设置里迁到 iCloud" = "On this iPhone only · Move to iCloud in Settings";
 "只存原文" = "Save original";
 "同步与 iCloud" = "Sync and iCloud";
 "同步冲突" = "Sync conflict";
@@ -90,6 +98,7 @@
 "在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。" = "On the Mac, open The Way Here → Preferences → iPhone → Move to iPhone shared location. Keep the Mac online, then look again here once it has synced.";
 "在 The Way Here 记一笔" = "Record a note in The Way Here";
 "在快捷指令 App 中添加 The Way Here 动作，也可以用 Siri 运行命名后的快捷指令。" = "Add The Way Here actions in the Shortcuts app, or run a named shortcut with Siri.";
+"在本机新建" = "Create on this iPhone";
 "在生活现场记下来。内容通过你自己的 iCloud 与 Mac 上的 The Way Here 共享。" = "Capture life as it happens. Everything is shared with The Way Here on the Mac through your own iCloud.";
 "在这台 iPhone 上删除的记录保留 30 天，只存在于本机。" = "Records deleted on this iPhone are kept for 30 days and exist only on this device.";
 "复制" = "Copy";
@@ -121,6 +130,7 @@
 "已有记录不会因这次错误被清空。请保留当前输入，并在原页面重试。" = "Existing records are not erased by this error. Keep what you typed and try again on the same screen.";
 "已经连续失败 3 次。请查看同步状态；若仍无法恢复，请重启 App 或反馈问题。" = "This has failed 3 times in a row. Check sync status; if it still does not recover, restart the app or report a problem.";
 "已识别的内容会保留为草稿" = "Recognized text will be kept as a draft";
+"已迁到 iCloud" = "Moved to iCloud";
 "帮助与反馈" = "Help and feedback";
 "建议两份都保留。逐段合并按段落序号对照；增删可能错位，请核对全文。" = "Keeping both is recommended. Paragraph merge lines up paragraphs by number; insertions or deletions can shift them, so review the whole text.";
 "开启生活记录保护" = "Turn on record protection";
@@ -175,6 +185,7 @@
 "文件夹名称，支持多级目录" = "Folder name, including subfolders";
 "新建" = "New";
 "新建文件夹" = "New folder";
+"新建知识库" = "New knowledge base";
 "新建记录" = "New record";
 "新记录" = "New record";
 "方式" = "Method";
@@ -210,11 +221,13 @@
 "正在与 iCloud 核对" = "Checking with iCloud";
 "正在从 iCloud 下载…" = "Downloading from iCloud…";
 "正在切换…" = "Switching…";
+"正在创建…" = "Creating…";
 "正在录音，采集菜单暂不可用" = "Recording; the capture menu is unavailable";
 "正在搜索…" = "Searching…";
 "正在本机录音" = "Recording on device";
 "正在查找 Mac 共享的知识库…" = "Looking for the knowledge base the Mac shares…";
 "正在读取…" = "Loading…";
+"正在迁移…" = "Moving…";
 "正在连接知识库…" = "Connecting to the knowledge base…";
 "正在验证身份…" = "Verifying…";
 "此刻" = "Now";
@@ -242,7 +255,12 @@
 "界面语言" = "Interface language";
 "知识库" = "Knowledge base";
 "知识库位置无法识别，请在 Mac 上检查这个文件夹。" = "The knowledge base location is not recognized. Check this folder on the Mac.";
+"知识库保存在 iCloud 共享位置。Mac 上的 The Way Here 打开「新建知识库」，就能看到并打开它。" = "The knowledge base is kept in the iCloud shared location. In The Way Here on your Mac, open “New knowledge base” to see it and open it.";
+"知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置 → 知识库」里把它迁过去，与 Mac 共享。" = "The knowledge base is kept on this iPhone only. After you turn on iCloud, move it under Settings → Knowledge base to share it with your Mac.";
+"知识库名称不能超过 40 个字符" = "A knowledge base name can be at most 40 characters";
+"知识库没有创建成功，请重试。" = "The knowledge base was not created. Try again.";
 "知识库没有打开成功，原来的内容与草稿已保留。" = "The knowledge base did not open. The previous content and drafts are kept.";
+"知识库没有打开成功，本机的内容已保留。" = "The knowledge base did not open. What is on this iPhone has been kept.";
 "知识库没有连接上。请打开 The Way Here 检查后重试。" = "The knowledge base is not connected. Open The Way Here to check, then try again.";
 "知识库清单内容无效，请在 Mac 上检查这个文件夹。" = "The knowledge base manifest is invalid. Check this folder on the Mac.";
 "知识库清单版本无法识别，请在 Mac 上重新打开这个知识库。" = "The knowledge base manifest has an unrecognized version. Open this knowledge base on the Mac again.";
@@ -287,7 +305,7 @@
 "草稿已保留" = "Draft kept";
 "记录" = "Records";
 "记录入口" = "Capture action";
-"记录只保存在你自己的 iCloud 里，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。" = "Records are saved only in your own iCloud and shared with The Way Here on the Mac. This app connects to no model service and has no server of its own.";
+"记录只保存在你自己的 iCloud 或这台 iPhone 上，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。" = "Records are saved only in your own iCloud or on this iPhone, and shared with The Way Here on the Mac. This app connects to no model service and has no server of its own.";
 "记录提醒" = "Capture reminder";
 "记录文件已不在这台设备看到的位置，它可能已在 Mac 上被移动或删除。" = "The record file is no longer where this device saw it. It may have been moved or deleted on the Mac.";
 "记录正文" = "Record text";
@@ -311,6 +329,8 @@
 "说一段、写一段" = "Speak, write";
 "说一段、写一段，随时给此刻留一段话。" = "Speak or write, and leave a few words for this moment at any time.";
 "说下来或写下来。原文经 iCloud 送到 Mac，整理和构建都在那里完成。" = "Speak it or write it. The original goes to the Mac through iCloud, where it is organized and built.";
+"说下来或写下来。这个知识库现在只在这台 iPhone 上，迁到 iCloud 后才会送到 Mac。" = "Speak or write it down. This knowledge base is on this iPhone only for now; it reaches your Mac once it is moved to iCloud.";
+"请为知识库起一个名字" = "Give the knowledge base a name";
 "请先允许系统通知，再开启记录提醒" = "Allow system notifications before turning on the capture reminder.";
 "请先切回记录所属的知识库，再继续编辑。" = "Switch back to the knowledge base this record belongs to before editing it.";
 "请先在系统设置启用设备密码，再设置 App 锁。" = "Set a device passcode under Settings before turning on the app lock.";
@@ -324,8 +344,11 @@
 "请核对：" = "Please check: ";
 "跟随系统" = "System language";
 "输入习惯" = "Input habits";
+"迁入共享位置后，Mac 上的 The Way Here 就能打开这个知识库，记录通过 iCloud 同步。草稿和最近删除不受影响。" = "Once it is in the shared location, The Way Here on your Mac can open this knowledge base, and records sync through iCloud. Drafts and Recently Deleted are not affected.";
+"迁到 iCloud" = "Move to iCloud";
 "返回上一层" = "Go up one level";
 "还只是草稿，没有写入知识库。" = "Still a draft. Nothing has been written to the knowledge base.";
+"还没有开启 iCloud" = "iCloud is off";
 "还没有找到知识库" = "No knowledge base found yet";
 "还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。" = "No knowledge base found yet. On the Mac, open The Way Here → Preferences → iPhone → Move to iPhone shared location.";
 "还没有记录" = "No records yet";
@@ -344,7 +367,7 @@
 "这台设备尚未配置系统邮件。你可以复制反馈，再用自己的邮箱发送。" = "System Mail is not set up on this device. Copy your feedback and send it from your own mail app.";
 "这里只保存原文，不调用任何模型；整理和构建都在 Mac 上完成。" = "Only the original is saved here, with no model involved. Organizing and building happen on the Mac.";
 "这里还没有内容" = "Nothing here yet";
-"连接我的知识库" = "Connect my knowledge base";
+"连接现有知识库" = "Connect an existing knowledge base";
 "连接知识库" = "Connect a knowledge base";
 "连接说明" = "How to connect";
 "连续验证失败。请在系统验证窗口选择设备密码；若仍无法验证，请检查设备密码设置后重试。" = "Verification failed several times. Choose the device passcode in the system prompt; if it still fails, check the passcode settings and try again.";
