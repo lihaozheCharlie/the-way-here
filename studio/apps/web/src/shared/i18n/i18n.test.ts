@@ -129,6 +129,10 @@ describe("translate", () => {
       expect(translate("en", "一起往下想")).toBe("Think onward together");
       expect(translate("en", "删除笔记本")).toBe("删除笔记本");
       expect(translate("en", "先配置 AI 模型")).toBe("先配置 AI 模型");
+      // 共用文件里分支新加的三句话，默认外观的表也补了英文，英文界面不掉回中文。
+      expect(translate("en", "照片记忆 · 3 段")).toBe("Photo memories · 3 stories");
+      expect(translate("en", "梦醒了：")).toBe("Dream ready: ");
+      expect(translate("en", "已暂存，稍后再整理")).toBe("Parked for now; organize it later");
     } finally { showAs("book"); }
   });
 

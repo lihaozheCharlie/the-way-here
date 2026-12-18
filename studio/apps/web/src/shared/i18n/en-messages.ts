@@ -4,6 +4,10 @@
  * Terminology lock: library, Quick note, Now, Understanding, See ahead, Recent letters,
  * gaokao, Play, Pressure, Divergence.
  * A missing key falls back to the Chinese source string.
+ *
+ * 这份表给默认外观用，和主线（origin/main）的逐条一致，只多出三条：梦醒了、已暂存稍后再整理、照片记忆的条数。
+ * 这几句只有分支留下的共用文件会送进来（agent-notifications、useCaptureDraft、PhotoCaptureHistory），main 自己的代码里没有；
+ * 不补的话默认外观的英文界面在这三处会掉回中文。手记自己的英文在 book-en-messages.ts。
  */
 export const enMessages: Record<string, string> = {
   "修改本机 CLI 的模型服务配置前请先撤回许可。": "Revoke permission before changing your CLI's model service.",
@@ -648,6 +652,7 @@ export const enMessages: Record<string, string> = {
   "梦境": "Dreams",
   "梦境未完成": "Dream unfinished",
   "梦境已醒来": "Dream ready",
+  "梦醒了：": "Dream ready: ",
   "从梦境带回的洞察": "Insights from dreams",
   "查看已收藏的洞察": "View saved insights",
   "　": " ",
@@ -954,6 +959,7 @@ export const enMessages: Record<string, string> = {
   "至 ${through}": "To ${through}",
   "草稿已恢复，可编辑或接着说": "Draft restored — edit it or keep talking",
   "草稿已暂存": "Draft parked",
+  "已暂存，稍后再整理": "Parked for now; organize it later",
   "补充中": "Adding…",
   "补充你的想法（可选）": "Add what you think (optional)",
   "补充已暂存，再次保存将更新原文件": "Follow-up parked. Saving again will update the original file.",
@@ -2073,6 +2079,7 @@ export const enMessages: Record<string, string> = {
   "张照片识别为同一人，选择名字后同步更新。": "photos look like the same person. Choose a name and they’ll update together.",
   "账单明细": "Bill details",
   "照片记忆 ·": "Photo memories ·",
+  "照片记忆 · ${count} 段": "Photo memories · ${count} stories",
   "照片里的人：${p0}": "People in the photo: ${p0}",
   "照片与账单记忆 ·": "Photo & bill memories ·",
   "这段对话可以留到 Wiki": "This chat can stay in the Wiki",
