@@ -7,7 +7,7 @@ describe("AI data consent boundary", () => {
   function fixture() {
     let settings = {thirdParty:{providerId:"deepseek"}} as AgentGlobalSettings;
     const ref = {runtimeId:"codex" as const,sessionId:"session",turnId:"turn"};
-    const raw: AgentRuntime = {id:"codex",inspect:vi.fn(),start:vi.fn(async()=>ref),steer:vi.fn(),interrupt:vi.fn(),decide:vi.fn(),recover:vi.fn(async()=>({status:"running" as const})),subscribe:()=>()=>{},close:vi.fn()};
+    const raw: AgentRuntime = {id:"codex",probe:vi.fn(async()=>({available:true})),inspect:vi.fn(),start:vi.fn(async()=>ref),steer:vi.fn(),interrupt:vi.fn(),decide:vi.fn(),recover:vi.fn(async()=>({status:"running" as const})),subscribe:()=>()=>{},close:vi.fn()};
     const runtime = protectRuntime(raw,()=>settings);
     const consent = (accepted:boolean) => { settings = {...settings,dataConsent:accepted ? {version:1,recipientId:"codex",acceptedAt:new Date().toISOString()} : undefined}; };
     return {runtime,raw,ref,consent};
@@ -21,6 +21,8 @@ describe("AI data consent boundary", () => {
     expect(raw.start).not.toHaveBeenCalled();
     await runtime.interrupt(ref);
     expect(raw.interrupt).toHaveBeenCalledWith(ref);
+    // 能不能用不是干活，不用先同意共享。
+    expect(await runtime.probe()).toEqual({available:true});
   });
   it("stops active work on withdrawal and blocks later work",async()=>{
     const {runtime,raw,ref,consent} = fixture(); consent(true);

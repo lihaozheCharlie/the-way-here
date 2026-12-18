@@ -22,7 +22,8 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
   private readonly enabled: Record<AgentRuntimeId, boolean>;
   private readonly pi: PiRuntimeAdapter;
   private updateQueue: Promise<unknown> = Promise.resolve();
-  private readonly descriptions = new Map<AgentRuntimeId, Promise<AgentRuntimeDescriptor>>();
+  // 问过一次就记下。settled 是已经回来的那一份（不管能不能用）；promise 让同时在问的调用方等同一个结果。
+  private readonly descriptions = new Map<AgentRuntimeId, { promise: Promise<AgentRuntimeDescriptor>; settled?: AgentRuntimeDescriptor }>();
   private readonly protectedRuntimes: Array<ReturnType<typeof protectRuntime>> = [];
 
   private constructor(
@@ -46,21 +47,44 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
     return new AgentRuntimeRegistry(config, settingsStore, settings, vaultRoot);
   }
 
+  /** 能不能用，以及有哪些模型。模型列表要问运行方式自己，Codex 的那份在连不上服务时要等它超时。 */
   async catalog(refresh = false): Promise<AgentRuntimeDescriptor[]> {
     if (refresh) this.descriptions.clear();
     return Promise.all([...this.runtimes.keys()].map(id => this.describe(id)));
   }
 
+  /**
+   * 每个运行方式能不能用，不等模型列表。打开应用、读知识库信息这类第一屏就要的东西只等这个。
+   * 已经问过模型的运行方式给完整的那一份，和模型列表对得上。
+   */
+  async status(): Promise<AgentRuntimeDescriptor[]> {
+    return Promise.all([...this.runtimes.keys()].map(id => this.availabilityOf(id)));
+  }
+
+  private unavailable(id: AgentRuntimeId, reason: string): AgentRuntimeDescriptor {
+    return { id, displayName: runtimeName(id), available: false, reason, models: [] };
+  }
+
+  private async availabilityOf(id: AgentRuntimeId): Promise<AgentRuntimeDescriptor> {
+    const settled = this.descriptions.get(id)?.settled;
+    if (settled) return settled;
+    const runtime = this.runtimes.get(id);
+    if (!this.enabled[id] || !runtime) return this.unavailable(id, "运行时未启用");
+    return { id, displayName: runtimeName(id), ...await runtime.probe(), models: [] };
+  }
+
   private describe(id: AgentRuntimeId): Promise<AgentRuntimeDescriptor> {
     const cached = this.descriptions.get(id);
-    if (cached) return cached;
-    const unavailable = (reason: string): AgentRuntimeDescriptor =>
-      ({ id, displayName: runtimeName(id), available: false, reason, models: [] });
+    if (cached) return cached.promise;
     const runtime = this.runtimes.get(id);
-    if (!this.enabled[id] || !runtime) return Promise.resolve(unavailable("运行时未启用"));
-    const descriptor = runtime.inspect().catch(error => unavailable(error instanceof Error ? error.message : "运行时初始化失败"));
-    this.descriptions.set(id, descriptor);
-    return descriptor;
+    const described = !this.enabled[id] || !runtime
+      ? Promise.resolve(this.unavailable(id, "运行时未启用"))
+      : runtime.inspect().catch(error => this.unavailable(id, error instanceof Error ? error.message : "运行时初始化失败"));
+    const entry: { promise: Promise<AgentRuntimeDescriptor>; settled?: AgentRuntimeDescriptor } = {
+      promise: described.then(descriptor => { entry.settled = descriptor; return descriptor; }),
+    };
+    this.descriptions.set(id, entry);
+    return entry.promise;
   }
 
   settings(): AgentGlobalSettings {

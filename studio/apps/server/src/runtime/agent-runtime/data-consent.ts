@@ -21,6 +21,7 @@ export function protectRuntime(runtime: AgentRuntime, settings: () => AgentGloba
   runtime.subscribe(({ ref, event }) => { if (event.type === "turn.completed") active.delete(key(ref)); });
   return {
     id: runtime.id,
+    probe: () => runtime.probe(),
     inspect: () => runtime.inspect(),
     async start(input) {
       check(); const startedIn = generation;

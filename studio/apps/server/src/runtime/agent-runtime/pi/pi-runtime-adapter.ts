@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { Agent, type AgentEvent, type AgentMessage, type AgentTool, type ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { contentText } from "@earendil-works/pi-ai";
 import type { AgentApprovalDecision, AgentRuntimeEvent, VaultConfig } from "@the-way-here/shared";
-import type { AgentExecutionRef, AgentRecoveryState, AgentRuntime, StartAgentExecution } from "../types.js";
+import type { AgentExecutionRef, AgentRecoveryState, AgentRuntime, AgentRuntimeAvailability, StartAgentExecution } from "../types.js";
 import { RuntimeEventSource } from "../types.js";
 import { toolFailureText } from "../tool-failure.js";
 import { PiContextGuard } from "./pi-context-guard.js";
@@ -42,16 +42,14 @@ export class PiRuntimeAdapter extends RuntimeEventSource implements AgentRuntime
     this.catalog = new PiModelCatalog(providers);
   }
 
+  async probe(): Promise<AgentRuntimeAvailability> {
+    if (!this.enabled) return { available: false, reason: "Pi 运行时未启用" };
+    return (await this.catalog.list()).length ? { available: true } : { available: false, reason: "尚未配置可用模型或模型密钥" };
+  }
+
   async inspect() {
-    if (!this.enabled) return { id: this.id, displayName: "自定义模型", available: false, reason: "Pi 运行时未启用", models: [] };
-    const models = await this.catalog.list();
-    return {
-      id: this.id,
-      displayName: "自定义模型",
-      available: models.length > 0,
-      reason: models.length ? undefined : "尚未配置可用模型或模型密钥",
-      models,
-    };
+    const availability = await this.probe();
+    return { id: this.id, displayName: "自定义模型", ...availability, models: availability.available ? await this.catalog.list() : [] };
   }
 
   async start(input: StartAgentExecution): Promise<AgentExecutionRef> {

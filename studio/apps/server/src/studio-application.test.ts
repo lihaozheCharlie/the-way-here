@@ -6,9 +6,56 @@ import { StudioApplication } from "./studio-application.js";
 import { StudioServer } from "./studio-server.js";
 import { stateRootForVault } from "@the-way-here/run-manager";
 
-// 这条用例只看接口都登记上了。/api/vault 会顺带问 Codex 装没装，装了的机器上真会去问 CLI 要模型列表，
-// 网慢时要几十秒；指到一个不存在的程序上，这条用例就不随机器变。
-vi.stubEnv("TWH_CODEX_COMMAND", path.join(os.tmpdir(), "twh-test-without-codex"));
+const withoutCodex = path.join(os.tmpdir(), "twh-test-without-codex");
+// 这条用例只看接口都登记上了，不随这台机器装没装 Codex、网快不快而变：指到一个不存在的程序上。
+vi.stubEnv("TWH_CODEX_COMMAND", withoutCodex);
+
+/** 一个装好了、能起来、但模型列表永远不回来的 Codex。连不上 OpenAI 的网络下就是这样：列表要等它那边超时。 */
+async function writeSlowCodex(directory: string): Promise<string> {
+  const file = path.join(directory, "codex");
+  await writeFile(file, `#!/usr/bin/env node
+if (process.argv[2] === "--version") { console.log("codex-cli 0.0.0-test"); process.exit(0); }
+else if (process.argv[2] === "app-server") {
+  let buffer = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", chunk => {
+    buffer += chunk;
+    for (let at = buffer.indexOf("\\n"); at >= 0; at = buffer.indexOf("\\n")) {
+      const line = buffer.slice(0, at); buffer = buffer.slice(at + 1);
+      if (!line.trim()) continue;
+      const message = JSON.parse(line);
+      if (message.method === "initialize") process.stdout.write(JSON.stringify({ id: message.id, result: { userAgent: "test" } }) + "\\n");
+    }
+  });
+} else process.exit(1);
+`, { mode: 0o755 });
+  return file;
+}
+
+it("opens the library without waiting for a Codex model list that never arrives", { timeout: 15_000 }, async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "twh-slow-codex-")));
+  const tools = await mkdtemp(path.join(os.tmpdir(), "twh-slow-codex-bin-"));
+  let runtime: StudioApplication | undefined;
+  vi.stubEnv("TWH_CODEX_COMMAND", await writeSlowCodex(tools));
+  try {
+    await mkdir(path.join(root, "sources")); await mkdir(path.join(root, "wiki"));
+    await writeFile(path.join(root, "sources", "anonymous.md"), "# 匿名记录\n\n虚构测试材料。");
+    runtime = await StudioApplication.create({ vaultRoot: root, log: false });
+    let timer: NodeJS.Timeout | undefined;
+    const vault = await Promise.race([
+      runtime.app.inject("/api/vault").then(response => response.json()),
+      new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 3000); }),
+    ]).finally(() => clearTimeout(timer));
+    // 读知识库是打开应用的第一步，只该等「这个 AI 能不能用」（本机就能判断），不该等它的模型列表。
+    expect(vault, "/api/vault did not answer within 3 seconds").toBeDefined();
+    expect(vault!.agentAvailable).toBe(true);
+  } finally {
+    vi.stubEnv("TWH_CODEX_COMMAND", withoutCodex);
+    await runtime?.close();
+    await rm(root, { recursive: true, force: true }); await rm(tools, { recursive: true, force: true });
+    await rm(stateRootForVault(root), { recursive: true, force: true });
+  }
+});
 
 it.each([
   ["desktop", (vaultRoot: string) => StudioApplication.create({ vaultRoot })],

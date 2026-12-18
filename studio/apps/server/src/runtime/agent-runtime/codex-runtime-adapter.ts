@@ -65,10 +65,14 @@ export class CodexRuntimeAdapter extends RuntimeEventSource implements AgentRunt
     });
   }
 
+  async probe() {
+    return CodexAppServer.availability(this.command);
+  }
+
   async inspect() {
-    const availability = CodexAppServer.availability(this.command);
+    const availability = await this.probe();
     if (!availability.available) {
-      return { id: this.id, displayName: "Codex", available: false, reason: availability.reason, models: [] };
+      return { id: this.id, displayName: "Codex", ...availability, models: [] };
     }
     try {
       const models = await this.codex.listModels();

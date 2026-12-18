@@ -5,14 +5,14 @@ import { storagePolicy } from "../services/storage-policy.js";
 import { CompanionshipStore } from "../runtime/companionship-store.js";
 import { KnowledgeBaseRequestError, externalKnowledgeBaseIds, planExistingKnowledgeBase } from "../modules/knowledge-bases/knowledge-base-manager.js";
 
-export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime, runtimeCatalog: () => Promise<AgentRuntimeDescriptor[]>, hasActiveKnowledgeBaseRun: (knowledgeBaseId: string) => Promise<boolean>): void {
+export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime, runtimeStatus: () => Promise<AgentRuntimeDescriptor[]>, hasActiveKnowledgeBaseRun: (knowledgeBaseId: string) => Promise<boolean>): void {
   app.get("/api/storage/policy", async () => storagePolicy(knowledge.vaultRoot, knowledge.index.config));
   app.get("/api/health", async () => ({ ok: true, vaultRoot: knowledge.vaultRoot, indexedAt: knowledge.index.lastIndexedAt }));
   const companionship = new CompanionshipStore(knowledge.vaultRoot);
   app.get("/api/vault", async () => {
     const vault = await knowledge.vaultInfo();
     const [runtimes, companionshipStartedAt, externalKnowledgeBases] = await Promise.all([
-      runtimeCatalog(), companionship.startedAt(vault.knowledgeBaseId), externalKnowledgeBaseIds(knowledge.vaultRoot),
+      runtimeStatus(), companionship.startedAt(vault.knowledgeBaseId), externalKnowledgeBaseIds(knowledge.vaultRoot),
     ]);
     // Libraries outside the workspace live in a folder other devices may share.
     return { ...vault, externalKnowledgeBases, runtimes, agentAvailable: runtimes.some(runtime => runtime.available), companionshipStartedAt };

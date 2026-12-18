@@ -64,7 +64,7 @@ export class StudioApplication {
     knowledge.onLibraryChanged = (id) => { void dreams.honourDeletions(id); };
     const imports = new ImportStore(knowledge);
     registerContentRoutes(app, knowledge, {
-      runtimeCatalog: () => runtimes.catalog(),
+      runtimeStatus: () => runtimes.status(),
       hasActiveKnowledgeBaseRun: async (id) => await runs.hasActiveKnowledgeBaseRun(id) || await predictions.hasActive(id) || await dreams.hasActive(id),
     });
     registerImportRoutes(app, imports, runs);

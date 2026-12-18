@@ -45,8 +45,14 @@ export interface AgentRecoveryState {
   error?: string;
 }
 
+/** 能不能用。只看本机：命令在不在、密钥配没配，不联网。 */
+export type AgentRuntimeAvailability = { available: boolean; reason?: string };
+
 export interface AgentRuntime {
   readonly id: AgentRuntimeId;
+  /** 能不能用，不等模型列表。打开应用、读知识库信息这类第一屏就要的东西只等它。 */
+  probe(): Promise<AgentRuntimeAvailability>;
+  /** 能不能用，以及有哪些模型。Codex 的模型列表要问它的 app-server，连不上服务时要等它那边超时。 */
   inspect(): Promise<AgentRuntimeDescriptor>;
   start(input: StartAgentExecution): Promise<AgentExecutionRef>;
   steer(ref: AgentExecutionRef, prompt: string): Promise<void>;

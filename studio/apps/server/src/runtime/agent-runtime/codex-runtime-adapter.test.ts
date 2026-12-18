@@ -28,7 +28,19 @@ describe("Codex executable diagnostics", () => {
         expect(result).toMatchObject({ available: false, reason: expect.stringContaining("EACCES") });
       }
       expect(CodexAppServer.availability(process.execPath)).toEqual({ available: true });
+      // 同样的判断不用起 app-server。
+      const listModels = vi.spyOn(CodexAppServer.prototype, "listModels");
+      expect(await new CodexRuntimeAdapter(path.join(directory, "missing")).probe()).toEqual({ available: false, reason: expect.stringContaining("未找到") });
+      expect(await new CodexRuntimeAdapter(process.execPath).probe()).toEqual({ available: true });
+      expect(listModels).not.toHaveBeenCalled();
     } finally { await rm(directory, { recursive: true, force: true }); }
+  });
+  it("waits for the model list only when asked for the models", async () => {
+    vi.spyOn(CodexAppServer.prototype, "listModels").mockImplementation(() => new Promise(() => {}));
+    const adapter = new CodexRuntimeAdapter(process.execPath);
+    expect(await adapter.probe()).toEqual({ available: true });
+    const pending = new Promise<string>(resolve => setTimeout(() => resolve("pending"), 300));
+    expect(await Promise.race([adapter.inspect(), pending])).toBe("pending");
   });
 });
 
