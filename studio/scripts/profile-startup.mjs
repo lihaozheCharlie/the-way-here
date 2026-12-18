@@ -1,5 +1,5 @@
 import { chromium } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import path from 'node:path';
@@ -89,7 +89,12 @@ async function launch(root, base) {
     try { await exited; } finally { clearTimeout(timer); }
     if (!workspace) await rm(root, { recursive: true, force: true });
   };
-  return { origin, readyMs, stop, log: () => log };
+  // 服务起好之后底下挂着的子进程。没选 Codex 的人启动应用时不该看到 codex app-server。
+  const children = () => {
+    const pids = spawnSync('pgrep', ['-P', String(server.pid)], { encoding: 'utf8' }).stdout.trim().split(/\s+/).filter(Boolean);
+    return pids.map(pid => spawnSync('ps', ['-o', 'command=', '-p', pid], { encoding: 'utf8' }).stdout.trim().split(' ').slice(-2).join(' '));
+  };
+  return { origin, readyMs, stop, children, log: () => log };
 }
 
 const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -129,10 +134,10 @@ try {
     const idle = performance.now() - navigation;
     const all = [...entries.values()];
     const finished = all.filter(item => item.ms !== undefined).map(item => ({ url: item.url, ms: round(item.ms), ttfb: round(item.ttfb), afterNavigation: round(item.start - navigation) })).sort((a, b) => a.afterNavigation - b.afterNavigation);
-    results.push({ serverReady: round(server.readyMs), domContentLoaded: round(domContentLoaded), shell: round(shell), ready: round(ready), idle: round(idle), requests: finished, unfinished: all.filter(item => item.ms === undefined).map(item => item.url) });
+    results.push({ serverReady: round(server.readyMs), domContentLoaded: round(domContentLoaded), shell: round(shell), ready: round(ready), idle: round(idle), childProcesses: server.children(), requests: finished, unfinished: all.filter(item => item.ms === undefined).map(item => item.url) });
     await context.close();
     await server.stop();
-    console.log(`run ${at + 1}: server ready ${round(server.readyMs)} ms · DOM ${round(domContentLoaded)} ms · shell ${round(shell)} ms · usable ${round(ready)} ms · idle ${round(idle)} ms`);
+    console.log(`run ${at + 1}: server ready ${round(server.readyMs)} ms · DOM ${round(domContentLoaded)} ms · shell ${round(shell)} ms · usable ${round(ready)} ms · idle ${round(idle)} ms · child processes after startup: ${server.children().join(', ') || 'none'}`);
   }
 } catch (error) {
   failure = error; console.error(error.message);

@@ -17,8 +17,10 @@ async function fixture() {
   await mkdir(path.join(root, "state"));
   const store = new AgentSettingsStore((await loadVaultConfig(root)).agents, root, path.join(root, "state"));
   let snapshot = await store.load();
+  const asked: string[] = [];
   const settings: AgentRuntimeSettings = {
     catalog: async () => [{ id: "codex", displayName: "Codex", available: true, models: [] }],
+    models: async id => { asked.push(id); return { id, displayName: "Codex", available: true, models: [] }; },
     providerPresets: () => [],
     settings: () => snapshot.public,
     updateSettings: async (input) => { snapshot = await store.update(input); return snapshot.public; },
@@ -28,10 +30,21 @@ async function fixture() {
   const app = Fastify();
   registerAgentSettingsRoutes(app, settings, events);
   cleanup.push(async () => { await app.close(); await rm(root, { recursive: true, force: true }); });
-  return { app, broadcast };
+  return { app, broadcast, asked };
 }
 
 describe("independent agent settings routes", () => {
+  it("asks a runtime for its models only when the request names it", async () => {
+    const { app, asked } = await fixture();
+    expect((await app.inject({ url: "/api/agent-runtimes" })).statusCode).toBe(200);
+    expect(asked).toEqual([]);
+    expect((await app.inject({ url: "/api/agent-runtimes?models=codex" })).statusCode).toBe(200);
+    expect(asked).toEqual(["codex"]);
+    const unknown = await app.inject({ url: "/api/agent-runtimes?models=unknown" });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json()).toHaveProperty("error");
+  });
+
   it("serves settings and model discovery without a task coordinator", async () => {
     const { app } = await fixture();
     for (const url of ["/api/agent-settings", "/api/agent-runtimes", "/api/agent-models", "/api/agent-provider-presets"]) {

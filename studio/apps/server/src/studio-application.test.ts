@@ -49,6 +49,19 @@ it("opens the library without waiting for a Codex model list that never arrives"
     // 读知识库是打开应用的第一步，只该等「这个 AI 能不能用」（本机就能判断），不该等它的模型列表。
     expect(vault, "/api/vault did not answer within 3 seconds").toBeDefined();
     expect(vault!.agentAvailable).toBe(true);
+    // 运行方式的目录也一样：打开应用时对话面板和首次引导都要它，里面对不上模型的那个运行方式先给空列表。
+    const within = <T,>(work: Promise<T>) => {
+      let timer: NodeJS.Timeout | undefined;
+      return Promise.race([work, new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 3000); })]).finally(() => clearTimeout(timer));
+    };
+    const catalog = await within(runtime.app.inject("/api/agent-runtimes").then(response => response.json()));
+    expect(catalog, "/api/agent-runtimes did not answer within 3 seconds").toBeDefined();
+    expect(catalog!.find((runtime: { id: string }) => runtime.id === "codex")).toMatchObject({ available: true, models: [] });
+    // 明确要 Codex 的模型时才等它。
+    expect(await within(runtime.app.inject("/api/agent-runtimes?models=codex"))).toBeUndefined();
+    const rejected = await runtime.app.inject("/api/agent-runtimes?models=unknown");
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.json()).toEqual({ error: expect.any(String) });
   } finally {
     vi.stubEnv("TWH_CODEX_COMMAND", withoutCodex);
     await runtime?.close();

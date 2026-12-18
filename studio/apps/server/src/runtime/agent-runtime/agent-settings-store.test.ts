@@ -45,11 +45,13 @@ describe("AgentSettingsStore", () => {
     await expect(new AgentSettingsStore(config,"/anonymous/workspace",stateRoot,undefined).load()).rejects.toThrow("解密");
     expect(await readFile(path.join(stateRoot,"agent-settings.json"),"utf8")).toBe(bytes);
   });
-  it("uses a Codex-first global default with a curated DeepSeek selection", async () => {
+  it("starts on third-party models and waits for the person to choose, with a curated DeepSeek selection", async () => {
     const { store } = await fixture();
     const settings = await store.load();
 
-    expect(settings.public.runtimeId).toBe("codex");
+    // 没选过就停在第三方模型上（没配密钥，所以是「还没配置」）。Codex 要连得上 OpenAI 才能用，
+    // 很多人用不了，不能在人没选它的时候默认就是它。
+    expect(settings.public.runtimeId).toBe("pi");
     expect(settings.public.thirdParty.providerId).toBe("deepseek");
     expect(settings.public.thirdParty.model).toBe("deepseek-v4-pro");
     expect(settings.public.thirdParty.apiKeyConfigured).toBe(false);

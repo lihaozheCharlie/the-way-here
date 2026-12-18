@@ -47,18 +47,18 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
     return new AgentRuntimeRegistry(config, settingsStore, settings, vaultRoot);
   }
 
-  /** 能不能用，以及有哪些模型。模型列表要问运行方式自己，Codex 的那份在连不上服务时要等它超时。 */
+  /**
+   * 每种运行方式能不能用。不等任何模型列表：打开应用、画第一屏都要它，而 Codex 的列表要它联网，
+   * 连不上 OpenAI 的网络下要等它那边超时。已经取过模型的那一种给完整的那一份。要模型列表用 models()。
+   */
   async catalog(refresh = false): Promise<AgentRuntimeDescriptor[]> {
     if (refresh) this.descriptions.clear();
-    return Promise.all([...this.runtimes.keys()].map(id => this.describe(id)));
+    return Promise.all([...this.runtimes.keys()].map(id => this.availabilityOf(id)));
   }
 
-  /**
-   * 每个运行方式能不能用，不等模型列表。打开应用、读知识库信息这类第一屏就要的东西只等这个。
-   * 已经问过模型的运行方式给完整的那一份，和模型列表对得上。
-   */
-  async status(): Promise<AgentRuntimeDescriptor[]> {
-    return Promise.all([...this.runtimes.keys()].map(id => this.availabilityOf(id)));
+  /** 某一种运行方式的模型列表。Codex 的要起它的 app-server 去问；只在用户选了它、要看它的模型时调用。 */
+  models(id: AgentRuntimeId): Promise<AgentRuntimeDescriptor> {
+    return this.describe(id);
   }
 
   private unavailable(id: AgentRuntimeId, reason: string): AgentRuntimeDescriptor {
@@ -114,15 +114,11 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
   }
 
   async resolve(preference: AgentRuntimePreference | undefined, requestedModel: string | undefined, requestedEffort: AgentReasoningEffort | undefined): Promise<ResolvedAgentSelection> {
-    const preferredRuntime = preference && preference !== "auto" ? preference : this.globalSettings.public.runtimeId;
-    const preferred = await this.describe(preferredRuntime);
-    let descriptor = preferred.available && preferred.models.length ? preferred : undefined;
-    if (!descriptor && requestedModel) {
-      const fallback = await this.describe(preferredRuntime === "codex" ? "pi" : "codex");
-      if (fallback.available && fallback.models.some(candidate => candidate.id === requestedModel)) descriptor = fallback;
-    }
-    if (!descriptor) {
-      throw new Error(`${runtimeName(preferredRuntime)}当前不可用，请先完成全局 AI 设置`);
+    // 只看任务指定的那一种，没指定就是全局设置里选的那一种。另一种不去问：没选 Codex 的人不该等 Codex 联网。
+    const chosen = preference && preference !== "auto" ? preference : this.globalSettings.public.runtimeId;
+    const descriptor = await this.describe(chosen);
+    if (!descriptor.available || !descriptor.models.length) {
+      throw new Error(`${runtimeName(chosen)}当前不可用，请先完成全局 AI 设置`);
     }
     let model: AgentModelOption | undefined;
     const configured = descriptor.id === "pi" ? this.globalSettings.public.thirdParty : this.globalSettings.public[descriptor.id];

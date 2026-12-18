@@ -121,7 +121,9 @@ function defaultsFrom(config: AgentRuntimeConfig): StoredAgentSettings {
   const configuredKey = configured?.apiKeyEnv ? process.env[configured.apiKeyEnv] : undefined;
   return {
     version: settingsVersion,
-    runtimeId: config.defaultRuntime === "auto" ? "codex" : config.defaultRuntime,
+    // 没指定就停在第三方模型上：没配密钥时它就是「还没配置」，引导用户自己选。Codex 要连得上 OpenAI 才能用，
+    // 很多人用不了，不能在人没选它的时候默认就是它。
+    runtimeId: config.defaultRuntime === "auto" ? "pi" : config.defaultRuntime,
     codex: { model: "", effort: "high" },
     thirdParty: {
       ...selection,

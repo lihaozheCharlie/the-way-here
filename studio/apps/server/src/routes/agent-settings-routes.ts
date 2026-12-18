@@ -6,7 +6,14 @@ import { AgentSettingsValidationError } from "../runtime/agent-runtime/agent-set
 
 export function registerAgentSettingsRoutes(app: FastifyInstance, settings: AgentRuntimeSettings, events: StudioEvents): void {
   app.get("/api/distribution", async () => ({ operator: process.env.TWH_OPERATOR || undefined, privacyPolicyUrl: process.env.TWH_PRIVACY_URL || undefined, supportUrl: process.env.TWH_SUPPORT_URL || undefined }));
-  app.get<{ Querystring: { refresh?: string } }>("/api/agent-runtimes", async request => settings.catalog(request.query.refresh === "1"));
+  // 目录不等任何模型列表（打开应用就要它）。带 models=<运行方式> 时把那一种的模型取全再给，形状不变。
+  app.get<{ Querystring: { refresh?: string; models?: string } }>("/api/agent-runtimes", async (request, reply) => {
+    const wanted = request.query.models;
+    if (wanted !== undefined && wanted !== "codex" && wanted !== "pi") return reply.code(400).send({ error: "未知的 AI 运行方式" });
+    if (request.query.refresh === "1") await settings.catalog(true);
+    if (wanted) await settings.models(wanted);
+    return settings.catalog();
+  });
   app.get("/api/agent-models", async () => (await settings.catalog()).flatMap((runtime) => runtime.models));
   app.get("/api/agent-provider-presets", async () => settings.providerPresets());
   app.get("/api/agent-settings", async () => settings.settings());

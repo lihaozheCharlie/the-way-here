@@ -92,7 +92,10 @@ export interface AgentRuntimeProvider {
 }
 
 export interface AgentRuntimeSettings {
+  /** 每种运行方式能不能用。不等模型列表。 */
   catalog(refresh?: boolean): Promise<AgentRuntimeDescriptor[]>;
+  /** 某一种运行方式的模型列表。Codex 的要它联网去取，只在用户选了它的时候要。 */
+  models(id: AgentRuntimeId): Promise<AgentRuntimeDescriptor>;
   providerPresets(): AgentProviderPreset[];
   settings(): AgentGlobalSettings;
   updateSettings(input: UpdateAgentGlobalSettings): Promise<AgentGlobalSettings>;

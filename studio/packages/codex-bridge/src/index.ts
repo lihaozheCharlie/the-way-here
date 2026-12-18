@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { realpathSync } from "node:fs";
+import { accessSync, constants, realpathSync } from "node:fs";
 import readline from "node:readline";
 import type { AgentModelOption, AgentReasoningEffort } from "@the-way-here/shared";
 
@@ -71,13 +71,20 @@ export class CodexAppServer extends EventEmitter {
     return this.availability(command).available;
   }
 
+  // Only looks the command up. Opening the app asks this for every runtime, and most people
+  // never chose Codex, so nothing here may run it. Whether it actually starts shows when its
+  // model list is requested.
   static availability(command = "codex"): { available: boolean; reason?: string } {
-    const result = spawnSync(resolveExecutable(command), ["--version"], { stdio: "ignore", timeout:5_000 });
-    if (result.status === 0) return { available: true };
-    const code = (result.error as NodeJS.ErrnoException | undefined)?.code;
-    if (code === "ENOENT") return { available: false, reason: "未找到 Codex 命令，请选择已安装的 CLI 程序。" };
-    if (code === "EACCES" || code === "EPERM") return { available: false, reason: `系统拒绝执行 Codex（${code}），请检查程序权限。` };
-    return { available: false, reason: `Codex 启动检查失败（${code || result.signal || result.status || "unknown"}），请检查程序及其依赖。` };
+    const notFound = { available: false, reason: "未找到 Codex 命令，请选择已安装的 CLI 程序。" };
+    let resolved: string;
+    try { resolved = resolveExecutable(command); } catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? notFound : { available: false, reason: `无法运行 Codex（${(error as NodeJS.ErrnoException).code}），请检查程序及其依赖。` }; }
+    try { accessSync(resolved, constants.X_OK); } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return notFound;
+      if (code === "EACCES" || code === "EPERM") return { available: false, reason: `系统拒绝执行 Codex（${code}），请检查程序权限。` };
+      return { available: false, reason: `无法运行 Codex（${code}），请检查程序及其依赖。` };
+    }
+    return { available: true };
   }
 
   async start(): Promise<void> {
