@@ -58,6 +58,12 @@ body { color: var(--ink); background: var(--canvas); font-family: var(--font-ui)
 .kb-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 26px; background: var(--surface-subtle); border-top: 1px solid var(--line); }
 .kb-dialog .secondary-action { min-height: 42px; padding: 9px 17px; color: var(--ink); background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
 .kb-dialog button:disabled, .kb-dialog input:disabled { cursor: wait; opacity: .58; }
+.kb-dialog-shared { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.kb-dialog-shared > p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.kb-dialog-shared-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.kb-dialog-shared-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 6px 6px 14px; background: var(--surface-tinted); border-radius: var(--radius-control); }
+.kb-dialog-shared-name { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 14px; font-weight: 500; }
+.kb-dialog-shared .secondary-action { flex: none; min-height: 32px; padding: 4px 14px; font-size: 13px; }
 .delete-dialog-backdrop { z-index: 150; }
 .delete-confirm-dialog { width: min(540px, 100%); }
 .delete-dialog-symbol { color: var(--danger); background: var(--danger-soft); }

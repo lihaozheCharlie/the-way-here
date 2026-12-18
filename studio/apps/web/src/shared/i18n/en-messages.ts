@@ -2961,6 +2961,7 @@ export const enMessages: Record<string, string> = {
   "位置：${destination}\n\n将打开：\n${summary}\n\n对话历史、任务记录和偏好设置在每台 Mac 上各自独立，不随文件夹移动。": "Location: ${destination}\n\nOpening:\n${summary}\n\nConversation history, task records, and preferences stay separate on each Mac; they do not travel with the folder.",
   "知识库未能打开": "The library could not be opened",
   "在另一台 Mac 上已经有知识库？": "Already have a library on another Mac?",
+  "iPhone 共享位置里的知识库": "Libraries in the iPhone shared location",
   "从这台 Mac 移除这个知识库？": "Remove this library from this Mac?",
   "它的内容保存在工作区之外的文件夹里，文件不会被删除，其他 Mac 仍可继续使用。": "Its content lives in a folder outside the workspace. The files are not deleted, and other Macs can keep using them.",
   "从这台 Mac 移除": "Remove from this Mac",
