@@ -47,7 +47,7 @@ describe("independent agent settings routes", () => {
 
   it("serves settings and model discovery without a task coordinator", async () => {
     const { app } = await fixture();
-    for (const url of ["/api/agent-settings", "/api/agent-runtimes", "/api/agent-models", "/api/agent-provider-presets"]) {
+    for (const url of ["/api/agent-settings", "/api/agent-runtimes", "/api/agent-provider-presets", "/api/distribution"]) {
       expect((await app.inject({ url })).statusCode).toBe(200);
     }
   });

@@ -14,7 +14,6 @@ export function registerAgentSettingsRoutes(app: FastifyInstance, settings: Agen
     if (wanted) await settings.models(wanted);
     return settings.catalog();
   });
-  app.get("/api/agent-models", async () => (await settings.catalog()).flatMap((runtime) => runtime.models));
   app.get("/api/agent-provider-presets", async () => settings.providerPresets());
   app.get("/api/agent-settings", async () => settings.settings());
   app.put<{ Body: UpdateAgentGlobalSettings }>("/api/agent-settings", async (request, reply) => {

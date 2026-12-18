@@ -1,7 +1,6 @@
 import chokidar, { type FSWatcher } from "chokidar";
 import path from "node:path";
 import { WikiIndex, contentBase } from "@the-way-here/wiki-core";
-import type { AgentRuntimeDescriptor } from "@the-way-here/shared";
 import { createPersonalKnowledgeBase, deletePersonalKnowledgeBase, openExistingKnowledgeBase, renamePersonalKnowledgeBase, type DeletedKnowledgeBase, type OpenedKnowledgeBase } from "../modules/knowledge-bases/knowledge-base-manager.js";
 import { refreshContentManifests } from "../modules/storage/content-manifest.js";
 import { contentIssues } from "../services/content-issues.js";
@@ -146,7 +145,8 @@ export class KnowledgeRuntime {
     if (knowledgeBaseId === this.activeIndex.config.knowledgeBaseId) await this.activeIndex.rebuild();
   }
 
-  async vaultInfo(runtimes: AgentRuntimeDescriptor[] = []) {
+  /** 知识库自己的情况。运行方式和「AI 能不能用」是应用层的，由 /api/vault 另外加进来。 */
+  async vaultInfo() {
     const index = this.activeIndex;
     const issues = await contentIssues(contentBase(this.vaultRoot, index.config)).catch(() => undefined);
     return {
@@ -163,8 +163,6 @@ export class KnowledgeRuntime {
       syncConflicts: issues?.conflictFiles ?? 0,
       lastIndexedAt: index.lastIndexedAt,
       categories: index.categoryCounts(),
-      agentAvailable: runtimes.some((runtime) => runtime.available),
-      runtimes,
     };
   }
 
