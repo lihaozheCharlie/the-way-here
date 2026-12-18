@@ -40,9 +40,7 @@
 .import-modal-header { padding:18px 20px 14px; border-bottom:1px solid var(--line); }
 .import-modal-header h2 { font-size:15px; }
 .import-stepper { margin:0; padding:14px 20px 0; }
-.import-modal-body { padding:16px 20px 0; background:var(--surface); }
-/* 正文比窗口高时，底边渐隐，看得出下面还有；滚动条在不动的时候是看不见的。::after 顶替 16px 的下内边距：滚到底它回到最后一行下面，不盖住它。 */
-.import-modal-body::after { content:""; position:sticky; bottom:0; display:block; height:16px; background:linear-gradient(transparent, var(--surface) 60%); pointer-events:none; }
+.import-modal-body { padding:16px 20px; background:var(--surface); }
 .import-modal .import-type-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .import-type-grid > button { grid-template-columns:22px minmax(0,1fr); padding:12px 13px; gap:3px 7px; background:var(--surface); border-radius:var(--radius-control); }
 .import-type-grid .import-type-icon { width:22px; height:22px; grid-row:auto; border:0; background:transparent; }

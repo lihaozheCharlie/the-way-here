@@ -136,17 +136,19 @@
 /* 看见未来：设计稿没有这一页，沿用现有版式，但内容在一页手记里翻看。 */
 .book-stage .wr.fut-body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent; padding-right: 8px; }
 .book-stage .prediction-head-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-/* 梦醒的通知：像设计稿的 toast，一条纸色横幅落在书页下沿正中，手写体写着哪个梦醒了。层级仍低于页签（70）。 */
-.dream-notice {
-  position: fixed; z-index: 30; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: 900px;
+/* 梦醒的通知：像设计稿的 toast，一条纸色横幅落在书页下沿正中，手写体写着哪个梦醒了。层级仍低于页签（70）。
+   main 的 dreams.css 也给 .dream-notice 定了贴右下角的 inset、边框和圆角；这里逐项收回，不然 left 和 right 同时有值会把横幅拉宽。 */
+[data-appearance="book"] .dream-notice {
+  position: fixed; z-index: 30; top: auto; right: auto; left: 50%; bottom: 44px; transform: translateX(-50%); max-width: 900px;
   display: flex; align-items: baseline; gap: 4px 16px; padding: 10px 14px 10px 22px;
+  border: 0; border-radius: 0;
   background: var(--paper); color: var(--ink); box-shadow: 0 8px 18px color-mix(in srgb, var(--black) 50%, transparent);
 }
-.dream-notice strong { min-width: 0; font-family: var(--hand); font-weight: 400; font-size: 22px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dream-notice a { flex: none; font-size: 13px; color: var(--ink-2); border-bottom: 1px dashed currentColor; white-space: nowrap; }
-.dream-notice a:hover { color: var(--stamp); }
-.dream-notice button { flex: none; border: none; background: none; color: var(--pencil); font-size: 20px; line-height: 1; cursor: pointer; }
-.dream-notice button:hover { color: var(--stamp); }
+[data-appearance="book"] .dream-notice strong { min-width: 0; font-family: var(--hand); font-weight: 400; font-size: 22px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-appearance="book"] .dream-notice a { flex: none; font-size: 13px; color: var(--ink-2); border-bottom: 1px dashed currentColor; white-space: nowrap; }
+[data-appearance="book"] .dream-notice a:hover { color: var(--stamp); }
+[data-appearance="book"] .dream-notice button { flex: none; border: none; background: none; color: var(--pencil); font-size: 20px; line-height: 1; cursor: pointer; }
+[data-appearance="book"] .dream-notice button:hover { color: var(--stamp); }
 /* 梦境入口：上面是写的一段，下面是做过的梦，一行一个（ChapterCatalog）；入梦点和洞察也是目录，筛选用文件夹页签。 */
 .book-stage .dream-home > .lh2 { margin-top: 8px; }
 .book-stage .points-catalog > .book-note { margin-bottom: 2px; }

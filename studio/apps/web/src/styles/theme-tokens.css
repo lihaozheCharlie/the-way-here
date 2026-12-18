@@ -1,7 +1,86 @@
+/* Desktop v2 reference. The only literal UI palette; components consume roles.
+   Blue = interaction, coral = companionship, status colors = outcomes. */
 :root {
   color-scheme: light;
+  --canvas: #f3f7fd;
+  --record-canvas: #f4f8fd;
+  --record-sidebar: #eaf1fa;
+  --record-tint: #f1f6fd;
+  --record-panel: #f7f9fd;
+  --record-folder-panel: #eff2f8;
+  --record-divider: #e3e8f1;
+  --record-outline-accent: #1d6ff2;
+  --record-outline-soft: #e7f0fe;
+  --record-selection-line: #bcd3fb;
+  --record-prose: #1d2332;
+  --record-tick: #c9d0de;
+  --record-control-ink: #626c80;
+  --record-control-hover: #e9edf5;
+  --record-peek-shadow: #141e3247;
+  --paper: #ffffff;
+  --surface: var(--paper);
+  --sidebar: var(--paper);
+  --surface-tinted: #eaf2ff;
+  --ink: #16233a;
+  --ink-soft: #4c5c74;
+  --muted: #8493a8;
+  --faint: #b4c2d6;
+  --line: #e2eaf5;
+  --line-strong: #c9d6ea;
+  --accent: #0a7cff;
+  --accent-hover: #0868d6;
+  --accent-soft: #e6f1ff;
+  --accent-ink: #08529e;
+  --warm: #ff7a45;
+  --warm-soft: #fff0e8;
+  --warm-ink: #c65021;
+  --good: #16a870;
+  --good-soft: #e5f8ef;
+  --good-ink: #107950;
+  --watch: #f0a326;
+  --watch-soft: #fef3e1;
+  --watch-ink: #92600c;
+  --danger: #c43c43;
+  --danger-hover: #a52b32;
+  --danger-soft: #fff0f1;
+  --danger-line: #f0c8cb;
+  --category-violet: #7060a8;
+  --category-violet-soft: #f1edfc;
+  --topic-violet: #7c3aed;
+  --topic-violet-ink: #6b21e8;
+  --topic-violet-soft: #f5f0ff;
+  --topic-violet-line: #e7d9ff;
+  --topic-violet-muted: #6b5a99;
+  --topic-violet-chip-line: #e0d3fa;
+  --topic-canvas: #eef1f8;
+  --shadow-ink: #162e54;
+  --radius-control: 11px;
+  --radius-card-small: 12px;
+  --radius-card: 18px;
+  --radius-panel: var(--radius-card);
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(22 46 84 / 4%), 0 14px 34px rgb(22 46 84 / 7%);
+  --shadow-pop: 0 18px 44px rgb(22 46 84 / 16%);
+  --shadow-active: 0 6px 16px rgb(10 124 255 / 28%);
+  --hero-surface: linear-gradient(120deg, var(--accent-soft), var(--paper) 78%);
+  --focus-ring: var(--accent-ink);
+  --surface-raised: var(--surface);
+  --surface-subtle: var(--surface-tinted);
+  --panel: var(--paper);
+  --accent-primary: var(--accent);
+  --accent-info: var(--accent-ink);
+  --attention: var(--watch);
+  --attention-soft: var(--watch-soft);
+  --accent-attention: var(--watch);
+  --accent-attention-soft: var(--watch-soft);
+  --signal: var(--watch);
+  --signal-soft: var(--watch-soft);
+  --shadow-panel: var(--shadow-card);
+  --shadow-float: var(--shadow-pop);
+  --shadow: var(--shadow-card);
 
-  --ink: #26304e;
+  /* 手记的调色板。只有手记的样式表引用这些名字，默认外观不受影响；
+     和上面同名、取值不同的角色令牌在下面的手记范围里换值。 */
   --ink-2: #4a5373;
   --pencil: #77726a;
   --stamp: #b0392b;
@@ -12,7 +91,6 @@
   --book-line-blue: #486896;
   --book-gutter: #462d0a;
   --book-thumb: #503c1e;
-  --paper: #fbf6e6;
   --paper-page: #f3ead4;
   --book-paper-cream: #f1e6c8;
   --book-paper-blank: #eadfc4;
@@ -124,11 +202,13 @@
   --serif: "Noto Serif SC Variable", "Songti SC", "Noto Serif SC", serif;
   --hand: "Ma Shan Zheng", "Kaiti SC", cursive;
   --type: "Special Elite", "Courier New", "Noto Serif SC Variable", monospace;
-  --font-ui: var(--serif);
-  --font-display: var(--serif);
-  --font-mono: var(--type);
-  --ease: cubic-bezier(.22,.61,.36,1);
+}
 
+/* 手记外观：<html data-appearance="book">（shared/appearance.ts 挂上去）时，同名的角色令牌换成手记的取值。
+   字体三项在 archive-theme.css 里是 main 的取值，这里的作用范围更具体，盖得过它。 */
+:root[data-appearance="book"] {
+  --ink: #26304e;
+  --paper: #fbf6e6;
   --canvas: var(--paper-page);
   --record-canvas: var(--paper-page);
   --record-sidebar: var(--book-paper-cream);
@@ -144,8 +224,6 @@
   --record-control-ink: var(--ink-2);
   --record-control-hover: color-mix(in srgb, var(--rule) 9%, transparent);
   --record-peek-shadow: color-mix(in srgb, var(--black) 28%, transparent);
-  --surface: var(--paper);
-  --sidebar: var(--paper);
   --surface-tinted: color-mix(in srgb, var(--rule) 8%, var(--paper));
   --ink-soft: var(--ink-2);
   --muted: var(--pencil);
@@ -182,27 +260,22 @@
   --radius-control: 3px;
   --radius-card-small: 3px;
   --radius-card: 6px;
-  --radius-panel: var(--radius-card);
-  --radius-pill: 999px;
   --shadow-card: 0 2px 4px color-mix(in srgb, var(--black) 25%, transparent), 0 8px 14px color-mix(in srgb, var(--black) 10%, transparent);
   --shadow-pop: 0 8px 20px color-mix(in srgb, var(--black) 35%, transparent), 0 0 0 1px color-mix(in srgb, var(--book-thumb) 25%, transparent);
   --shadow-active: 0 0 0 0 transparent;
   --hero-surface: var(--paper);
   --focus-ring: var(--stamp);
   --surface-raised: var(--paper);
-  --surface-subtle: var(--surface-tinted);
-  --panel: var(--paper);
   --accent-primary: var(--ink);
   --accent-info: var(--ink);
   --attention: var(--book-watch);
-  --attention-soft: var(--watch-soft);
   --accent-attention: var(--book-highlighter-2);
   --accent-attention-soft: color-mix(in srgb, var(--book-highlighter-2) 45%, transparent);
   --signal: var(--book-highlighter-2);
   --signal-soft: color-mix(in srgb, var(--book-highlighter-2) 45%, transparent);
-  --shadow-panel: var(--shadow-card);
-  --shadow-float: var(--shadow-pop);
-  --shadow: var(--shadow-card);
+  --font-ui: var(--serif);
+  --font-display: var(--serif);
+  --font-mono: var(--type);
 }
 
 /* 英文界面里，弯引号和撇号按西文标点排，不占一个汉字的位置；中文界面照旧全角。 */

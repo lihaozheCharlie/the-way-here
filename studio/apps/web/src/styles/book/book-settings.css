@@ -58,7 +58,7 @@
 .sbd .stab.on { color: var(--stamp); border-color: var(--stamp); transform: rotate(-1.2deg); }
 .sbd .sbody { overflow: auto; padding: 14px 30px 28px 64px; border-top: 1px solid color-mix(in srgb, var(--book-rule-sheet) 20%, transparent); margin-top: -1px; }
 .sbd .sps-group { margin: 0; padding: 12px 0 8px; border: 0; }
-.sbd .ai-configuration { min-width: 0; margin: 0; padding: 0; border: 0; }
+[data-appearance="book"] .sbd .ai-configuration { min-width: 0; margin: 0; padding: 0; border: 0; }
 .sbd .agent-settings-body { padding: 0; }
 .sbd .sps-group + .sps-group { border-top: 1px dashed color-mix(in srgb, var(--book-rule-sheet) 22%, transparent); margin-top: 6px; }
 .sbd .sg-h { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
@@ -113,7 +113,7 @@
 .sbd .sbtn.hot { border-color: var(--stamp); color: var(--stamp); }
 .sbd .sbtn.hot:hover:not(:disabled) { background: var(--stamp); color: var(--book-on-stamp-soft); }
 .sbd .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; margin-left: 32px; }
-.sbd .srow .acts, .sbd .agent-key-editor .acts { margin-left: 0; }
+[data-appearance="book"] .sbd .srow .acts, [data-appearance="book"] .sbd .agent-key-editor .acts { margin-left: 0; }
 .sbd .sfoot { display: flex; gap: 9px; align-items: flex-start; margin: 10px 0 0; padding: 0; background: none; font-size: 13px; line-height: 1.6; color: var(--pencil); }
 .sbd .sfoot .si { flex: none; margin-top: 3px; }
 .sbd .sfoot a, .sbd .sps-link { color: var(--stamp); margin-left: 6px; font-family: var(--serif); font-size: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
@@ -145,7 +145,7 @@
 .sbd .chip:hover:not(:disabled) { border-color: var(--ink); }
 .sbd .chip.on { background: var(--ink); color: var(--book-sheet); border-color: var(--ink); }
 .sbd .chip:disabled { cursor: default; opacity: .7; }
-.sbd .agent-key-editor { margin-left: 32px; }
+[data-appearance="book"] .sbd .agent-key-editor { margin-left: 32px; }
 .sbd .keyrow { display: flex; gap: 10px; }
 .sbd .keyrow input {
  flex: 1;
@@ -181,8 +181,8 @@
 .sbd .consent { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0 32px; font-size: 14.5px; line-height: 1.6; cursor: pointer; }
 .sbd .consent input { margin: 5px 0 0; accent-color: var(--stamp); width: 16px; height: 16px; flex: none; }
 .sbd .fine { display: block; margin: 6px 0 0 32px; font-size: 12.5px; line-height: 1.6; color: var(--pencil); }
-.sbd .ai-config-warning, .sbd .ai-config-error { color: var(--stamp); font-size: 13px; }
-.sbd button.ai-config-warning { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-appearance="book"] .sbd .ai-config-warning, [data-appearance="book"] .sbd .ai-config-error { color: var(--stamp); font-size: 13px; }
+[data-appearance="book"] .sbd button.ai-config-warning { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sbd .app-update-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sbd button { min-height: 0; }
 .sbd .sps-sheet button:focus-visible, .sbd .sps-sheet input:focus-visible, .sbd .sps-sheet a:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }

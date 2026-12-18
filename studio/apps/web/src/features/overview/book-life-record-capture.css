@@ -19,15 +19,15 @@
 .capture-trust { margin:0; padding:0 26px 16px; color:var(--ink-soft); font-size:12px; line-height:1.6; }
 .capture-trust button { border:0; padding:0; background:transparent; color:var(--accent-primary); text-decoration:underline; }
 /* 随手记窗口里，写的那一页撑满窗口。窗口不够高时先缩写的地方，底下的说明始终读得到；再矮就整页滚动。 */
-.desktop-shell.utility-window:has(.quick-capture) .page-frame { height:100%; }
-.quick-capture:has(.capture-write:not([hidden])) { height:100%; }
-.quick-capture .life-record-capture:has(> .capture-write:not([hidden])) { display:flex; flex-direction:column; height:100%; min-height:min-content; }
-.quick-capture .capture-write,.quick-capture .capture-write > form,.quick-capture .capture-write > form > .capture-editor-body { display:flex; flex:1 1 auto; flex-direction:column; }
-.quick-capture .capture-write .capture-editor-body > :is(textarea,.capture-live-editor) { flex:1 1 auto; min-height:88px; }
-.quick-capture .capture-write .capture-editor-body > textarea { height:88px; }
+[data-appearance="book"] .desktop-shell.utility-window:has(.quick-capture) .page-frame { height:100%; }
+[data-appearance="book"] .quick-capture:has(.capture-write:not([hidden])) { height:100%; }
+[data-appearance="book"] .quick-capture .life-record-capture:has(> .capture-write:not([hidden])) { display:flex; flex-direction:column; height:100%; min-height:min-content; }
+[data-appearance="book"] .quick-capture .capture-write,[data-appearance="book"] .quick-capture .capture-write > form,[data-appearance="book"] .quick-capture .capture-write > form > .capture-editor-body { display:flex; flex:1 1 auto; flex-direction:column; }
+[data-appearance="book"] .quick-capture .capture-write .capture-editor-body > :is(textarea,.capture-live-editor) { flex:1 1 auto; min-height:88px; }
+[data-appearance="book"] .quick-capture .capture-write .capture-editor-body > textarea { height:88px; }
 /* 浏览器和没有照片桥的窗口里，「找照片」落到这里：一句说明，加一条带照片进来的路。 */
-.capture-photo-unavailable { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:22px 26px 24px; color:var(--ink-soft); font-size:14px; line-height:1.7; }
-.capture-photo-unavailable p { margin:0; }
+[data-appearance="book"] .capture-photo-unavailable { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:22px 26px 24px; color:var(--ink-soft); font-size:14px; line-height:1.7; }
+[data-appearance="book"] .capture-photo-unavailable p { margin:0; }
 .capture-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 26px; border-top:1px solid var(--line); background:var(--surface-tinted); color:var(--ink-soft); font-size:12px; }
 .capture-destination { display:flex; align-items:center; gap:7px; min-width:0; border:0; background:transparent; padding:0; color:var(--ink-soft); font-size:12px; text-align:left; }
 .capture-destination > span { overflow-wrap:anywhere; }
@@ -35,7 +35,7 @@
 .capture-footer > span { text-align:right; line-height:1.5; }
 .life-record-capture .capture-error,.life-record-capture .capture-saved { padding:0 26px; margin:14px 0; font-size:13px; line-height:1.6; }
 .capture-error,.capture-dialog-error { color:var(--danger); }
-.life-record-capture .capture-needs-model { margin:0; padding:0 26px 16px; font-size:12px; color:var(--ink-soft); }
+[data-appearance="book"] .life-record-capture .capture-needs-model { margin:0; padding:0 26px 16px; font-size:12px; color:var(--ink-soft); }
 .capture-saved a { display:inline-flex; align-items:center; gap:5px; margin-left:7px; color:var(--accent-primary); }
 .capture-dialog { max-width:calc(100vw - 48px); max-height:calc(100dvh - 48px); padding:0; border:1px solid var(--line); border-radius:18px; background:var(--paper); color:var(--ink); box-shadow:var(--shadow-pop); }
 .capture-dialog::backdrop { background:color-mix(in srgb,var(--shadow-ink) 22%,transparent); }

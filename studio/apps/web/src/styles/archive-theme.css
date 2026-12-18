@@ -1,5 +1,9 @@
 /* Shared page styling; palette and elevation live in theme-tokens.css. */
 :root {
+  --font-ui:"PingFang SC","Helvetica Neue",-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-display:"Songti SC","Noto Serif SC",Georgia,serif;
+  --font-mono:"SF Mono",Menlo,ui-monospace,monospace;
+  --ease:cubic-bezier(.22,.61,.36,1);
   --type-primary-title:22px; --content-wide:100%; --ui-copy-max:80%;
 }
 

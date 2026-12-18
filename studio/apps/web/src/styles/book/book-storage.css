@@ -1,11 +1,15 @@
-.sbd .storage-list { margin:0; padding:0; list-style:none; }
-.sbd .storage-row { padding:2px 0 6px; }
-.sbd .storage-text { display:grid; gap:2px; min-width:0; }
-.sbd .storage-side { display:flex; align-items:center; gap:12px; flex:none; }
-.sbd .storage-size { color:var(--pencil); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.sbd .storage-path { display:block; margin:4px 0 0 32px; color:var(--pencil); font-family:var(--type); font-size:12px; line-height:1.6; overflow-wrap:anywhere; user-select:text; }
-.sbd .storage-issues { margin:4px 0 0 32px; display:grid; gap:2px; }
-.sbd .storage-issue { margin:0; color:var(--pencil); font-size:13px; line-height:1.6; }
-.sbd .storage-issue-conflict { color:var(--stamp); }
-.sbd .storage-notice { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0; padding:8px 0 8px 32px; color:var(--pencil); font-size:13px; line-height:1.6; }
-.sbd .storage-feedback { margin:6px 0 0 32px; color:var(--stamp); font-size:13px; line-height:1.6; }
+[data-appearance="book"] .sbd .storage-list { margin:0; padding:0; list-style:none; }
+/* main 的 storage-preferences.css 按同一个类名 .storage-preferences 也会命中这个分组，把每一行排成栅格、加上分隔线。
+   手记的规则作用范围更具体，这里把 main 另外设的属性写回分支上的样子：行还是列表项，没有栅格区、没有边框。 */
+[data-appearance="book"] .sbd .storage-row { display:list-item; grid-template:none; gap:normal; padding:2px 0 6px; border:0; }
+[data-appearance="book"] .sbd .storage-list:first-of-type > .storage-row:first-child { padding-top:2px; }
+[data-appearance="book"] .sbd .storage-text { grid-area:auto; display:grid; gap:2px; min-width:0; }
+[data-appearance="book"] .sbd .storage-side { grid-area:auto; display:flex; align-items:center; gap:12px; flex:none; }
+[data-appearance="book"] .sbd .storage-size { color:var(--pencil); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+[data-appearance="book"] .sbd .storage-path { grid-area:auto; display:block; margin:4px 0 0 32px; color:var(--pencil); font-family:var(--type); font-size:12px; line-height:1.6; overflow-wrap:anywhere; user-select:text; }
+[data-appearance="book"] .sbd .storage-issues { grid-area:auto; margin:4px 0 0 32px; display:grid; gap:2px; }
+[data-appearance="book"] .sbd .storage-issue { margin:0; color:var(--pencil); font-size:13px; line-height:1.6; }
+[data-appearance="book"] .sbd .storage-issue-conflict { color:var(--stamp); }
+[data-appearance="book"] .sbd .storage-action { white-space:normal; }
+[data-appearance="book"] .sbd .storage-notice { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0; padding:8px 0 8px 32px; color:var(--pencil); font-size:13px; line-height:1.6; }
+[data-appearance="book"] .sbd .storage-feedback { margin:6px 0 0 32px; color:var(--stamp); font-size:13px; line-height:1.6; }

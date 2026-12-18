@@ -1,10 +1,11 @@
 :root {
   color-scheme: light;
-  font-family: var(--serif);
+  font-family: "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
   color: var(--ink);
   background: var(--canvas);
   font-synthesis: none;
 }
+:root[data-appearance="book"] { font-family: var(--serif); }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }

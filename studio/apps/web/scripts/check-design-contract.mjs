@@ -41,15 +41,18 @@ assert(/aria-current=/.test(source) && /addEventListener\("scroll"/.test(source)
 assert(/function EditableDocument/.test(source) && /setTimeout\(\(\) => void persist\(draft\), 800\)/.test(source), "Markdown editing must keep one shared autosave implementation");
 assert(/shouldEnterDocumentEditMode/.test(source) && /onClick=\{requestEditing\}/.test(source), "shared Markdown editing must activate on a single click");
 assert(/\.record-document-scroll[^}]*overflow:\s*auto/.test(css) && /\.document-surface\.outline-pinned/.test(css), "all documents must share a scrolling reading column and docked outline");
-assert(!/function CollapsibleIndexPane/.test(source) && /function BookPeople\(/.test(source), "document browsers share the current list while people keep their inline detail");
-assert(["features/sources/Sources.tsx"].every(file => {
+assert(!/function CollapsibleIndexPane/.test(source) && /relationships-person-detail/.test(source), "document browsers share the current list while relationships keep their inline detail");
+assert(["features/knowledge/Cards.tsx", "features/knowledge/MentalModels.tsx", "features/knowledge/Letters.tsx", "features/sources/Sources.tsx"].every(file => {
   const component = read(join(sourceRoot, file));
   return /<FileBrowserWorkspace\b/.test(component) && /<FileBrowserPane\b/.test(component) && /<(DocumentPreview|ReadOnlyDocument)\b/.test(component);
 }), "indexed document views must share the file workspace and document renderer");
 assert(/function PageAgentContext/.test(source) && [...source.matchAll(/<PageAgentContext\b/g)].length >= 12, "pages must publish context to the shared inspector");
 assert(/\/api\/agent-settings/.test(source) && /"agent-settings"/.test(source) && /window\.setTimeout\(\(\) => \{ void save\(false\)/.test(source) && !/className="ai-config-footer"/.test(source), "Agent settings must autosave globally without an apply footer and refresh every entry");
-assert(/SheetChips/.test(read(join(sourceRoot, "features/collaboration/AgentSettings.tsx"))) && /book-settings\.css/.test(read(join(sourceRoot, "main.tsx"))), "AI settings must use the loose-leaf sheet controls shared by preferences and the conversation dialog");
-assert(/\/api\/agent-provider-presets/.test(source) && /模型厂商/.test(source) && /selectedProvider/.test(source), "third-party Agent settings must use the shared vendor catalog without asking for an endpoint");
+assert(/agent-settings\.css/.test(read(join(sourceRoot, "features/collaboration/AgentSettings.tsx"))) && !/\.ai-(?:runtime|config-fields|model|key)|\.agent-key-/.test(read(join(sourceRoot, "features/desktop/preferences.css"))) && !/\.agent-settings-dialog \.ai-(?:runtime|config-fields|model|key)|\.agent-settings-dialog \.agent-key-/.test(read(join(sourceRoot, "styles/agent-conversation.css"))), "AI settings controls must use one shared stylesheet in preferences and the conversation dialog");
+assert(/\/api\/agent-provider-presets/.test(source) && /模型厂商/.test(source) && /模型与思考/.test(source) && /selectedProvider/.test(source), "third-party Agent settings must use the shared vendor catalog without asking for an endpoint");
+// 两种外观各有一套页面和设置面板：上面几条对着默认外观的文件（和 main 相同），下面两条只看手记的 Book 文件。
+assert(/function BookPeople\(/.test(source), "the notebook keeps people as an inline detail beside the current list");
+assert(/SheetChips/.test(read(join(sourceRoot, "features/collaboration/BookAgentSettings.tsx"))) && /book-settings\.css/.test(read(join(sourceRoot, "main.tsx"))), "AI settings must use the loose-leaf sheet controls shared by preferences and the conversation dialog");
 
 console.log(`Design contract passed across ${files.length} modular source files.`);
 

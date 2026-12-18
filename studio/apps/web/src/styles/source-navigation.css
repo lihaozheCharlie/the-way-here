@@ -59,7 +59,7 @@ body .import-modal .import-summary dl { display: flex; flex-wrap: wrap; gap: 8px
 .desktop-shell .source-vault.file-browser-workspace .source-file-row.active { background: var(--accent-soft); box-shadow: none; }
 .desktop-shell .source-vault.file-browser-workspace .source-file-select { padding: 9px 28px 9px 12px; }
 .desktop-shell .source-vault.file-browser-workspace .source-record-copy { gap: 1px; }
-.desktop-shell .source-vault.file-browser-workspace .file-browser-item .source-record-copy > .file-browser-name { font-size: 13.5px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; }
+.desktop-shell .source-vault.file-browser-workspace .file-browser-item .source-record-copy > .file-browser-name { font-size: 13.5px; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desktop-shell .source-vault.file-browser-workspace .file-browser-item .source-record-copy > .file-browser-excerpt { display: block; margin: 0; font-size: 12px; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desktop-shell .source-vault.file-browser-workspace .source-file-row.active .file-browser-name { color: var(--accent-ink); }
 .desktop-shell .source-vault.file-browser-workspace .pane-shelf button:disabled { opacity: .35; cursor: not-allowed; }

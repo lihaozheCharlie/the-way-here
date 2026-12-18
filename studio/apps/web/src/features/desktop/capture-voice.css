@@ -15,5 +15,5 @@
 .capture-voice .capture-voice-error { color:var(--danger); font-size:13px; margin:14px 0 0; line-height:1.6; }
 .capture-listening.is-paused { color:var(--ink-soft); }
 /* 窄窗口里四个按钮排成两行两列（原先「整理成日记」独占第三行），给上面的写字区省出一行。 */
-@media (max-width:600px) { .capture-listening { flex-wrap:wrap; } .capture-listening-controls { margin-left:auto; } .capture-action-row { flex-wrap:wrap; } .capture-primary-actions { display:contents; } .capture-action-row .desktop-primary { margin-left:auto; } }
+@media (max-width:600px) { .capture-listening { flex-wrap:wrap; } .capture-listening-controls { margin-left:auto; } .capture-action-row { flex-wrap:wrap; } .capture-primary-actions { margin-left:auto; } [data-appearance="book"] .capture-primary-actions { display:contents; } [data-appearance="book"] .capture-action-row .desktop-primary { margin-left:auto; } }
 @media (prefers-reduced-motion:reduce) { .capture-waveform i { transition:none; } }

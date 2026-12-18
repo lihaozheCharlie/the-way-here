@@ -1,0 +1,14 @@
+/* 手记对共用样式的覆盖。main 的样式文件原样不动；分支当年就地改掉的那几条共用规则，这里按 [data-appearance="book"] 重写一遍。
+   前缀挂在 <html> 上，createPortal 到 body 的弹层也吃得到。 */
+[data-appearance="book"] .editable-document-toolbar > span { overflow: visible; text-overflow: clip; white-space: normal; }
+[data-appearance="book"] .import-modal-body { padding-bottom: 0; }
+/* 正文比窗口高时，底边渐隐，看得出下面还有；滚动条在不动的时候是看不见的。::after 顶替 16px 的下内边距：滚到底它回到最后一行下面，不盖住它。 */
+[data-appearance="book"] .import-modal-body::after { content:""; position:sticky; bottom:0; display:block; height:16px; background:linear-gradient(transparent, var(--surface) 60%); pointer-events:none; }
+[data-appearance="book"] .desktop-shell .source-vault.file-browser-workspace .file-browser-item .source-record-copy > .file-browser-name { font-size: 13.5px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; }
+/* 隐私页（/privacy）在手记里是铺满窗口的正文，取值来自 desktop.css 给 .desktop-preferences 的那一条。
+   main 的 preferences.css 回来以后会把它当成偏好设置页，套上 600px 宽的卡片版式；这里按分支上的取值逐项收回。 */
+[data-appearance="book"] .desktop-shell .desktop-preferences { min-width: auto; max-width: 760px; margin: auto; padding: 0; }
+[data-appearance="book"] .desktop-preferences .preferences-heading h1 { margin: 0.67em 0; font-weight: 650; }
+[data-appearance="book"] .desktop-preferences .preferences-heading p { margin: 1em 0; color: inherit; line-height: inherit; }
+[data-appearance="book"] .desktop-preferences .preferences-body { gap: 24px; }
+[data-appearance="book"] .desktop-preferences .preferences-group { min-width: auto; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }

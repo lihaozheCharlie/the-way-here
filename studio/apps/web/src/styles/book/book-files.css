@@ -3,7 +3,7 @@
 .app-shell.book-app .book-stage .organized-sources-page .file-browser-workspace { border: 0; border-radius: 0; background: none; box-shadow: none; }
 .app-shell.book-app .book-stage .organized-sources-page .source-pane-shell { border: 0; border-radius: 0; background: none; box-shadow: none; }
 .app-shell.book-app .book-stage .organized-sources-page .source-pane-shell > :is(aside, section, .source-preview) { border: 0; border-radius: 0; background: none; box-shadow: none; }
-.app-shell.book-app .book-stage .organized-sources-page .source-folder-shell, .source-file-shell { border-right: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); }
+[data-appearance="book"] .app-shell.book-app .book-stage .organized-sources-page .source-folder-shell, [data-appearance="book"] .source-file-shell { border-right: 1.5px dashed color-mix(in srgb, var(--rule) 45%, transparent); }
 .app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf :is(.pane-shelf-count, .pane-shelf-toggle, .pane-shelf-create, .pane-shelf-option, .pane-shelf-rename, .pane-shelf-remove) { border-radius: 2px; background: none; box-shadow: none; }
 .app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf .pane-shelf-toggle { border-radius: 50%; }
 .app-shell.book-app .book-stage .organized-sources-page .source-pane-shell header.pane-shelf { border-bottom: 1.5px solid color-mix(in srgb, var(--rule) 60%, transparent); }

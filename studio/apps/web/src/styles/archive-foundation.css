@@ -76,7 +76,7 @@ h1, h2, h3, h4 { scroll-margin-top: 124px; }
 .document-save-state > i.error { background: var(--watch); }
 .document-save-state kbd, .editable-document-toolbar > kbd { flex: none; margin-left: 4px; padding: 4px 7px; color:var(--muted); background: color-mix(in srgb, var(--paper) 72%, transparent); border: 1px solid var(--line); border-radius: var(--radius-control); font: 600 10px/1.2 ui-monospace, "SFMono-Regular", Menlo, monospace; }
 .editable-document-toolbar { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 18px; background: color-mix(in srgb, var(--paper) 92%, transparent); border-bottom: 1px solid var(--line); }
-.editable-document-toolbar > span { min-width: 0; display: inline-flex; align-items: center; gap: 7px; color:var(--ink-soft); font-size: 12px; }
+.editable-document-toolbar > span { min-width: 0; display: inline-flex; align-items: center; gap: 7px; overflow: hidden; color:var(--ink-soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .editable-document-toolbar > span i { width: 6px; height: 6px; flex: none; background: var(--good); border-radius: 50%; }
 .editable-document-toolbar > span i.error { background: var(--watch); }
 .editable-document-toolbar > kbd { flex: none; padding: 4px 7px; color:var(--muted); background: color-mix(in srgb, var(--paper) 72%, transparent); border: 1px solid var(--line); border-radius: var(--radius-control); font: 600 10px/1.2 ui-monospace, "SFMono-Regular", Menlo, monospace; }

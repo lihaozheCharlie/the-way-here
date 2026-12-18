@@ -1,5 +1,5 @@
 /* 手记与工程的接缝：桌面、翻页时垫在下面的旧页，以及暂时还放在书里的旧页面。桌面的取值来自设计稿的 body 规则。 */
-body {
+[data-appearance="book"] body {
   background-color: var(--book-desk);
   background-image:
     radial-gradient(ellipse 60% 75% at 32% 30%, color-mix(in srgb, var(--book-desk-light) 60%, transparent), color-mix(in srgb, var(--book-desk-glow) 20%, transparent) 45%, transparent 72%),
@@ -19,7 +19,7 @@ body {
 .book-stage.latin .tab { text-orientation: mixed; letter-spacing: .08em; }
 /* 书脊标签：汉字竖着放，拉丁字母横着排，否则十几个字母堆在一个小标签里。 */
 .book-stage.latin .bk span { text-orientation: mixed; letter-spacing: .06em; }
-.hand-latin { font-family: var(--serif); }
+[data-appearance="book"] .hand-latin { font-family: var(--serif); }
 /* 页脚的翻页按钮是一行带虚线的字。 */
 .book-stage .pf button { background: none; border: 0; border-bottom: 1px dashed currentColor; border-radius: 0; font-size: inherit; line-height: inherit; }
 .book-stage .turn-under { z-index: 5; pointer-events: none; }
