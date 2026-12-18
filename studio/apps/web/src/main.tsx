@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+import "@fontsource-variable/noto-sans-sc";
 import App from "./App";
 import { currentLocale } from "./shared/i18n";
 import "./styles/theme-tokens.css";
