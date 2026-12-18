@@ -367,7 +367,7 @@ function AgentHistory({ threads, loading, error, knowledgeBaseName, onOpen, onNe
     <p className="context-history-scope">{knowledgeBaseName ? t("这些对话只留在「${name}」。", { name: knowledgeBaseName }) : t("这里只显示当前笔记本里的对话。")}</p>
     {loading ? <Loading label={t("正在整理对话历史")} /> : error ? <div className="context-history-empty"><b>{t("暂时无法读取对话历史")}</b><p>{tr(error)}</p></div> : threads.length ? <div className="context-history-list">{threads.map((thread) => {
       const answer = runFinalAnswer(thread.latest);
-      const title = runDisplayPrompt(thread.runs[0]!);
+      const title = tr(runDisplayPrompt(thread.runs[0]!));
       const active = thread.runs.some((run) => !isTerminalRunStatus(run.status));
       return <article className="context-history-item" key={thread.id}>
         <button type="button" className="context-history-open" onClick={() => onOpen(thread.latest.id)}>
@@ -379,7 +379,7 @@ function AgentHistory({ threads, loading, error, knowledgeBaseName, onOpen, onNe
         <button type="button" className="context-history-delete" onClick={() => setDeleteTarget(thread)} disabled={active} aria-label={active ? tr("“${title}”仍在进行，结束后可删除", { "title": title }) : tr("删除对话“${title}”", { "title": title })} title={active ? tr("结束对话后才能删除") : tr("删除对话")}><Icon name="trash" size={15} /></button>
       </article>;
     })}</div> : <div className="context-history-empty"><b>{t("我们还没有聊过")}</b><p>{t("从现在真正想说的事开始，这段对话会留在这里。")}</p><button type="button" onClick={onNew}>{t("开始聊聊")}</button></div>}
-    {deleteTarget ? <ConfirmDeleteDialog title={tr("删除这段对话？")} description={tr("这会删除这段对话在当前知识库里的全部轮次。")} itemName={runDisplayPrompt(deleteTarget.runs[0]!)} impact={tr("共 ${deleteTarget.runs.length} 轮对话将从本机永久删除。已经写入生活记录或已有理解的内容会保留，此操作不能撤销。", { "deleteTarget.runs.length": deleteTarget.runs.length })} confirmLabel={tr("删除对话")} onClose={() => setDeleteTarget(undefined)} onConfirm={() => onDelete(deleteTarget)} /> : null}
+    {deleteTarget ? <ConfirmDeleteDialog title={tr("删除这段对话？")} description={tr("这会删除这段对话在当前知识库里的全部轮次。")} itemName={tr(runDisplayPrompt(deleteTarget.runs[0]!))} impact={tr("共 ${deleteTarget.runs.length} 轮对话将从本机永久删除。已经写入生活记录或已有理解的内容会保留，此操作不能撤销。", { "deleteTarget.runs.length": deleteTarget.runs.length })} confirmLabel={tr("删除对话")} onClose={() => setDeleteTarget(undefined)} onConfirm={() => onDelete(deleteTarget)} /> : null}
   </section>;
 }
 
@@ -447,7 +447,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
   useEffect(() => {
     if (!submittedResult || !isTerminalRunStatus(submittedResult.status)) return;
     const detail = submittedResult.error || tr("请查看任务详情");
-    setBuildNotice(submittedResult.status === "completed" ? tr("对话已收入 Wiki") : tr("构建未完成：${build.error || \"请查看任务详情\"}", { 'build.error || "请查看任务详情"': detail }));
+    setBuildNotice(submittedResult.status === "completed" ? tr("对话已收入 Wiki") : tr("构建未完成：${reason}", { reason: detail }));
   }, [submittedResult?.id, submittedResult?.status]);
   if (loading && run?.id !== runId) return <Loading label={tr("正在接入知识上下文")} />;
   if (run?.id !== runId && !error) return <Loading label={tr("正在接入知识上下文")} />;
@@ -520,7 +520,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
           prompt: requestText,
           displayPrompt,
           ...selection,
-          title: legacyJourneyTarget ? tr("继续丰富消费旅程") : tr("继续${collaborationModes[activeRun.mode].short}", { "collaborationModes[activeRun.mode].short": collaborationModes[activeRun.mode].short }),
+          title: legacyJourneyTarget ? tr("继续丰富消费旅程") : tr(`继续${collaborationModes[activeRun.mode].short}`),
           sessionId: activeRun.runtimeSessionId,
           contextTopicId: activeRun.contextTopicId,
           knowledgeBaseId: activeRun.knowledgeBaseId,
@@ -589,7 +589,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
       const progress = inProgress ? runActivity(threadRun, { replying: !!visibleDraft, final: !!answer || stream.final, stopping }) : undefined;
       const notes = commentary.length > 0 && <div className="context-run-commentary">{commentary.map(({ id, text }) => <div key={id}><AgentMarkdown text={text} /></div>)}</div>;
       return <section className="context-thread-turn" key={threadRun.id}>
-        <div className={`context-user-message${threadRun.status === "failed" ? " is-failed" : ""}`}><p>{runDisplayPrompt(threadRun)}</p></div>
+        <div className={`context-user-message${threadRun.status === "failed" ? " is-failed" : ""}`}><p>{tr(runDisplayPrompt(threadRun))}</p></div>
 
         {notes && (inProgress ? notes : <details className="context-run-process">
           <summary><Icon name="down" size={14} />{tr("运行过程")}</summary>

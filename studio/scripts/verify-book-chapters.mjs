@@ -1,4 +1,3 @@
-import { expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -74,10 +73,14 @@ function pageFindings(expected) {
 try {
   book = await openBook({ locale: flags.locale, width: flags.width ? Number(flags.width) : undefined, height: flags.height ? Number(flags.height) : undefined, seed: seedDream });
   main = book.main;
-  const { stage, tab, settled } = book;
+  const { tab, settled } = book;
   const events = [];
   main.on('pageerror', error => events.push({ kind: 'script error', detail: error.message.slice(0, 200) }));
-  main.on('console', message => { if (message.type() === 'error') events.push({ kind: 'console error', detail: message.text().slice(0, 200) }); });
+  main.on('console', message => {
+    if (message.type() === 'error') events.push({ kind: 'console error', detail: message.text().slice(0, 200) });
+    // 英文走查打开了缺译警告：经过 t() 却没有英文的字符串都算缺陷。
+    if (message.type() === 'warning' && message.text().startsWith('[i18n] missing en:')) events.push({ kind: 'missing English', detail: message.text().slice(0, 200) });
+  });
   main.on('response', response => { const url = new URL(response.url()); if (url.pathname.startsWith('/api/') && response.status() >= 400) events.push({ kind: 'failed request', detail: `${response.request().method()} ${url.pathname}${url.search} → ${response.status()}` }); });
   const data = await main.evaluate(sampleIds);
   await mkdir(shots, { recursive: true });

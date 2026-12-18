@@ -88,6 +88,11 @@ export function translateInterpolated(locale: AppLocale, message: string): strin
   return matchTemplate(message) ?? message;
 }
 
+let reportMissing: boolean | undefined;
+// 缺译警告默认只在开发包里打。走查打包后的英文界面时，在 localStorage 里放 twh.i18n.missing=1 就能打开
+// （它不是用户偏好，不进桌面的偏好文件）。
+const reportsMissing = () => reportMissing ??= import.meta.env.DEV || (typeof localStorage !== "undefined" && localStorage.getItem("twh.i18n.missing") === "1");
+
 export function translate(locale: AppLocale, message: string, params?: Record<string, string | number | null | undefined>): string {
   if (!message) return message;
   const known = locale === "en" && Object.prototype.hasOwnProperty.call(enMessages, message);
@@ -96,7 +101,8 @@ export function translate(locale: AppLocale, message: string, params?: Record<st
     const matched = !params ? matchTemplate(message) : undefined;
     if (matched) return matched;
   }
-  if (locale === "en" && import.meta.env.DEV && !warned.has(message)) {
+  // 已经是英文或数字的字符串没有可翻的东西：再送进来一次（tr(t("…"))、演示库的英文标题）不算缺译。
+  if (locale === "en" && CJK.test(message) && reportsMissing() && !warned.has(message)) {
     warned.add(message);
     console.warn(`[i18n] missing en: ${message}`);
   }

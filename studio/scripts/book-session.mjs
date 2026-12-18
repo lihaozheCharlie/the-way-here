@@ -19,6 +19,13 @@ export async function writeLocale(profile, locale) {
   await writeFile(path.join(profile, 'user-preferences.json'), JSON.stringify({ version: 1, values: { 'global:desktop.locale': { value: locale, updatedAt: new Date().toISOString(), source: 'user' } } }));
 }
 
+/** 打包后的界面默认不打缺译警告。英文走查打开它：页面自己从 localStorage 读这个开关，写完重载一遍。 */
+export async function reportMissingEnglish(main) {
+  await main.evaluate(() => localStorage.setItem('twh.i18n.missing', '1'));
+  await main.reload();
+  await main.waitForURL(url => new URL(url).pathname === '/', { timeout: 60000 });
+}
+
 /**
  * 打开一本停在目录页的书。返回 { app, main, origin, stage, tab, settled, close }。
  * seed(root) 在应用启动前往临时工作区里放东西（例如 scripts/dream-fixture.mjs 的一个梦）。
@@ -76,6 +83,7 @@ validation:
     const policy = await main.evaluate(() => fetch('/api/storage/policy').then(response => response.json()));
     if (path.basename(policy.stateRoot) !== createHash('sha256').update(root).digest('hex').slice(0, 16) || path.basename(path.dirname(policy.stateRoot)) !== 'vaults') throw new Error('Unexpected test state location');
     stateRoot = policy.stateRoot;
+    if (locale === 'en') await reportMissingEnglish(main);
     if (width || height) {
       const wanted = { ...(width ? { width } : {}), ...(height ? { height } : {}) };
       const size = await app.evaluate(({ BrowserWindow }, wanted) => ({ ...BrowserWindow.getAllWindows()[0].getNormalBounds(), ...wanted }), wanted);

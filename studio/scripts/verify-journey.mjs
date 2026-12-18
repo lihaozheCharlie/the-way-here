@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { dragRegionFindings } from './drag-regions.mjs';
+import { reportMissingEnglish } from './book-session.mjs';
 
 // 「旅人手记」的走查：像一个人那样把常用的几条路走一遍，数一路上出了什么错。每一步先做事、等它该出现的东西出现、
 // 截一张图，再查这一页；哪一步没走成自己就算一个错，接着往下走。
@@ -57,6 +58,8 @@ function watch(page) {
     const status = /^Failed to load resource: the server responded with a status of (\d+)/.exec(message.text());
     // 接口没回来好事，浏览器自己也会打一行；那一条已经按「failed request」数过，不重复。
     if (message.type() === 'error' && !(status && Number(status[1]) >= 400 && new URL(message.location().url).pathname.startsWith('/api/'))) events.push({ page, kind: 'console error', detail: message.text().slice(0, 200) });
+    // 英文走查打开了缺译警告：经过 t() 却没有英文的字符串都算缺陷。
+    if (message.type() === 'warning' && message.text().startsWith('[i18n] missing en:')) events.push({ page, kind: 'missing English', detail: message.text().slice(0, 200) });
   });
   page.on('response', response => {
     const url = new URL(response.url());
@@ -312,6 +315,7 @@ validation:
   main = await app.firstWindow();
   watch(main);
   await main.waitForURL(url => new URL(url).pathname === '/', { timeout: 60000 });
+  if (flags.locale === 'en') await reportMissingEnglish(main);
   origin = new URL(main.url()).origin;
   const policy = await main.evaluate(() => fetch('/api/storage/policy').then(response => response.json()));
   if (path.basename(policy.stateRoot) !== createHash('sha256').update(root).digest('hex').slice(0, 16) || path.basename(path.dirname(policy.stateRoot)) !== 'vaults') throw new Error('Unexpected test state location');
