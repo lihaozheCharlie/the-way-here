@@ -19,7 +19,7 @@ import { access, mkdir, realpath, readFile, rmdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { localRoute, allowedExternal, trustedSender } from './policy.mjs';
 import { isRevealAllowed } from './reveal-path.mjs';
-import { t, getLocale, setLocale, readPersistedLocale, persistLocale } from './locale.mjs';
+import { t, getLocale, setLocale, readPersistedLocale, persistLocale, getAppearance, setAppearance } from './locale.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studio = path.resolve(here, '../../..');
 const windows = new Set();
@@ -134,6 +134,14 @@ function showAppearanceIcon(appearance) {
   app.dock?.setIcon(image);
   app.setAboutPanelOptions({ applicationName: 'The Way Here', iconPath });
 }
+// 外观换了：程序坞图标和关于面板跟着换；英文在两种外观下是两份表，菜单和托盘的措辞要重建才换过来。
+function followAppearance() {
+  const next = appearanceOf();
+  showAppearanceIcon(next);
+  if (next === getAppearance()) return;
+  setAppearance(next);
+  installMenu();
+}
 
 function registerIPC() {
   ipcMain.on('desktop:preference', (event, operation, key, value, source) => {
@@ -143,7 +151,7 @@ function registerIPC() {
       event.returnValue = { value: operation === 'get' ? userPreferences.get(workspace, key) : userPreferences.set(workspace, key, value, source) };
       if (operation === 'set') {
         for (const win of windows) if (!win.isDestroyed()) win.webContents.send('desktop:preference-changed', key);
-        if (key === 'desktop.appearance') showAppearanceIcon(appearanceOf());
+        if (key === 'desktop.appearance') followAppearance();
       }
     } catch (error) { event.returnValue = { error: error.message }; }
   });
@@ -353,6 +361,8 @@ app.whenReady().then(async () => {
   userPreferences = new UserPreferences(app.getPath('userData'));
   workspace = await chooseWorkspace(); if (!workspace) return app.quit();
   workspace = await realpath(workspace);
+  // 选好工作区才知道外观；之后的对话框、菜单和托盘都按它取英文。
+  setAppearance(appearanceOf());
   runtimeClient = await startRuntime();
   origin = `https://workspace-${createHash('sha256').update(workspace).digest('hex').slice(0,20)}.localhost`;
   session.defaultSession.protocol.handle('https', async (request) => {

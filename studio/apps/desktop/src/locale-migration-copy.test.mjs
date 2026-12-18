@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setLocale, t } from './locale.mjs';
+import { setAppearance, setLocale, t } from './locale.mjs';
 
 const main = readFileSync(new URL('./main.mjs', import.meta.url), 'utf8');
 /** The template main.mjs really hands to t(), looked up by a fragment of its text. Copying the
@@ -19,9 +19,13 @@ test('migration dialogs fill destination and summary into the English copy', () 
   try {
     assert.equal(t(dialog('将移动：'), { destination, summary: 'demo library · 12 records' }),
       `Destination: ${destination}\n\nMoving:\ndemo library · 12 records\n\nStaying put: other libraries, the demo library, conversation history, task snapshots, recording caches, and AI configuration.`);
-    assert.equal(t(dialog('内容已复制到'), { destination }),
-      `Content was copied to ${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy. To maintain this library from another Mac as well, choose “Open an existing library” when creating a library there and pick the same folder.`);
-  } finally { setLocale('zh'); }
+    // 这句话指着界面上的按钮，两种外观叫法不一样（笔记本 / 知识库），英文各自都要有。
+    const copied = `Content was copied to ${destination}. The app will restart to use the new location. The original folder is kept as a recovery copy. To maintain this library from another Mac as well, choose “Open an existing library” when creating a library there and pick the same folder.`;
+    setAppearance('book');
+    assert.equal(t(dialog('新建笔记本时选择'), { destination }), copied);
+    setAppearance('default');
+    assert.equal(t(dialog('新建知识库时选择'), { destination }), copied);
+  } finally { setLocale('zh'); setAppearance('default'); }
 });
 
 test('opening a folder another Mac used fills its destination and summary', () => {

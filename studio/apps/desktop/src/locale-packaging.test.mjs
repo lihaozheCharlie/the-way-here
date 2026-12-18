@@ -21,9 +21,14 @@ test('packaged locale boots without web source files and retains native English 
     locale.setLocale('en');
     assert.equal(locale.t('偏好设置…'),'Preferences…');
     assert.equal(locale.t('发现新版本 \${version}',{version:'0.1.5'}),'Version 0.1.5 is available');
+    // 手记外观的英文是另一份表，正式包里也要带上。
+    locale.setAppearance('book');
+    assert.equal(locale.t('打开已有笔记本'),'Open an existing library');
     locale.setLocale('zh');assert.equal(locale.t('偏好设置…'),'偏好设置…');
   `],{encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
-  const catalog=JSON.parse(await readFile(path.join(resources,'locales/en-messages.json'),'utf8'));
-  assert.ok(Object.keys(catalog).length>1000);
+  for(const file of ['en-messages','book-en-messages']) {
+    const catalog=JSON.parse(await readFile(path.join(resources,`locales/${file}.json`),'utf8'));
+    assert.ok(Object.keys(catalog).length>1000,file);
+  }
 });
