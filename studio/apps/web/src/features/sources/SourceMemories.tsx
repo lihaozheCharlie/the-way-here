@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { photoAssetUrl, type PhotoMemory, type VaultInfo } from "@the-way-here/shared";
 import { useApi } from "../../shared/use-api";
+import { useAppearance } from "../../shared/appearance";
 import { useDemoJsonText, useI18n } from "../../shared/i18n";
 import { Icon } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
@@ -33,6 +34,7 @@ export function SourceMemoryCards({ records, revision, onOpen }: { records: Sour
 
 export function SourceMemoryDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const { t } = useI18n();
+  const [appearance] = useAppearance();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -45,8 +47,9 @@ export function SourceMemoryDialog({ title, onClose, children }: { title: string
     if (!dialog.open) dialog.show();
     document.body.style.overflow = "hidden";
     // 书的右侧挂着页签、顶上是齿轮，任何弹层开着时页签都要点得到：弹窗让开它们，摆在剩下的地方。
-    // 不在书里时用样式表里原来的位置。
+    // 默认外观用样式表里原来的位置。
     const keepClear = () => {
+      if (appearance !== "book") return;
       const tabs = document.querySelector("#main-navigation");
       if (!tabs || !tabs.getBoundingClientRect().width) return;
       const gear = document.querySelector(".ltabs .gear");
@@ -69,7 +72,7 @@ export function SourceMemoryDialog({ title, onClose, children }: { title: string
       document.body.style.overflow = previousOverflow;
       if (opener?.isConnected && restoreFocus) opener.focus();
     };
-  }, []);
+  }, [appearance]);
   return createPortal(<dialog ref={dialogRef} className="source-memory-dialog organized-sources-page" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <header className="source-memory-dialog-header"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label={t("关闭${title}", { title })} onClick={onClose}><Icon name="close" size={20} /></button></header>
     <div className="source-memory-dialog-body">{children}</div>

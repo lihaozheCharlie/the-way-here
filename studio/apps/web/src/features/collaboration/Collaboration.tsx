@@ -1,7 +1,7 @@
 import { useUpdateGuard } from "../../shared/update-readiness";
 import { isTerminalRunStatus } from "@the-way-here/shared";
 import { TextArea, VoiceInputForTextArea } from "../../shared/form-controls";
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { ColumnRefs } from "../../shared/book/paging";
 import type { AgentApprovalDecision, AgentOutputTarget, DeletedAgentConversation, SourceRunContext, VaultInfo, WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
@@ -11,7 +11,9 @@ import { resizeComposerTextarea } from "../../shared/composer-input";
 import { Icon, Loading } from "../../shared/ui";
 import { useDismissLayer } from "../../shared/use-dismiss-layer";
 import { useRememberedWindow } from "../../shared/use-remembered-preview";
+import { useAppearance } from "../../shared/appearance";
 import { AgentComposerSettings, reasoningLabel, useAgentSelection, type AgentSettingsController } from "./AgentSettings";
+import { AgentComposerSettings as BookAgentComposerSettings } from "./BookAgentSettings";
 import { AgentAnswer, AgentMarkdown } from "./AgentAnswer";
 import { JOURNEY_WRAP_UP_DISPLAY_PROMPT, JOURNEY_WRAP_UP_PROMPT, agentContextIdentity, attachedContextPrompt, boundAgentThreadForPage, boundAgentThreadForTopic, collaborationModes, contextPrompt, groupAgentThreads, isJourneyWrapUpRun, pendingSubmissionFor, plainPreview, resolveAgentAutoSubmission, resolveComposerMode, resolveRunContext, continuationModelSelection, runCommentary, runDisplayPrompt, runFinalAnswer, shouldSubmitAgentInput, visibleAgentAnswer, type AgentAttachedContext, type AgentAutoSubmission, type AgentContext, type AgentThread, type OpenContextAgentRequest } from "./model";
 import { runActivity } from "./run-activity";
@@ -45,6 +47,12 @@ function ModePicker({ mode, onChange }: { mode: ConversationMode; onChange: (mod
 function modelChipLabel(agent: AgentSettingsController): string {
   const model = agent.runtimeId === "codex" ? agent.codexModels.find((entry) => entry.id === agent.model)?.displayName || agent.model : agent.selectedThirdPartyModel.displayName;
   return `${model} · ${reasoningLabel(agent.effort)}`;
+}
+
+/** 对话里的模型按钮和它的设置面板跟着外观走：默认外观是 main 的对话框，手记是活页纸；读设置、保存是同一份逻辑。 */
+function AppearanceAgentComposerSettings(props: ComponentProps<typeof AgentComposerSettings>) {
+  const [appearance] = useAppearance();
+  return appearance === "book" ? <BookAgentComposerSettings {...props} /> : <AgentComposerSettings {...props} />;
 }
 
 function submitAgentFormOnEnter(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
@@ -308,15 +316,17 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
 
   const selectedRun = runList?.find((candidate) => candidate.id === runId);
   const { t, locale } = useI18n();
+  const [appearance] = useAppearance();
   const panelTitle = !runId && view === "history" ? t("聊过的事") : t("一起往下想");
   const conversationTitle = attachedContext?.title || (selectedRun?.contextTopicId ? runList?.filter((item) => item.contextTopicId === selectedRun.contextTopicId).at(-1)?.title.replace(/^处理：/, "") : undefined);
   const lookingAt = !runId && view === "history" ? panelTitle : conversationTitle || context.scope;
   const closeDock = () => embedded ? startNewQuestion() : new URLSearchParams(window.location.search).has("detached") ? window.close() : window.dispatchEvent(new Event("hide-inspector"));
   const submitDisabled = submitting || (mode !== "validate" && !draft.trim()) || vaultLoading || (mode !== "validate" && agent.loading) || !vault?.agentAvailable;
   const offline = !vaultLoading && !vault?.agentAvailable;
-  // 没连上 AI：开头就说清楚并给一条路，不问「想从哪里开始？」，输入框也不请人打字。
-  const offlineHero = offline && !attachedContext && mode !== "validate" && !outputTarget;
-  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" readOnly={offline} value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : offline ? t("连上 AI 助手后，就能在这里说话") : t("想从哪里开始？")} rows={1} />;
+  // 手记在没连上 AI 时开头就说清楚并给一条路，不问「想从哪里开始？」，输入框也不请人打字；默认外观照 main 的来。
+  const offlineReadOnly = appearance === "book" && offline;
+  const offlineHero = offlineReadOnly && !attachedContext && mode !== "validate" && !outputTarget;
+  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" readOnly={offlineReadOnly} value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : offlineReadOnly ? t("连上 AI 助手后，就能在这里说话") : t("想从哪里开始？")} rows={1} />;
   const sendButton = <button type="submit" className="context-agent-send" disabled={submitDisabled} aria-label={submitting ? t("正在开始") : t(collaborationModes[mode].action)} title={submitting ? t("正在开始…") : t(collaborationModes[mode].action)}><Icon name="up" size={16} /></button>;
 
   return <>
@@ -348,7 +358,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
           <div className="context-agent-composer">
             <div className={`text-field-shell context-composer-shell agent-composer-stacked${mode === "validate" ? " validate" : ""}`}>
               {embedded ? <div className="agent-composer-line">{promptInput}{sendButton}</div> : promptInput}
-              <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{mode !== "validate" && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right">{mode !== "validate" && <AgentComposerSettings id={`context-ai-${context.pageId || context.scope}`} agent={agent} label={modelChipLabel(agent)} />}{mode !== "validate" && <VoiceInputForTextArea textareaRef={textareaRef} />}{embedded ? null : sendButton}</div></div>
+              <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{mode !== "validate" && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right">{mode !== "validate" && <AppearanceAgentComposerSettings id={`context-ai-${context.pageId || context.scope}`} agent={agent} label={modelChipLabel(agent)} />}{mode !== "validate" && <VoiceInputForTextArea textareaRef={textareaRef} />}{embedded ? null : sendButton}</div></div>
             </div>
             {(mode !== "auto" || outputTarget?.kind === "photo-memory" || outputTarget?.kind === "journey-report") && <p className="context-agent-boundary">{outputTarget?.kind === "photo-memory" ? t("只保存对话或故事草稿；回到讲故事后收进理解") : outputTarget?.kind === "journey-report" ? t("Wiki 仅检索；本轮只更新消费旅程报告") : t(collaborationModes[mode].boundary)}</p>}
             {error && <p className="context-agent-error" role="alert">{tr(error)}</p>}
@@ -362,9 +372,10 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
 
 function AgentHistory({ threads, loading, error, knowledgeBaseName, onOpen, onNew, onDelete }: { threads: AgentThread[]; loading: boolean; error?: string; knowledgeBaseName?: string; onOpen: (id: string) => void; onNew: () => void; onDelete: (thread: AgentThread) => Promise<void> }) {
   const { t } = useI18n();
+  const [appearance] = useAppearance();
   const [deleteTarget, setDeleteTarget] = useState<AgentThread>();
   return <section className="context-agent-history">
-    <p className="context-history-scope">{knowledgeBaseName ? t("这些对话只留在「${name}」。", { name: knowledgeBaseName }) : t("这里只显示当前笔记本里的对话。")}</p>
+    <p className="context-history-scope">{knowledgeBaseName ? t("这些对话只留在「${name}」。", { name: knowledgeBaseName }) : appearance === "book" ? t("这里只显示当前笔记本里的对话。") : t("这里只显示当前个人空间里的对话。")}</p>
     {loading ? <Loading label={t("正在整理对话历史")} /> : error ? <div className="context-history-empty"><b>{t("暂时无法读取对话历史")}</b><p>{tr(error)}</p></div> : threads.length ? <div className="context-history-list">{threads.map((thread) => {
       const answer = runFinalAnswer(thread.latest);
       const title = tr(runDisplayPrompt(thread.runs[0]!));
@@ -639,7 +650,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
       <label className="sr-only" htmlFor={`context-run-reply-${run.id}`}>{active ? tr("再补充一句") : tr("沿着这件事继续聊")}</label>
       <div className="text-field-shell context-composer-shell agent-composer-stacked">
         {lined ? <div className="agent-composer-line">{replyInput}{replyAction}</div> : replyInput}
-        <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{!isJourneyConversation && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right"><AgentComposerSettings id={`context-reply-ai-${run.id}`} agent={agent} runtimeId={activeRun.runtimeId} label={modelChipLabel(agent)} />{!(active && legacyJourneyConversation) && <VoiceInputForTextArea textareaRef={replyTextareaRef} />}{lined ? null : replyAction}</div></div>
+        <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{!isJourneyConversation && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right"><AppearanceAgentComposerSettings id={`context-reply-ai-${run.id}`} agent={agent} runtimeId={activeRun.runtimeId} label={modelChipLabel(agent)} />{!(active && legacyJourneyConversation) && <VoiceInputForTextArea textareaRef={replyTextareaRef} />}{lined ? null : replyAction}</div></div>
       </div>
     </form>}
     {buildWindow.open && <button type="button" className="agent-build-scrim" aria-label={tr("关闭弹窗")} tabIndex={-1} onClick={buildWindow.hide} />}

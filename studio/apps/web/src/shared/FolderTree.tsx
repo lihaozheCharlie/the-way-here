@@ -5,6 +5,7 @@ import type { SourceFolderSummary, VaultInfo } from "@the-way-here/shared";
 import { api } from "../api";
 import { useApi } from "./use-api";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
+import { useAppearance } from "./appearance";
 import { Icon } from "./ui";
 import { useDismissLayer } from "./use-dismiss-layer";
 import "./folder-tree.css";
@@ -41,6 +42,7 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<{ node: SourceFolderSummary; x: number; y: number }>();
   const [trashTarget, setTrashTarget] = useState<SourceFolderSummary>();
+  const [appearance] = useAppearance();
   const menuRef = useRef<HTMLDivElement>(null);
   useDismissLayer(Boolean(menu), () => { setMenu(undefined); focus(menu?.node.path || selected); }, { element: menuRef });
   const storageKey = `the-way-here.folder-tree.${vault?.knowledgeBaseId || ""}`;
@@ -129,6 +131,7 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
         if (!path) return;
         await api(`/api/source-connections/${connectionId}/reconnect`, { method: "POST", body: JSON.stringify({ knowledgeBaseId: vault?.knowledgeBaseId, path }) });
       } else if (action !== "reload") {
+        if (action === "trash" && appearance !== "book" && !window.confirm(tr("将「${p0}」及其中的所有文件移到废纸篓？", { "p0": node.label || node.path }))) return;
         await api("/api/sources/folder-action", { method: "POST", body: JSON.stringify({ folder: node.path, action, modifiedAt: node.modifiedAt, knowledgeBaseId: vault?.knowledgeBaseId }) });
       }
       if (action === "trash" || action === "remove") onSelect(folderParent(node.path));
@@ -186,7 +189,7 @@ export function FolderTree({ selected, onSelect, revision = 0, counts, total = 0
     {!(menu.node.external && !folderParent(menu.node.path)) && <button type="button" role="menuitem" onClick={() => { setEditing({ parent: folderParent(menu.node.path), node: menu.node }); setName(menu.node.label || menu.node.path.split("/").at(-1)!); setMenu(undefined); }}>{tr("重命名")}</button>}
     <button type="button" role="menuitem" onClick={() => void action(menu.node, "reveal")}>{tr("在 Finder 中显示")}</button>
     {menu.node.external && !folderParent(menu.node.path) && <button type="button" role="menuitem" onClick={() => void action(menu.node, "reload")}>{tr("重新读取")}</button>}
-    <hr />{menu.node.external && !folderParent(menu.node.path) ? <><button type="button" role="menuitem" className="danger" onClick={() => void action(menu.node, "remove")}>{tr("从列表移除")}</button><small>{tr("只移除入口，不会删除磁盘上的文件")}</small></> : <button type="button" role="menuitem" className="danger" onClick={() => askTrash(menu.node)}>{tr("移到废纸篓")}</button>}
+    <hr />{menu.node.external && !folderParent(menu.node.path) ? <><button type="button" role="menuitem" className="danger" onClick={() => void action(menu.node, "remove")}>{tr("从列表移除")}</button><small>{tr("只移除入口，不会删除磁盘上的文件")}</small></> : <button type="button" role="menuitem" className="danger" onClick={() => appearance === "book" ? askTrash(menu.node) : void action(menu.node, "trash")}>{tr("移到废纸篓")}</button>}
   </div>, document.body)}
   {trashTarget && createPortal(<ConfirmDeleteDialog title={tr("将这个文件夹移到废纸篓？")} description={tr("文件夹和其中的所有文件都会一起移到废纸篓。")} itemName={demo.folder(folderLabel(trashTarget))} impact={tr("这些文件之后可以在废纸篓里找回，生活记录里不会再显示它们。")} confirmLabel={tr("移到废纸篓")} onClose={() => setTrashTarget(undefined)} onConfirm={() => action(trashTarget, "trash")} />, document.body)}</>;
 }
