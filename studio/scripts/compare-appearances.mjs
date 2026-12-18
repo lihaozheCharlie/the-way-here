@@ -104,8 +104,8 @@ function diffUnordered(reference, attempt) {
 const copyable = source => !['.runtime', '__pycache__', '.DS_Store', 'node_modules'].includes(path.basename(source));
 async function startServer(studioDir, webDir, vaultSource, engineSource) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-compare-')));
-  await cp(vaultSource, path.join(root, 'vault/demo'), { recursive: true, filter: copyable });
-  await cp(engineSource, path.join(root, 'knowledge-engine'), { recursive: true, filter: copyable });
+  await cp(vaultSource, path.join(root, 'vault/demo'), { recursive: true, preserveTimestamps: true, filter: copyable });
+  await cp(engineSource, path.join(root, 'knowledge-engine'), { recursive: true, preserveTimestamps: true, filter: copyable });
   await writeFile(path.join(root, 'AGENTS.md'), 'Anonymous comparison workspace.');
   await writeFile(path.join(root, 'the-way-here.config.yaml'), `version: 3
 defaultKnowledgeBase: demo
