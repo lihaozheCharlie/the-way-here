@@ -17,7 +17,7 @@ createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries=
   await writeFile(html,`<html lang="zh-CN"><meta charset="utf-8"><div id="root"></div><script type="module" src="/${name}.tsx"></script></html>`);
   server=await createServer({root:web,server:{host:'127.0.0.1',port:0,strictPort:false,open:false},logLevel:'error'});await server.listen();
   const port=server.httpServer.address().port,url=`http://127.0.0.1:${port}/${name}.html`;console.log(`Verification listener: ${port}`);
-  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1440,height:900}});
+  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1440,height:900}});await page.addInitScript(()=>localStorage.setItem('desktop.appearance','book'));
   page.setDefaultTimeout(10000);const errors=[],requests=[],actions=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{window.agentRequests=[];window.addEventListener('open-context-agent',e=>window.agentRequests.push(e.detail));window.desktop={chooseSourceDirectory:async()=>'/anonymous/笔记'};});
   const make=(title,folder,date,channel)=>({id:folder+'/'+title,title,relativePath:`sources/${folder}/${title}.md`,modifiedAt:`${date}T00:00:00Z`,isSource:true,category:'sources',importChannel:channel,properties:{},tags:[],aliases:[],locations:[],sources:[],sections:[],outgoingLinks:[],incomingLinks:[],excerpt:'匿名摘要，正文有另一个搜索词。'});

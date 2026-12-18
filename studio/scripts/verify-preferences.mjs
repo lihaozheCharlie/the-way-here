@@ -1,4 +1,5 @@
 import { _electron as electron, expect } from '@playwright/test';
+import { writeBookAppearance } from './book-session.mjs';
 import { mkdtemp, cp, writeFile, readFile, rm, realpath, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import os from 'node:os';import path from 'node:path';import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ let app,stateRoot;const observed=new Set();
 const env={...process.env,THE_WAY_HERE_VAULT:root,THE_WAY_HERE_KNOWLEDGE_BASE:'demo'};delete env.ELECTRON_RUN_AS_NODE;delete env.THE_WAY_HERE_DEV;
 async function launch(){
  let page;
+ await writeBookAppearance(profile);
  if(installedApp){
   app=await launchInstalledApp(path.join(installedApp,'Contents/MacOS/The Way Here'),profile,env);
   page=app.page;

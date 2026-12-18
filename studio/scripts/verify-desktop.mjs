@@ -1,4 +1,5 @@
 import { _electron as electron, expect } from '@playwright/test';
+import { writeBookAppearance } from './book-session.mjs';
 import { cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -45,6 +46,7 @@ validation:
   delete env.THE_WAY_HERE_DESKTOP_TOKEN;
   delete env.ELECTRON_RUN_AS_NODE;
   const profile = path.join(root, 'profile');
+  await writeBookAppearance(profile);
   const launch = () => installedExecutable
     ? launchInstalledApp(installedExecutable, profile, env)
     : electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${profile}`], env, timeout: 60000 });

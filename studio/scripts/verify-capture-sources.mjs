@@ -79,6 +79,7 @@ validation:
   stateRoot = policy.stateRoot;
   browser = await chromium.launch({ headless: true, channel: 'chrome' }).catch(() => chromium.launch({ headless: true }));
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await context.addInitScript(() => localStorage.setItem('desktop.appearance', 'book'));
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
@@ -260,7 +261,7 @@ validation:
   await page.evaluate(()=>{window.__photoTest.delay=0;});await button('搜索照片').click();await expect(boxes).toHaveCount(35);
   await page.setViewportSize({width:1024,height:1000});await page.screenshot({path:path.join(captures,'desktop-1024.png'),animations:'disabled'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
-  const other=await browser.newContext({viewport:{width:1440,height:1000}}),otherPage=await other.newPage();await otherPage.goto(origin);await expect(otherPage.getByRole('tab',{name:/找照片/})).toHaveCount(0);await other.close();
+  const other=await browser.newContext({viewport:{width:1440,height:1000}});await other.addInitScript(()=>localStorage.setItem('desktop.appearance','book'));const otherPage=await other.newPage();await otherPage.goto(origin);await expect(otherPage.getByRole('tab',{name:/找照片/})).toHaveCount(0);await other.close();
   if(process.env.TWH_CAPTURE_DESIGN) {
     const reference=await browser.newPage({viewport:{width:1024,height:1000}});
     await reference.route('https://**',route=>route.fulfill({contentType:'image/jpeg',body:Buffer.from(picture.split(',')[1],'base64')}));

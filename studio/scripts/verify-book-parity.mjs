@@ -76,7 +76,7 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: 'chrome' }).catch(() => chromium.launch({ headless: true }));
 const context = await browser.newContext({ viewport: { width, height } });
 // 模型引导第一次进「此刻」会弹出来挡住页面；它有自己的验收，这里当作已经点过「不再提醒我」。
-await context.addInitScript(() => localStorage.setItem("the-way-here.model-onboarding.dismissed", "true"));
+await context.addInitScript(() => { localStorage.setItem("the-way-here.model-onboarding.dismissed", "true"); localStorage.setItem("desktop.appearance", "book"); });
 const [mockup, app, sheet] = await Promise.all([context.newPage(), context.newPage(), context.newPage()]);
 const report = {};
 

@@ -305,7 +305,7 @@ validation:
   if (flags.locale) {
     await mkdir(profile, { recursive: true });
     await writeFile(path.join(profile, 'locale.json'), JSON.stringify({ locale: flags.locale }));
-    await writeFile(path.join(profile, 'user-preferences.json'), JSON.stringify({ version: 1, values: { 'global:desktop.locale': { value: flags.locale, updatedAt: new Date().toISOString(), source: 'user' } } }));
+    await writeFile(path.join(profile, 'user-preferences.json'), JSON.stringify({ version: 1, values: { 'global:desktop.locale': { value: flags.locale, updatedAt: new Date().toISOString(), source: 'user' }, 'global:desktop.appearance': { value: 'book', updatedAt: new Date().toISOString(), source: 'user' } } }));
   }
   const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', TWH_APP_CACHE_ROOT: path.join(root, 'cache') };
   delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN; delete env.ELECTRON_RUN_AS_NODE;

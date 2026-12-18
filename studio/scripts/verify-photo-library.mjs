@@ -1,4 +1,5 @@
 import { _electron as electron, expect } from '@playwright/test';
+import { writeBookAppearance } from './book-session.mjs';
 import { cp, mkdir, mkdtemp, writeFile, readFile, rm, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,6 +31,7 @@ try {
   const configPath = path.join(root, 'the-way-here.config.yaml');
   await writeFile(configPath, (await readFile(configPath, 'utf8')).replace('agents:\n', '  other:\n    name: 匿名第二空间\n    paths:\n      wiki: vault/other/wiki\n      sources: vault/other/sources\nagents:\n'));
   const fixture = 'data:image/jpeg;base64,' + (await readFile(path.join(root, 'vault/demo/sources/.photo-memories/demo-hangzhou-photo-2022/photo-1.jpg'))).toString('base64');
+  await writeBookAppearance(path.join(root, 'electron'));
   application = await electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${path.join(root, 'electron')}`], env: { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo' }, timeout: 60_000 });
   const page = await application.firstWindow({ timeout: 60_000 });
   await page.waitForLoadState('domcontentloaded');

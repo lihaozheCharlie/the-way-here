@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from '@playwright/test';
-import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
@@ -17,6 +17,16 @@ export async function writeLocale(profile, locale) {
   await mkdir(profile, { recursive: true });
   await writeFile(path.join(profile, 'locale.json'), JSON.stringify({ locale }));
   await writeFile(path.join(profile, 'user-preferences.json'), JSON.stringify({ version: 1, values: { 'global:desktop.locale': { value: locale, updatedAt: new Date().toISOString(), source: 'user' } } }));
+}
+
+/** 手记的走查都在手记外观下跑。外观是应用级偏好，应用启动前写进这份临时偏好文件；语言那份已经写过就并进去。 */
+export async function writeBookAppearance(profile) {
+  const file = path.join(profile, 'user-preferences.json');
+  let state = { version: 1, values: {} };
+  try { state = JSON.parse(await readFile(file, 'utf8')); } catch { /* 还没有偏好文件。 */ }
+  state.values['global:desktop.appearance'] = { value: 'book', updatedAt: new Date().toISOString(), source: 'user' };
+  await mkdir(profile, { recursive: true });
+  await writeFile(file, JSON.stringify(state));
 }
 
 /** 打包后的界面默认不打缺译警告。英文走查打开它：页面自己从 localStorage 读这个开关，写完重载一遍。 */
@@ -71,6 +81,7 @@ validation:
   commands: []
 `);
     await writeLocale(profile, locale);
+    await writeBookAppearance(profile);
     if (seed) await seed(root);
     const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', TWH_APP_CACHE_ROOT: path.join(root, 'cache') };
     delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN; delete env.ELECTRON_RUN_AS_NODE;
