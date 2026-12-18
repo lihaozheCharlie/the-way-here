@@ -2938,6 +2938,7 @@ export const enMessages: Record<string, string> = {
   "移到 iPhone 共享位置": "Move to the iPhone shared location",
   "目标位置：${destination}": "Destination: ${destination}",
   "只有在 macOS 上才能与 iPhone 共享知识库。": "A library can be shared with an iPhone only on macOS.",
+  "这个知识库不在 iPhone 共享位置里。": "This library is not in the iPhone shared location.",
   "把当前知识库的内容移到 iCloud 云盘中 The Way Here 的共享文件夹，iPhone 上的 The Way Here 就能记录和阅读同一份知识库。这台 Mac 改用新位置；原目录保留为恢复副本，确认无误后可自行清理。": "Moves this library's content to the shared The Way Here folder in iCloud Drive, so The Way Here on the iPhone can capture into and read the same library. This Mac switches to the new location; the original folder stays as a recovery copy for you to remove once everything looks right.",
   "iPhone": "iPhone",
   "iPhone 上的 The Way Here 只记录和阅读；整理与构建由这台 Mac 完成。": "The Way Here on the iPhone only captures and reads; this Mac organizes and builds.",
