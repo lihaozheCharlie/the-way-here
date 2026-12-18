@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WikiRun } from "@the-way-here/shared";
+import { applyAppearance } from "../../shared/appearance";
 import { BookCompanion } from "./BookCompanion";
 import { bookPageById } from "../../shared/book/registry";
 
@@ -182,6 +183,9 @@ describe("the companion on the desk", () => {
 
   it("has an English name", () => {
     storage.set("desktop.locale", "en");
+    // 「和小柴说话」的英文只在手记的表里；翻译看 <html data-appearance>，这里投影成手记。
+    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
+    applyAppearance("book");
     expect(markup()).toMatch(/aria-label="Talk to Chai"/);
   });
 });

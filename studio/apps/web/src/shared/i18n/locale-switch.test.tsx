@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyAppearance, appearancePreferenceKey } from "../appearance";
+import { BookPreferences } from "../../features/desktop/BookPreferences";
 import { Preferences } from "../../features/desktop/Preferences";
 import { demoTitleLabel } from "./demo-overlay";
 import { DESKTOP_LOCALE_KEY, readStoredLocale, translate } from "./locale";
@@ -33,7 +35,7 @@ describe("locale switch", () => {
     expect(chinese).toContain("中文");
     expect(chinese).toContain("English");
     expect(chinese.indexOf("语言")).toBeLessThan(chinese.indexOf("通知"));
-    expect(chinese.match(/role="switch"/g)).toHaveLength(2);
+    expect(chinese.match(/role="switch"/g)).toHaveLength(1);
 
     const store = installStorage({ [DESKTOP_LOCALE_KEY]: "en" });
     const english = renderToStaticMarkup(<Preferences revision={0} />);
@@ -45,7 +47,7 @@ describe("locale switch", () => {
     expect(english).toContain("English");
     expect(english).toContain("Your own library content is never translated.");
     expect(english).toContain('role="tab"');
-    expect(english.match(/role="switch"/g)).toHaveLength(2);
+    expect(english.match(/role="switch"/g)).toHaveLength(1);
     expect(translate("en", "此刻")).toBe("Now");
     expect(translate("en", "找照片")).toBe("Find photos");
     expect(translate("en", "已有理解")).toBe("Understanding");
@@ -58,5 +60,27 @@ describe("locale switch", () => {
     expect(readStoredLocale()).toBe("zh");
     expect(translate(readStoredLocale(), "此刻")).toBe("此刻");
     expect(renderToStaticMarkup(<Preferences revision={0} />)).toContain("偏好设置");
+  });
+
+  it("renders the notebook's preferences the same way under the notebook's appearance", () => {
+    // 手记外观下跑：存下来的偏好给 useAppearance() 看，<html> 上的投影给翻译看。
+    const store = installStorage({ [appearancePreferenceKey]: "book" });
+    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
+    applyAppearance("book");
+    const chinese = renderToStaticMarkup(<BookPreferences revision={0} />);
+    expect(chinese).toContain("偏好设置");
+    expect(chinese).toContain("语言");
+    expect(chinese.indexOf("语言")).toBeLessThan(chinese.indexOf("通知"));
+    expect(chinese.match(/role="switch"/g)).toHaveLength(2);
+
+    store.set(DESKTOP_LOCALE_KEY, "en");
+    const english = renderToStaticMarkup(<BookPreferences revision={0} />);
+    expect(english).toContain("Preferences");
+    expect(english).toContain("Language");
+    expect(english).toContain("General");
+    expect(english).not.toContain("中文");
+    expect(english).toContain("Your own library content is never translated.");
+    expect(english).toContain('role="tab"');
+    expect(english.match(/role="switch"/g)).toHaveLength(2);
   });
 });

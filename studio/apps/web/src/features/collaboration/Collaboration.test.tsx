@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRuntimeEvent, WikiRun } from "@the-way-here/shared";
+import { applyAppearance } from "../../shared/appearance";
 import { AgentComposerSettings, AiConfiguration, type AgentSettingsController } from "./AgentSettings";
+import { AiConfiguration as BookAiConfiguration } from "./BookAgentSettings";
 import { AgentDock, ContextualRunPanel, useAutoSubmission, type PagedThread } from "./Collaboration";
 import type { AgentAutoSubmission, AgentContext } from "./model";
 import { VoiceInputContext } from "../../shared/voice-input";
@@ -29,14 +31,36 @@ function activityEvents(...payloads: AgentRuntimeEvent[]): WikiRun["events"] {
   return payloads.map((payload, index) => ({ id: String(index), kind: "agent", at: "2026-09-21T00:00:00Z", payload }));
 }
 
+// 对话里的模型按钮两种外观各用一套面板：默认外观是 main 的对话框，手记是活页纸。
+// 手记外观下跑：存下来的偏好给 useAppearance() 看，<html> 上的投影给翻译看；afterEach 还原。
+function showAsBook() {
+  const store = new Map<string, string>([["desktop.appearance", "book"]]);
+  vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); }, clear: () => store.clear(), key: () => null, get length() { return store.size; } });
+  vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
+  applyAppearance("book");
+}
+afterEach(() => { vi.unstubAllGlobals(); });
+
 describe("shared conversation model settings", () => {
-  it.each(["completed", "running", "failed", "interrupted", "validating"] as const)("keeps model settings in the reply composer when %s", (status) => {
+  const statuses = ["completed", "running", "failed", "interrupted", "validating"] as const;
+  const replyPanel = () => renderToStaticMarkup(<MemoryRouter><ContextualRunPanel agent={agent} runId="demo-run" revision={0} runList={[]} onRunId={() => {}} onNew={() => {}} onClose={() => {}} /></MemoryRouter>);
+  it.each(statuses)("keeps model settings in the reply composer when %s", (status) => {
     mocks.useApi.mockReturnValue({ data: fixture(status), loading: false });
-    const html = renderToStaticMarkup(<MemoryRouter><ContextualRunPanel agent={agent} runId="demo-run" revision={0} runList={[]} onRunId={() => {}} onNew={() => {}} onClose={() => {}} /></MemoryRouter>);
+    const html = replyPanel();
     expect(html).toContain('aria-label="AI 设置"');
+    expect(html).toContain('context-reply-ai-demo-run-codex-model');
+    expect(html).toContain('context-reply-ai-demo-run-codex-effort');
   });
-  it("offers model and depth inside the conversation, with the next-turn notice", () => {
-    const html = renderToStaticMarkup(<AiConfiguration id="demo-run" agent={agent} runtimeId="codex" />);
+  it.each(statuses)("keeps the notebook's sheet in the reply composer when %s", (status) => {
+    showAsBook();
+    mocks.useApi.mockReturnValue({ data: fixture(status), loading: false });
+    const html = replyPanel();
+    expect(html).toContain('aria-label="AI 设置"');
+    expect(html).not.toContain('context-reply-ai-demo-run-codex-model');
+  });
+  it("offers model and depth inside the notebook's conversation, with the next-turn notice", () => {
+    showAsBook();
+    const html = renderToStaticMarkup(<BookAiConfiguration id="demo-run" agent={agent} runtimeId="codex" />);
     expect(html).toContain('aria-label="选择 Agent 运行方式"');
     expect(html).toContain('aria-label="思考深度"');
     expect(html).toContain("调整从下一轮生效");
@@ -92,7 +116,12 @@ describe("shared conversation model settings", () => {
   it("uses the same settings control for new chats without a runtime restriction", () => {
     const html = renderToStaticMarkup(<MemoryRouter><AgentComposerSettings id="new-chat" agent={agent} /></MemoryRouter>);
     expect(html).toContain('aria-label="AI 设置"');
-    const sheet = renderToStaticMarkup(<AiConfiguration id="new-chat" agent={agent} />);
+    expect(html).toContain('new-chat-codex-model');
+    expect(html).not.toContain('role="radio" disabled');
+  });
+  it("offers the notebook's sheet for new chats without a runtime restriction", () => {
+    showAsBook();
+    const sheet = renderToStaticMarkup(<BookAiConfiguration id="new-chat" agent={agent} />);
     expect(sheet).toContain('aria-label="选择 Agent 运行方式"');
     expect(sheet).not.toContain('role="radio" disabled');
   });
