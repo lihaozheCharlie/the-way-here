@@ -1,4 +1,5 @@
 import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { declaredContentBase, loadVaultConfig } from "@the-way-here/wiki-core";
@@ -32,6 +33,7 @@ export interface ExistingKnowledgeBasePlan {
   knowledgeBases: Array<{ id: string; name: string; wiki: string; sources: string; action: ExistingKnowledgeBaseAction }>;
 }
 export interface OpenedKnowledgeBase { opened: Array<{ id: string; name: string }>; knowledgeBaseId: string }
+export interface SharedLocationKnowledgeBase { id: string; name: string; destination: string }
 
 async function readRegistry(configPath: string): Promise<{ source: string; document: YAML.Document; registry: Registry }> {
   let source: string;
@@ -87,6 +89,28 @@ export async function externalKnowledgeBaseIds(vaultRoot: string): Promise<strin
   catch (error) { if (error instanceof KnowledgeBaseRequestError) return []; throw error; }
   const workspace = path.resolve(vaultRoot);
   return Object.entries(registry.knowledgeBases).filter(([, entry]) => !overlaps(workspace, registryBase(vaultRoot, entry, registry.storage))).map(([id]) => id);
+}
+
+/** Libraries of the content roots directly inside `documentsDir` that this device has not registered,
+ * by name. A root without a readable manifest is left out and does not hide the others. */
+export async function listSharedLocationKnowledgeBases(vaultRoot: string, documentsDir: string): Promise<SharedLocationKnowledgeBase[]> {
+  let entries: Dirent[];
+  try { entries = await readdir(documentsDir, { withFileTypes: true }); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
+  let registered: Set<string>;
+  // Without a readable registry nothing found here could be opened.
+  try { registered = new Set(Object.keys((await readRegistry(path.join(vaultRoot, "the-way-here.config.yaml"))).registry.knowledgeBases)); }
+  catch (error) { if (error instanceof KnowledgeBaseRequestError) return []; throw error; }
+  const libraries: SharedLocationKnowledgeBase[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const destination = path.join(documentsDir, entry.name);
+    const manifest = await readContentManifest(destination).catch((error: unknown) => { if (error instanceof ContentManifestError) return undefined; throw error; });
+    for (const [id, { name }] of Object.entries(manifest?.knowledgeBases ?? {})) {
+      if (!registered.has(id)) libraries.push({ id, name, destination });
+    }
+  }
+  return libraries.sort((left, right) => left.name.localeCompare(right.name));
 }
 
 export async function createPersonalKnowledgeBase(vaultRoot: string, requestedName: unknown): Promise<{ id: string; name: string }> {

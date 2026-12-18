@@ -23,6 +23,9 @@ const RETRY_MS = 60_000;
 type Record = { batch: SourceImportBatch; file: SourceImportBatch["files"][number] };
 type Status = { knowledgeBaseId: string; autoBuild: boolean; shared: boolean; waiting: number };
 
+/** The iCloud container the iPhone app reads, as this Mac sees it. The iPhone shares libraries nowhere else. */
+export const iphoneSharedContainer = () => path.join(os.homedir(), "Library", "Mobile Documents", IPHONE_ICLOUD_CONTAINER.replaceAll(".", "~"));
+
 /** Registers what the iPhone saved into the open library and builds it once the Mac is idle.
  * A phone record waits for a build at most once: one that failed returns to “ready” for the
  * person to retry, and is never picked up here again. */
@@ -44,7 +47,7 @@ export class PhoneCaptures {
   async status(): Promise<Status> {
     const bound = bindContentWorkspace(this.knowledge);
     const files = (await new ImportStore(bound).list()).flatMap((batch) => batch.files);
-    const container = path.join(os.homedir(), "Library", "Mobile Documents", IPHONE_ICLOUD_CONTAINER.replaceAll(".", "~"));
+    const container = iphoneSharedContainer();
     return {
       knowledgeBaseId: bound.index.config.knowledgeBaseId,
       autoBuild: bound.index.config.phoneCaptureAutoBuild !== false,
