@@ -73,12 +73,17 @@ export type AgentSettingsController = ReturnType<typeof useAgentSelection>;
 
 export function useAgentSelection(revision: number) {
   const { data: savedSettings, loading: settingsLoading, error: loadError } = useApi<AgentGlobalSettings>("/api/agent-settings", revision);
-  const { data: catalog } = useApi<AgentRuntimeDescriptor[]>("/api/agent-runtimes", revision);
+  const { data: listed } = useApi<AgentRuntimeDescriptor[]>("/api/agent-runtimes", revision);
   const { data: loadedProviders, loading: providersLoading } = useApi<AgentProviderPreset[]>("/api/agent-provider-presets", revision);
-  const runtimes = catalog?.length ? catalog : [fallbackRuntime];
   const providers = loadedProviders?.length ? loadedProviders : [fallbackProvider];
   const [draft, setDraft] = useState<AgentGlobalSettings>(defaultSettings);
   const [baseline, setBaseline] = useState("");
+  // 目录不等任何模型列表，打开应用时不为谁等。选了 Codex 才去取它的模型：那要 Codex 联网，连不上 OpenAI 的网络下要等它超时。
+  // baseline 有了才问：那时设置已经读回来、草稿就是存的那一份，不会因为初始草稿的默认值先去问一下。
+  const wantsCodexModels = Boolean(baseline) && draft.runtimeId === "codex";
+  const { data: withCodexModels, loading: codexModelsLoading } = useApi<AgentRuntimeDescriptor[]>(wantsCodexModels ? "/api/agent-runtimes?models=codex" : "", revision);
+  const catalog = withCodexModels ?? listed;
+  const runtimes = catalog?.length ? catalog : [fallbackRuntime];
   const [apiKey, setApiKey] = useState("");
   const [clearApiKey, setClearApiKey] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -170,9 +175,14 @@ export function useAgentSelection(revision: number) {
 
   function selection(settings = draft): AgentSelection {
     if (settings.runtimeId === "codex") {
-      const option = codexModels.find((entry) => entry.id === settings.codex.model) || codexModels[0]!;
-      const supported = effortsOf(option);
-      return { runtimeId: "codex", model: option.id, effort: supported.includes(settings.codex.effort) ? settings.codex.effort : supported[0]! };
+      const option = codexModels.find((entry) => entry.id === settings.codex.model);
+      // Codex 的真列表还没回来：照设置里存的发，服务端开始任务时会对着真列表核对；不拿备用列表里的模型顶替。
+      // 真列表回来了、存的那个却已经不在里面（下线了）：和以前一样用列表里的第一个。
+      const realListArrived = Boolean(withCodexModels?.some((runtime) => runtime.models.length));
+      if (!option && settings.codex.model && !realListArrived) return { runtimeId: "codex", model: settings.codex.model, effort: settings.codex.effort };
+      const chosen = option ?? codexModels[0]!;
+      const supported = effortsOf(chosen);
+      return { runtimeId: "codex", model: chosen.id, effort: supported.includes(settings.codex.effort) ? settings.codex.effort : supported[0]! };
     }
     return { runtimeId: "pi", model: `global-third-party/${settings.thirdParty.model}`, effort: settings.thirdParty.effort };
   }
@@ -254,6 +264,7 @@ export function useAgentSelection(revision: number) {
     configuredApiKey,
     codexRuntime,
     codexModels,
+    codexModelsLoading,
     codexEfforts,
     runtimeId: activeSelection.runtimeId,
     model: activeSelection.model,
@@ -312,8 +323,9 @@ export function AiConfiguration({ id, agent, runtimeId, heading }: { id: string;
     </div>
 
     {codexSelected ? <div className="ai-config-fields ai-config-fields--codex">
-      <label htmlFor={`${id}-codex-model`}><span>{tr("模型")}</span><SelectInput id={`${id}-codex-model`} value={agent.codexModels.some((entry) => entry.id === draft.codex.model) ? draft.codex.model : agent.codexModels[0]?.id} onChange={(event) => agent.selectCodexModel(event.target.value)}>{agent.codexModels.map((entry) => <option key={entry.id} value={entry.id}>{entry.displayName}</option>)}</SelectInput></label>
+      <label htmlFor={`${id}-codex-model`}><span>{tr("模型")}</span><SelectInput id={`${id}-codex-model`} disabled={agent.codexModelsLoading} value={agent.codexModels.some((entry) => entry.id === draft.codex.model) ? draft.codex.model : agent.codexModels[0]?.id} onChange={(event) => agent.selectCodexModel(event.target.value)}>{agent.codexModels.map((entry) => <option key={entry.id} value={entry.id}>{entry.displayName}</option>)}</SelectInput></label>
       <label htmlFor={`${id}-codex-effort`}><span>{tr("思考深度")}</span><SelectInput id={`${id}-codex-effort`} value={agent.codexEfforts.includes(draft.codex.effort) ? draft.codex.effort : agent.codexEfforts[0]} onChange={(event) => agent.setCodexEffort(event.target.value as AgentReasoningEffort)}>{agent.codexEfforts.map((entry) => <option key={entry} value={entry}>{reasoningLabel(entry)}</option>)}</SelectInput></label>
+      {agent.codexModelsLoading && <p className="ai-config-warning" role="status">{tr("正在读取 Codex 的模型列表…")}</p>}
       {!agent.codexRuntime.available && <p className="ai-config-warning">{tr(agent.codexRuntime.reason || "本机没有可用的 Codex。")}</p>}
     </div> : <div className="ai-config-fields ai-config-fields--third-party">
       <label className="wide" htmlFor={`${id}-provider`}><span>{tr("模型厂商")}</span><SelectInput id={`${id}-provider`} value={agent.selectedProvider.id} onChange={(event) => agent.selectProvider(event.target.value)}>{agent.providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.displayName} · {tr(provider.description)}</option>)}</SelectInput></label>

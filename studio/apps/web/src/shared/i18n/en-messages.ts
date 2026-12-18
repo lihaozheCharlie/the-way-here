@@ -1434,6 +1434,7 @@ export const enMessages: Record<string, string> = {
   "生活记录工作区": "Life records workspace",
   "实线是已标注人物，虚线是待认领人物。点框调整范围，点姓名标签填写人物。": "Solid boxes are named. Dashed boxes are still unclaimed. Click a box to adjust it, and the name label to fill in the person.",
   "使用本机 Codex": "Use Codex on this computer",
+  "正在读取 Codex 的模型列表…": "Reading the Codex model list…",
   "使用本机 Codex 登录与模型能力": "Uses the Codex sign-in and models on this computer",
   "使用称呼": "Use a name",
   "使用第三方模型 API Key": "Use a third-party model API key",

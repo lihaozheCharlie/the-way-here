@@ -27,9 +27,11 @@ export function ProviderKeyLink({ providerId, className, children }: { providerI
 
 export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { revision: number; initialOpen: boolean; onOpenPreferences: () => void }) {
   const { t } = useI18n();
-  const { data: settings } = useApi<AgentGlobalSettings>("/api/agent-settings", revision);
-  const { data: runtimes } = useApi<AgentRuntimeDescriptor[]>("/api/agent-runtimes", revision);
-  const { data: providers } = useApi<AgentProviderPreset[]>("/api/agent-provider-presets", revision);
+  // 配好过模型的人不会再看到这个引导，就不用每次刷新都替它读这三样（打开应用时每个接口都会被读上几遍）。
+  const confirmed = readPreference(confirmedKey) === "true";
+  const { data: settings } = useApi<AgentGlobalSettings>(confirmed ? "" : "/api/agent-settings", revision);
+  const { data: runtimes } = useApi<AgentRuntimeDescriptor[]>(confirmed ? "" : "/api/agent-runtimes", revision);
+  const { data: providers } = useApi<AgentProviderPreset[]>(confirmed ? "" : "/api/agent-provider-presets", revision);
   const codex = runtimes?.find(runtime => runtime.id === "codex");
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"setup" | "leave">("setup");
@@ -44,24 +46,23 @@ export function ModelOnboarding({ revision, initialOpen, onOpenPreferences }: { 
   const previousFocus = useRef<HTMLElement | null>(null);
   const ready = Boolean(settings && runtimes && providers);
   const configured = Boolean(settings?.thirdParty.apiKeyConfiguredProviders.length);
-  const suggestedMode = codex?.available ? "codex" : "api";
 
   useEffect(() => {
     if (!initialOpen || !ready || configured || readPreference(confirmedKey) === "true" || dismissed) return;
-    setMode(suggestedMode);
+    setMode("api");
     const timer = window.setTimeout(() => setOpen(true), 600);
     return () => window.clearTimeout(timer);
-  }, [initialOpen, ready, configured, dismissed, suggestedMode]);
+  }, [initialOpen, ready, configured, dismissed]);
 
   useEffect(() => {
     const show = () => {
       if (configured || dismissed || readPreference(confirmedKey) === "true") return;
-      setMode(suggestedMode);
+      setMode("api");
       setOpen(true);
     };
     window.addEventListener("model-configuration-required", show);
     return () => window.removeEventListener("model-configuration-required", show);
-  }, [configured, dismissed, suggestedMode]);
+  }, [configured, dismissed]);
 
   useEffect(() => {
     if (providers?.length && !providers.some(provider => provider.id === providerId)) setProviderId(providers[0]!.id);
