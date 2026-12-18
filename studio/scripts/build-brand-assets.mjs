@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -31,24 +32,30 @@ await writeFile(path.join(studio, 'apps/desktop/assets/favicon.ico'), faviconIco
 const web = path.join(studio, 'apps/web/public/brand');
 const desktop = path.join(studio, 'apps/desktop/dist');
 await mkdir(web, { recursive: true });
-await mkdir(path.join(desktop, 'app.iconset'), { recursive: true });
+
+// One master yields its untouched SVG for the web, a 1024px dock PNG with a
+// transparent 64px safe area, and every standard macOS icon resolution.
+async function renderIcon(name, iconset, artwork) {
+  await writeFile(path.join(web, `${name}.svg`), artwork);
+  const inner = artwork.replace(/<svg[^>]*>/, '').replace('</svg>', '');
+  const dock = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><g transform="translate(64 64) scale(.875)">${inner}</g></svg>`;
+  await mkdir(path.join(desktop, `${iconset}.iconset`), { recursive: true });
+  // Generate all standard macOS icon resolutions from the same artwork.
+  for (const size of [16, 32, 128, 256, 512]) {
+    for (const scale of [1, 2]) {
+      await sharp(Buffer.from(dock)).resize(size * scale, size * scale).png()
+        .toFile(path.join(desktop, `${iconset}.iconset`, `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`));
+    }
+  }
+  await sharp(Buffer.from(dock)).png().toFile(path.join(desktop, `${name}.png`));
+  return inner;
+}
 
 // Web assets preserve the supplied artwork without stroke or viewBox rewriting.
-await writeFile(path.join(web, 'app-icon.svg'), master);
+const inner = await renderIcon('app-icon', 'app', master);
 await writeFile(path.join(web, 'favicon.svg'), favicon);
 await writeFile(path.join(web, 'favicon.ico'), faviconIco);
 await sharp(Buffer.from(master)).resize(180, 180).png().toFile(path.join(web, 'apple-touch-icon.png'));
-// macOS icons retain a transparent 64px safe area around the supplied tile.
-const inner = master.replace(/<svg[^>]*>/, '').replace('</svg>', '');
-const dock = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><g transform="translate(64 64) scale(.875)">${inner}</g></svg>`;
-// Generate all standard macOS icon resolutions from the same artwork.
-for (const size of [16, 32, 128, 256, 512]) {
-  for (const scale of [1, 2]) {
-    await sharp(Buffer.from(dock)).resize(size * scale, size * scale).png()
-      .toFile(path.join(desktop, 'app.iconset', `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`));
-  }
-}
-await sharp(Buffer.from(dock)).png().toFile(path.join(desktop, 'app-icon.png'));
 // Menu-bar templates omit the tile. Trim transparent margins from the actual
 // artwork so any replacement mark stays visible at the native 18px size.
 const symbol = inner.replace(/<rect\b[^>]*\/\s*>/g, '')
@@ -60,4 +67,14 @@ for (const scale of [1, 2]) {
     fit: 'contain', background: '#00000000',
   }).png().toFile(path.join(desktop, `trayTemplate${scale === 2 ? '@2x' : ''}.png`));
 }
+// The Traveler's Notebook appearance has its own dock icon. app.icns is still
+// built from app.iconset by build-desktop-native.mjs; the notebook icns is built here.
+const book = await readFile(path.join(studio, 'apps/desktop/assets/app-icon-book.svg'), 'utf8');
+await renderIcon('app-icon-book', 'app-book', book);
+// iconutil exists only on macOS, so the web build on other platforms stops before the icns.
+if (process.platform === 'darwin') {
+  const result = spawnSync('iconutil', ['-c', 'icns', path.join(desktop, 'app-book.iconset'), '-o', path.join(desktop, 'app-book.icns')], { stdio: 'inherit' });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+await rm(path.join(desktop, 'app-book.iconset'), { recursive: true });
 console.log('Brand assets generated for web and macOS.');

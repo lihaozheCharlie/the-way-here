@@ -28,6 +28,8 @@ extraResources:
     to: web
   - from: apps/desktop/dist/app-icon.png
     to: native/app-icon.png
+  - from: apps/desktop/dist/app-icon-book.png
+    to: native/app-icon-book.png
   - from: apps/desktop/dist/trayTemplate.png
     to: native/trayTemplate.png
   - from: apps/desktop/dist/trayTemplate@2x.png

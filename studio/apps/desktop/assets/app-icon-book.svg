@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- 皮面：左上是受光面，往右下压暗 -->
+    <radialGradient id="leather" cx=".3" cy=".14" r=".95">
+      <stop offset="0" stop-color="#7a4829"/>
+      <stop offset=".4" stop-color="#62391f"/>
+      <stop offset=".8" stop-color="#4c2b19"/>
+      <stop offset="1" stop-color="#3a2012"/>
+    </radialGradient>
+    <radialGradient id="warm" cx=".24" cy=".16" r=".62">
+      <stop offset="0" stop-color="#ffcf8f" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffcf8f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset=".55" stop-color="#120804" stop-opacity="0"/>
+      <stop offset="1" stop-color="#120804" stop-opacity=".38"/>
+    </linearGradient>
+    <linearGradient id="gutter" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#120804" stop-opacity=".5"/>
+      <stop offset=".09" stop-color="#120804" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="crease" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#120804" stop-opacity="0"/>
+      <stop offset=".35" stop-color="#120804" stop-opacity=".45"/>
+      <stop offset=".5" stop-color="#120804" stop-opacity=".55"/>
+      <stop offset=".72" stop-color="#ffe2b4" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#ffe2b4" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="elastic" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#060607"/>
+      <stop offset=".45" stop-color="#2d2d33"/>
+      <stop offset="1" stop-color="#060607"/>
+    </linearGradient>
+    <path id="cover" d="M12 0H666A34 34 0 0 1 700 34V847A34 34 0 0 1 666 881H12A12 12 0 0 1 0 869V12A12 12 0 0 1 12 0Z"/>
+    <clipPath id="cover-clip">
+      <use href="#cover"/>
+    </clipPath>
+    <filter id="desk-shadow" x="-.2" y="-.2" width="1.4" height="1.4">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#1a0d05" flood-opacity=".38"/>
+    </filter>
+    <filter id="cover-drop" x="-.1" y="-.1" width="1.2" height="1.2">
+      <feDropShadow dx="4" dy="7" stdDeviation="5" flood-color="#120804" flood-opacity=".5"/>
+    </filter>
+    <filter id="band-shadow" x="-.6" y="-.05" width="2.2" height="1.1">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <linearGradient id="label-paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0e6cf"/>
+      <stop offset="1" stop-color="#e4d5b5"/>
+    </linearGradient>
+    <filter id="plate-drop" x="-.1" y="-.15" width="1.2" height="1.35">
+      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#120804" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <!-- 书脊在左，倾角和应用里合上的书一样是 -3 度 -->
+  <g transform="translate(512 512) rotate(-3) translate(-362 -452.5)">
+    <g filter="url(#desk-shadow)">
+      <!-- 纸页：米色纸块，露在封面的右侧和下侧，三道线是纸边 -->
+      <path d="M70 48H690A34 34 0 0 1 724 82V871A34 34 0 0 1 690 905H70A26 26 0 0 1 44 879V74A26 26 0 0 1 70 48Z" fill="#fbf6e6"/>
+      <path d="M70 48H690A34 34 0 0 1 724 82V871A34 34 0 0 1 690 905H70A26 26 0 0 1 44 879V74A26 26 0 0 1 70 48Z" fill="none" stroke="#cdbd98" stroke-width="2"/>
+      <path d="M70 54H690A28 28 0 0 1 718 82V871A28 28 0 0 1 690 899H70A20 20 0 0 1 50 879V74A20 20 0 0 1 70 54Z" fill="none" stroke="#cdbd98" stroke-width="1.6"/>
+      <path d="M70 60H690A22 22 0 0 1 712 82V871A22 22 0 0 1 690 893H70A14 14 0 0 1 56 879V74A14 14 0 0 1 70 60Z" fill="none" stroke="#cdbd98" stroke-width="1.6"/>
+      <path d="M70 66H690A16 16 0 0 1 706 82V871A16 16 0 0 1 690 887H70A8 8 0 0 1 62 879V74A8 8 0 0 1 70 66Z" fill="none" stroke="#cdbd98" stroke-width="1.6"/>
+      <g filter="url(#cover-drop)">
+        <use href="#cover" fill="url(#leather)"/>
+        <g clip-path="url(#cover-clip)">
+          <use href="#cover" fill="url(#edge-shade)"/>
+          <use href="#cover" fill="url(#warm)"/>
+          <use href="#cover" fill="url(#gutter)"/>
+          <use href="#cover" fill="none" stroke="#120804" stroke-opacity=".35" stroke-width="5"/>
+          <use href="#cover" fill="none" stroke="#ffdcb0" stroke-opacity=".32" stroke-width="4"/>
+          <!-- 书脊折痕：一道暗沟，右棱受光 -->
+          <rect x="31" y="0" width="26" height="881" fill="url(#crease)"/>
+        </g>
+        <!-- 缝线：一圈虚线，先画针脚的暗影再画线 -->
+        <rect x="42" y="42" width="616" height="797" rx="20" fill="none" stroke="#120804" stroke-opacity=".55" stroke-width="17" stroke-dasharray="28 19" transform="translate(0 5)"/>
+        <rect x="42" y="42" width="616" height="797" rx="20" fill="none" stroke="#e6c993" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="28 19"/>
+        <!-- 米色纸签，像应用封面上的纸牌那样贴得略斜 -->
+        <g transform="rotate(-1.2 315 450)">
+          <rect x="60.01" y="259.14" width="509.98" height="381.71" rx="14" fill="url(#label-paper)" filter="url(#plate-drop)"/>
+          <rect x="61.51" y="260.64" width="506.98" height="378.71" rx="12.5" fill="none" stroke="#503719" stroke-opacity=".22" stroke-width="1.5"/>
+          <g transform="translate(-80.81 72.68) scale(0.7869)">
+            <path d="M 256 320 L 344 570 Q 392 704 434 599 L 470 509 Q 512 404 554 509 L 590 599 Q 632 704 671 570 L 744 320" fill="none" stroke="#0A7CFF" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="744" cy="320" r="50" fill="#FF7A45"/>
+          </g>
+        </g>
+        <!-- 松紧带：勒过封面上下沿，两侧有阴影 -->
+        <rect x="581" y="-6" width="54" height="912" fill="#060607" opacity=".5" filter="url(#band-shadow)"/>
+        <rect x="588" y="-6" width="40" height="912" fill="url(#elastic)"/>
+      </g>
+    </g>
+  </g>
+</svg>
