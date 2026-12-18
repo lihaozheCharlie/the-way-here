@@ -1,10 +1,14 @@
 import { mkdtemp, mkdir, writeFile, rm, realpath } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { StudioApplication } from "./studio-application.js";
 import { StudioServer } from "./studio-server.js";
 import { stateRootForVault } from "@the-way-here/run-manager";
+
+// 这条用例只看接口都登记上了。/api/vault 会顺带问 Codex 装没装，装了的机器上真会去问 CLI 要模型列表，
+// 网慢时要几十秒；指到一个不存在的程序上，这条用例就不随机器变。
+vi.stubEnv("TWH_CODEX_COMMAND", path.join(os.tmpdir(), "twh-test-without-codex"));
 
 it.each([
   ["desktop", (vaultRoot: string) => StudioApplication.create({ vaultRoot })],
