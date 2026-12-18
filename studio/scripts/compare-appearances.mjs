@@ -131,6 +131,8 @@ validation:
   const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', THE_WAY_HERE_PORT: '0', THE_WAY_HERE_WEB_ROOT: webDir, TWH_APP_CACHE_ROOT: path.join(root, 'cache'), TWH_TEST_STATE_ROOT: path.join(root, 'state'), TWH_CODEX_COMMAND: path.join(root, 'no-codex') };
   delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN;
   const server = spawn(process.execPath, [path.join(studioDir, 'apps/server/dist/index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // 脚本自己出错退出时也把服务带上，不让它留在后台。
+  process.on('exit', () => { if (server.exitCode === null && server.signalCode === null) server.kill('SIGTERM'); });
   let log = '';
   server.stderr.on('data', data => { log += data; });
   const origin = await new Promise((resolve, reject) => {
