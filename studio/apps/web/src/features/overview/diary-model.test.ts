@@ -35,10 +35,21 @@ describe("diary model readiness", () => {
     expect(diaryModelReady(settings("codex"), [])).toBe(false);
   });
 
-  it("reads the settings before answering, and nothing else", async () => {
+  it("reads the settings, then asks for the chosen runtime's models, and nothing else", async () => {
     serve(true);
     expect(await diaryModelReadyNow()).toBe(true);
-    expect(mocks.api.mock.calls.map(call => call[0]).sort()).toEqual(["/api/agent-runtimes", "/api/agent-settings"]);
+    expect(mocks.api.mock.calls.map(call => call[0]).sort()).toEqual(["/api/agent-runtimes?models=codex", "/api/agent-settings"]);
+  });
+
+  it("does not mistake the bare catalog for a runtime without models", async () => {
+    // 服务端的目录不等任何模型列表：没被点名取过的运行方式，models 是空的。照它判断，谁都没法发日记。
+    mocks.api.mockImplementation(async (url: string) => {
+      if (url === "/api/agent-settings") return settings("pi");
+      if (url === "/api/agent-runtimes") return [runtime("codex", true, 0), runtime("pi", true, 0)];
+      if (url === "/api/agent-runtimes?models=pi") return [runtime("codex", true, 0), runtime("pi", true)];
+      throw new Error(`unexpected request: ${url}`);
+    });
+    expect(await diaryModelReadyNow()).toBe(true);
   });
 
   it("says no when nothing is ready", async () => {
