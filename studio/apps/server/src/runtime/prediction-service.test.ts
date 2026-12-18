@@ -12,6 +12,8 @@ import { RunCoordinator } from "./run-coordinator.js";
 import { registerPredictionRoutes } from "../routes/prediction-routes.js";
 import type { AgentRuntimeEnvelope, AgentRuntimeProvider } from "./agent-runtime/types.js";
 import { PredictionService } from "./prediction-service.js";
+// 两个阶段之间服务要重建索引、读规则文件；机器忙的时候会超过 waitFor 默认的 1 秒。给到 5 秒，真卡住时照样会红。
+const settled = <T>(check: () => T | Promise<T>) => vi.waitFor(check, { timeout: 5000 });
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
 const fullReport = JSON.parse(readFileSync(new URL("../../../../test/fixtures/life-prediction.json",import.meta.url),"utf8"));
@@ -55,7 +57,7 @@ describe("prediction lifecycle", () => {
     await service.cancel("demo");
     expect(runtime.interrupt).toHaveBeenCalledWith({ runtimeId: "codex", sessionId: "session1", turnId: "turn" });
     finish(1);
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("failed"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("failed"));
     expect((await service.view("demo")).error).toContain("用户已取消");
     expect(await service.hasActive("demo")).toBe(false);
   });
@@ -92,7 +94,7 @@ describe("prediction lifecycle", () => {
     const wiki=frozen.catalogue.find((p:any)=>!p.isSource);
     const scan={version:2,facets:["health","work","play","love"].map(id=>({id,level:3,reason:"具体经历与背景充分",gaps:[],evidence:[{pageId:wiki.pageId,quote:"一次具体选择与复盘结论。"}]}))};
     finish(1,JSON.stringify(scan));
-    await vi.waitFor(async()=>expect((await service.view("demo")).understanding.scanStatus).toBe("ready"));
+    await settled(async()=>expect((await service.view("demo")).understanding.scanStatus).toBe("ready"));
     expect((await service.view("demo")).understanding).toMatchObject({unlocked:true,stale:false});
     await writeFile(predictionSkill,(await readFile(predictionSkill,"utf8"))+"\n预测规则更新");
     expect((await service.view("demo")).understanding.stale).toBe(false);
@@ -101,7 +103,7 @@ describe("prediction lifecycle", () => {
     expect(predictionPrompt).toContain("PREDICTION_ONLY_SENTINEL");
     expect(predictionPrompt).not.toContain("SCAN_ONLY_SENTINEL");
     finish(2);
-    await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
     const scanBeforeUpdate = await readFile(scanSkill,"utf8");
     await writeFile(scanSkill,scanBeforeUpdate+"\n扫描规则更新");
     const after=await service.view("demo");
@@ -149,12 +151,12 @@ describe("prediction lifecycle", () => {
     result.evidence[0].quote = quote;
     finish(1, JSON.stringify(outlineOf(result)));
     for(let i=0;i<result.scenarios.length;i++) {
-      await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(i+2));
+      await settled(()=>expect(start).toHaveBeenCalledTimes(i+2));
       expect((await service.view("demo")).report).toBeUndefined();
       expect((await service.view("demo")).progress).toContain(`${i+1} / ${result.scenarios.length}`);
       finish(i+2,JSON.stringify(detailOf(result.scenarios[i])));
     }
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     const stage=JSON.parse(await readFile(path.join(predictionRuntimeDirectory(root,"demo"),"outline.json"),"utf8"));
     expect(stage.knowledgeBaseId).toBe("demo");
     expect(stage.payload.scenarios[0]).not.toHaveProperty("week");
@@ -167,9 +169,9 @@ describe("prediction lifecycle", () => {
     await service.request("demo");
     delete result.scenarios[0].dimensions[0].gainShare;
     finish(result.scenarios.length+2, JSON.stringify(outlineOf(result)));
-    await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(result.scenarios.length+3));
+    await settled(()=>expect(start).toHaveBeenCalledTimes(result.scenarios.length+3));
     finish(result.scenarios.length+3,JSON.stringify(detailOf(result.scenarios[0])));
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("failed"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("failed"));
     expect((await service.view("demo")).error).toContain("gainShare");
     expect((await service.view("demo")).report).toEqual(saved);
     const contractFile = path.join(root,"knowledge-engine/skills/consume/predict-self/references/output.md");
@@ -181,17 +183,17 @@ describe("prediction lifecycle", () => {
     expect((await app.inject({method:"POST",url:"/api/predictions/refresh",payload:{knowledgeBaseId:"other",thoughts:"当前想法".repeat(40)}})).statusCode).toBe(409);
     expect(start).not.toHaveBeenCalled();
     expect((await app.inject({method:"POST",url:"/api/predictions/scan",payload:{knowledgeBaseId:"other"}})).statusCode).toBe(202);
-    await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(1));
+    await settled(()=>expect(start).toHaveBeenCalledTimes(1));
     expect((await service.view("other")).understanding.scanStatus).toBe("running");
     const zero={version:2,facets:["health","work","play","love"].map(id=>({id,level:0,reason:"Wiki 中没有这一维度的信息",gaps:["补充具体经历"],evidence:[]}))};
     finish(1,JSON.stringify(zero));
-    await vi.waitFor(async()=>expect((await service.view("other")).understanding.scanStatus).toBe("ready"));
+    await settled(async()=>expect((await service.view("other")).understanding.scanStatus).toBe("ready"));
     expect((await service.view("other")).understanding).toMatchObject({score:0,unlocked:false});
     expect((await service.view("other")).report).toBeUndefined();
     expect(start).toHaveBeenCalledTimes(1);
     await service.scan("other");
     finish(2,"invalid");
-    await vi.waitFor(async()=>expect((await service.view("other")).understanding.scanStatus).toBe("failed"));
+    await settled(async()=>expect((await service.view("other")).understanding.scanStatus).toBe("failed"));
     expect((await service.view("other")).understanding.score).toBe(0);
   });
   it("separates hypothetical input, rejects invalid kinds and forgets withdrawn context", async () => {
@@ -202,7 +204,7 @@ describe("prediction lifecycle", () => {
     const result=JSON.parse(report);
     result.evidence=[{...fullReport.evidence[0],pageId:"prediction-input/current",quote:thoughts,kind:"hypothesis"}];
     finish(1,JSON.stringify(result));
-    await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
     expect((await service.view("demo")).thoughtKind).toBe("hypothesis");
     await service.request("demo","","update");
     const input=(start.mock.calls as unknown as Array<[{prompt:string}]>)[1]![0];
@@ -210,7 +212,7 @@ describe("prediction lifecycle", () => {
     const file=path.join(predictionRuntimeDirectory(root, "demo"), "evidence.json");
     expect(await readFile(file,"utf8")).not.toContain(thoughts);
     finish(2);
-    await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
     expect((await service.view("demo")).thoughts).toBe("");
   });
   it("rejects locked libraries and invalid IDs at the HTTP boundary", async () => {
@@ -227,7 +229,7 @@ describe("prediction lifecycle", () => {
     expect(start.mock.calls[0]).toBeDefined();
     await knowledge.activate("other");
     finish();
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     expect((await service.view("other")).report).toBeUndefined();
     service.close();
     const restarted = new PredictionService(knowledge,provider,app.log);
@@ -237,7 +239,7 @@ describe("prediction lifecycle", () => {
   it("rejects incompatible saved structure regardless of version", async () => {
     const {root,service,finish} = await fixture();
     await service.request("demo"); finish();
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     const file = path.join(root, "demo/predictions/state.json");
     const state = JSON.parse(await readFile(file, "utf8")); state.report = {version:1,current:"旧结构",domains:[]};
     await writeFile(file, JSON.stringify(state));
@@ -249,7 +251,7 @@ describe("prediction lifecycle", () => {
   it("loads structurally valid saved reports with or without obsolete metadata", async () => {
     const {root,service,finish} = await fixture();
     await service.request("demo"); finish();
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     const file = path.join(root, "demo/predictions/state.json");
     const state = JSON.parse(await readFile(file,"utf8"));
     expect(state.report).not.toHaveProperty("version");
@@ -263,19 +265,19 @@ describe("prediction lifecycle", () => {
   it("does not rerun when Wiki changes during prediction; waits for another manual request", async () => {
     const {root,service,start,finish,app} = await fixture();
     await service.request("demo"); finish(1);
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     await service.request("demo");
     await writeFile(path.join(root,"demo/wiki/new.md"),"# 新的理解\n一次新的具体选择。");
     finish(2);
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("failed"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("failed"));
     expect(start).toHaveBeenCalledTimes(2);
     expect(await service.view("demo")).toMatchObject({stale:true,report:{current:fullReport.current}});
     expect((await service.view("demo")).error).toContain("资料或规则已更新");
     const response = await app.inject({method:"POST",url:"/api/predictions/refresh",payload:{knowledgeBaseId:"demo"}});
     expect(response.statusCode).toBe(202);
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(3));
+    await settled(() => expect(start).toHaveBeenCalledTimes(3));
     finish(3);
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
   });
   it("ignores legacy automatic pending jobs on restart", async () => {
     const {root,service,provider,knowledge,app,start} = await fixture();
@@ -292,16 +294,16 @@ describe("prediction lifecycle", () => {
   it("retains a previous report when invalid output fails validation", async () => {
     const {service,finish} = await fixture();
     await service.request("demo");finish();
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     await service.request("demo");finish(2,"{broken}");
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("failed"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("failed"));
     expect((await service.view("demo")).report?.current).toBe(fullReport.current);
   });
   it("captures a completion emitted before start returns its session reference", async () => {
     const {service,start,finish} = await fixture();
     start.mockImplementationOnce(async () => { finish(1); return { runtimeId: "codex", sessionId: "session1", turnId: "turn" }; });
     await service.request("demo");
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
   });
   it("does not trigger prediction when build quality validation fails", async () => {
     const {provider,knowledge,app,finish,root,service,start} = await fixture();
@@ -311,7 +313,7 @@ describe("prediction lifecycle", () => {
     const coordinator = new RunCoordinator(knowledge,provider,app.log);
     const run = await coordinator.start({knowledgeBaseId:"demo",mode:"write",prompt:"构建"});
     finish(1,"完成");
-    await vi.waitFor(async () => expect((await coordinator.get(run.id))?.status).toBe("failed"));
+    await settled(async () => expect((await coordinator.get(run.id))?.status).toBe("failed"));
     expect(start).toHaveBeenCalledTimes(1);
     expect((await service.view("demo")).status).toBe("idle");
     coordinator.close();
@@ -331,18 +333,18 @@ describe("prediction lifecycle", () => {
     const run = await coordinator.start({knowledgeBaseId:"demo",mode,prompt:"构建匿名 Wiki"});
     if (mode === "write") await writeFile(path.join(root,"demo/wiki/new-build.md"), "# 构建的新内容\n新增的匿名理解。");
     finish(1,"构建完成");
-    await vi.waitFor(async () => expect((await coordinator.get(run.id))?.status).toBe("completed"));
+    await settled(async () => expect((await coordinator.get(run.id))?.status).toBe("completed"));
     const suggestionRuns = mode === "auto" ? 1 : 0;
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1 + suggestionRuns));
+    await settled(() => expect(start).toHaveBeenCalledTimes(1 + suggestionRuns));
     expect((await service.view("demo")).status).toBe("idle");
     // Merely visiting the unlocked page must not start a prediction either.
     expect((await app.inject({method:"GET",url:"/api/predictions?knowledgeBaseId=demo"})).statusCode).toBe(200);
     expect(start).toHaveBeenCalledTimes(1 + suggestionRuns);
     const response = await app.inject({method:"POST",url:"/api/predictions/refresh",payload:{knowledgeBaseId:"demo"}});
     expect(response.statusCode).toBe(202);
-    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2 + suggestionRuns));
+    await settled(() => expect(start).toHaveBeenCalledTimes(2 + suggestionRuns));
     finish(2 + suggestionRuns);
-    await vi.waitFor(async () => expect((await service.view("demo")).status).toBe("ready"));
+    await settled(async () => expect((await service.view("demo")).status).toBe("ready"));
     coordinator.close();
   });
 });
@@ -351,28 +353,28 @@ describe("bounded prediction repair and rule dependencies",()=>{
  it("repairs only an overlong text leaf once with frozen input",async()=>{
   const {service,start,finish}=await fixture();
   await service.request("demo");const candidate=JSON.parse(report);candidate.current="长".repeat(45);finish(1,JSON.stringify(candidate));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(2));
+  await settled(()=>expect(start).toHaveBeenCalledTimes(2));
   const call=(start.mock.calls as unknown as Array<[{prompt:string}]>)[1]![0];expect(call.prompt).toContain("局部修复");
   finish(2,JSON.stringify({repairs:[{path:"$.current",value:"保持现有工作与生活安排"}]}));
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+  await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
   expect((await service.view("demo")).report?.current).toBe("保持现有工作与生活安排");
  });
  it("never lets repair replace probability or retries it again",async()=>{
   const {service,start,finish}=await fixture();await service.request("demo");const candidate=JSON.parse(report);candidate.current="长".repeat(45);finish(1,JSON.stringify(candidate));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(2));finish(2,JSON.stringify({repairs:[{path:"$.scenarios[0].probability",value:"100"}]}));
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));expect(start).toHaveBeenCalledTimes(2);
+  await settled(()=>expect(start).toHaveBeenCalledTimes(2));finish(2,JSON.stringify({repairs:[{path:"$.scenarios[0].probability",value:"100"}]}));
+  await settled(async()=>expect((await service.view("demo")).status).toBe("failed"));expect(start).toHaveBeenCalledTimes(2);
  });
  it("rejects changed frozen rules rather than repairing stale output",async()=>{
   const {service,start,finish,root}=await fixture();await service.request("demo");
   const f=path.join(root,"knowledge-engine/skills/consume/predict-self/references/life-search.json");await writeFile(f,(await readFile(f,"utf8"))+"\n");
   const candidate=JSON.parse(report);candidate.current="长".repeat(45);finish(1,JSON.stringify(candidate));
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));expect(start).toHaveBeenCalledTimes(1);
+  await settled(async()=>expect((await service.view("demo")).status).toBe("failed"));expect(start).toHaveBeenCalledTimes(1);
  });
  it("tracks scan instructions separately from prediction rules and detects thoughts changes",async()=>{
-  const {service,finish,root}=await fixture();await service.request("demo");finish();await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+  const {service,finish,root}=await fixture();await service.request("demo");finish();await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
   const before=await service.view("demo");const f=path.join(root,"knowledge-engine/skills/consume/scan-understanding/references/understanding.md");await writeFile(f,(await readFile(f,"utf8"))+"\n额外扫描规则。\n");
   const after=await service.view("demo");expect(after.changeToken).toBe(before.changeToken);expect(after.stale).toBe(false);
-  await service.request("demo","一个新的想法");finish(2,"bad JSON");await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));expect((await service.view("demo")).stale).toBe(true);
+  await service.request("demo","一个新的想法");finish(2,"bad JSON");await settled(async()=>expect((await service.view("demo")).status).toBe("failed"));expect((await service.view("demo")).stale).toBe(true);
  });
 });
 
@@ -385,24 +387,24 @@ async function stagedFixture() {
 it("resumes a completed detail after restart without rerunning evidence or changing the planned probabilities",async()=>{
   const {root,service,start,finish,full,runtime,provider,knowledge,app}=await stagedFixture();
   await service.request("demo");finish(1,JSON.stringify(outlineOf(full)));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(2));service.close();
+  await settled(()=>expect(start).toHaveBeenCalledTimes(2));service.close();
   runtime.recover.mockResolvedValueOnce({status:"completed",finalAnswer:JSON.stringify(detailOf(full.scenarios[0]))});
   const restarted=new PredictionService(knowledge,provider,app.log);cleanups.push(async()=>restarted.close());
   await restarted.reconcile();
   for(let i=1;i<full.scenarios.length;i++) {
-    await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(i+2));
+    await settled(()=>expect(start).toHaveBeenCalledTimes(i+2));
     finish(i+2,JSON.stringify(detailOf(full.scenarios[i])));
   }
-  await vi.waitFor(async()=>expect((await restarted.view("demo")).status).toBe("ready"));
+  await settled(async()=>expect((await restarted.view("demo")).status).toBe("ready"));
   expect((await restarted.view("demo")).report).toEqual(full);
   expect(JSON.parse(await readFile(path.join(predictionRuntimeDirectory(root,"demo"),"scenario-1.json"),"utf8")).payload.probability).toBe(full.scenarios[0].probability);
 });
 it("stops a staged run when the frozen corpus changes between details",async()=>{
   const {root,service,start,finish,full}=await stagedFixture();
   await service.request("demo");finish(1,JSON.stringify(outlineOf(full)));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(2));
+  await settled(()=>expect(start).toHaveBeenCalledTimes(2));
   await writeFile(path.join(root,"demo/sources/staged.md"),"新的事实");finish(2,JSON.stringify(detailOf(full.scenarios[0])));
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));
+  await settled(async()=>expect((await service.view("demo")).status).toBe("failed"));
   expect(start).toHaveBeenCalledTimes(2);expect((await service.view("demo")).report).toBeUndefined();
   expect((await service.view("demo")).error).toContain("预测期间资料或规则已更新，请重新预测");
 });
@@ -410,21 +412,21 @@ it("stops before any scenario expands when the corpus changes during the outline
   const {root,service,start,finish,full}=await stagedFixture();
   await service.request("demo");
   await writeFile(path.join(root,"demo/sources/staged.md"),"大纲阶段写入的新事实");finish(1,JSON.stringify(outlineOf(full)));
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("failed"));
+  await settled(async()=>expect((await service.view("demo")).status).toBe("failed"));
   expect(start).toHaveBeenCalledTimes(1);expect((await service.view("demo")).report).toBeUndefined();
   expect((await service.view("demo")).error).toContain("预测期间资料或规则已更新，请重新预测");
 });
 it("repairs only one detail fragment and continues with the next scenario",async()=>{
   const {service,start,finish,full}=await stagedFixture();
   await service.request("demo");finish(1,JSON.stringify(outlineOf(full)));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(2));
+  await settled(()=>expect(start).toHaveBeenCalledTimes(2));
   finish(2,JSON.stringify({...detailOf(full.scenarios[0]),week:"长".repeat(145)}));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(3));
+  await settled(()=>expect(start).toHaveBeenCalledTimes(3));
   finish(3,JSON.stringify({repairs:[{path:"$.week",value:full.scenarios[0].week}]}));
   for(let i=1;i<full.scenarios.length;i++) {
-    await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(i+3));finish(i+3,JSON.stringify(detailOf(full.scenarios[i])));
+    await settled(()=>expect(start).toHaveBeenCalledTimes(i+3));finish(i+3,JSON.stringify(detailOf(full.scenarios[i])));
   }
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+  await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
   expect((await service.view("demo")).report).toEqual(full);
 });
 
@@ -432,14 +434,14 @@ it("completes staged prediction with wrapped JSON and preserves bounded detail r
   const {service,start,finish,full}=await stagedFixture();
   const wrap=(value:unknown)=>`已完成检索。\n\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\`\n以上为当前阶段结果。`;
   await service.request("demo");finish(1,wrap(outlineOf(full)));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(2));
+  await settled(()=>expect(start).toHaveBeenCalledTimes(2));
   finish(2,wrap({...detailOf(full.scenarios[0]),week:"长".repeat(145)}));
-  await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(3));
+  await settled(()=>expect(start).toHaveBeenCalledTimes(3));
   finish(3,wrap({repairs:[{path:"$.week",value:full.scenarios[0].week}]}));
   for(let i=1;i<full.scenarios.length;i++) {
-    await vi.waitFor(()=>expect(start).toHaveBeenCalledTimes(i+3));
+    await settled(()=>expect(start).toHaveBeenCalledTimes(i+3));
     finish(i+3,wrap(detailOf(full.scenarios[i])));
   }
-  await vi.waitFor(async()=>expect((await service.view("demo")).status).toBe("ready"));
+  await settled(async()=>expect((await service.view("demo")).status).toBe("ready"));
   expect((await service.view("demo")).report).toEqual(full);
 });
