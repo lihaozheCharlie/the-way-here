@@ -35,7 +35,8 @@ const collect = () => {
   const PROPS = ['color', 'background-color', 'background-image', 'background-size', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'text-transform', 'white-space', '-webkit-line-clamp', 'opacity', 'visibility', 'display', 'position', 'top', 'right', 'bottom', 'left', 'inset-inline-start', 'overflow-x', 'overflow-y', 'box-sizing', 'width', 'height', 'min-height', 'max-height', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width', 'border-top-style', 'border-top-color', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius', 'box-shadow', 'text-shadow', 'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'align-items', 'justify-content', 'gap', 'grid-template-columns', 'grid-template-rows', 'z-index', 'cursor', 'pointer-events', 'transform', 'outline-style', 'object-fit'];
   const opaque = new Set(['svg', 'script', 'style', 'link', 'meta', 'noscript', 'canvas', 'video', 'iframe', 'head']);
   const round = value => Math.round(value * 2) / 2;
-  const norm = (prop, value) => prop === 'background-image' ? value.replace(/\/assets\/[^)"'\s]+/g, '/assets/*') : value;
+  // 构建产物的文件名带哈希、服务端口每次不同，都不是界面的差别。
+  const norm = (prop, value) => value.replace(/\/assets\/[^)"'\s]+/g, '/assets/*').replace(/http:\/\/127\.0\.0\.1:\d+/g, 'http://127.0.0.1:<port>');
   const directText = element => [...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join('').replace(/\s+/g, ' ').trim();
   const records = [];
   const walk = (element, key) => {
@@ -65,11 +66,39 @@ function diff(reference, attempt) {
     if (!a || !b || a.key !== b.key) { structure ??= { at, ref: a?.key ?? '(none)', candidate: b?.key ?? '(none)' }; continue; }
     const changed = {};
     if (a.text !== b.text) changed.text = [a.text, b.text];
-    if (a.box.join() !== b.box.join()) changed.box = [a.box, b.box];
+    if (a.box && a.box.join() !== b.box.join()) changed.box = [a.box, b.box];
     for (const prop of Object.keys(a.style)) if (a.style[prop] !== b.style[prop]) changed[prop] = [a.style[prop], b.style[prop]];
     if (Object.keys(changed).length) elements.push({ key: a.key, changed });
   }
   return { structure, elements, count: [reference.length, attempt.length] };
+}
+
+// 不看顺序的页面：同一身份（路径去掉序号加文字）的元素归成一组，每组里各个属性的取值排好再比。
+function diffUnordered(reference, attempt) {
+  const group = records => {
+    const groups = new Map();
+    for (const { box, ...record } of records) {
+      const id = `${record.key.replace(/\[\d+\]/g, '[]')}\t${record.text}`;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(record);
+    }
+    return groups;
+  };
+  const a = group(reference), b = group(attempt);
+  const elements = [];
+  for (const [id, records] of a) {
+    const other = b.get(id) ?? [];
+    const changed = {};
+    if (records.length !== other.length) changed.count = [records.length, other.length];
+    for (const prop of Object.keys(records[0].style)) {
+      const left = records.map(record => record.style[prop]).sort().join(' | ');
+      const right = other.map(record => record.style[prop]).sort().join(' | ');
+      if (left !== right) changed[prop] = [left.slice(0, 300), right.slice(0, 300)];
+    }
+    if (Object.keys(changed).length) elements.push({ key: records[0].key, changed });
+  }
+  const extra = [...b.keys()].some(id => !a.has(id));
+  return { structure: extra ? { at: -1, ref: '', candidate: 'elements only on the candidate side' } : undefined, elements, count: [reference.length, attempt.length] };
 }
 
 const copyable = source => !['.runtime', '__pycache__', '.DS_Store', 'node_modules'].includes(path.basename(source));
@@ -172,7 +201,8 @@ try {
     };
     const a = await snap(reference, 'reference');
     const b = await snap(attempt, 'candidate');
-    const result = diff(a, b);
+    // 搜索结果同分会换顺序，位置跟着挪；这类页面按组比取值，不看顺序和位置。
+    const result = route.startsWith('/search') ? diffUnordered(a, b) : diff(a, b);
     const allowed = [], unallowed = [];
     for (const element of result.elements) {
       const lines = Object.entries(element.changed).map(([prop, [from, to]]) => ({ prop, line: [route, element.key, prop, from, to].join('\t') }));
