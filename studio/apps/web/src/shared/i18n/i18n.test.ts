@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyAppearance, type Appearance } from "../appearance";
 import { parseLocale, translate } from "./locale";
 import { chromeFolderLabel, demoFileLabel, demoFolderLabel, demoLibraryLabel, demoPathTooltip, demoTitleLabel } from "./demo-overlay";
+
+// 翻译按 <html data-appearance> 取英文表：默认外观用 main 那份，手记用自己的。node 里没有 document，这里补一个，
+// 让 applyAppearance 照常投影；下面绝大多数用例沿用的是手记那份表的英文。
+function showAs(appearance: Appearance) {
+  vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
+  applyAppearance(appearance);
+}
+showAs("book");
 
 describe("translate", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -108,6 +117,19 @@ describe("translate", () => {
     expect(translate("en", "原文 2026-12-17 Went out for a walk. The wind was strong 575b3ca1")).toBe("Original 2026-12-17 Went out for a walk. The wind was strong 575b3ca1");
     expect(demoTitleLabel("personal", "en", "原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1")).toBe("Original 2026-12-17 再写一句，用来看保存原文。 575b3ca1");
     expect(demoTitleLabel("personal", "zh", "原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1")).toBe("原文 2026-12-17 再写一句，用来看保存原文。 575b3ca1");
+  });
+
+  it("keeps main's English under the default appearance", () => {
+    showAs("default");
+    try {
+      expect(translate("en", "删除知识库")).toBe("Delete library");
+      expect(translate("en", "让 The Way Here 先认识你的思考方式")).toBe("Let The Way Here learn how you think");
+      // 手记改过措辞的键，默认外观还是 main 的说法；只在手记表里的键，默认外观下和 main 一样不翻。
+      expect(translate("en", "说一段")).toBe("Say it");
+      expect(translate("en", "一起往下想")).toBe("Think onward together");
+      expect(translate("en", "删除笔记本")).toBe("删除笔记本");
+      expect(translate("en", "先配置 AI 模型")).toBe("先配置 AI 模型");
+    } finally { showAs("book"); }
   });
 
   it("fills placeholders and falls back to Chinese when English is missing", () => {

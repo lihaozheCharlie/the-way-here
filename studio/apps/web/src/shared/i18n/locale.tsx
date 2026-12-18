@@ -1,5 +1,7 @@
+import { currentAppearance, type Appearance } from "../appearance";
 import { readPreference, writePreference } from "../preference-storage";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { bookEnMessages } from "./book-en-messages";
 import { enMessages } from "./en-messages";
 
 export type AppLocale = "zh" | "en";
@@ -27,7 +29,13 @@ const warned = new Set<string>();
 const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
 
 type CompiledTemplate = { key: string; english: string; re: RegExp; names: string[]; staticLength: number };
-let compiledTemplates: CompiledTemplate[] | undefined;
+const compiledByAppearance = new Map<Appearance, CompiledTemplate[]>();
+
+/** 英文按外观取两份表里的一份。两份不是超集关系：手记多出三百多条、改了十几条措辞，也删了 main 有的三十几条。
+ * 默认外观要和 origin/main 一模一样，用 main 那份；手记用自己的。 */
+function englishCatalog(appearance: Appearance): Record<string, string> {
+  return appearance === "default" ? enMessages : bookEnMessages;
+}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -45,9 +53,12 @@ function fill(template: string, params?: Record<string, string | number | null |
 /** Match a fully interpolated Chinese string against catalog templates such as `文件路径无效：${path}`. */
 function matchTemplate(message: string): string | undefined {
   if (!CJK.test(message)) return undefined;
+  const appearance = currentAppearance();
+  const catalog = englishCatalog(appearance);
+  let compiledTemplates = compiledByAppearance.get(appearance);
   if (!compiledTemplates) {
     compiledTemplates = [];
-    for (const [key, english] of Object.entries(enMessages)) {
+    for (const [key, english] of Object.entries(catalog)) {
       if (!key.includes("${")) continue;
       const names: string[] = [];
       let pattern = "^";
@@ -68,6 +79,7 @@ function matchTemplate(message: string): string | undefined {
       compiledTemplates.push({ key, english, re: new RegExp(pattern), names, staticLength: staticText.length });
     }
     compiledTemplates.sort((a, b) => b.staticLength - a.staticLength);
+    compiledByAppearance.set(appearance, compiledTemplates);
   }
   for (const item of compiledTemplates) {
     const found = item.re.exec(message);
@@ -75,7 +87,7 @@ function matchTemplate(message: string): string | undefined {
     const params: Record<string, string> = {};
     item.names.forEach((name, index) => {
       const captured = found[index + 1] ?? "";
-      params[name] = Object.prototype.hasOwnProperty.call(enMessages, captured) && !enMessages[captured]!.includes("${") ? enMessages[captured]! : captured;
+      params[name] = Object.prototype.hasOwnProperty.call(catalog, captured) && !catalog[captured]!.includes("${") ? catalog[captured]! : captured;
     });
     return fill(item.english, params);
   }
@@ -95,8 +107,9 @@ const reportsMissing = () => reportMissing ??= import.meta.env.DEV || (typeof lo
 
 export function translate(locale: AppLocale, message: string, params?: Record<string, string | number | null | undefined>): string {
   if (!message) return message;
-  const known = locale === "en" && Object.prototype.hasOwnProperty.call(enMessages, message);
-  if (known) return fill(enMessages[message]!, params);
+  const catalog = englishCatalog(currentAppearance());
+  const known = locale === "en" && Object.prototype.hasOwnProperty.call(catalog, message);
+  if (known) return fill(catalog[message]!, params);
   if (locale === "en") {
     const matched = !params ? matchTemplate(message) : undefined;
     if (matched) return matched;

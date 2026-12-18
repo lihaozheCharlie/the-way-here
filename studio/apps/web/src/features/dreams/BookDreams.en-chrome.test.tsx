@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dreamTitle, type DreamCollection, type DreamCitation, type DreamEnvironment, type DreamFinding, type DreamPoint, type DreamPointCandidate, type DreamReport, type DreamRun, type DreamRunListItem } from "@the-way-here/shared";
 import { Dreams } from "./BookDreams";
 import { DescribeDream, PointTools, PrepareDream } from "./BookDreamInputs";
-import { enMessages } from "../../shared/i18n/en-messages";
+import { applyAppearance } from "../../shared/appearance";
+import { bookEnMessages } from "../../shared/i18n/book-en-messages";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn() }));
 vi.mock("../../shared/use-api", () => ({ useApi: mocks.useApi }));
@@ -117,7 +118,11 @@ const full: Served = { workspace, points: candidates, runs: items, details };
 
 beforeEach(() => {
   storage.set("desktop.locale", "en");
+  // 手记外观下跑：存下来的偏好给 useAppearance() 看，<html> 上的投影给翻译看。
+  storage.set("desktop.appearance", "book");
   vi.stubGlobal("localStorage", localStorageStub);
+  vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
+  applyAppearance("book");
 });
 afterEach(() => { vi.unstubAllGlobals(); mocks.useApi.mockReset(); });
 
@@ -129,10 +134,11 @@ describe("English dreams chrome", () => {
       "还没有梦", "还没有收藏的梦", "这个分类下还没有梦。", "还没有可自动发现的入梦点", "你还没有描述过入梦点", "还没有收藏的入梦点", "还没有忽略的入梦点",
       "这次推演会停止，梦境档案将从本机删除。", "梦境档案将从本机删除。", "描述了这个时刻", "给出了入梦时间", "知道你当时选了什么", "有后续的真实时间点", "已补充", "待核对",
       "请填写年份、年月、日期或有效的日期区间。", "请先确认入梦时间。", "请确认入梦时间。", "已经添加了这个假如。", "至少选一个假如，或让梦境建议。", "可以勾选想梦见的假如。", "这次没有找到可推荐的备选，可以自己添加。"];
-    const literal = ["Dreams.tsx", "DreamInputs.tsx", "DreamDetail.tsx", "DreamPoints.tsx", "DreamProgress.tsx", "PagePeek.tsx", "dream-model.ts"].flatMap(file => [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/\b(?:t|tr)\(\s*"((?:[^"\\\n]|\\.)*)"/g)].map(match => match[1]!));
+    // 原路径上是 main 的那套做梦页面；这里查的是手记的 Book 版本和两种外观共用的那几个文件。
+    const literal = ["BookDreams.tsx", "BookDreamInputs.tsx", "BookDreamDetail.tsx", "DreamPoints.tsx", "DreamProgress.tsx", "PagePeek.tsx", "dream-model.ts"].flatMap(file => [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/\b(?:t|tr)\(\s*"((?:[^"\\\n]|\\.)*)"/g)].map(match => match[1]!));
     expect(new Set(literal).size).toBeGreaterThan(150);
-    expect(literal.filter(key => !enMessages[key])).toEqual([]);
-    expect(tabled.filter(key => !enMessages[key])).toEqual([]);
+    expect(literal.filter(key => !bookEnMessages[key])).toEqual([]);
+    expect(tabled.filter(key => !bookEnMessages[key])).toEqual([]);
   });
 
   it("renders the dream list and its states in English", () => {

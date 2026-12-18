@@ -17,6 +17,11 @@ export function applyAppearance(next: Appearance): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColors[next]);
 }
 
+/** 渲染之外的地方（翻译、事件处理）问当前外观，看 <html> 上的投影；组件里用 useAppearance()。 */
+export function currentAppearance(): Appearance {
+  return typeof document !== "undefined" && document.documentElement.dataset.appearance === "book" ? "book" : "default";
+}
+
 export function writeAppearance(next: Appearance): void {
   writePreference(appearancePreferenceKey, next);
   applyAppearance(next);
