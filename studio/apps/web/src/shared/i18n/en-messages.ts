@@ -1064,6 +1064,7 @@ export const enMessages: Record<string, string> = {
   "选择照片记忆保存目录": "Choose a folder for photo memories",
   "选择这张": "Select this one",
   "通用": "General",
+  "存储": "Storage",
   "通知": "Notifications",
   "遵从意愿": "Follow what you want",
   "配置一次即可，之后可随时在「偏好设置 → AI 助手」更换。": "Set it up once. You can change it anytime in Preferences → AI assistant.",

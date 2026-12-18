@@ -88,3 +88,24 @@ describe("knowledge base gate in the shell", () => {
     expect(main("/dreams")).toContain("今晚，在哪里入梦？");
   });
 });
+
+describe("the preferences page follows the address", () => {
+  beforeEach(() => { mocks.useApi.mockImplementation((url: string) => ({ data: url === "/api/vault" ? vault : undefined, loading: url !== "/api/vault" })); });
+
+  it("opens on General and keeps the storage groups off it when the address names no tab", () => {
+    const html = main("/preferences");
+    expect(html).toContain('id="language-heading"');
+    expect(html).toContain('class="preferences-footnote"');
+    expect(html).not.toContain('id="storage-heading"');
+    expect(html).not.toContain('id="phone-sharing-heading"');
+  });
+
+  it("opens the tab the address names, the AI one included as before", () => {
+    const storage = main("/preferences?tab=storage");
+    expect(storage).toContain('id="storage-heading"');
+    expect(storage).toContain('id="phone-sharing-heading"');
+    expect(storage).not.toContain('id="language-heading"');
+    expect(main("/preferences?tab=ai")).toContain('id="ai-heading"');
+    expect(main("/preferences?tab=no-such-tab")).toContain('id="language-heading"');
+  });
+});

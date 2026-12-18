@@ -1,5 +1,4 @@
 import { Icon } from "../../shared/ui";
-import { useState } from "react";
 import { SegmentedTabs } from "../../shared/SegmentedTabs";
 import { useI18n, type AppLocale } from "../../shared/i18n";
 import { useDesktopPreference } from "./preferences-store";
@@ -9,6 +8,7 @@ import { AppUpdatePreferences } from "./AppUpdates";
 import { StoragePreferences } from "./StoragePreferences";
 import { PhoneSharingPreferences } from "./PhoneSharingPreferences";
 import { PreferenceHeading } from "./PreferenceHeading";
+import { settingsTabs, settingsTabLabels, type SettingsTab } from "./settings-tabs";
 
 const shortcutKeys = [
   ["搜索与命令", "⌘ K"], ["随手记", "⌘ N"],
@@ -16,16 +16,16 @@ const shortcutKeys = [
 ] as const;
 const localeOptions = [{ value: "zh" as const, label: "中文" }, { value: "en" as const, label: "English" }];
 
-export function Preferences({ revision }: { revision: number }) {
+/** 页签停在哪一页由外壳给（它记在地址上）；这里只管把那一页画出来。 */
+export function Preferences({ revision, tab, onTabChange }: { revision: number; tab: SettingsTab; onTabChange: (next: SettingsTab) => void }) {
   const { t, locale, setLocale } = useI18n();
-  const tabs = [{ value: "general" as const, label: t("通用") }, { value: "ai" as const, label: t("AI 助手") }];
-  const [tab, setTab] = useState(new URLSearchParams(window.location.search).get("tab") === "ai" ? "ai" : "general");
+  const tabs = settingsTabs.map((value) => ({ value, label: t(settingsTabLabels[value]) }));
   const [notifications, setNotifications] = useDesktopPreference("desktop.notifications", true);
   const agent = useAgentSelection(revision);
   return <section className="desktop-preferences">
     <header className="preferences-heading"><h1>{t("偏好设置")}</h1><p>{t("调整提醒方式和 AI 助手，让这里更合你的习惯。")}</p></header>
-    <SegmentedTabs className="preferences-tabs" label={t("偏好设置分类")} value={tab} options={tabs} onChange={setTab} />
-    <div className="preferences-body" role="tabpanel" aria-label={tab === "ai" ? t("AI 助手") : t("通用")}>
+    <SegmentedTabs className="preferences-tabs" label={t("偏好设置分类")} value={tab} options={tabs} onChange={onTabChange} />
+    <div className="preferences-body" role="tabpanel" aria-label={t(settingsTabLabels[tab])}>
       {tab === "general" ? <>
         <section className="preferences-group" aria-labelledby="language-heading">
           <PreferenceHeading kind="language" id="language-heading" title={t("语言")} description={t("界面和演示库的显示语言。你自己的知识库内容不会被翻译。")} />
@@ -43,9 +43,10 @@ export function Preferences({ revision }: { revision: number }) {
           <dl className="preferences-shortcuts">{shortcutKeys.map(([label, keys]) => <div key={label}><dt>{t(label)}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl>
         </section>
         <AppUpdatePreferences />
+        <p className="preferences-footnote"><Icon name="info" size={15} /><span>{window.desktop ? t("生活记录保存在你自己的知识库里，存放位置由你决定。关闭主窗口后，仍可通过菜单栏随手记。") : t("生活记录保存在本地服务所在的电脑上。")} <a href="/privacy" target="_blank" rel="noreferrer">{t("隐私与数据使用")}</a></span></p>
+      </> : tab === "storage" ? <>
         <StoragePreferences />
         <PhoneSharingPreferences />
-        <p className="preferences-footnote"><Icon name="info" size={15} /><span>{window.desktop ? t("生活记录保存在你自己的知识库里，存放位置由你决定。关闭主窗口后，仍可通过菜单栏随手记。") : t("生活记录保存在本地服务所在的电脑上。")} <a href="/privacy" target="_blank" rel="noreferrer">{t("隐私与数据使用")}</a></span></p>
       </> : <section className="preferences-ai" aria-labelledby="ai-heading">
         <AiConfiguration id="desktop-agent" agent={agent} heading={<PreferenceHeading kind="ai" id="ai-heading" title={t("模型与连接")} description={t("选择 AI 服务与思考深度，修改会自动保存并应用到所有 AI 对话。")} />} />
       </section>}

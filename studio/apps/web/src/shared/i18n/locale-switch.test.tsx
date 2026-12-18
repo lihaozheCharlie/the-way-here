@@ -24,12 +24,15 @@ function installStorage(initial: Record<string, string> = {}) {
   return store;
 }
 
+// 这一页停在哪个页签由外壳决定；这里只看第一页「通用」。
+const general = { tab: "general", onTabChange: () => undefined } as const;
+
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("locale switch", () => {
   it("renders preferences in Chinese by default and English after the stored choice", () => {
     installStorage();
-    const chinese = renderToStaticMarkup(<Preferences revision={0} />);
+    const chinese = renderToStaticMarkup(<Preferences revision={0} {...general} />);
     expect(chinese).toContain("偏好设置");
     expect(chinese).toContain("语言");
     expect(chinese).toContain("中文");
@@ -38,7 +41,7 @@ describe("locale switch", () => {
     expect(chinese.match(/role="switch"/g)).toHaveLength(1);
 
     const store = installStorage({ [DESKTOP_LOCALE_KEY]: "en" });
-    const english = renderToStaticMarkup(<Preferences revision={0} />);
+    const english = renderToStaticMarkup(<Preferences revision={0} {...general} />);
     expect(english).toContain("Preferences");
     expect(english).toContain("Language");
     expect(english).toContain("General");
@@ -59,7 +62,7 @@ describe("locale switch", () => {
     store.set(DESKTOP_LOCALE_KEY, "zh");
     expect(readStoredLocale()).toBe("zh");
     expect(translate(readStoredLocale(), "此刻")).toBe("此刻");
-    expect(renderToStaticMarkup(<Preferences revision={0} />)).toContain("偏好设置");
+    expect(renderToStaticMarkup(<Preferences revision={0} {...general} />)).toContain("偏好设置");
   });
 
   it("renders the notebook's preferences the same way under the notebook's appearance", () => {

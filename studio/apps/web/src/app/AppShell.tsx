@@ -6,6 +6,7 @@ import { ConversationWindow } from "../features/desktop/ConversationWindow";
 import { useDesktopNotifications } from "../features/desktop/use-desktop-notifications";
 import { CommandPalette } from "../features/desktop/CommandPalette";
 import { Preferences } from "../features/desktop/Preferences";
+import { useSettingsTab } from "../features/desktop/settings-tabs";
 import { Privacy } from "../features/desktop/Privacy";
 import { AppUpdateSidebar } from "../features/desktop/AppUpdates";
 import { useUpdatePreparation } from "../shared/update-readiness";
@@ -124,6 +125,8 @@ export function AppShell({ revision }: { revision: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
+  // 偏好设置停在哪一页记在地址上（/preferences?tab=…），默认外观里它始终是设置窗口的那一页路由。
+  const [preferencesTab, choosePreferencesTab] = useSettingsTab();
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
   const readerReturnContext = location.state as ReturnContext | null;
   const [readerLocation, setReaderLocation] = useState<LoadedReader>();
@@ -383,7 +386,7 @@ export function AppShell({ revision }: { revision: number }) {
           /> : null}
           <Routes>
             <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-            <Route path="/preferences" element={<Preferences revision={revision} />} />
+            <Route path="/preferences" element={<Preferences revision={revision} tab={preferencesTab} onTabChange={choosePreferencesTab} />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/capture" element={vault ? <QuickCapture key={vault.knowledgeBaseId} vault={vault} /> : vaultGate} />
             <Route path="/" element={<Today revision={revision} />} />
