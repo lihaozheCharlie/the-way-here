@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, utimes, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
@@ -110,11 +110,6 @@ async function startServer(serverDir, webDir, vaultSource, engineSource) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-compare-')));
   await cp(vaultSource, path.join(root, 'vault/demo'), { recursive: true, filter: copyable });
   await cp(engineSource, path.join(root, 'knowledge-engine'), { recursive: true, filter: copyable });
-  // 拷出来的文件，修改时间是拷贝的先后。「已有理解」首页按修改时间挑「最新」的一条，两边就各挑各的。写齐成同一个时刻。
-  const stamp = new Date('2026-01-01T00:00:00Z');
-  for (const entry of await readdir(path.join(root, 'vault/demo'), { recursive: true, withFileTypes: true })) {
-    if (entry.isFile()) await utimes(path.join(entry.parentPath, entry.name), stamp, stamp);
-  }
   await writeFile(path.join(root, 'AGENTS.md'), 'Anonymous comparison workspace.');
   await writeFile(path.join(root, 'the-way-here.config.yaml'), `version: 3
 defaultKnowledgeBase: demo
