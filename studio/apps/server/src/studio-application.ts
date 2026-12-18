@@ -65,6 +65,7 @@ export class StudioApplication {
     const imports = new ImportStore(knowledge);
     registerContentRoutes(app, knowledge, {
       runtimeCatalog: () => runtimes.catalog(),
+      agentAvailable: async () => (await runtimes.selected()).available,
       hasActiveKnowledgeBaseRun: async (id) => await runs.hasActiveKnowledgeBaseRun(id) || await predictions.hasActive(id) || await dreams.hasActive(id),
     });
     registerImportRoutes(app, imports, runs);

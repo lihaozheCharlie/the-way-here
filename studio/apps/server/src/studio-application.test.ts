@@ -48,7 +48,9 @@ it("opens the library without waiting for a Codex model list that never arrives"
     ]).finally(() => clearTimeout(timer));
     // 读知识库是打开应用的第一步，只该等「这个 AI 能不能用」（本机就能判断），不该等它的模型列表。
     expect(vault, "/api/vault did not answer within 3 seconds").toBeDefined();
-    expect(vault!.agentAvailable).toBe(true);
+    // 「AI 能不能用」问的是用户选中的那一种。这里什么都没选（默认停在第三方模型上，没配密钥），
+    // 机器上装着 Codex 也不算能用，不然界面说能用、一发就报错。
+    expect(vault!.agentAvailable).toBe(false);
     // 运行方式的目录也一样：打开应用时对话面板和首次引导都要它，里面对不上模型的那个运行方式先给空列表。
     const within = <T,>(work: Promise<T>) => {
       let timer: NodeJS.Timeout | undefined;
@@ -62,6 +64,11 @@ it("opens the library without waiting for a Codex model list that never arrives"
     const rejected = await runtime.app.inject("/api/agent-runtimes?models=unknown");
     expect(rejected.statusCode).toBe(400);
     expect(rejected.json()).toEqual({ error: expect.any(String) });
+    // 选了 Codex 才算能用：只查命令在不在，不用等它的模型列表。
+    const settings = (await runtime.app.inject("/api/agent-settings")).json();
+    const chosen = await runtime.app.inject({ method: "PUT", url: "/api/agent-settings", payload: { ...settings, runtimeId: "codex", codex: { model: "gpt-test", effort: "high" } } });
+    expect(chosen.statusCode).toBe(200);
+    expect((await within(runtime.app.inject("/api/vault").then(response => response.json())))!.agentAvailable).toBe(true);
   } finally {
     vi.stubEnv("TWH_CODEX_COMMAND", withoutCodex);
     await runtime?.close();

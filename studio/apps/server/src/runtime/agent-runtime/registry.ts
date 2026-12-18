@@ -61,6 +61,11 @@ export class AgentRuntimeRegistry implements AgentRuntimeProvider, AgentRuntimeS
     return this.describe(id);
   }
 
+  /** 全局设置里选的那一种现在能不能用。界面问「AI 能不能用」时问的是这个，不是「机器上有哪一种能用」。 */
+  selected(): Promise<AgentRuntimeDescriptor> {
+    return this.availabilityOf(this.globalSettings.public.runtimeId);
+  }
+
   private unavailable(id: AgentRuntimeId, reason: string): AgentRuntimeDescriptor {
     return { id, displayName: runtimeName(id), available: false, reason, models: [] };
   }

@@ -5,17 +5,25 @@ import { storagePolicy } from "../services/storage-policy.js";
 import { CompanionshipStore } from "../runtime/companionship-store.js";
 import { KnowledgeBaseRequestError, externalKnowledgeBaseIds, planExistingKnowledgeBase } from "../modules/knowledge-bases/knowledge-base-manager.js";
 
-export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime, runtimeCatalog: () => Promise<AgentRuntimeDescriptor[]>, hasActiveKnowledgeBaseRun: (knowledgeBaseId: string) => Promise<boolean>): void {
+export type KnowledgeBaseRouteServices = {
+  runtimeCatalog: () => Promise<AgentRuntimeDescriptor[]>;
+  /** 全局设置里选的那一种运行方式现在能不能用。 */
+  agentAvailable: () => Promise<boolean>;
+  hasActiveKnowledgeBaseRun: (knowledgeBaseId: string) => Promise<boolean>;
+};
+
+export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime, services: KnowledgeBaseRouteServices): void {
   app.get("/api/storage/policy", async () => storagePolicy(knowledge.vaultRoot, knowledge.index.config));
   app.get("/api/health", async () => ({ ok: true, vaultRoot: knowledge.vaultRoot, indexedAt: knowledge.index.lastIndexedAt }));
   const companionship = new CompanionshipStore(knowledge.vaultRoot);
   app.get("/api/vault", async () => {
     const vault = await knowledge.vaultInfo();
-    const [runtimes, companionshipStartedAt, externalKnowledgeBases] = await Promise.all([
-      runtimeCatalog(), companionship.startedAt(vault.knowledgeBaseId), externalKnowledgeBaseIds(knowledge.vaultRoot),
+    const [runtimes, agentAvailable, companionshipStartedAt, externalKnowledgeBases] = await Promise.all([
+      services.runtimeCatalog(), services.agentAvailable(), companionship.startedAt(vault.knowledgeBaseId), externalKnowledgeBaseIds(knowledge.vaultRoot),
     ]);
     // Libraries outside the workspace live in a folder other devices may share.
-    return { ...vault, externalKnowledgeBases, runtimes, agentAvailable: runtimes.some(runtime => runtime.available), companionshipStartedAt };
+    // 「AI 能不能用」看的是用户选中的那一种，不是机器上有哪一种能用：没选 Codex 的人，装着 Codex 也不算配好了。
+    return { ...vault, externalKnowledgeBases, runtimes, agentAvailable, companionshipStartedAt };
   });
   app.post<{ Body: { name?: string } }>("/api/vault", async (request, reply) => {
     try {
@@ -34,7 +42,7 @@ export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: Kno
     if (request.body?.confirmed !== true) return reply.code(400).send({ error: "请确认打开这个知识库后重试" });
     // Runs stay bound to the library they started with; opening still waits for a quiet app.
     for (const { id } of knowledge.index.config.knowledgeBases) {
-      if (await hasActiveKnowledgeBaseRun(id)) return reply.code(409).send({ error: "仍有任务正在进行，请先完成或取消再打开其他知识库" });
+      if (await services.hasActiveKnowledgeBaseRun(id)) return reply.code(409).send({ error: "仍有任务正在进行，请先完成或取消再打开其他知识库" });
     }
     try { return await knowledge.openExistingKnowledgeBase(request.body?.destination); }
     catch (error) { if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message }); throw error; }
@@ -47,7 +55,7 @@ export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: Kno
     const id = request.params.knowledgeBaseId;
     try {
       // 只有登记过的知识库才可能有任务在跑；其余的 id 交给删除自己去回答 ID 无效、不存在或是演示库。
-      if (knowledge.index.config.knowledgeBases.some((base) => base.id === id) && await hasActiveKnowledgeBaseRun(id)) return reply.code(409).send({ error: "这个知识库还有 Agent 任务正在运行，请结束任务后再删除" });
+      if (knowledge.index.config.knowledgeBases.some((base) => base.id === id) && await services.hasActiveKnowledgeBaseRun(id)) return reply.code(409).send({ error: "这个知识库还有 Agent 任务正在运行，请结束任务后再删除" });
       return await knowledge.deleteKnowledgeBase(id);
     } catch (error) {
       if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message });
