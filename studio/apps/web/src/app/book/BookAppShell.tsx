@@ -4,7 +4,8 @@ import { FloatingAgentPanel } from "../../features/desktop/FloatingAgentPanel";
 import { ConversationWindow } from "../../features/desktop/ConversationWindow";
 import { useDesktopNotifications } from "../../features/desktop/use-desktop-notifications";
 import { CommandPalette } from "../../features/desktop/CommandPalette";
-import { BookPreferences, type SettingsTab } from "../../features/desktop/BookPreferences";
+import { BookPreferences } from "../../features/desktop/BookPreferences";
+import { settingsTabSearch, useSettingsTab, type SettingsTab } from "../../features/desktop/settings-tabs";
 import { SheetOnDesk } from "../../features/desktop/sheet-controls";
 import { Privacy } from "../../features/desktop/Privacy";
 import { useUpdatePreparation } from "../../shared/update-readiness";
@@ -83,6 +84,8 @@ export function BookAppShell({ revision }: { revision: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
+  // /preferences 这条路由上的页签记在地址上（设置窗口、浏览器）；盖在主窗口书上的那张活页纸用下面自己的状态。
+  const [routeSettingsTab, chooseRouteSettingsTab] = useSettingsTab();
   const bookPage: BookPageDef | undefined = bookPageAt(location.pathname, location.search);
   const utilityWindow = utilityRoutes.includes(location.pathname);
   const detached = new URLSearchParams(location.search).has("detached");
@@ -114,7 +117,7 @@ export function BookAppShell({ revision }: { revision: number }) {
   // 齿轮和快捷键直接当点击处理函数用，会塞进来一个事件对象，所以它不收参数；要开哪一页走 openPreferencesOn。
   const openPreferencesOn = (tab: SettingsTab) => {
     if (!plain) { setSettingsTab(tab); setSettingsOpen(true); return; }
-    const route = tab === "ai" ? "/preferences?tab=ai" : "/preferences";
+    const route = `/preferences${settingsTabSearch(tab)}`;
     if (window.desktop) void openDesktopWindow(route, "settings"); else navigate(route);
   };
   const openPreferences = () => openPreferencesOn("general");
@@ -320,7 +323,7 @@ export function BookAppShell({ revision }: { revision: number }) {
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
     {/* 浏览器里偏好设置占了整页，合上它就回手记；桌面端它自己是单独的窗口，合上归窗口管。 */}
-    <Route path="/preferences" element={<SheetOnDesk onClose={() => { if (!window.desktop) navigate("/"); }}><BookPreferences revision={revision} initialTab={new URLSearchParams(location.search).get("tab") === "ai" ? "ai" : "general"}
+    <Route path="/preferences" element={<SheetOnDesk onClose={() => { if (!window.desktop) navigate("/"); }}><BookPreferences revision={revision} tab={routeSettingsTab} onTabChange={chooseRouteSettingsTab}
       onClose={window.desktop ? undefined : () => navigate("/")}
       notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget}
         onOpenExisting={canOpenExisting ? () => void openExistingKnowledgeBase() : undefined} /> : undefined} /></SheetOnDesk>} />
@@ -440,7 +443,7 @@ export function BookAppShell({ revision }: { revision: number }) {
           onConfirm={deleteKnowledgeBase}
         />;
       })() : null}
-      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><BookPreferences revision={revision} initialTab={settingsTab} onClose={closePreferences} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
+      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><BookPreferences revision={revision} tab={settingsTab} onTabChange={setSettingsTab} onClose={closePreferences} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
         onSwitch={(id) => { closePreferences(); void switchKnowledgeBase(id); }} onCreate={() => { closePreferences(); setCreateKnowledgeBaseOpen(true); }}
         onOpenExisting={canOpenExisting ? () => { closePreferences(); void openExistingKnowledgeBase(); } : undefined}
         onDelete={(knowledgeBase) => { closePreferences(); setDeleteKnowledgeBaseTarget(knowledgeBase); }} /> : undefined} /></SheetOnDesk> : null}

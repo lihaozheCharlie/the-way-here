@@ -70,14 +70,14 @@ describe("locale switch", () => {
     const store = installStorage({ [appearancePreferenceKey]: "book" });
     vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
     applyAppearance("book");
-    const chinese = renderToStaticMarkup(<BookPreferences revision={0} />);
+    const chinese = renderToStaticMarkup(<BookPreferences revision={0} {...general} />);
     expect(chinese).toContain("偏好设置");
     expect(chinese).toContain("语言");
     expect(chinese.indexOf("语言")).toBeLessThan(chinese.indexOf("通知"));
     expect(chinese.match(/role="switch"/g)).toHaveLength(2);
 
     store.set(DESKTOP_LOCALE_KEY, "en");
-    const english = renderToStaticMarkup(<BookPreferences revision={0} />);
+    const english = renderToStaticMarkup(<BookPreferences revision={0} {...general} />);
     expect(english).toContain("Preferences");
     expect(english).toContain("Language");
     expect(english).toContain("General");
