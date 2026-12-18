@@ -1,9 +1,11 @@
+import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KnowledgeRuntime } from "../runtime/knowledge-runtime.js";
+import { iphoneSharedContainer } from "../runtime/phone-captures.js";
 import type { AgentRuntimeDescriptor } from "@the-way-here/shared";
 import { storagePolicy } from "../services/storage-policy.js";
 import { CompanionshipStore } from "../runtime/companionship-store.js";
-import { KnowledgeBaseRequestError, externalKnowledgeBaseIds, planExistingKnowledgeBase } from "../modules/knowledge-bases/knowledge-base-manager.js";
+import { KnowledgeBaseRequestError, externalKnowledgeBaseIds, listSharedLocationKnowledgeBases, planExistingKnowledgeBase } from "../modules/knowledge-bases/knowledge-base-manager.js";
 
 export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime, runtimeCatalog: () => Promise<AgentRuntimeDescriptor[]>, hasActiveKnowledgeBaseRun: (knowledgeBaseId: string) => Promise<boolean>): void {
   app.get("/api/storage/policy", async () => storagePolicy(knowledge.vaultRoot, knowledge.index.config));
@@ -26,6 +28,10 @@ export function registerKnowledgeBaseRoutes(app: FastifyInstance, knowledge: Kno
       throw error;
     }
   });
+  // Each library the iPhone created has its own folder in the Documents of its iCloud container, which only macOS has.
+  app.get("/api/storage/shared-libraries", async () => ({
+    libraries: process.platform === "darwin" ? await listSharedLocationKnowledgeBases(knowledge.vaultRoot, path.join(iphoneSharedContainer(), "Documents")) : [],
+  }));
   app.get<{ Querystring: { destination?: string } }>("/api/storage/open-plan", async (request, reply) => {
     try { return await planExistingKnowledgeBase(knowledge.vaultRoot, request.query.destination); }
     catch (error) { if (error instanceof KnowledgeBaseRequestError) return reply.code(error.statusCode).send({ error: error.message }); throw error; }
