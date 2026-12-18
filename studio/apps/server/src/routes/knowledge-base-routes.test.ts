@@ -22,7 +22,7 @@ describe("libraries in the iPhone shared location", () => {
     const mac = await mkdtemp(path.join(os.tmpdir(), "twh-shared-mac-")); cleanup.push(() => rm(mac, { recursive: true, force: true }));
     await writeFile(path.join(mac, "the-way-here.config.yaml"), "version: 3\nknowledgeBases:\n  demo: {}\n");
     const app = Fastify();
-    registerKnowledgeBaseRoutes(app, { vaultRoot: mac } as never, async () => [], async () => false);
+    registerKnowledgeBaseRoutes(app, { vaultRoot: mac } as never, { runtimeCatalog: async () => [], agentAvailable: async () => false, hasActiveKnowledgeBaseRun: async () => false });
     cleanup.push(() => app.close());
     return { app, documents: path.join(home, "Library", "Mobile Documents", "iCloud~com~thewayhere~shared", "Documents") };
   }
