@@ -561,6 +561,10 @@ iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [a
 
 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到，所以桌面在「偏好设置 → 通用 → iPhone」里提供「移到 iPhone 共享位置…」把内容直接移进该容器；「存储位置」里通用的「移动内容位置…」停在普通 iCloud Drive，不适合用于 iPhone。
 
+共享位置是这个容器的 `Documents/` 文件夹，在 Mac 上是 `~/Library/Mobile Documents/iCloud~com~thewayhere~shared/Documents`。它下面每个带 `.the-way-here.json` 的直接子文件夹都是一个内容根。桌面写入 `The Way Here/`，里面可以有多个知识库。iPhone 上新建的每个知识库各占一个以知识库命名的子文件夹，清单只有一条登记：id 形如 `iphone-1a2b3c4d`，路径是 `app/<id>/wiki` 和 `app/<id>/sources`，没有 `updatedAt` 和 `description`。
+
+Mac 认领 iPhone 建的知识库时不经选择框。`GET /api/storage/shared-libraries`（`listSharedLocationKnowledgeBases`）列出共享位置里 `the-way-here.config.yaml` 尚未登记的知识库，「新建知识库」对话框把它们列在「iPhone 共享位置里的知识库」下，每条一个「打开」。打开经 `desktop:storage-open-shared` 把文件夹交给主进程。主进程只接受 `Documents/` 的直接子文件夹，其余路径一律拒绝，然后沿用打开已有知识库的步骤：`/api/storage/open-plan`、确认、`POST /api/vault/open`。打开不会改写 iPhone 写的清单；在这台 Mac 上重命名该知识库后，清单随名称更新并带上 `updatedAt`。
+
 手机端的界面文案只有一张英文表：`scripts/prepare-ios-resources.ts` 扫描源码里的全部中文字面量，缺英文即失败，所以它属于 `ios:verify` 的一环。
 
 容器声明保留：桌面 `electron-builder.yml` 的 `NSUbiquitousContainers` 与 iOS entitlements 声明同一 iCloud 容器，`icloud-container-config.test.mjs` 校验两端一致，并确认桌面移动动作、服务端与 `IPHONE_ICLOUD_CONTAINER` 常量指向同一容器；桌面仍不携带 iCloud 签名能力。Codex 冻结资料读取边界继续适用于预测与做梦任务，见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
