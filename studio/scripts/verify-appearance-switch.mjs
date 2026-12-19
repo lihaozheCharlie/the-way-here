@@ -6,7 +6,7 @@
 // 用法：node scripts/verify-appearance-switch.mjs [--skip-browser|--skip-desktop]
 import { _electron as electron, chromium, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
@@ -173,7 +173,6 @@ async function inDesktop() {
   const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', TWH_APP_CACHE_ROOT: path.join(root, 'cache'), TWH_TEST_STATE_ROOT: path.join(root, 'state'), TWH_CODEX_COMMAND: path.join(root, 'no-codex') };
   delete env.ELECTRON_RUN_AS_NODE; delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN;
   const launch = () => electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${profile}`], env, timeout: 60000 });
-  const pages = app => app.windows();
   // 程序坞每次被设了哪一枚图标。
   const watchDock = app => app.evaluate(({ app, nativeImage }) => {
     globalThis.__dock = [];
@@ -200,6 +199,7 @@ async function inDesktop() {
     while (pids.some(alive) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
     return pids.filter(alive);
   };
+  let failure;
   try {
     app = await launch();
     let main = await app.firstWindow();
@@ -269,11 +269,17 @@ async function inDesktop() {
     await main.waitForURL('https://workspace-*.localhost/**');
     await expect(main.locator('.book-viewport')).toBeVisible();
     record('desktop: the chosen look is still there after quitting and opening the app again');
-  } finally {
-    const leftover = await close();
-    await rm(root, { recursive: true, force: true });
-    if (leftover.length) throw new Error(`processes still running: ${leftover.join(', ')}`);
+  } catch (error) {
+    failure = error;
   }
+  // 收尾不放在 finally 里往外抛：那样走查本身的失败会被收尾的异常盖掉，两件事都要报出来。
+  const leftover = await close();
+  await rm(root, { recursive: true, force: true });
+  if (leftover.length) {
+    const message = `processes still running: ${leftover.join(', ')}`;
+    if (failure) console.error(message); else throw new Error(message);
+  }
+  if (failure) throw failure;
 }
 
 await mkdir(captures, { recursive: true });

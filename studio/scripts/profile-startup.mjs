@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
@@ -115,7 +115,6 @@ try {
       localStorage.setItem('the-way-here.model-onboarding.confirmed', 'true');
     });
     const page = await context.newPage();
-    const requests = [];
     // 以请求对象为键记下每个接口的开始、完成和耗时；同一条流水线里同一个地址问两次也不会串。
     const entries = new Map();
     const label = request => { const url = new URL(request.url()); return url.pathname + url.search; };

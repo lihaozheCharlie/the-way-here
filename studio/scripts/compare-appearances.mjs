@@ -85,7 +85,7 @@ function diff(reference, attempt) {
 function diffUnordered(reference, attempt) {
   const group = records => {
     const groups = new Map();
-    for (const { box, ...record } of records) {
+    for (const { box: _box, ...record } of records) {
       const id = `${record.key.replace(/\[\d+\]/g, '[]')}\t${record.text}`;
       if (!groups.has(id)) groups.set(id, []);
       groups.get(id).push(record);
@@ -174,7 +174,7 @@ async function settle(page) {
   const deadline = Date.now() + 4000;
   while (Date.now() < deadline && await page.evaluate(() => document.getAnimations().some(animation => animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity))) await page.waitForTimeout(100);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }' });
-  await page.evaluate(() => { (document.activeElement instanceof HTMLElement) && document.activeElement.blur(); });
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await page.waitForTimeout(250);
 }
 
