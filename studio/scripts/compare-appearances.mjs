@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 //        [--server 两边共用的服务端构建所在的 studio 目录]
 // --server：两边起同一份服务端构建（各自仍有独立的工作区），只比 web 这一层。不给的话各用各的服务端；服务端一有差别，
 //          对话栏里选中的模型这类跟服务端状态走的文字两边就不一样，每条路由都会报出和界面无关的差异。
+// 放行表默认用 scripts/appearance-allow.txt（每行一条正则，# 开头是说明），登记的是核对过的有意差异，改了界面又有新差异时先查清再加。
+// 偏好设置那一页两种外观都按需要改过（四个页签），不在默认的页面清单里：它的回归由 verify-appearance-switch.mjs、
+// scripts/default/verify-preferences.mjs、verify-preferences.mjs 和单元测试看着；要单独对它时用 --routes /preferences。
 // 退出码：没有未登记的差异为 0。差异明细和两边截图在 .impeccable/reviews/appearance/compare/<外观>-<语言>-<时间>/。
 const args = process.argv.slice(2);
 const arg = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args[at + 1]; };
@@ -25,13 +28,14 @@ if (!ref || !candidate || !['default', 'book'].includes(appearance)) { console.e
 const out = path.join(studio, '.impeccable/reviews/appearance/compare', `${appearance}-${locale}-${new Date().toISOString().slice(11, 19).replaceAll(':', '')}`);
 const viewport = (arg('--viewport', '1280x800')).split('x').map(Number);
 
+// /preferences 不在清单里，原因见文件头。
 const routesByAppearance = {
-  default: ['/', '/questions', '/sources', '/sources/materials', '/knowledge', '/insights', '/timeline', '/relationships', '/cards/personal-lines', '/cards/cycles', '/cards/systems', '/letters', '/mental-models', '/search?q=记录', '/predict-self', '/dreams', '/preferences', '/capture', '/privacy', '/conversation', '/page/{page}'],
-  book: ['/', '/toc', '/organize', '/questions', '/sources', '/sources/files', '/knowledge', '/insights', '/timeline', '/relationships', '/letters', '/search?q=记录', '/predict-self', '/dreams', '/dreams/points', '/preferences', '/capture', '/privacy', '/conversation', '/page/{page}'],
+  default: ['/', '/questions', '/sources', '/sources/materials', '/knowledge', '/insights', '/timeline', '/relationships', '/cards/personal-lines', '/cards/cycles', '/cards/systems', '/letters', '/mental-models', '/search?q=记录', '/predict-self', '/dreams', '/capture', '/privacy', '/conversation', '/page/{page}'],
+  book: ['/', '/toc', '/organize', '/questions', '/sources', '/sources/files', '/knowledge', '/insights', '/timeline', '/relationships', '/letters', '/search?q=记录', '/predict-self', '/dreams', '/dreams/points', '/capture', '/privacy', '/conversation', '/page/{page}'],
 };
 const only = arg('--only', '');
 const routes = (arg('--routes') ? arg('--routes').split(',') : routesByAppearance[appearance]).filter(route => route.includes(only));
-const allow = (await readFile(arg('--allow', '/dev/null'), 'utf8').catch(() => '')).split('\n').filter(line => line.trim() && !line.startsWith('#')).map(line => new RegExp(line));
+const allow = (await readFile(arg('--allow', path.join(studio, 'scripts/appearance-allow.txt')), 'utf8').catch(() => '')).split('\n').filter(line => line.trim() && !line.startsWith('#')).map(line => new RegExp(line));
 const inject = arg('--inject-css', '');
 
 // 页面里跑：从 body 起按文档顺序记下每个元素的身份、直接文字、位置和一组计算样式。svg、canvas 这类只记外框。

@@ -367,3 +367,16 @@ Mode: Operate。以 `source-tree-and-document-outline (2).html` 为生活记录�
 - 阅读区域在宽屏居中，正文与小标题导航相隔 16px，不把导航固定到最右边。正文通常最大 500px，预览可用宽度达到 1000px 时最大 680px，收起左侧分栏后利用回收空间。来源预览不显示额外的目录/关联切换面板；关联结果恢复为来源正文下方的可展开/收起卡片，包含相关日记及知识页面，支持跳转与返回上下文。所有文档宿主不再显示只读徽标或目录只读标签，编辑权限和历史版本选择保持原样。既有属性、照片/账单记忆、任务与错误提示仍然可用。品牌图标沿用独立确认过的母版。首次使用和各层空态均有独立处理，不复制设计稿演示数据或假操作提示。
 
 细项及验证边界见 `../../docs/source-tree-and-outline-checklist.md`。
+
+## 两种外观（2026-12）
+
+同一个网页包里有两种外观。上面写的蓝白 v2 规范是**默认**外观的依据，老用户升级后看到的就是它；**旅人手记**是另一种外观，不服从上面这些页面级规范，它有自己的依据：
+
+- 样式只写在 `src/styles/book/` 里，全部收在 `[data-appearance="book"]` 之下（对主线样式的覆盖集中在 `book-overrides.css`），`scripts/check-design-contract.mjs` 在构建时守住这条线。主线原有的样式文件不改，默认外观因此和改造之前一模一样。
+- 词汇：知识库叫「笔记本」，偏好设置是一张活页纸（`sps-sheet`、`srow`、`SheetHeading`、`SheetSegmented`、`SheetSwitch`），手写的标题用 `HandText`，颜色和字体只用 `theme-tokens.css` 里手记那一组。
+- 文件成对：只属于一种外观的页面，默认外观用原文件名，手记用 `Book` 前缀的文件名；两个外壳运行时共用的叶子组件只留一份，按 `useAppearance()` 分流。英文也是两份表：`en-messages.ts` 给默认外观，`book-en-messages.ts` 给手记。
+- 新做一个界面时先决定它属于哪一种：只有一种外观才有的做法，写进那个外观的文件；两种都有的，先保证默认外观和主线一致，再给手记做一份。
+- 偏好设置是「通用、外观、存储、AI 助手」四页（取代上面 2026-09「只保留通用 / AI 助手」的说法）：语言、通知、快捷键、应用更新在通用，内容位置和 iPhone 共享位置在存储。页签记在地址的 `?tab=` 上，定义只有一份（`features/desktop/settings-tabs.ts`）。
+- 「外观」页在两种外观下都要能用：两张卡片（默认 / 旅人手记）各带一个用 CSS 画的小示意图，是 `radiogroup`，方向键走到哪张就选哪张，选另一张当场切换、不重启。默认外观的卡片照「模型与连接」里运行方式那两张的做法（`AppearancePreferences.tsx`、`appearance-preferences.css`），手记的照活页纸上的卡片（`BookAppearancePreferences.tsx`、`styles/book/book-appearance.css`）；选择和切换的逻辑共用 `appearance-switch.ts`。画默认外观的示意图要用 `--default-look-*` 令牌：手记外观下同名的角色令牌已经是手记的取值。
+- 手记外观的程序坞图标是 `apps/desktop/assets/app-icon-book.svg`：棕色皮面笔记本，奶白标签上是蓝色折线 W 和右上橙点；它和默认图标一起由 `scripts/build-brand-assets.mjs` 生成。
+- 验收：`scripts/compare-appearances.mjs` 逐元素对拍，默认外观对着主线的构建，手记对着改造之前的分支构建，有意改动登记在 `scripts/appearance-allow.txt`；`scripts/verify-appearance-switch.mjs` 实际运行切换。

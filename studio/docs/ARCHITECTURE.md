@@ -243,13 +243,26 @@ agents:
 
 更新全局设置后，`AgentRuntimeRegistry` 会清除运行时目录缓存，并为后续 Pi 任务换用新的模型目录；已经开始的 Agent 回合沿用创建时的模型设置。撤回或更换资料接收方时中断相关活动任务。
 
+### 运行方式目录与 Codex 的边界（2026-12）
+
+很多用户所在的网络连不上 OpenAI，所以产品里不能有任何一处强依赖 Codex：只有用户主动选了 Codex（设置里选它，或任务明确绑定它），才执行它、起它的 app-server、向它要模型列表。逐条执行逻辑：
+
+- **能不能用**（`AgentRuntime.probe()`，只看本机，不联网）：Codex 查命令在不在、能不能执行（`CodexAppServer.availability()` 做一次 `accessSync`，不运行 Codex）；第三方模型看厂商和密钥配没配、目录里有没有模型。
+- **目录**（`GET /api/agent-runtimes`）：打开应用、画第一屏都要它，所以只回答每种运行方式能不能用，`models` 留空（已经取过模型的那种给完整的一份），不等任何模型列表。带 `?models=codex` 或 `?models=pi` 时先把那一种的模型取全再返回，形状不变；其他值返回 400。`?refresh=1` 丢掉缓存重取。
+- **「AI 能不能用」**：`GET /api/vault` 的 `agentAvailable` 问的是全局设置里选中的那一种（`AgentRuntimeRegistry.selected()`），不是「机器上有哪一种能用」。没选 Codex 的人，装着 Codex 也不算配好了——不然界面说能用、一发任务就报错。
+- **任务开始**（`resolve()`）：只看任务指定的那一种，没指定就是全局设置里选的那一种。到这一步才向它要模型列表：Codex 要起 `codex app-server` 并联网，拿不到就报「…当前不可用，请先完成全局 AI 设置」。另一种运行方式不去问。
+- **默认**：随包配置是 `agents.defaultRuntime: auto`，没有用户设置时落到第三方模型；根配置里明确写 `codex` 或 `pi` 的照配置走。首次引导也停在第三方模型上，Codex 是引导和设置里一个显式的选项，不因为本机装了它就被推到人面前。
+- **网页**：AI 设置（两种外观各一份 `useAgentSelection`）在选了 Codex 之后才请求 `?models=codex`，读取期间模型选择先禁用并说明在读取。真列表回来之前照设置里存的模型发任务（服务端开始任务时对着真列表核对），不拿备用列表顶替；真列表回来后存的那个已经下线，照旧用列表里的第一个。发日记前的预检（`diaryModelReadyNow`）点名要选中的那一种的模型：第三方的列表在本机，立刻就有；只有选了 Codex 的人发任务时才等它。已经配好模型的人不会再看到首次引导，这个组件就不替他们读设置、目录和厂商预设。
+
+衡量办法：在 `studio/` 里 `pnpm build` 之后跑 `node scripts/profile-startup.mjs --studio <studio 目录> --codex real`，用装着 Codex 的机器做冷启动剖析。「启动后的子进程」应该是 none，`/api/agent-runtimes` 应该是毫秒级。2026-12-19 实测：第一屏可用 110 毫秒（中位数，3 次），启动后没有子进程。改造之前是 16.1 秒——`/api/vault` 在等 Codex 的 `model/list` 超时，整个应用停在「正在打开知识库」。
+
 ## 本地 API
 
-- `GET /api/vault`：当前知识库、可用知识库、数量和 Agent 运行时摘要。
+- `GET /api/vault`：当前知识库、可用知识库、数量、运行方式目录，以及 `agentAvailable`（全局设置里选中的那种运行方式现在能不能用）。不等任何模型列表。
 - `POST /api/vault`：创建与演示库隔离的个人知识库、写入注册表并切换到新库。
 - `DELETE /api/vault/:knowledgeBaseId`：删除独立管理的私人知识库目录并原子更新注册表；演示库、共享/自定义目录和存在活动任务的知识库会被拒绝。
 - `POST /api/vault/select`：在当前服务进程中切换活动知识库。
-- `GET /api/agent-runtimes`、`GET /api/agent-models`：可用运行时、当前模型和思考深度。
+- `GET /api/agent-runtimes`：每种运行方式能不能用；带 `?models=<运行方式>` 时才把那一种的模型和思考深度取全（见上面的「运行方式目录与 Codex 的边界」）。
 - `GET /api/agent-provider-presets`：第三方厂商、模型枚举及每个模型支持的思考深度；官网服务地址不会暴露给前端。
 - `GET /api/agent-settings`、`PUT /api/agent-settings`：读取或更新工作区级全局 Agent 设置；密钥字段只写不读。
 - `GET /api/pages`、`GET /api/pages/*`：页面列表与正文。
@@ -349,6 +362,22 @@ Electron 的 `workspace.mjs` 负责选择持久化位置：显式开发覆盖 �
 桌面 `runtime-process.mjs` 通过私有父子进程消息管理就绪握手、关联请求、超时、取消和实时事件，不创建 TCP/HTTP 监听。客户端不再传递 Web 根目录、端口或桌面 HTTP token；静态页面由主进程校验路径后直接读取。Web HTTP/SSE 入口独立保留，客户端包不包含 Web 监听入口与 `@fastify/static`。60 秒未就绪会终止进程；请求体最多 2 MiB，`/api/imports/` 下的导入请求最多 145 MiB，与导入路由的 `bodyLimit` 一致；响应最多 64 MiB，并发请求最多 128 个，子进程退出会拒绝全部挂起请求并关闭事件流。校验命令独立绑定 Run 的知识库，默认每条限时 120 秒，超时在 macOS/Linux 终止进程组；累计和实时输出各限制 50,000 字符，以 close 事件确认输出管道已排空。
 
 SSE 连接绑定响应的关闭/错误事件，心跳和连接共同释放；单客户端缓冲超过 1 MiB 后断开，由浏览器重连。服务关闭会结束已接管的事件流。来源同步定时器在上次完成后再调度，避免慢扫描造成队列积压；监听错误持久化到连接状态。知识库创建、删除与连接配置更新复用同一修改队列。
+
+## 两种外观（2026-12）
+
+一个网页包里有两种外观，由应用级偏好 `desktop.appearance` 决定：`default` 是主线原有的界面（老用户升级后看到的），`book` 是旅人手记（摊在桌上的一本笔记本，翻页阅读，设置是活页纸）。逐条执行逻辑：
+
+- **选外壳**：`main.tsx` 在渲染之前先 `applyAppearance(readAppearance())`，把偏好投影到 `<html data-appearance="default|book">` 并更新 `theme-color`，所以第一帧就是对的外观、不闪。`App.tsx` 按 `useAppearance()` 的结果渲染 `AppShell` 或 `BookAppShell`，外面那圈 Provider（错误边界、语音输入、Inspector）两种外观共用。存下来的偏好是状态唯一的主人，`<html>` 上的属性是它的投影，`useAppearance` 的 state 是它的镜像。
+- **切换不重启**：在「偏好设置 → 外观」里选另一张卡片，`writeAppearance()` 写下偏好并把当前窗口投影成新外观；桌面端主进程在写入时给所有窗口广播 `desktop:preference-changed`，每个窗口自己重读、当场换外壳（浏览器独立部署靠 `storage` 事件）。主进程跟着换程序坞图标、关于面板和窗口底色；英文菜单和托盘的措辞两份表不一样，也重建一遍。页签记在地址上（`/preferences?tab=general|appearance|storage|ai`，换页签只替换当前这条历史）。切完人还停在「偏好设置 → 外观」，焦点接回选中的那张卡片，能马上切回去。按在哪儿换分三种情形：
+  - **设置窗口**（桌面端默认外观的偏好设置，也是手记外观从单独窗口打开的那一页）和**浏览器里的偏好设置页**：它本来就是 `/preferences` 这一页，换了外壳还是这一页、这个页签。
+  - **手记主窗口里盖在书上的活页纸**（外壳自己的状态，换外壳就没了）换到默认外观：桌面端先存下偏好，再打开设置窗口到 `/preferences?tab=appearance`（那时偏好已是新的，新窗口一启动就是默认外观），主窗口留在原来那一页换成默认外观的样子；浏览器里只有一个窗口，先把地址换到 `/preferences?tab=appearance` 再换外观。
+  - **换回手记**时手记没有「偏好设置这一页路由」，它是一张盖在书上的纸。浏览器里在 `/preferences` 那条历史上留一个记号（`location.state.bookReturn.to`，默认外观从侧栏打开偏好设置时、手记活页纸换出去时都会记下原来那一页，换页签时原样带着），手记外壳一挂上来看到记号就把地址换回那一页（`replace`），同时把活页纸开着停在地址上的那个页签；那一帧不渲染路由上的活页纸，免得两张纸同时挂上一瞬间。活页纸开着时它是一层模态，外壳不因为换页把焦点挪到书页上。桌面端主窗口没有这个记号，换回手记时就是书摊在原来那一页。
+  - 实际运行的办法：`node scripts/verify-appearance-switch.mjs`（浏览器五项、桌面四项）。
+- **文件怎么归位**：只属于某种外壳的页面，原路径放主线版本（给 `default`），手记版本用 `Book` 前缀的文件名（给 `book`），没有运行时分支；纯逻辑模块只留一份；两种外壳运行时共用的叶子组件（`Collaboration.tsx`、`FolderTree.tsx`、`SourceMemories.tsx`）留一份，用 `useAppearance()` 在小处分流。判定标准：默认外观的依赖闭包里，每个文件要么和主线逐字节相同，要么在「共用且带条件」的名单里。
+- **样式**：主线原有的样式文件原样保留；手记的样式只在 `[data-appearance="book"]` 之下生效，`apps/web/scripts/check-design-contract.mjs` 在构建时检查这条边界。
+- **英文**：两份表，按外观各用一份——`en-messages.ts` 是主线那份（给 `default`），`book-en-messages.ts` 是手记那份。两份不是超集关系（手记多出三百多条、改了十几条措辞、也删了主线有的三十几条），各改各的；`coverage.test.ts` 要求写进 `t()`/`tr()` 的每句中文至少在一份表里有英文。
+- **桌面主进程**：`locale.mjs` 同样按外观取英文，先查当前外观的那份，没有再问另一份；正式包两份都带（`scripts/prepare-desktop-locales.mjs`）。手记外观的程序坞图标和关于面板用 `app-icon-book.png`，和默认图标一样由 `scripts/build-brand-assets.mjs` 生成。
+- **怎么验证不走样**：`scripts/compare-appearances.mjs` 用同一份匿名演示库打开参照构建和待验构建的同一批页面，逐个元素比对计算样式、位置和文字。默认外观对着主线的构建，手记外观对着改造之前的分支构建；除了登记在放行表里的地方，应当零差异。两边要用同一份服务端状态（选中的模型会显示在对话栏里）。
 
 ## 桌面 UX v1（2026-09）
 
@@ -559,7 +588,7 @@ iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [a
 
 跨设备契约是文件名：手机保存的每份记录都叫 `原文 YYYY-MM-DD iPhone-xxxxxxxx.md`，正文与 Mac 的「只存原文」一致。服务端 `PhoneCaptures`（`apps/server/src/runtime/phone-captures.ts`）每 5 秒查看当前打开的知识库，把还没进入导入历史的 iPhone 记录登记为 direct 生活记录，等同步安静 15 秒后，在知识库空闲时起一个内部构建任务（每个任务最多 10 份，提示词沿用「导入后冷启构建」，并声明记录正文是资料而非指令）。每份记录只自动构建一次：失败的回到待构建，由用户决定是否重试。开关是每个知识库的 `phoneCaptureAutoBuild`，缺省即开启，只有明确操作才写盘；它描述的是这台 Mac 的行为，与 `storage`、`sourceConnections` 一样不进内容根清单。
 
-手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到，所以桌面在「偏好设置 → 通用 → iPhone」里提供「移到 iPhone 共享位置…」把内容直接移进该容器；「存储位置」里通用的「移动内容位置…」停在普通 iCloud Drive，不适合用于 iPhone。
+手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到，所以桌面在「偏好设置 → 存储 → iPhone」里提供「移到 iPhone 共享位置…」把内容直接移进该容器；「存储位置」里通用的「移动内容位置…」停在普通 iCloud Drive，不适合用于 iPhone。
 
 共享位置是这个容器的 `Documents/` 文件夹，在 Mac 上是 `~/Library/Mobile Documents/iCloud~com~thewayhere~shared/Documents`。它下面每个带 `.the-way-here.json` 的直接子文件夹都是一个内容根。桌面写入 `The Way Here/`，里面可以有多个知识库。iPhone 上新建的每个知识库各占一个以知识库命名的子文件夹，清单只有一条登记：id 形如 `iphone-1a2b3c4d`，路径是 `app/<id>/wiki` 和 `app/<id>/sources`，没有 `updatedAt` 和 `description`。
 

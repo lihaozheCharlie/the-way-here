@@ -2959,7 +2959,7 @@ export const enMessages: Record<string, string> = {
   "iPhone 上的 The Way Here 只记录和阅读；整理与构建由这台 Mac 完成。": "The Way Here on the iPhone only captures and reads; this Mac organizes and builds.",
   "知识库已在 iPhone 共享位置。": "The library is in the iPhone shared location.",
   "已关闭。iPhone 的记录只登记，不构建。": "Off. iPhone records are registered but not built.",
-  "iPhone 只能读到 The Way Here 的 iCloud 共享文件夹。在“偏好设置 → 存储 → iPhone”中移过去后，知识库内容由 iCloud 在你的设备之间同步，iPhone 上的记录也经它回到这台 Mac。": "The iPhone can only read the shared The Way Here folder in iCloud. After you move the library there under “Preferences → iPhone”, iCloud keeps the library's content in sync across your devices, and records from the iPhone reach this Mac the same way.",
+  "iPhone 只能读到 The Way Here 的 iCloud 共享文件夹。在“偏好设置 → 存储 → iPhone”中移过去后，知识库内容由 iCloud 在你的设备之间同步，iPhone 上的记录也经它回到这台 Mac。": "The iPhone can only read the shared The Way Here folder in iCloud. After you move the library there under “Preferences → Storage → iPhone”, iCloud keeps the library's content in sync across your devices, and records from the iPhone reach this Mac the same way.",
   "iPhone 只能读到 iCloud 云盘里 The Way Here 的共享文件夹。": "The iPhone can only read the shared The Way Here folder in iCloud Drive.",
   "移过去之后，iPhone 与这台 Mac 使用同一份知识库。": "After the move, the iPhone and this Mac use the same library.",
   "移到 iPhone 共享位置…": "Move to iPhone shared location…",
