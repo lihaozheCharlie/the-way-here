@@ -1,0 +1,52 @@
+/* 「外观」页签：活页纸上的两张选择卡，照同一张纸上「运行方式」那两张卡（.card）的做法：
+   并排、1.5px 描边、浅纸底；选中描成印章红，名字也用印章红（和选中的页签一样），再配一个勾，不只靠颜色。
+   卡上的小示意图只用 CSS 画，颜色取 theme-tokens.css 里手记那一组令牌。 */
+[data-appearance="book"] .sbd .sap-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 4px 0 6px 32px; }
+[data-appearance="book"] .sbd .sap-choice {
+ position: relative;
+ display: grid;
+ gap: 9px;
+ min-width: 0;
+ margin: 0;
+ padding: 9px 9px 11px;
+ font: inherit;
+ color: var(--ink);
+ text-align: left;
+ cursor: pointer;
+ background: color-mix(in srgb, var(--paper) 70%, transparent);
+ border: 1.5px solid color-mix(in srgb, var(--book-rule-sheet) 35%, transparent);
+ border-radius: 3px;
+ box-shadow: none;
+ transition: border-color .15s, background .15s;
+}
+[data-appearance="book"] .sbd .sap-choice:hover:not(:disabled) { border-color: var(--ink-2); }
+[data-appearance="book"] .sbd .sap-choice.on { border-color: var(--stamp); box-shadow: inset 0 0 0 1px var(--stamp); background: var(--paper); }
+[data-appearance="book"] .sbd .sap-text { display: block; min-width: 0; padding-right: 26px; }
+[data-appearance="book"] .sbd .sap-text b { display: block; margin: 0; font-family: var(--hand); font-weight: 400; font-size: 23px; line-height: 1.25; letter-spacing: .06em; color: var(--ink); }
+[data-appearance="book"] .sbd .sap-choice.on .sap-text b { color: var(--stamp); }
+[data-appearance="book"] .sbd .sap-text small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--pencil); }
+[data-appearance="book"] .sbd .sap-check { position: absolute; top: 13px; right: 11px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--stamp); color: var(--book-on-stamp-soft); pointer-events: none; }
+
+/* 小示意图：一个 16:10 的框，里面只有空元素，按 data-choice 各画各的。 */
+[data-appearance="book"] .sbd .sap-shot { position: relative; isolation: isolate; display: block; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid color-mix(in srgb, var(--book-rule-sheet) 30%, transparent); border-radius: 2px; }
+[data-appearance="book"] .sbd .sap-shot i { position: absolute; display: block; }
+
+/* 默认外观：左边一栏栏目（第一条是选中的），中间一段正文，右边一条对话栏。 */
+[data-appearance="book"] .sbd .sap-shot[data-choice="default"] { background: var(--default-look-canvas); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="default"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 26%; background: var(--default-look-paper); border-right: 1px solid var(--default-look-line); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="default"]::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 26%; background: var(--default-look-paper); border-left: 1px solid var(--default-look-line); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="default"] i:nth-child(1) { left: 7%; top: 14%; width: 14%; height: 10%; border-left: 2px solid var(--default-look-accent); border-radius: 2px; background: var(--default-look-accent-soft); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="default"] i:nth-child(2) { left: 33%; top: 16%; width: 26%; height: 8%; border-radius: 2px; background: var(--default-look-ink-soft); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="default"] i:nth-child(3) { left: 33%; top: 32%; right: 33%; bottom: 14%; border-radius: 2px; background: repeating-linear-gradient(0deg, var(--default-look-line-strong) 0 2px, transparent 2px 9px); }
+
+/* 旅人手记：木桌上一本摊开的皮面手记，两页横线，书签垂在右页下沿。 */
+[data-appearance="book"] .sbd .sap-shot[data-choice="book"] { background: var(--book-desk); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="book"]::before { content: ""; z-index: -1; position: absolute; left: 11%; right: 11%; top: 13%; bottom: 15%; border-radius: 4px; background: var(--book-leather); box-shadow: 0 8px 14px color-mix(in srgb, var(--book-shadow-warm) 45%, transparent); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="book"]::after { content: ""; position: absolute; left: 15%; right: 15%; top: 17%; bottom: 21%; border-radius: 2px 6px 6px 2px; background: linear-gradient(90deg, var(--book-sheet) 0 49.2%, var(--book-note-line) 49.2% 50.8%, var(--book-sheet) 50.8% 100%); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="book"] i:nth-child(1) { left: 20%; top: 28%; width: 26%; bottom: 30%; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--book-note-line) 45%, transparent) 0 1px, transparent 1px 7px); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="book"] i:nth-child(2) { right: 20%; top: 28%; width: 26%; bottom: 30%; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--book-note-line) 45%, transparent) 0 1px, transparent 1px 7px); }
+[data-appearance="book"] .sbd .sap-shot[data-choice="book"] i:nth-child(3) { right: 26%; top: 22%; width: 4%; bottom: 8%; background: var(--book-ribbon); border-radius: 0 0 2px 2px; }
+
+@media(max-width:640px) {
+ [data-appearance="book"] .sbd .sap-choices { grid-template-columns: 1fr; }
+}

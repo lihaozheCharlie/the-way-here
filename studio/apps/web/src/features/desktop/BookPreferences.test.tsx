@@ -22,8 +22,10 @@ const at = (html: string, needle: string) => { const index = html.indexOf(needle
 
 describe("tabs on the notebook preferences sheet", () => {
   it("offers the tabs in a fixed order and marks the open one", () => {
-    expect(tabs(render("general"))).toEqual(["通用 true", "存储 false", "AI 助手 false"]);
-    expect(tabs(render("storage"))).toEqual(["通用 false", "存储 true", "AI 助手 false"]);
+    expect(tabs(render("general"))).toEqual(["通用 true", "外观 false", "存储 false", "AI 助手 false"]);
+    expect(tabs(render("appearance"))).toEqual(["通用 false", "外观 true", "存储 false", "AI 助手 false"]);
+    expect(render("appearance")).toMatch(/role="tabpanel" aria-label="外观"/);
+    expect(tabs(render("storage"))).toEqual(["通用 false", "外观 false", "存储 true", "AI 助手 false"]);
     expect(render("storage")).toMatch(/role="tabpanel" aria-label="存储"/);
     expect(render("ai")).toMatch(/role="tabpanel" aria-label="AI 助手"/);
   });
@@ -50,10 +52,26 @@ describe("tabs on the notebook preferences sheet", () => {
     expect(general).not.toContain('id="storage-heading"');
     expect(general).not.toContain('id="phone-sharing-heading"');
     expect(render("ai")).not.toContain('id="storage-heading"');
+    expect(render("appearance")).not.toContain('id="storage-heading"');
+  });
+
+  it("shows the two looks as a radio group on Appearance only, the current one checked", () => {
+    const html = render("appearance");
+    expect(html).toContain('role="radiogroup"');
+    expect(html.match(/role="radio"/g)).toHaveLength(2);
+    expect(html).toMatch(/role="radio" aria-checked="false"[^>]*data-choice="default"/);
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*data-choice="book"/);
+    expect(at(html, "默认")).toBeLessThan(at(html, "旅人手记"));
+    expect(html).not.toContain('id="language-heading"');
+    expect(html).not.toContain('class="sfoot"');
+    for (const other of ["general", "storage", "ai"] as const) expect(render(other)).not.toContain('data-appearance-choices');
   });
 
   it("says Storage in English under the notebook appearance", () => {
     store.set("desktop.locale", "en");
-    expect(tabs(render("storage"))).toEqual(["General false", "Storage true", "AI Assistant false"]);
+    expect(tabs(render("storage"))).toEqual(["General false", "Appearance false", "Storage true", "AI Assistant false"]);
+    expect(tabs(render("appearance"))).toEqual(["General false", "Appearance true", "Storage false", "AI Assistant false"]);
+    expect(render("appearance")).toMatch(/>Default<\/b>/);
+    expect(render("appearance")).toMatch(/>Notebook<\/b>/);
   });
 });

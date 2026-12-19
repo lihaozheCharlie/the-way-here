@@ -7,6 +7,7 @@ import { useDesktopNotifications } from "../features/desktop/use-desktop-notific
 import { CommandPalette } from "../features/desktop/CommandPalette";
 import { Preferences } from "../features/desktop/Preferences";
 import { useSettingsTab } from "../features/desktop/settings-tabs";
+import { bookReturnState } from "../features/desktop/appearance-switch";
 import { Privacy } from "../features/desktop/Privacy";
 import { AppUpdateSidebar } from "../features/desktop/AppUpdates";
 import { useUpdatePreparation } from "../shared/update-readiness";
@@ -144,7 +145,9 @@ export function AppShell({ revision }: { revision: number }) {
   const localConversation = location.pathname.startsWith("/focus/") || location.pathname === "/conversation";
   const detached = new URLSearchParams(location.search).has("detached");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
-  const openPreferences = () => window.desktop ? void openDesktopWindow("/preferences", "settings") : navigate("/preferences");
+  // 桌面端偏好设置是单独的窗口。浏览器里它占了这一页：这条历史上记下从哪一页来的，在这儿换成手记外观时手记回到那一页、活页纸开着。
+  const openPreferences = () => window.desktop ? void openDesktopWindow("/preferences", "settings")
+    : navigate("/preferences", { state: bookReturnState(`${location.pathname}${location.search}`) });
   const [knowledgeBaseSwitching, setKnowledgeBaseSwitching] = useState(false);
   const [switchingKnowledgeBaseName, setSwitchingKnowledgeBaseName] = useState("");
   const [knowledgeBaseError, setKnowledgeBaseError] = useState("");
@@ -375,7 +378,7 @@ export function AppShell({ revision }: { revision: number }) {
           {t("有 ${count} 个文件还没有下载到这台 Mac（可能正在从 iCloud 同步）。可以先阅读已有内容，等下载完成后再构建。", { count: vault.unavailableFiles })}
         </div> : null}
         {vault?.syncConflicts ? <div className="content-pending-notice" role="status">
-          {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储位置中可以看到它们所在的目录。", { count: vault.syncConflicts })}
+          {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储中可以看到它们所在的目录。", { count: vault.syncConflicts })}
         </div> : null}
         <div className="page-frame">
           {!utilityWindow && !detached ? <ModelOnboarding revision={revision} initialOpen={location.pathname === "/"} onOpenPreferences={openPreferences} /> : null}

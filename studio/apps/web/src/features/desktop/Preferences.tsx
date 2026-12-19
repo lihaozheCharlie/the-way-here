@@ -8,6 +8,7 @@ import { AppUpdatePreferences } from "./AppUpdates";
 import { StoragePreferences } from "./StoragePreferences";
 import { PhoneSharingPreferences } from "./PhoneSharingPreferences";
 import { PreferenceHeading } from "./PreferenceHeading";
+import { AppearancePreferences } from "./AppearancePreferences";
 import { settingsTabs, settingsTabLabels, type SettingsTab } from "./settings-tabs";
 
 const shortcutKeys = [
@@ -23,7 +24,7 @@ export function Preferences({ revision, tab, onTabChange }: { revision: number; 
   const [notifications, setNotifications] = useDesktopPreference("desktop.notifications", true);
   const agent = useAgentSelection(revision);
   return <section className="desktop-preferences">
-    <header className="preferences-heading"><h1>{t("偏好设置")}</h1><p>{t("调整提醒方式和 AI 助手，让这里更合你的习惯。")}</p></header>
+    <header className="preferences-heading"><h1>{t("偏好设置")}</h1><p>{t("调整外观、存储、提醒方式和 AI 助手，让这里更合你的习惯。")}</p></header>
     <SegmentedTabs className="preferences-tabs" label={t("偏好设置分类")} value={tab} options={tabs} onChange={onTabChange} />
     <div className="preferences-body" role="tabpanel" aria-label={t(settingsTabLabels[tab])}>
       {tab === "general" ? <>
@@ -44,7 +45,7 @@ export function Preferences({ revision, tab, onTabChange }: { revision: number; 
         </section>
         <AppUpdatePreferences />
         <p className="preferences-footnote"><Icon name="info" size={15} /><span>{window.desktop ? t("生活记录保存在你自己的知识库里，存放位置由你决定。关闭主窗口后，仍可通过菜单栏随手记。") : t("生活记录保存在本地服务所在的电脑上。")} <a href="/privacy" target="_blank" rel="noreferrer">{t("隐私与数据使用")}</a></span></p>
-      </> : tab === "storage" ? <>
+      </> : tab === "appearance" ? <AppearancePreferences /> : tab === "storage" ? <>
         <StoragePreferences />
         <PhoneSharingPreferences />
       </> : <section className="preferences-ai" aria-labelledby="ai-heading">

@@ -6,6 +6,7 @@ import { useDesktopNotifications } from "../../features/desktop/use-desktop-noti
 import { CommandPalette } from "../../features/desktop/CommandPalette";
 import { BookPreferences } from "../../features/desktop/BookPreferences";
 import { settingsTabSearch, useSettingsTab, type SettingsTab } from "../../features/desktop/settings-tabs";
+import { appearanceSettingsRoute, bookReturn, bookReturnState, type AppearanceSwitch } from "../../features/desktop/appearance-switch";
 import { SheetOnDesk } from "../../features/desktop/sheet-controls";
 import { Privacy } from "../../features/desktop/Privacy";
 import { useUpdatePreparation } from "../../shared/update-readiness";
@@ -16,7 +17,7 @@ import { AgentDock } from "../../features/collaboration/Collaboration";
 import { openDesktopWindow, type DesktopCommand } from "../../features/desktop/bridge";
 import { Dreams } from "../../features/dreams/BookDreams";
 import { Predictions } from "../../features/predictions/BookPredictions";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { VaultInfo } from "@the-way-here/shared";
 import { api } from "../../api";
@@ -89,8 +90,11 @@ export function BookAppShell({ revision }: { revision: number }) {
   const bookPage: BookPageDef | undefined = bookPageAt(location.pathname, location.search);
   const utilityWindow = utilityRoutes.includes(location.pathname);
   const detached = new URLSearchParams(location.search).has("detached");
+  // 浏览器里从默认外观的偏好设置换回手记：地址还停在 /preferences，这条历史上记着换出去之前停在哪一页。
+  // 那就回到那一页去，活页纸开着停在同一个页签上；这个窗口不在小窗口的页面上多停一帧。
+  const settingsReturn = useRef(location.pathname === "/preferences" ? bookReturn(location.state) : undefined).current;
   // 随手记、偏好设置这些是单独的小窗口；从正文里摘出来的页面也是一张纸，不放进书里。
-  const plain = utilityWindow || detached;
+  const plain = (utilityWindow && !settingsReturn) || detached;
   const [closed, setClosed] = useState(() => !plain && bookStartsClosed(location.pathname, readBookState()));
   const openedBefore = useRef(!closed);
   // 他把书合上或者翻开，记下来：刷新之后照上次的样子。挂上去那一刻是合是开不记，头一回落在封皮上不算他合上的。
@@ -112,8 +116,9 @@ export function BookAppShell({ revision }: { revision: number }) {
   useEffect(() => { resumeDiaryRun(vault?.knowledgeBaseId ?? ""); }, [vault?.knowledgeBaseId]);
   const libraryNameRef = useRef(readRememberedLibraryLabel() || "The Way Here");
   const openCapture = () => window.desktop ? void openDesktopWindow("/capture", "capture") : navigate("/capture");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [settingsOpen, setSettingsOpen] = useState(Boolean(settingsReturn));
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => settingsReturn ? routeSettingsTab : "general");
+  useLayoutEffect(() => { if (settingsReturn) navigate(settingsReturn.to, { replace: true }); }, [settingsReturn, navigate]);
   // 齿轮和快捷键直接当点击处理函数用，会塞进来一个事件对象，所以它不收参数；要开哪一页走 openPreferencesOn。
   const openPreferencesOn = (tab: SettingsTab) => {
     if (!plain) { setSettingsTab(tab); setSettingsOpen(true); return; }
@@ -122,6 +127,14 @@ export function BookAppShell({ revision }: { revision: number }) {
   };
   const openPreferences = () => openPreferencesOn("general");
   const closePreferences = () => { setSettingsOpen(false); document.querySelector<HTMLButtonElement>(".ltabs .gear")?.focus(); };
+  // 盖在书上的活页纸要换到默认外观：默认外观的偏好设置是单独的一页，这张活页纸随旧外壳一起没了，得给它找个去处。
+  const leaveSettingsSheet: AppearanceSwitch = {
+    // 浏览器里只有一个窗口：先把它换到偏好设置那一页（这条历史上记下回到哪一页），再换外观。
+    before: () => { if (!window.desktop) navigate(appearanceSettingsRoute, { replace: true, state: bookReturnState(`${location.pathname}${location.search}`) }); },
+    // 桌面端：偏好存下之后打开设置窗口，新窗口一启动读到的就是默认外观；主窗口留在原来那一页，换成默认外观的样子。
+    after: () => { if (window.desktop) void openDesktopWindow(appearanceSettingsRoute, "settings"); },
+    restoreFocus: !window.desktop,
+  };
   const [knowledgeBaseSwitching, setKnowledgeBaseSwitching] = useState(false);
   const [switchingKnowledgeBaseName, setSwitchingKnowledgeBaseName] = useState("");
   const [knowledgeBaseError, setKnowledgeBaseError] = useState("");
@@ -373,7 +386,7 @@ export function BookAppShell({ revision }: { revision: number }) {
       {t("有 ${count} 个文件还没有下载到这台 Mac（可能正在从 iCloud 同步）。可以先阅读已有内容，等下载完成后再构建。", { count: vault.unavailableFiles })}
     </div> : null}
     {vault?.syncConflicts ? <div className="content-pending-notice" role="status">
-      {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储位置中可以看到它们所在的目录。", { count: vault.syncConflicts })}
+      {t("检测到 ${count} 个同步冲突副本文件。请先在两台 Mac 上停止编辑，再到 Finder 中核对并保留其中一份；设置 → 存储中可以看到它们所在的目录。", { count: vault.syncConflicts })}
     </div> : null}
   </>;
   const demoNotice = !utilityWindow && vault?.knowledgeBaseId.toLowerCase() === "demo" ? <BookDemoKnowledgeBaseNotice
@@ -443,7 +456,7 @@ export function BookAppShell({ revision }: { revision: number }) {
           onConfirm={deleteKnowledgeBase}
         />;
       })() : null}
-      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><BookPreferences revision={revision} tab={settingsTab} onTabChange={setSettingsTab} onClose={closePreferences} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
+      {settingsOpen ? <SheetOnDesk onClose={closePreferences}><BookPreferences revision={revision} tab={settingsTab} onTabChange={setSettingsTab} onClose={closePreferences} leaveSheet={leaveSettingsSheet} notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching}
         onSwitch={(id) => { closePreferences(); void switchKnowledgeBase(id); }} onCreate={() => { closePreferences(); setCreateKnowledgeBaseOpen(true); }}
         onOpenExisting={canOpenExisting ? () => { closePreferences(); void openExistingKnowledgeBase(); } : undefined}
         onDelete={(knowledgeBase) => { closePreferences(); setDeleteKnowledgeBaseTarget(knowledgeBase); }} /> : undefined} /></SheetOnDesk> : null}

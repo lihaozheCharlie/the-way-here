@@ -84,6 +84,14 @@
   --ink-2: #4a5373;
   --pencil: #77726a;
   --stamp: #b0392b;
+  /* 默认外观的几个颜色。手记外观下同名的角色令牌已经是手记的取值，「外观」页签里画默认外观的小示意图要的是这几个。 */
+  --default-look-canvas: #f3f7fd;
+  --default-look-paper: #ffffff;
+  --default-look-line: #e2eaf5;
+  --default-look-line-strong: #c9d6ea;
+  --default-look-accent: #0a7cff;
+  --default-look-accent-soft: #e6f1ff;
+  --default-look-ink-soft: #4c5c74;
   --rule: #3c4664;
   --book-rule-sheet: #26304e;
   --book-placeholder: #5a5f78;

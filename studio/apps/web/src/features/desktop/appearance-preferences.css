@@ -1,0 +1,53 @@
+/* 「外观」页签：两种外观各一张选择卡。卡片照「模型与连接」里运行方式那两张的做法：并排、12px 间距、描边加浅底表示选中；
+   选中再配一个勾和加粗的名字，不只靠颜色（DESIGN.md 的 Semantic Accent Rule）。
+   卡片上方的小示意图只用 CSS 画，颜色都取自 theme-tokens.css；画手记用到的那几个 --book-* 令牌在 :root 里本来就有。 */
+.desktop-preferences .appearance-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.desktop-preferences .appearance-choice {
+  position:relative;
+  display:grid;
+  gap:12px;
+  min-width:0;
+  min-height:0;
+  margin:0;
+  padding:10px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-control);
+  background:var(--paper);
+  color:var(--ink);
+  box-shadow:none;
+  text-align:left;
+  cursor:pointer;
+  font:inherit;
+  transition:border-color .15s, background .15s;
+}
+.desktop-preferences .appearance-choice:hover { border-color:var(--line-strong); }
+.desktop-preferences .appearance-choice[aria-checked="true"] { border-color:var(--accent); background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent); }
+.desktop-preferences .appearance-choice:focus-visible { outline:2px solid var(--accent-ink); outline-offset:3px; }
+.desktop-preferences .appearance-choice-text b { display:block; padding-right:24px; font-size:14px; font-weight:600; line-height:22px; }
+.desktop-preferences .appearance-choice[aria-checked="true"] .appearance-choice-text b { color:var(--accent-ink); }
+.desktop-preferences .appearance-choice-text small { display:block; margin-top:2px; color:var(--ink-soft); font-size:12.5px; line-height:1.65; }
+.desktop-preferences .appearance-choice-check { position:absolute; top:16px; right:16px; width:20px; height:20px; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--accent); color:var(--white); pointer-events:none; }
+
+/* 小示意图：一个 16:10 的框，里面只有空元素，按 data-choice 各画各的。 */
+.desktop-preferences .appearance-choice-preview { position:relative; isolation:isolate; display:block; aspect-ratio:16 / 10; overflow:hidden; border:1px solid var(--line); border-radius:8px; }
+.desktop-preferences .appearance-choice-preview i { position:absolute; display:block; }
+
+/* 默认外观：左边一栏栏目（第一条是选中的），中间一段正文，右边一条对话栏。 */
+.desktop-preferences .appearance-choice-preview[data-choice="default"] { background:var(--canvas); }
+.desktop-preferences .appearance-choice-preview[data-choice="default"]::before { content:""; position:absolute; left:0; top:0; bottom:0; width:26%; background:var(--paper); border-right:1px solid var(--line); }
+.desktop-preferences .appearance-choice-preview[data-choice="default"]::after { content:""; position:absolute; right:0; top:0; bottom:0; width:26%; background:var(--paper); border-left:1px solid var(--line); }
+.desktop-preferences .appearance-choice-preview[data-choice="default"] i:nth-child(1) { left:7%; top:14%; width:14%; height:10%; border-left:2px solid var(--accent); border-radius:2px; background:var(--accent-soft); }
+.desktop-preferences .appearance-choice-preview[data-choice="default"] i:nth-child(2) { left:33%; top:16%; width:26%; height:8%; border-radius:2px; background:var(--ink-soft); }
+.desktop-preferences .appearance-choice-preview[data-choice="default"] i:nth-child(3) { left:33%; top:32%; right:33%; bottom:14%; border-radius:2px; background:repeating-linear-gradient(0deg, var(--line-strong) 0 2px, transparent 2px 9px); }
+
+/* 旅人手记：木桌上一本摊开的皮面手记，两页横线，书签垂在右页下沿。 */
+.desktop-preferences .appearance-choice-preview[data-choice="book"] { background:var(--book-desk); }
+.desktop-preferences .appearance-choice-preview[data-choice="book"]::before { content:""; z-index:-1; position:absolute; left:11%; right:11%; top:13%; bottom:15%; border-radius:4px; background:var(--book-leather); box-shadow:0 8px 14px color-mix(in srgb, var(--book-shadow-deep) 40%, transparent); }
+.desktop-preferences .appearance-choice-preview[data-choice="book"]::after { content:""; position:absolute; left:15%; right:15%; top:17%; bottom:21%; border-radius:2px 6px 6px 2px; background:linear-gradient(90deg, var(--book-sheet) 0 49.2%, var(--book-gutter) 49.2% 50.8%, var(--book-paper-cream) 50.8% 100%); }
+.desktop-preferences .appearance-choice-preview[data-choice="book"] i:nth-child(1) { left:20%; top:28%; width:26%; bottom:30%; background:repeating-linear-gradient(0deg, color-mix(in srgb, var(--book-note-line) 45%, transparent) 0 1px, transparent 1px 7px); }
+.desktop-preferences .appearance-choice-preview[data-choice="book"] i:nth-child(2) { right:20%; top:28%; width:26%; bottom:30%; background:repeating-linear-gradient(0deg, color-mix(in srgb, var(--book-note-line) 45%, transparent) 0 1px, transparent 1px 7px); }
+.desktop-preferences .appearance-choice-preview[data-choice="book"] i:nth-child(3) { right:26%; top:22%; width:4%; bottom:8%; background:var(--book-ribbon); border-radius:0 0 2px 2px; }
+
+@media(max-width:520px) {
+  .desktop-preferences .appearance-choices { grid-template-columns:1fr; }
+}
