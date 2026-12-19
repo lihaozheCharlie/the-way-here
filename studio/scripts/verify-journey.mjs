@@ -6,7 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { dragRegionFindings } from './drag-regions.mjs';
-import { reportMissingEnglish } from './book-session.mjs';
+import { reportMissingEnglish, writeBookAppearance, writeLocale } from './book-session.mjs';
 
 // 「旅人手记」的走查：像一个人那样把常用的几条路走一遍，数一路上出了什么错。每一步先做事、等它该出现的东西出现、
 // 截一张图，再查这一页；哪一步没走成自己就算一个错，接着往下走。
@@ -302,11 +302,9 @@ validation:
   commands: []
 `);
   // 界面语言存了两处，就像在偏好设置里选过一样：菜单读 locale.json，页面读偏好文件里的 desktop.locale。
-  if (flags.locale) {
-    await mkdir(profile, { recursive: true });
-    await writeFile(path.join(profile, 'locale.json'), JSON.stringify({ locale: flags.locale }));
-    await writeFile(path.join(profile, 'user-preferences.json'), JSON.stringify({ version: 1, values: { 'global:desktop.locale': { value: flags.locale, updatedAt: new Date().toISOString(), source: 'user' }, 'global:desktop.appearance': { value: 'book', updatedAt: new Date().toISOString(), source: 'user' } } }));
-  }
+  // 这是手记的走查，外观一律选成手记：默认外观下没有书，后面每一步都对不上。
+  await writeLocale(profile, flags.locale);
+  await writeBookAppearance(profile);
   const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', TWH_APP_CACHE_ROOT: path.join(root, 'cache') };
   delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN; delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${profile}`], env, timeout: 60000 });
@@ -453,9 +451,15 @@ async function sources() {
 async function preferences() {
   const pane = () => main.locator('.sbd.show');
   const tabs = () => pane().locator('.stabs [role=tab]');
+  const opened = async () => (await tabs().count()) > 1;
+  // 页签按名字找，不按位置：中间插进过「外观」和「存储」，按位置点会点错。英文走查时名字是英文。
+  const settingsTab = name => tabs().filter({ hasText: name });
   await step('j5-open-settings', 'J5', { when: bookOpen, action: () => main.locator('.ltabs .gear').click(), landmark: () => expect(pane().locator('.sps-sheet')).toBeVisible() });
-  await step('j5-settings-ai', 'J5', { when: async () => (await tabs().count()) > 1, action: () => tabs().nth(1).click(), landmark: () => expect(pane().locator('.preferences-ai')).toBeVisible() });
-  await step('j5-settings-general', 'J5', { when: async () => (await tabs().count()) > 1, action: () => tabs().nth(0).click(), landmark: () => expect(pane().locator('[aria-labelledby="language-heading"]')).toBeVisible() });
+  // 外观这一步只翻到那一页看一眼，不选：选了整本手记就换成默认外观，后面的步骤都没了。
+  await step('j5-settings-appearance', 'J5', { when: opened, action: () => settingsTab(/外观|Appearance/).click(), landmark: () => expect(pane().locator('[data-appearance-choices]')).toBeVisible() });
+  await step('j5-settings-storage', 'J5', { when: opened, action: () => settingsTab(/存储|Storage/).click(), landmark: () => expect(pane().locator('[aria-labelledby="storage-heading"]')).toBeVisible() });
+  await step('j5-settings-ai', 'J5', { when: opened, action: () => settingsTab(/AI/).click(), landmark: () => expect(pane().locator('.preferences-ai')).toBeVisible() });
+  await step('j5-settings-general', 'J5', { when: opened, action: () => settingsTab(/通用|General/).click(), landmark: () => expect(pane().locator('[aria-labelledby="language-heading"]')).toBeVisible() });
   await step('j5-close-settings', 'J5', { when: async () => (await pane().count()) > 0, action: () => pane().locator('.sps-close').click(), landmark: () => expect(pane()).toHaveCount(0) });
 }
 
