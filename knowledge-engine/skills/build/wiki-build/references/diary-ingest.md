@@ -11,7 +11,7 @@
    - `## 状态追踪`：记录可观察状态证据；
    - `## 相关日记`：连接具体事件或阶段连续性；
    - `## 关联`：链接受影响的 wiki 页面和实体。
-5. 把每个 `update` 行路由到唯一负责人；按照矩阵契约处理 `link-only`、`no-op` 和 `defer`。
+5. 把每个 `new` 或 `update` 行路由到唯一负责人；按照矩阵契约处理 `link-only`、`no-op` 和 `defer`。
 6. 只有数量或代表性覆盖发生变化时，才更新 `wiki/08 来源索引/日记索引.md`。
 7. 只有来源和用户期待支持有实质内容的回应时，才标记 `companion=update`；否则使用 `no-op`。
 8. 日记数量变化时，显式重新生成实体索引：
@@ -41,4 +41,4 @@ quote-collection=
 companion=
 ```
 
-每个值必须是 `update`、`link-only`、`no-op` 或 `defer`。
+每个值必须是 `new`、`update`、`link-only`、`no-op` 或 `defer`。

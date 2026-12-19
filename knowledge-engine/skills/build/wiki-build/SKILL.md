@@ -20,9 +20,9 @@ description: "编排个人 wiki 摄取，适用于宽泛运行、变更日记、
 | 读书、历史、文章或其他来源 | `references/source-ingest.md` |
 | 来源索引维护 | `references/source-index.md` |
 
-始终读取 `knowledge-engine/skills/build/wiki-build/impact-matrix.md` 和 `knowledge-engine/skills/common/quality-gate/SKILL.md`。只读取所选模式的参考文件，以及矩阵中标为 `update` 的行所对应的负责人 Skill。
+始终读取 `knowledge-engine/skills/build/wiki-build/impact-matrix.md`、`knowledge-engine/skills/common/filing-rules.md` 和 `knowledge-engine/skills/common/quality-gate/SKILL.md`。只读取所选模式的参考文件，以及矩阵中标为 `new` 或 `update` 的行所对应的负责人 Skill。
 
-当 `update` 涉及个人主线、人生阶段、事件复盘、循环、思维模型、现实系统、城市、关系综合或近况回信时，由各领域负责人按 `knowledge-engine/skills/common/reasoning-lenses/SKILL.md` 选择视角。编排器不得为整篇来源指定一个统一人物：同一来源进入不同层可以使用不同视角，来源索引和中性事实始终不使用。
+当 `new` 或 `update` 涉及个人主线、人生阶段、事件复盘、循环、思维模型、现实系统、城市、关系综合或近况回信时，由各领域负责人按 `knowledge-engine/skills/common/reasoning-lenses/SKILL.md` 选择视角。编排器不得为整篇来源指定一个统一人物：同一来源进入不同层可以使用不同视角，来源索引和中性事实始终不使用。
 
 ## 连接目录的兼容契约
 
@@ -50,9 +50,9 @@ description: "编排个人 wiki 摄取，适用于宽泛运行、变更日记、
 ```markdown
 ## [YYYY-MM-DD] 摄取日记《标题》
 
-- 影响矩阵：personal-line=update, life-stage=link-only, cycle=no-op, …
-- 实际变化：新增或更新了什么，链接到受影响的页面。
-- 未做与延期：因证据不足而跳过的内容。
+- 影响矩阵：personal-line=update, life-stage=new, cycle=no-op, …
+- 实际变化：新增或更新了什么，链接到受影响的页面。新建的页面写明它回答的问题。
+- 未做与延期：因证据不足而跳过的内容。考虑过新建页面而决定并入旧页的，写一句理由。
 ```
 
 - 读取：只读结尾几十行；`log.md` 超过两万字符，整读会占掉大量上下文。
@@ -63,8 +63,8 @@ description: "编排个人 wiki 摄取，适用于宽泛运行、变更日记、
 ## 核心契约
 
 1. 综合前先读取证据。
-2. 影响矩阵每一行都必须填写 `update`、`link-only`、`no-op` 或 `defer`。
-3. 每个 `update` 都路由到唯一负责人，不要跨 Skill 复制模板。
+2. 影响矩阵每一行都必须填写 `new`、`update`、`link-only`、`no-op` 或 `defer`。
+3. 每个 `new` 或 `update` 都路由到唯一负责人，不要跨 Skill 复制模板。
 4. 保留本次受影响范围之外的用户既有修改。
 5. 应用质量门，并报告延期或跳过的工作。
 6. 领域负责人通过动态发现脚本读取人物库；编排器和影响矩阵不维护人物名单。

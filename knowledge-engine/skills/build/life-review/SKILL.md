@@ -22,11 +22,12 @@ description: "在 wiki/01-04、09 和 13 中构建或更新有证据支持的个
 | `wiki/09 思维模型/` | `references/thinking-model.md` |
 | `wiki/13 金句集锦/` | `references/quote-collection.md` |
 
-只读取标记为 `update` 的行所对应的参考文件。对于 `link-only`，只做最小且可追溯的导航修改；除非为了遵守契约确有必要，否则不要加载完整对象配方。
+只读取标记为 `new` 或 `update` 的行所对应的参考文件。对于 `link-only`，只做最小且可追溯的导航修改；除非为了遵守契约确有必要，否则不要加载完整对象配方。
 
 ## 共享规则
 
 - 修改综合判断前先读取来源证据。
+- 新建页面还是并入旧页，按 `knowledge-engine/skills/common/filing-rules.md` 的「新页还是旧页」判断。
 - 保留有证据支持的既有判断和用户准确原话。
 - 动机或因果不明确时标记为推断，并降低置信度。
 - 省略无证据支持的字段和章节，不生成占位内容。
