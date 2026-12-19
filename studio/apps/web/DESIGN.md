@@ -378,5 +378,5 @@ Mode: Operate。以 `source-tree-and-document-outline (2).html` 为生活记录�
 - 新做一个界面时先决定它属于哪一种：只有一种外观才有的做法，写进那个外观的文件；两种都有的，先保证默认外观和主线一致，再给手记做一份。
 - 偏好设置是「通用、外观、存储、AI 助手」四页（取代上面 2026-09「只保留通用 / AI 助手」的说法）：语言、通知、快捷键、应用更新在通用，内容位置和 iPhone 共享位置在存储。页签记在地址的 `?tab=` 上，定义只有一份（`features/desktop/settings-tabs.ts`）。
 - 「外观」页在两种外观下都要能用：两张卡片（默认 / 旅人手记）各带一个用 CSS 画的小示意图，是 `radiogroup`，方向键走到哪张就选哪张，选另一张当场切换、不重启。默认外观的卡片照「模型与连接」里运行方式那两张的做法（`AppearancePreferences.tsx`、`appearance-preferences.css`），手记的照活页纸上的卡片（`BookAppearancePreferences.tsx`、`styles/book/book-appearance.css`）；选择和切换的逻辑共用 `appearance-switch.ts`。画默认外观的示意图要用 `--default-look-*` 令牌：手记外观下同名的角色令牌已经是手记的取值。
-- 手记外观的程序坞图标是 `apps/desktop/assets/app-icon-book.svg`：棕色皮面笔记本，奶白标签上是蓝色折线 W 和右上橙点；它和默认图标一起由 `scripts/build-brand-assets.mjs` 生成。
+- 手记外观的程序坞图标是 `apps/desktop/assets/app-icon-book.svg`：画法和默认图标一致——同样大小的圆角方块、扁平色块、不加投影也不倾斜。方块本身就是合上的皮面本子：左边一条书脊、沿封面边一圈缝线、右边露出纸页；W 直接落在皮面上，是同一条折线和同一个橙点，只换成米色（蓝色压在棕皮上发闷）。不垫纸签、不勒松紧带、不做皮革质感和写实光影；它和默认图标一起由 `scripts/build-brand-assets.mjs` 生成。
 - 验收：`scripts/compare-appearances.mjs` 逐元素对拍，默认外观对着主线的构建，手记对着改造之前的分支构建，有意改动登记在 `scripts/appearance-allow.txt`；`scripts/verify-appearance-switch.mjs` 实际运行切换。
