@@ -19,6 +19,11 @@ OVERVIEW_NAME = "近况对话总览.md"
 # scripts/ → companion-reflection/ → build/ → skills/；人物库与回信 Skill 同在 skills/ 下。
 SKILLS_ROOT = Path(__file__).resolve().parents[3]
 FIGURES_DIR = SKILLS_ROOT / "common/reasoning-lenses/references/figures"
+# scripts/ → … → skills/ → knowledge-engine/ → 工作区根；vault_context 从那里读配置，定位知识库和内容根。
+WORKSPACE_ROOT = Path(__file__).resolve().parents[5]
+sys.path.insert(0, str(WORKSPACE_ROOT / "knowledge-engine" / "tools"))
+from vault_context import CONTENT_ROOT, KNOWLEDGE_BASE_ROOT  # noqa: E402
+
 
 GENERIC_HEADINGS = {
     "我想先回应你的地方",
@@ -89,22 +94,36 @@ def strip_frontmatter(text: str) -> str:
     return text[end + 5 :] if end >= 0 else text
 
 
-def collect_paths(raw_paths: list[str]) -> list[Path]:
+def locate(raw: str) -> Path | None:
+    """命令行给的路径依次按当前目录、知识库根、内容根找；三处都没有返回 None。"""
+    for base in (Path.cwd(), KNOWLEDGE_BASE_ROOT, CONTENT_ROOT):
+        path = base / raw
+        if path.exists():
+            return path
+    return None
+
+
+def collect_paths(raw_paths: list[str]) -> tuple[list[Path], list[str]]:
+    """返回找到的回信文件，以及按当前目录、知识库根、内容根都不存在的命令行路径。"""
     candidates: list[Path] = []
+    missing: list[str] = []
     if not raw_paths:
         candidates = sorted(DEFAULT_DIR.glob("*.md"))
     else:
         for raw in raw_paths:
-            path = Path(raw)
-            if path.is_dir():
+            path = locate(raw)
+            if path is None:
+                missing.append(raw)
+            elif path.is_dir():
                 candidates.extend(sorted(path.glob("*.md")))
             else:
                 candidates.append(path)
-    return [
+    found = [
         path
         for path in candidates
         if path.is_file() and path.suffix == ".md" and path.name != OVERVIEW_NAME
     ]
+    return found, missing
 
 
 def body_of(text: str) -> str:
@@ -266,7 +285,14 @@ def main() -> int:
     parser.add_argument("paths", nargs="*", help="本轮变更的 Markdown 文件或目录")
     args = parser.parse_args()
 
-    paths = collect_paths(args.paths)
+    paths, missing = collect_paths(args.paths)
+    if missing:
+        print(
+            f"错误：路径不存在：{'、'.join(missing)}"
+            "（按当前目录、知识库根、内容根都没找到；可以写相对知识库根的路径或绝对路径）",
+            file=sys.stderr,
+        )
+        return 2
     if not paths:
         print("files=0")
         return 0

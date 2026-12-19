@@ -35,12 +35,15 @@ class GateRunsToolTests(unittest.TestCase):
             path.unlink()
         self.sample = self.tests / "test_sample.py"
         self.sample.write_text(PASSING_TEST, encoding="utf-8")
+        # 这里测的是工具单测这一步，不让外层环境（例如打包版的 bash）把它跳过去。
+        # 要跳过的用例自己带上 TWH_BUNDLED_ENGINE。
+        self.env = {key: value for key, value in self.work.env.items() if key != "TWH_BUNDLED_ENGINE"}
 
     def gate(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
         script = str(self.work.root / "knowledge-engine/tools/gate.py")
         options: dict[str, Any] = {
             "cwd": self.work.root,
-            "env": env or self.work.env,
+            "env": env or self.env,
             "text": True,
             "capture_output": True,
             "check": False,
@@ -70,11 +73,28 @@ class GateRunsToolTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("SKIP: ruff（", result.stdout)
         self.assertNotIn("PASS: ruff", result.stdout)
-        self.assertIn("跳过=1 失败=0", result.stdout)
+        # 内置引擎里 ruff 和工具单测都跳过。
+        self.assertIn("跳过=2 失败=0", result.stdout)
         summaries = list((self.work.root / "studio/.runtime/gate").glob("wiki-*.json"))
         records = json.loads(summaries[0].read_text(encoding="utf-8"))
         ruff = [record for record in records["steps"] if record["name"] == "ruff"]
         self.assertEqual([record["status"] for record in ruff], ["skip"])
+
+    def test_the_bundled_engine_skips_tool_tests_instead_of_passing_or_failing(self):
+        # 内置引擎的工具对 Agent 只读，单测由 CI 负责；打包版里跳过这一步，不占每次构建的时间。
+        self.sample.write_text(FAILING_TEST, encoding="utf-8")
+        bundled = {**self.work.env, "TWH_BUNDLED_ENGINE": "/anonymous/engine"}
+        self.assertIn(TESTS_COMMAND, self.gate("--dry-run", "--kb", "demo", env=bundled).stdout)
+        result = self.gate("--kb", "demo", env=bundled)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("SKIP: unittest（", result.stdout)
+        self.assertNotIn("PASS: unittest", result.stdout)
+        self.assertNotIn("故意失败", result.stdout)
+        self.assertIn("跳过=2 失败=0", result.stdout)
+        summaries = list((self.work.root / "studio/.runtime/gate").glob("wiki-*.json"))
+        records = json.loads(summaries[0].read_text(encoding="utf-8"))
+        tests = [record for record in records["steps"] if record["name"] == "unittest"]
+        self.assertEqual([record["status"] for record in tests], ["skip"])
 
 
 def launcher(argv: list[str]) -> str:

@@ -181,6 +181,10 @@ def step_ruff(workspace: Path, env: Mapping[str, str]) -> Step:
 
 def step_tests(workspace: Path, env: Mapping[str, str]) -> Step:
     command = " ".join(TESTS_COMMAND)
+    if env.get("TWH_BUNDLED_ENGINE"):
+        return skipped(
+            "unittest", command, "内置引擎随应用分发，工具源码不在这里修改，工具测试由发布流程的 CI 负责"
+        )
     run = execute([sys.executable, *TESTS_COMMAND[1:]], workspace, env)
     if run.error:
         return failed("unittest", command, run.error, [run])

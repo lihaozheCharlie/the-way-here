@@ -42,11 +42,13 @@ THE_WAY_HERE_KNOWLEDGE_BASE=demo python3 knowledge-engine/tools/gate.py --kb dem
 
 ### 在 AI 任务里运行
 
-Pi 用 `bash` 工具运行上面的命令，各步都按同一份输出判断。命令在系统沙箱里：没有网络，读限于当前知识库、Skill 和工具，只有允许写入的任务才能改知识库目录和 `studio/.runtime`。动手写入前先运行一次取基线，全部写完（含日志条目）后再运行一次，把最后一行结论和各步状态如实写进构建日志的 Validation 行。〔W-10〕〔W-14〕 构建日志的轮换由 Studio 在任务结束后自动完成。〔W-16〕
+Pi 用 `bash` 工具运行上面的命令，各步都按同一份输出判断。命令在系统沙箱里：没有网络，读限于当前知识库、Skill 和工具，只有允许写入的任务才能改知识库目录和 `studio/.runtime`。动手写入前先取基线，这时不要运行 `gate.py`，它会改写标签，结果也不是基线；全部写完（含日志条目和它的轮换）后只运行一次 `gate.py --kb <id> --since <快照>`，再用 `edit_file` 把最后一行结论和各步状态如实补进构建日志的 Validation 行，补完不再重跑。〔W-10〕〔W-14〕 构建日志的轮换由 Studio 在任务结束后自动完成。〔W-16〕
+
+基线只用两条只读命令：`source_manifest.py --snapshot <快照>`（命令见下面「会改写 Wiki 的构建」）记下来源快照，`validate_wiki_links.py` 记下已有的 `missing` 和 `ambiguous`。日志条目里放链接的几行要在运行 `gate.py` 之前写完。补 Validation 行之前先重读日志结尾，标签步可能改写过日志的 frontmatter。之后又改了 Validation 行以外的 Wiki 内容才需要再跑。
 
 沙箱不可用时没有 `bash` 工具，命令运行不了；日志里要如实记为未运行，不能写成已通过。〔W-14〕
 
-ruff 依次找 PATH 上的可执行文件、解释器里的模块（`pip install -r knowledge-engine/requirements.txt`）和 `uvx ruff`。随应用分发的内置引擎没有 ruff，这一步记为 SKIP，不算通过也不算失败，其余步骤照常运行。
+ruff 依次找 PATH 上的可执行文件、解释器里的模块（`pip install -r knowledge-engine/requirements.txt`）和 `uvx ruff`。随应用分发的内置引擎没有 ruff，这一步记为 SKIP，不算通过也不算失败，其余步骤照常运行。内置引擎同样不运行工具单测，这一步也记为 SKIP。
 
 ### 会改写 Wiki 的构建
 
