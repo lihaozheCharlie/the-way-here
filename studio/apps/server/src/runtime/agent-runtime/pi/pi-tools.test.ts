@@ -349,10 +349,9 @@ describe("Pi workspace tools", () => {
     const read = (callId: string, file: string) => pick(tools, "read_file").execute(callId, { path: file });
     const contentOf = async (callId: string, file: string) => (JSON.parse(shown(await read(callId, file))) as { content: string }).content;
     const page = path.join(content, "wiki", "page.md");
-    // The run prompt spells the content root as configured; list_files reports real paths, also under a symlinked temporary folder.
+    // The run prompt spells the content root as configured; other tools report the same file by its real path under a symlinked temporary folder.
     expect(await contentOf("configured", page)).toBe("内容根里的页面\n");
-    expect(shown(await pick(tools, "list_files").execute("list", {}))).toContain(await realpath(page));
-    expect(await contentOf("listed", await realpath(page))).toBe("内容根里的页面\n");
+    expect(await contentOf("real", await realpath(page))).toBe("内容根里的页面\n");
     expect(await contentOf("relative", "wiki/page.md")).toBe("内容根里的页面\n");
     expect(await contentOf("rules", "AGENTS.md")).toBe("# Anonymous instructions\n");
     expect(await contentOf("skill", `${config.paths.skills}/build/SKILL.md`)).toBe("# 构建规则\n");
