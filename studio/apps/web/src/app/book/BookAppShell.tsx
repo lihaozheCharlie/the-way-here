@@ -163,7 +163,11 @@ export function BookAppShell({ revision }: { revision: number }) {
     return () => { window.removeEventListener("show-inspector", show); window.removeEventListener("hide-inspector", hide); };
   }, []);
 
+  // 活页纸开着的时候它是一层模态：焦点留在纸上（刚换完外观时焦点正接回选中的卡片），不跟着换页挪到书页上。
+  const sheetHoldsFocus = useRef(Boolean(settingsReturn));
+  useEffect(() => { sheetHoldsFocus.current = settingsOpen; }, [settingsOpen]);
   useEffect(() => {
+    if (sheetHoldsFocus.current) return;
     if (navigationType !== "POP") document.getElementById("main-content")?.scrollTo({ top: 0 });
     document.getElementById("main-content")?.focus({ preventScroll: true });
   }, [location.pathname, navigationType]);
@@ -335,8 +339,9 @@ export function BookAppShell({ revision }: { revision: number }) {
   const libraries: BookLibrary[] = (vault?.knowledgeBases ?? []).map((item) => ({ id: item.id, name: demoLibraryLabel(item.id, locale, item.name) }));
   const routes = <Routes>
     <Route path="/conversation" element={<ConversationWindow revision={revision} />} />
-    {/* 浏览器里偏好设置占了整页，合上它就回手记；桌面端它自己是单独的窗口，合上归窗口管。 */}
-    <Route path="/preferences" element={<SheetOnDesk onClose={() => { if (!window.desktop) navigate("/"); }}><BookPreferences revision={revision} tab={routeSettingsTab} onTabChange={chooseRouteSettingsTab}
+    {/* 浏览器里偏好设置占了整页，合上它就回手记；桌面端它自己是单独的窗口，合上归窗口管。
+        正要回到书页去的这一帧地址还停在 /preferences：这一帧不渲染路由上的这张纸，不然它会和盖在书上的那张同时挂上一瞬间。 */}
+    <Route path="/preferences" element={settingsReturn ? null : <SheetOnDesk onClose={() => { if (!window.desktop) navigate("/"); }}><BookPreferences revision={revision} tab={routeSettingsTab} onTabChange={chooseRouteSettingsTab}
       onClose={window.desktop ? undefined : () => navigate("/")}
       notebooks={vault ? <NotebookList vault={vault} disabled={knowledgeBaseSwitching} onSwitch={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onDelete={setDeleteKnowledgeBaseTarget}
         onOpenExisting={canOpenExisting ? () => void openExistingKnowledgeBase() : undefined} /> : undefined} /></SheetOnDesk>} />
