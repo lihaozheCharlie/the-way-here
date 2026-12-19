@@ -18,9 +18,11 @@ function Probe() {
   const location = useLocation();
   const action = useNavigationType();
   const navigate = useNavigate();
-  useEffect(() => { seen = { tab, search: location.search, action }; });
-  choose = pick;
-  push = (to) => navigate(to);
+  useEffect(() => {
+    seen = { tab, search: location.search, action };
+    choose = pick;
+    push = (to) => navigate(to);
+  });
   return null;
 }
 
