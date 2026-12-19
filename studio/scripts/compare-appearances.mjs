@@ -11,11 +11,15 @@ import { fileURLToPath } from 'node:url';
 // 除了有意改过并登记在放行表里的地方，两边应当逐个元素相同。先在两个检出的 studio/ 里 pnpm build，再
 //   node scripts/compare-appearances.mjs --ref <参照 studio 目录> --candidate <待验 studio 目录> --appearance default|book
 //        [--locale zh|en] [--routes /,/knowledge] [--only 关键词] [--allow 放行表] [--inject-css 给待验一侧注入的样式，自检用]
+//        [--server 两边共用的服务端构建所在的 studio 目录]
+// --server：两边起同一份服务端构建（各自仍有独立的工作区），只比 web 这一层。不给的话各用各的服务端；服务端一有差别，
+//          对话栏里选中的模型这类跟服务端状态走的文字两边就不一样，每条路由都会报出和界面无关的差异。
 // 退出码：没有未登记的差异为 0。差异明细和两边截图在 .impeccable/reviews/appearance/compare/<外观>-<语言>-<时间>/。
 const args = process.argv.slice(2);
 const arg = (name, fallback) => { const at = args.indexOf(name); return at < 0 ? fallback : args[at + 1]; };
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ref = arg('--ref'), candidate = arg('--candidate'), appearance = arg('--appearance', 'default');
+const sharedServer = arg('--server', '');
 const locale = arg('--locale', 'zh');
 if (!ref || !candidate || !['default', 'book'].includes(appearance)) { console.error('need --ref <studio> --candidate <studio> --appearance default|book'); process.exit(2); }
 const out = path.join(studio, '.impeccable/reviews/appearance/compare', `${appearance}-${locale}-${new Date().toISOString().slice(11, 19).replaceAll(':', '')}`);
@@ -102,7 +106,7 @@ function diffUnordered(reference, attempt) {
 }
 
 const copyable = source => !['.runtime', '__pycache__', '.DS_Store', 'node_modules'].includes(path.basename(source));
-async function startServer(studioDir, webDir, vaultSource, engineSource) {
+async function startServer(serverDir, webDir, vaultSource, engineSource) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'twh-compare-')));
   await cp(vaultSource, path.join(root, 'vault/demo'), { recursive: true, preserveTimestamps: true, filter: copyable });
   await cp(engineSource, path.join(root, 'knowledge-engine'), { recursive: true, preserveTimestamps: true, filter: copyable });
@@ -130,7 +134,7 @@ validation:
 `);
   const env = { ...process.env, THE_WAY_HERE_VAULT: root, THE_WAY_HERE_KNOWLEDGE_BASE: 'demo', THE_WAY_HERE_PORT: '0', THE_WAY_HERE_WEB_ROOT: webDir, TWH_APP_CACHE_ROOT: path.join(root, 'cache'), TWH_TEST_STATE_ROOT: path.join(root, 'state'), TWH_CODEX_COMMAND: path.join(root, 'no-codex') };
   delete env.THE_WAY_HERE_DEV; delete env.THE_WAY_HERE_DESKTOP_TOKEN;
-  const server = spawn(process.execPath, [path.join(studioDir, 'apps/server/dist/index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const server = spawn(process.execPath, [path.join(serverDir, 'apps/server/dist/index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   // 脚本自己出错退出时也把服务带上，不让它留在后台。
   process.on('exit', () => { if (server.exitCode === null && server.signalCode === null) server.kill('SIGTERM'); });
   let log = '';
@@ -140,6 +144,11 @@ validation:
     server.once('error', error => { clearTimeout(timer); reject(error); });
     server.once('exit', () => { clearTimeout(timer); reject(new Error(`server exited: ${log}`)); });
     server.stdout.on('data', data => { log += data; const ready = log.match(/TWH_READY (http:\/\/127\.0\.0\.1:\d+)/); if (ready) { clearTimeout(timer); resolve(ready[1]); } });
+  }).catch(async (error) => {
+    // 没起来也不能把工作区留在临时目录里。
+    if (server.exitCode === null && server.signalCode === null) server.kill('SIGKILL');
+    await rm(root, { recursive: true, force: true });
+    throw error;
   });
   const stop = async () => {
     if (server.exitCode !== null || server.signalCode !== null) return;
@@ -175,8 +184,8 @@ let browser, reference, attempt, failure;
 const summary = [];
 try {
   await mkdir(out, { recursive: true });
-  reference = await startServer(ref, path.join(ref, 'apps/web/dist'), vaultSource, engineSource);
-  attempt = await startServer(candidate, path.join(candidate, 'apps/web/dist'), vaultSource, engineSource);
+  reference = await startServer(sharedServer || ref, path.join(ref, 'apps/web/dist'), vaultSource, engineSource);
+  attempt = await startServer(sharedServer || candidate, path.join(candidate, 'apps/web/dist'), vaultSource, engineSource);
   const firstPage = await fetch(`${attempt.origin}/api/pages`).then(response => response.json()).then(pages => pages[0]?.id);
   browser = await chromium.launch({ channel: 'chrome' });
   for (const template of routes) {

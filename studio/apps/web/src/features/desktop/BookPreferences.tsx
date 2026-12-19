@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useI18n, type AppLocale } from "../../shared/i18n";
 import { usePanelPreference } from "../../shared/use-panel-preference";
 import { useDesktopPreference } from "./preferences-store";
@@ -8,40 +8,40 @@ import { StoragePreferences } from "./BookStoragePreferences";
 import { PhoneSharingPreferences } from "./BookPhoneSharingPreferences";
 import { HandText } from "../../shared/ui";
 import { Sheet, SheetHeading, SheetIcon, SheetSegmented, SheetSwitch } from "./sheet-controls";
+import { settingsTabs, settingsTabLabels, type SettingsTab } from "./settings-tabs";
 
 const shortcutKeys = [
   ["搜索与命令", "⌘", "K"], ["随手记", "⌘", "N"],
   ["打开或收起 AI 对话", "⌘", "⌥", "I"], ["独立窗口", "⌘", "↩"],
 ] as const;
 const localeOptions = [{ value: "zh" as const, label: "中文" }, { value: "en" as const, label: "English" }];
-export type SettingsTab = "general" | "ai";
 
 /**
  * 偏好设置：摊在桌上的一张活页纸。主窗口里它盖在书上，合上就回到原来那一页；
  * 独立的设置窗口里它自己就是那一页，所以没有合上的叉。
+ * 停在哪一页由外壳给：设置窗口里记在地址上，主窗口里它是外壳自己的状态。
  */
-export function BookPreferences({ revision, initialTab = "general", onClose, notebooks }: { revision: number; initialTab?: SettingsTab; onClose?: () => void; notebooks?: ReactNode }) {
+export function BookPreferences({ revision, tab, onTabChange, onClose, notebooks }: { revision: number; tab: SettingsTab; onTabChange: (next: SettingsTab) => void; onClose?: () => void; notebooks?: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
-  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [notifications, setNotifications] = useDesktopPreference("desktop.notifications", true);
   const [companionQuiet, setCompanionQuiet] = usePanelPreference("the-way-here.companion-quiet", false);
   const agent = useAgentSelection(revision);
-  const tabs = [{ value: "general" as const, label: t("通用") }, { value: "ai" as const, label: t("AI 助手") }];
+  const tabs = settingsTabs.map((value) => ({ value, label: t(settingsTabLabels[value]) }));
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
     const current = tabs.findIndex((item) => item.value === tab);
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     event.preventDefault();
-    setTab(tabs[next]!.value);
+    onTabChange(tabs[next]!.value);
     event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
   }
 
   return <Sheet title={t("偏好设置")} description={t("调整提醒方式和 AI 助手，让这里更合你的习惯。")} closeLabel={t("关闭偏好设置")} onClose={onClose}>
     <div className="stabs" role="tablist" aria-label={t("偏好设置分类")} onKeyDown={moveTab}>
-      {tabs.map((item) => <button key={item.value} type="button" role="tab" className={`stab${tab === item.value ? " on" : ""}`} aria-selected={tab === item.value} tabIndex={tab === item.value ? 0 : -1} onClick={() => setTab(item.value)}><HandText text={item.label} /></button>)}
+      {tabs.map((item) => <button key={item.value} type="button" role="tab" className={`stab${tab === item.value ? " on" : ""}`} aria-selected={tab === item.value} tabIndex={tab === item.value ? 0 : -1} onClick={() => onTabChange(item.value)}><HandText text={item.label} /></button>)}
     </div>
-    <div className="sbody" role="tabpanel" aria-label={tab === "ai" ? t("AI 助手") : t("通用")}>
+    <div className="sbody" role="tabpanel" aria-label={t(settingsTabLabels[tab])}>
       {tab === "general" ? <>
         <section className="sps-group" aria-labelledby="language-heading">
           <SheetHeading kind="language" id="language-heading" title={t("语言")} description={t("界面和演示库的显示语言。你自己的知识库内容不会被翻译。")} />
@@ -61,9 +61,10 @@ export function BookPreferences({ revision, initialTab = "general", onClose, not
           <dl className="skeys">{shortcutKeys.map(([label, ...keys]) => <div key={label}><dt>{t(label)}</dt><dd>{keys.map((key) => <kbd key={key}>{key}</kbd>)}</dd></div>)}</dl>
         </section>
         <BookAppUpdatePreferences />
+        <p className="sfoot"><SheetIcon kind="info" size={15} /><span>{window.desktop ? t("生活记录保存在你自己的知识库里，存放位置由你决定。关闭主窗口后，仍可通过菜单栏随手记。") : t("生活记录保存在本地服务所在的电脑上。")} <a href="/privacy" target="_blank" rel="noreferrer">{t("隐私与数据使用")}</a></span></p>
+      </> : tab === "storage" ? <>
         <StoragePreferences />
         <PhoneSharingPreferences />
-        <p className="sfoot"><SheetIcon kind="info" size={15} /><span>{window.desktop ? t("生活记录保存在你自己的知识库里，存放位置由你决定。关闭主窗口后，仍可通过菜单栏随手记。") : t("生活记录保存在本地服务所在的电脑上。")} <a href="/privacy" target="_blank" rel="noreferrer">{t("隐私与数据使用")}</a></span></p>
       </> : <section className="preferences-ai" aria-labelledby="ai-heading">
         <AiConfiguration id="desktop-agent" agent={agent} heading={<SheetHeading kind="ai" id="ai-heading" title={t("模型与连接")} description={t("选择 AI 服务与思考深度，修改会自动保存并应用到所有 AI 对话。")} />} />
       </section>}
