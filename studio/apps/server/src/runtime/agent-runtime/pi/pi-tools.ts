@@ -304,17 +304,36 @@ function similarity(left: string, right: string): number {
   return 2 * shared / (mine.size + theirs.size);
 }
 
-/** Points at the line the model most likely meant to quote, so it can copy the exact text instead of hunting for the difference. */
+/** Points at the line the model most likely meant to quote and at where its text stops matching, so it can copy the exact text instead of hunting for the difference. */
 function nearestLine(content: string, oldText: string): string {
   const wanted = oldText.trim().split("\n")[0]!.trim();
   if (!wanted) return "";
-  let best = { line: 0, text: "", score: 0 };
-  content.split("\n").forEach((line, index) => {
+  let best = { line: 0, from: 0, text: "", score: 0 };
+  let from = 0;
+  for (const [index, line] of content.split("\n").entries()) {
     const score = similarity(line.trim(), wanted);
-    if (score > best.score) best = { line: index + 1, text: line, score };
-  });
-  if (!best.line || best.score < 0.5) return "";
-  return `文件里最接近的是第 ${best.line} 行：${JSON.stringify(best.text)}；照抄这一行，或用 read_file 的 offset=${best.line} 读取附近几行。`;
+    if (score > best.score) best = { line: index + 1, from, text: line, score };
+    from += line.length + 1;
+  }
+  if (!best.line || best.score < 0.5) return firstDifference(content, oldText);
+  // The quote starts on that line and may run on past it.
+  const difference = firstDifference(content.slice(best.from), oldText) || firstDifference(content, oldText);
+  return `文件里最接近的是第 ${best.line} 行：${JSON.stringify(best.text)}；照抄这一行，或用 read_file 的 offset=${best.line} 读取附近几行。${difference}`;
+}
+
+/** Where oldText stops matching the text: the longest start of it the text holds, when that is long enough to be where the model quoted from. */
+function firstDifference(text: string, oldText: string): string {
+  let shared = 0;
+  while (shared < oldText.length && text.includes(oldText.slice(0, shared + 1))) shared += 1;
+  if (shared < 4) return "";
+  const at = text.indexOf(oldText.slice(0, shared));
+  return `oldText 从第 ${shared + 1} 个字符开始对不上：文件里是 ${JSON.stringify(restOfLine(text, at + shared))}，oldText 写的是 ${JSON.stringify(restOfLine(oldText, shared))}。`;
+}
+
+/** What follows a position, as far as the end of its line. */
+function restOfLine(text: string, from: number): string {
+  const end = text.indexOf("\n", from);
+  return text.slice(from, end === -1 ? from + 80 : Math.min(end + 1, from + 80));
 }
 
 /** Text only: binary content would otherwise reach the model as up to a megabyte of noise. */
@@ -559,7 +578,15 @@ class WorkspaceAccess {
 
   private async resolveReadable(relativePath: string): Promise<string> {
     const target = this.resolveLexical(relativePath);
-    const resolved = await realpath(target);
+    let resolved: string;
+    try {
+      resolved = await realpath(target);
+    } catch (error: any) {
+      // The run prompt names the workspace's own files (AGENTS.md, Skills, tools) relative to the workspace root, so a
+      // relative path missing from a separate content base is read there. Writes are not.
+      if (path.isAbsolute(relativePath) || contentBase(this.root, this.config) === this.root || error?.code !== "ENOENT") throw error;
+      resolved = await realpath(this.resolveLexical(path.join(this.root, relativePath)));
+    }
     if (!this.readableDirs.some((root) => inside(resolved, root)) && !this.readableFiles.includes(resolved)) throw new Error("读取路径不在允许范围内");
     return resolved;
   }
@@ -567,8 +594,10 @@ class WorkspaceAccess {
   private resolveLexical(relativePath: string): string {
     if (path.isAbsolute(relativePath)) {
       // Files outside the content base (Skills, tools, a connection) are listed by absolute path, so they are read by it too.
-      const anchor = [this.root, ...(this.config.sourceConnections || []).map(item => item.path)].find(root => inside(relativePath, root));
-      if (!anchor) throw new Error(`文件路径必须相对内容根（${contentBase(this.root, this.config)}）或位于工作区、已打开目录内`);
+      // The content base is named by absolute path as well: as the run prompt spells it and as list_files reports it.
+      const base = contentBase(this.root, this.config);
+      const anchor = [this.root, base, canonicalPath(base), ...(this.config.sourceConnections || []).map(item => item.path)].find(root => inside(relativePath, root));
+      if (!anchor) throw new Error(`文件路径必须相对内容根（${base}）或位于工作区、已打开目录内`);
       this.assertNoHiddenSegments(path.relative(anchor, relativePath));
       return relativePath;
     }

@@ -258,6 +258,40 @@ describe("commands in the macOS sandbox", () => {
     expect(existsSync(temporaryDirectory)).toBe(false);
   });
 
+  real("resolves the temporary folder strictly when no allowed path sits under /private", async () => {
+    // A user's workspace sits under /Users, so nothing in this scope opens the folders above the temporary one.
+    const found = await interpreter(process.env.PATH ?? "");
+    const result = await runSandboxed({
+      scope: { cwd: "/", readableRoots: [], readableFiles: [], writableRoots: [] },
+      config: config(),
+      command: `python3 -c '
+import os
+from pathlib import Path
+folder = os.environ["TMPDIR"]
+print(Path(folder).resolve(strict=True))
+while True:
+    os.lstat(folder)
+    if os.path.dirname(folder) == folder: break
+    folder = os.path.dirname(folder)
+print(folder)
+'`,
+      timeoutSeconds: 30,
+      extraReadableRoots: found?.roots ?? [],
+      pathValue: commandPath(process.env.PATH ?? "", found?.directory),
+    });
+    expect(result.exitCode).toBe(0);
+    const [resolved, root] = result.output.trim().split("\n");
+    expect(resolved!.startsWith(`${await realpath(os.tmpdir())}${path.sep}`)).toBe(true);
+    expect(root).toBe("/");
+  });
+
+  real("lets the shell write its here-documents", async () => {
+    const root = await workspace();
+    const result = await run(root, false, "cat <<'EOF'\n第一行\n第二行\nEOF");
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toBe("第一行\n第二行");
+  });
+
   real("stops a command that runs past its time limit", async () => {
     const root = await workspace();
     const result = await run(root, false, "sleep 20", 1);

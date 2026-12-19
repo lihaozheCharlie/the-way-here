@@ -153,7 +153,7 @@ export function seatbeltProfile(options: { scope: CommandScope; temporaryDirecto
   rules.push(`(deny file-read* (subpath ${quote(home)}))`);
   // Folders above the allowed paths can be looked at but not listed: resolving a path passes through them,
   // and older Python raises instead of skipping one it may not see.
-  for (const directory of ancestors([...readable, ...options.scope.readableFiles, ...options.scope.writableRoots, options.scope.cwd])) {
+  for (const directory of ancestors([...readable, ...options.scope.readableFiles, ...options.scope.writableRoots, options.scope.cwd, options.temporaryDirectory])) {
     rules.push(`(allow file-read-metadata file-test-existence (literal ${quote(directory)}))`);
   }
   // The working directory can be listed and resolved: a process asks for it at startup, and Python looks
@@ -190,6 +190,8 @@ export function commandEnvironment(scope: CommandScope, config: VaultConfig, tem
   env.PATH = pathValue;
   env.LANG ??= "en_US.UTF-8";
   env.TMPDIR = temporaryDirectory;
+  // zsh writes its here-documents to $TMPPREFIX*, which the sandbox keeps out of /tmp.
+  env.TMPPREFIX = path.join(temporaryDirectory, "zsh");
   env.THE_WAY_HERE_KNOWLEDGE_BASE = config.knowledgeBaseId;
   const contentRoot = canonical(contentBase(scope.cwd, config));
   if (contentRoot !== scope.cwd) env.THE_WAY_HERE_CONTENT_ROOT = contentRoot;
@@ -296,7 +298,7 @@ export function createShellTool(options: { cwd: string; config: VaultConfig; wri
   return {
     name: "bash",
     label: "运行命令",
-    description: "在工作区根目录执行一条 shell 命令，用来运行 Skills 规定的命令行工具，返回标准输出和错误输出。知识库 ID 已在 THE_WAY_HERE_KNOWLEDGE_BASE 里。命令在系统沙箱里运行：没有网络；只能读取当前知识库、Skill、工具、运行所需的系统文件和已安装的命令；只有允许写入的任务才能修改知识库目录、已授权目录和 studio/.runtime，规则、Skill、工具和配置始终只读。输出过长时只保留最后 2000 行或 50KB。临时文件放在 $TMPDIR 下（每条命令一个独立目录，命令结束后清空），不要用不带路径的 mktemp。读单个文件优先用 read_file。timeout 是秒数，不填按 120 秒，最长 600 秒。",
+    description: "在工作区根目录执行一条 shell 命令，用来运行 Skills 规定的命令行工具，返回标准输出和错误输出。知识库 ID 已在 THE_WAY_HERE_KNOWLEDGE_BASE 里。命令在系统沙箱里运行：没有网络；只能读取当前知识库、Skill、工具、运行所需的系统文件和已安装的命令；只有允许写入的任务才能修改知识库目录、已授权目录和 studio/.runtime，规则、Skill、工具和配置始终只读。输出过长时只保留最后 2000 行或 50KB。临时文件放在 $TMPDIR 下（每条命令一个独立目录，命令结束后清空），不要用不带路径的 mktemp。读单个文件优先用 read_file。timeout 是秒数，不填按 120 秒，最长 600 秒。算 sha256 用 python3 的 hashlib，shasum 在沙箱里不可用。",
     parameters: Type.Object({
       command: Type.String({ minLength: 1, maxLength: 20_000, description: "要执行的 shell 命令" }),
       timeout: timeoutSeconds,

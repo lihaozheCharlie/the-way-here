@@ -327,6 +327,44 @@ describe("Pi workspace tools", () => {
     await expect(pick(tools, "append_file").execute("write-skill", { path: skill, expectedSha256: sha256, content: "more" })).rejects.toThrow("允许目录");
   });
 
+  it("reads a separate content base by absolute path and the workspace's own files by relative path, and keeps writes on the content base", async () => {
+    const root = await workspaceFixture();
+    const content = await mkdtemp(path.join(os.tmpdir(), "the-way-here-content-"));
+    temporaryRoots.push(content);
+    const skill = path.join(root, config.paths.skills, "build", "SKILL.md");
+    await Promise.all([
+      mkdir(path.join(content, "wiki"), { recursive: true }),
+      mkdir(path.join(content, "sources"), { recursive: true }),
+      mkdir(path.dirname(skill), { recursive: true }),
+    ]);
+    await writeFile(path.join(content, "wiki", "page.md"), "内容根里的页面\n", "utf8");
+    await writeFile(skill, "# 构建规则\n", "utf8");
+    await writeFile(path.join(root, "private.md"), "工作区里的其他文件\n", "utf8");
+    const outside = {
+      ...config,
+      storage: { contentRoot: content },
+      paths: { ...config.paths, wiki: "wiki", sources: "sources" },
+    } as VaultConfig;
+    const tools = createPiTools({ cwd: root, config: outside, mode: "write" }, false);
+    const read = (callId: string, file: string) => pick(tools, "read_file").execute(callId, { path: file });
+    const contentOf = async (callId: string, file: string) => (JSON.parse(shown(await read(callId, file))) as { content: string }).content;
+    const page = path.join(content, "wiki", "page.md");
+    // The run prompt spells the content root as configured; list_files reports real paths, also under a symlinked temporary folder.
+    expect(await contentOf("configured", page)).toBe("内容根里的页面\n");
+    expect(shown(await pick(tools, "list_files").execute("list", {}))).toContain(await realpath(page));
+    expect(await contentOf("listed", await realpath(page))).toBe("内容根里的页面\n");
+    expect(await contentOf("relative", "wiki/page.md")).toBe("内容根里的页面\n");
+    expect(await contentOf("rules", "AGENTS.md")).toBe("# Anonymous instructions\n");
+    expect(await contentOf("skill", `${config.paths.skills}/build/SKILL.md`)).toBe("# 构建规则\n");
+    await expect(read("outside", path.join(os.tmpdir(), "elsewhere.md"))).rejects.toThrow("文件路径必须相对内容根");
+    await expect(read("private", "private.md")).rejects.toThrow("读取路径不在允许范围内");
+    await expect(read("hidden", ".git/config")).rejects.toThrow("隐藏文件或目录");
+    await expect(pick(tools, "write_file").execute("rules", { path: "AGENTS.md", content: "改写" })).rejects.toThrow("允许目录");
+    await expect(pick(tools, "write_file").execute("skill", { path: `${config.paths.skills}/build/SKILL.md`, content: "改写" })).rejects.toThrow("允许目录");
+    expect(await readFile(path.join(root, "AGENTS.md"), "utf8")).toBe("# Anonymous instructions\n");
+    expect(await readFile(skill, "utf8")).toBe("# 构建规则\n");
+  });
+
   it("points a missed edit at the closest line and reports every miss at once", async () => {
     const root = await workspaceFixture();
     const tools = createPiTools({ cwd: root, config, mode: "write" }, false);
@@ -341,6 +379,23 @@ describe("Pi workspace tools", () => {
     expect(failure).toContain("第 2 处修改没有找到 oldText");
     expect(failure).toContain('最接近的是第 2 行："end: 2026-12-06"');
     expect(await readFile(path.join(root, config.paths.wiki, "page.md"), "utf8")).toContain("end: 2026-12-06");
+  });
+
+  it("shows where a missed edit stops matching the file and still replaces an exact quote", async () => {
+    const root = await workspaceFixture();
+    const tools = createPiTools({ cwd: root, config, mode: "write" }, false);
+    const page = path.join(root, config.paths.wiki, "page.md");
+    await writeFile(page, "今天散步十分钟。\n", "utf8");
+    const read = JSON.parse(shown(await pick(tools, "read_file").execute("read", { path: "vault/demo/wiki/page.md" })));
+    const editor = pick(tools, "edit_file");
+    const edit = (callId: string, oldText: string, newText: string) => editor.execute(callId, { path: read.path, expectedSha256: read.sha256, edits: [{ oldText, newText }] });
+    const missed = await edit("missed", "今天散步二十分钟。", "今天散步三十分钟。").catch((error: Error) => error.message);
+    expect(missed).toContain("从第 5 个字符开始对不上");
+    expect(missed).toContain('文件里是 "十分钟。\\n"');
+    expect(missed).toContain('oldText 写的是 "二十分钟。"');
+    expect(await readFile(page, "utf8")).toBe("今天散步十分钟。\n");
+    await edit("exact", "今天散步十分钟。", "今天散步二十分钟。");
+    expect(await readFile(page, "utf8")).toBe("今天散步二十分钟。\n");
   });
 
   it("keeps hidden entries such as .git and .obsidian out of reach", async () => {
