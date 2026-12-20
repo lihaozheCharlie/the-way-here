@@ -260,3 +260,11 @@ iCloud 实测补充上一节的待验收项：同一目录在几分钟内删除�
 `desktop:release` 未设代理，15 分 28 秒完成。应用公证 `a863d866-a461-41c3-bf66-314cfd1ee73a`、DMG 公证 `370fde27-b2a6-4d11-8066-b79bd44dfc51` 均为 Accepted，票据与 Gatekeeper 通过。DMG 265390665 字节，SHA-256 `efd1682ed9fbc05076fd4bb1e9d71dfa83bb4d5cbdc62978c3adbc6feba903b4`；ZIP 270755918 字节。`release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、偏好保留与原生自动更新替换均通过。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.15)
 
 `desktop:publish` 与 `desktop:site` 同样未设代理，均一次成功，两步合计不到 4 分钟。GitHub 公开的五个资产大小与 SHA-256 和本地产物逐一相同；`releases/latest/download/` 下的 `update.json` 与 `latest-mac.yml` 都指向 0.1.15。官网 `gh-pages` 提交 `e13ccc79cef27ddb8c1d43b5eec93556316e5b0a`，根目录与 `/download/` 三页均返回 200，下载页显示 0.1.15、266 MB 与本版更新说明。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/) 验收用的进程、用户目录和挂载均已清理，没有覆盖或重启用户正在使用的应用。
+
+## 0.1.16 发布验收（2026-12-20）
+
+本版新增「旅人手记」外观：整个应用可以换成一本手记，偏好设置新增「外观」页签，与默认外观当场切换（提交 `b44c7ed`、`ea8451e`、`fec7a4d`）。Mac 可以打开 iPhone 共享位置里这台 Mac 还没登记的知识库（`eca97f3`、`4c057aa`、`b4b79d2`）。打开应用不再等本机 Codex 的模型列表（`cbc2956`）。构建侧：质量门在一次 AI 任务里只跑一次（`1e6423b`），构建 Agent 的工具少撞沙箱和路径错误（`df7db7c`），构建规则补上「新页还是旧页」的判断（`4fb88a1`）。另有开发版与正式版各用独立数据目录、接口对类型不对的输入返回带原因的失败、英文缺译补齐。
+
+发布前在 `studio/` 跑过类型检查、lint（0 错误）、各包测试与构建。未设代理，系统代理关闭。应用公证 `f787182c-db3d-4640-873c-f4879dd0618a` Accepted，票据与 Gatekeeper 通过。DMG 277927797 字节，SHA-256 `d6208bb25d74105d381eed24bea943f0ac77307efc5087382ef06ccad26775bc`；ZIP 283343186 字节。`release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、偏好保留与原生自动更新替换均通过。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.16)
+
+`desktop:publish` 与 `desktop:site` 均未设代理、一次成功。GitHub 公开的五个资产大小与 SHA-256 和本地产物逐一相同，`releases/latest` 已是 mac-v0.1.16。官网 `gh-pages` 提交 `5096b8dc221b1a4c301b9cc7e2254cbf42075bdf`，公开地址读回的下载页显示 0.1.16。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/) 验收用的进程、用户目录和挂载均已清理，没有覆盖或重启用户正在使用的应用。
