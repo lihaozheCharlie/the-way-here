@@ -1,5 +1,14 @@
-// This feed is an asset of the latest published release, so drafts stay invisible.
-export const UPDATE_FEED_URL = 'https://github.com/lihaozheCharlie/the-way-here/releases/latest/download/update.json';
+// The feed is read from the official site first, then from the latest release asset. Both copies
+// change only when a release goes public, so drafts stay invisible. github.com alone is often
+// unreachable from mainland China on a direct connection; the site, the API and the release file
+// server stay reachable, if sometimes slow.
+const SITE = 'https://lihaozhecharlie.github.io/the-way-here/download';
+export const UPDATE_FEED_URLS = [`${SITE}/update.json`, 'https://github.com/lihaozheCharlie/the-way-here/releases/latest/download/update.json'];
+export const SITE_MANIFEST_BASE = version => `${SITE}/update/mac-v${version}/`;
+export const RELEASE_MANIFEST_BASE = version => `https://github.com/lihaozheCharlie/the-way-here/releases/download/mac-v${version}/`;
+// The site's manifest carries this GitHub API address of the ZIP, which then redirects to the
+// release asset; the address is pinned to this repository and a bare asset number.
+export const isReleaseAssetURL = value => typeof value === 'string' && /^https:\/\/api\.github\.com\/repos\/lihaozheCharlie\/the-way-here\/releases\/assets\/[1-9]\d{0,19}$/.test(value);
 const versionParts = value => {
   if (typeof value !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value)) throw new Error('Invalid stable version');
   return value.split('.').map(Number);
@@ -51,6 +60,18 @@ export class UpdateChecker {
     this.#installer = installer; this.#canInstall = canInstall;
   }
   #publish(state) { if (!this.#disposed) { this.state = state; this.#onChange(this.state); } return this.state; }
+  // Each source gets its own timeout: an unreachable host usually hangs until the deadline,
+  // and that must not consume the time left for the next source.
+  async #readLatest() {
+    let failure;
+    for (const url of UPDATE_FEED_URLS) {
+      try {
+        const response = await this.#fetch(url, { signal:AbortSignal.any([this.#controller.signal, AbortSignal.timeout(15_000)]), cache:'no-store', redirect:'follow' });
+        return validateUpdateFeed(await readFeed(response), this.#arch);
+      } catch (error) { failure = error; }
+    }
+    throw failure;
+  }
   check() {
     if (this.state.status === 'disabled' || this.#disposed) return Promise.resolve(this.state);
     if (['downloading','ready','installing','install-error'].includes(this.state.status)) return Promise.resolve(this.state);
@@ -60,8 +81,7 @@ export class UpdateChecker {
     this.#controller = new AbortController();
     this.#pending = (async () => {
       try {
-        const response = await this.#fetch(UPDATE_FEED_URL, { signal:AbortSignal.any([this.#controller.signal, AbortSignal.timeout(15_000)]), cache:'no-store', redirect:'follow' });
-        const latest = validateUpdateFeed(await readFeed(response), this.#arch);
+        const latest = await this.#readLatest();
         if (!latest) return this.#publish({ version, status:'unsupported' });
         if (compareVersions(latest.version, version) <= 0) return this.#publish({ version, status:'current' });
         const { url, installer, ...details } = latest;

@@ -2,12 +2,16 @@
 // after verifying the public hosted installer via GitHub's API and Range probe,
 // committed fast-forward to gh-pages via the GitHub Git Data API (no SSH/proxy needed),
 // and every published file is read back from the public address. No credentials in files.
+// The client update feed and native manifest ride along, so installed apps can update
+// through the site and GitHub's API without going through github.com.
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SITE_BRANCH, SITE_REPOSITORY, SITE_URL } from './site-address.mjs';
+import { SITE_MANIFEST_BASE, UPDATE_FEED_URLS } from '../apps/desktop/src/updates.mjs';
 
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(studio, 'docs/direct-download/site');
@@ -45,6 +49,17 @@ const hostedAsset = (hostedRelease.assets || []).find(asset => asset.name === re
 if (!hostedAsset || hostedAsset.size !== release.size || hostedAsset.digest !== `sha256:${release.sha256}`) {
   throw new Error(`公开资产 ${release.filename} 缺失或与已公证版本不一致，拒绝发布官网`);
 }
+// The site's manifest will point clients at the hosted ZIP's GitHub API address,
+// so the hosted ZIP must be the verified one as well.
+const zipDigest = createHash('sha256');
+if (release.installer) for await (const chunk of createReadStream(path.join(studio, '.runtime/direct', release.installer.filename))) zipDigest.update(chunk);
+const hostedZip = release.installer && (hostedRelease.assets || []).find(asset => asset.name === release.installer.filename);
+if (!hostedZip || hostedZip.size !== release.installer.size || hostedZip.digest !== `sha256:${zipDigest.digest('hex')}`) {
+  throw new Error(`公开资产 ${release.installer?.filename ?? 'ZIP'} 缺失或与已验证版本不一致，拒绝发布官网`);
+}
+if (UPDATE_FEED_URLS[0] !== `${SITE_URL}/download/update.json` || SITE_MANIFEST_BASE(release.version) !== `${SITE_URL}/download/update/mac-v${release.version}/`) {
+  throw new Error('客户端读取更新清单的地址与官网发布地址不一致');
+}
 await rm(generated, { recursive:true, force:true });
 const prepared = spawnSync(process.execPath, ['scripts/prepare-direct-site.mjs'], {
   cwd:studio,
@@ -54,11 +69,13 @@ const prepared = spawnSync(process.execPath, ['scripts/prepare-direct-site.mjs']
     TWH_DOWNLOAD_URL:installer,
     TWH_HOSTED_ASSET_URL:hostedAsset.url,
     TWH_HOSTED_ASSET_DIGEST:hostedAsset.digest,
+    TWH_HOSTED_INSTALLER_URL:hostedZip.url,
   },
 });
 if (prepared.status !== 0) throw new Error('官网页面未生成：线上安装包校验或安装启动验收失败');
 const files = await listFiles(generated);
-if (!files.length || files.join('\n') !== (await listFiles(source)).join('\n')) throw new Error('生成的页面与站点源码不一致，请重新生成');
+const expected = [...await listFiles(source), 'update.json', `update/mac-v${release.version}/latest-mac.yml`].sort();
+if (!files.length || files.join('\n') !== expected.join('\n')) throw new Error('生成的页面与站点源码不一致，请重新生成');
 const page = await readFile(path.join(generated, 'index.html'), 'utf8');
 if (!page.includes(`版本 ${release.version}`) || !page.includes(`/mac-v${release.version}/`)) throw new Error('下载页不是当前版本，拒绝发布');
 const remote = run('git', ['remote','get-url','origin']).trim();
@@ -107,15 +124,23 @@ for (;;) {
 const published = [['', home], ...files.map(file => [file === 'index.html' ? 'download/' : `download/${file}`, path.join(generated, file)])];
 const digests = new Map();
 for (const [route, file] of published) digests.set(`${SITE_URL}/${route}`, sha256(await readFile(file)));
+// GitHub Pages 可以把上一版 update.json 缓存到 10 分钟，并且不认 no-cache 请求头；
+// 等它过期只占更新清单自己的时限，不挤占页面核验。
+const feeds = new Set([UPDATE_FEED_URLS[0], `${SITE_MANIFEST_BASE(release.version)}latest-mac.yml`]);
+const feedDeadline = Date.now() + 12 * 60_000;
 for (;;) {
   const stale = [];
+  let blocking = 0;
   for (const [url, digest] of digests) {
     const response = await fetch(url, { headers:{ 'cache-control':'no-cache' } });
-    if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== digest) stale.push(`${url} ${response.status}`);
+    if (!response.ok || sha256(Buffer.from(await response.arrayBuffer())) !== digest) {
+      stale.push(`${url} ${response.status}`);
+      if (!feeds.has(url)) blocking++;
+    }
   }
   if (!stale.length) break;
-  if (Date.now() > deadline) throw new Error(`公开地址尚未返回本次发布的内容：${stale.join('，')}`);
+  if (Date.now() > (blocking ? deadline : feedDeadline)) throw new Error(`公开地址尚未返回本次发布的内容：${stale.join('，')}`);
   await pause();
 }
 await writeFile(path.join(studio, '.runtime/direct-site/publish.json'), JSON.stringify({ version:release.version, commit, publishedAt:new Date().toISOString(), urls:[...digests.keys()] }, null, 2));
-console.log(`官网已发布并从公开地址核验：${SITE_URL}/download/`);
+console.log(`官网已发布并从公开地址核验（含客户端更新清单）：${SITE_URL}/download/`);

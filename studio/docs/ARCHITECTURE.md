@@ -545,7 +545,7 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 
 ### 官网版检查更新
 
-桌面主进程的 `updates.mjs` 在启动就绪约 10 秒后获取固定 GitHub latest-release `update.json`，重新激活时按 6 小时窗口复查；开发运行不检查。请求具有 15 秒超时、64 KiB 响应上限和并发去重，网络或格式错误只影响更新状态。它不读取知识库，不上传录音或对话。仅接受三段稳定版号、当前 CPU 架构、匹配版本的固定仓库 HTTPS DMG 路径、SHA-256、大小与最低 macOS 版本；旧版本、预发布、缺少架构或系统不兼容均不能下载。
+桌面主进程的 `updates.mjs` 在启动就绪约 10 秒后检查更新，重新激活时按 6 小时窗口复查；开发运行不检查。检查依次读取两处 `update.json`：先读官网 `https://lihaozhecharlie.github.io/the-way-here/download/update.json`，读不到或内容不合法时再读 GitHub latest-release 的固定地址。这样安排是因为 `github.com` 在大陆直连时时通时断，而官网域名、`api.github.com` 与发布文件服务器可以直连。每个地址各有 15 秒超时（前一处挂起不占用后一处的时间）、64 KiB 响应上限和并发去重，两处都失败或格式错误只影响更新状态。官网缓存最长 10 分钟且不认请求头或查询参数，新版本可能晚几分钟被发现。它不读取知识库，不上传录音或对话。仅接受三段稳定版号、当前 CPU 架构、匹配版本的固定仓库 HTTPS DMG 路径、SHA-256、大小与最低 macOS 版本；旧版本、预发布、缺少架构或系统不兼容均不能下载。
 
 经过验证的版本和安装包信息只留在主进程。preload 向可信来源暴露读取状态、检查、下载、安装四个操作，以及更新前准备和更新后恢复两种订阅；renderer 不传任何下载地址。主窗口显示非模态更新条，可展开纯文本说明、点击下载或稍后；设置持续提供当前版本、检查、错误恢复与下载。菜单手动检查使用系统提示。下载由用户点击触发，下载和安装交给 `update-installer.mjs` 里的 electron-updater：从固定发布地址取 ZIP，逐项核对文件名、大小和校验值，由 Squirrel.Mac 校验应用签名后替换；安装前等各窗口回报准备就绪，再退出替换并重新启动，不接受预发布或降级版本。退出会终止检查并清理定时器。
 
@@ -560,6 +560,8 @@ CaptureRecordStore 在写日记前保存输入缓存，Markdown 仅含整理正�
 官网版在启动后、重新激活及每十五分钟读取固定 `update.json`，下载与安装阶段不会被后台检查覆盖。渲染层接收版本、说明、状态及进度；IPC 不接受 URL 或文件路径。侧栏偏好设置右侧显示紧凑下载控件，完整状态保留在偏好设置及无障碍名称中。
 
 `downloads[arch].installer` 新增同版本、同架构 ZIP 的文件名、大小及 SHA-512；旧客户端继续读取 DMG。`update-installer.mjs` 使用 electron-updater 读取对应版本目录的 `latest-mac.yml`，先核对版本、ZIP 地址、大小及摘要，再下载并校验。Squirrel.Mac 在替换应用前验证签名身份。关闭库的自动下载与隐式退出安装，由应用调度安装。状态增加 `downloading`、`ready`、`installing`、`download-error`、`install-error`，失败可重试。
+
+0.1.17 起清单同样依次取自两处：先读官网 `/download/update/mac-v<版本>/latest-mac.yml`，取不到或不合格时改读 GitHub Release 里的同版本清单（经 `github.com`，只服务于能连上它的网络）。两份清单描述同一个 ZIP，逐项核对版本、文件名、大小及 SHA-512，并与 `update.json` 一致。官网清单的条目是不带路径的 ZIP 文件名，另带 `assetApiUrl`——该 ZIP 在 GitHub API 的固定资产地址，只接受 `api.github.com/repos/<本仓库>/releases/assets/<编号>`。安装包经它下载：请求带 `Accept: application/octet-stream`，API 才以 302 指向发布文件服务器，全程不经过 `github.com`。更新库只接受以 `.zip` 结尾的清单条目，所以 `update-installer.mjs` 在传输层把下载地址换成 `assetApiUrl`，进度、SHA-512 校验和安装仍由 electron-updater 完成；传输已开始的失败不会改走 `github.com` 重来。匿名 API 对同一出口 IP 每小时限 60 次，一次更新占 1 次；发布文件服务器在部分大陆网络直连时被限速，不翻墙能发现并下载更新，但会很久。
 
 下载完毕后每两秒尝试安全安装：主进程排除录音及未完成请求，只读 `/api/updates/readiness` 检查所有知识库的运行任务；随后向每个窗口发送随机 token 的准备请求。共享 update-readiness 注册器等待随手记暂存，并检查未保存文档、对话输入、AI 设置及正在写入的请求。准备完成的窗口临时冻结交互；全部窗口确认且再次核对任务状态后才调用安装重启。超时、窗口变化、拒绝或错误均恢复交互并延后安装。知识库活动选择不会缩小检查范围。
 

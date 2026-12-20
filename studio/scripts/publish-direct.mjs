@@ -91,4 +91,4 @@ for (const item of uploads) {
   }
 }
 run('gh', ['release','edit',tag,'--repo',repo,'--draft=false','--latest','--notes-file',notePath]);
-console.log(`Published ${feed.version}. Installed clients check the fixed latest-release update.json address.`);
+console.log(`Published ${feed.version}. Installed clients read update.json from the official site, then from the fixed latest-release address.`);

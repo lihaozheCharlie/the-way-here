@@ -2,9 +2,13 @@ import { readFile, mkdir, cp, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { downloadVerifiedRelease, verifyPublicRangeProbe } from './download-verified-release.mjs';
+import { siteUpdateManifest } from './prepare-update-feed.mjs';
+import { SITE_URL } from './site-address.mjs';
+import { isReleaseAssetURL, SITE_MANIFEST_BASE } from '../apps/desktop/src/updates.mjs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
 
 const studio = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const destination = path.join(studio, '.runtime/direct-site/dist');
@@ -12,6 +16,8 @@ const urlValue = process.env.TWH_DOWNLOAD_URL;
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let releaseNotes = '';
 let slot = '<p class="pending" role="status">Mac 版正在准备，暂未开放下载</p><p id="details">正式安装包就绪后，这里会提供下载入口。</p>';
+// 客户端更新清单与原生清单：发布时才生成，预览不带。
+let feedFile, manifestFile, manifestUrl, manifest;
 if (urlValue) {
   const url = new URL(urlValue);
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('下载地址必须为不含凭据的公开 HTTPS 地址');
@@ -49,6 +55,24 @@ if (urlValue) {
     const installed = spawnSync(process.execPath, ['scripts/verify-installed-desktop.mjs', downloaded], { cwd:studio, stdio:'inherit' });
     if (installed.status !== 0) throw new Error('线上安装包实际安装或启动失败，拒绝启用下载按钮');
   }
+  // 客户端从官网读原生更新清单，安装包经 GitHub API 的资产地址下载，不再经过 github.com。
+  // 本地清单先与已验证的 ZIP 对上，再确认该地址匿名可达、返回的就是这份 ZIP 的首尾字节。
+  const installerAssetUrl = process.env.TWH_HOSTED_INSTALLER_URL;
+  if (!release.installer) throw new Error('缺少已验证的 ZIP，客户端将无法从官网更新');
+  const zip = path.join(studio, '.runtime/direct', release.installer.filename);
+  const zipHash = createHash('sha512');
+  for await (const chunk of createReadStream(zip)) zipHash.update(chunk);
+  if (zipHash.digest('base64') !== release.installer.sha512) throw new Error('ZIP 已改变，请重新完成验证流程');
+  if (!isReleaseAssetURL(installerAssetUrl)) throw new Error('ZIP 的托管资产地址必须是无凭据的 GitHub API HTTPS 地址');
+  await verifyPublicRangeProbe({ url:installerAssetUrl, artifact:zip, size:release.installer.size, headers:{ accept:'application/octet-stream' } });
+  const native = YAML.parse(await readFile(path.join(studio, '.runtime/direct/latest-mac.yml'), 'utf8'));
+  manifest = siteUpdateManifest(native, release, installerAssetUrl);
+  // 生成的目录按 <站点根>/download/<文件> 发布到官网，客户端读取的清单地址去掉这段前缀就是这里的相对路径。
+  const root = `${new URL(SITE_URL).pathname}/download/`, pathname = new URL(SITE_MANIFEST_BASE(release.version)).pathname;
+  if (!pathname.startsWith(root)) throw new Error(`客户端读取更新清单的地址不在官网 ${root} 之下`);
+  manifestFile = `${pathname.slice(root.length)}latest-mac.yml`;
+  manifestUrl = `${pathname}latest-mac.yml`;
+  feedFile = `${root}update.json`;
   // Publish notes from the same verified release; never retain a prior version's changelog.
   const feed = JSON.parse(await readFile(path.join(studio, '.runtime/direct/update.json'), 'utf8'));
   if (feed.version !== release.version || typeof feed.notes?.zh !== 'string') throw new Error('官网更新说明与安装包版本不一致');
@@ -61,4 +85,9 @@ await mkdir(destination,{recursive:true});
 await cp(path.join(studio,'docs/direct-download/site'),destination,{recursive:true});
 const source = await readFile(path.join(destination,'index.html'),'utf8');
 await writeFile(path.join(destination,'index.html'),source.replace('<!-- RELEASE_SLOT -->',slot).replace('<!-- RELEASE_NOTES_SLOT -->',releaseNotes));
-console.log(`${urlValue ? '已验证线上文件并启用下载' : '已准备待发布预览，下载按钮尚未启用'}：${destination}`);
+if (urlValue) {
+  await mkdir(path.dirname(path.join(destination,manifestFile)),{recursive:true});
+  await writeFile(path.join(destination,manifestFile),YAML.stringify(manifest));
+  await cp(path.join(studio,'.runtime/direct/update.json'),path.join(destination,'update.json'));
+}
+console.log(`${urlValue ? '已验证线上文件并启用下载' : '已准备待发布预览，下载按钮尚未启用'}：${destination}${urlValue ? `，含客户端更新清单 ${feedFile} 与 ${manifestUrl}` : ''}`);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVersions, validateUpdateFeed, UpdateChecker, UPDATE_FEED_URL } from './updates.mjs';
+import { compareVersions, validateUpdateFeed, UpdateChecker, UPDATE_FEED_URLS } from './updates.mjs';
 import { writeUpdateFeed } from '../../../scripts/prepare-update-feed.mjs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -18,18 +18,36 @@ test('numeric stable versions never offer a downgrade or prerelease', async () =
 });
 test('a compatible update exposes notes but opens no browser and reveals no URL to the renderer', async () => {
   let calls=0;
-  const c=checker(async(url,options)=>{calls++;assert.equal(url,UPDATE_FEED_URL);assert.equal(options.cache,'no-store');assert.ok(options.signal);return Response.json(feed());});
+  const c=checker(async(url,options)=>{calls++;assert.equal(url,UPDATE_FEED_URLS[0]);assert.equal(options.cache,'no-store');assert.ok(options.signal);return Response.json(feed());});
   assert.throws(()=>c.downloadURL());
   const state=await c.check();
   assert.equal(calls,1);assert.equal(state.status,'available');assert.equal(state.version,'0.1.3');assert.equal(state.latestVersion,'0.1.4');
   assert.equal(state.notes.en,'Release notes');assert.equal(state.url,undefined);
   assert.equal(c.downloadURL(),feed().downloads.arm64.url);
 });
+test('the official site is asked first and github.com only when the site fails', async () => {
+  const [site,release]=UPDATE_FEED_URLS;
+  assert.equal(site,'https://lihaozhecharlie.github.io/the-way-here/download/update.json');
+  assert.equal(release,'https://github.com/lihaozheCharlie/the-way-here/releases/latest/download/update.json');
+  for(const broken of [async()=>{throw Error('unreachable')},async()=>new Response('x'.repeat(65537)),async()=>new Response('<html>login</html>'),async()=>new Response('',{status:503}),async()=>Response.json({schemaVersion:9})]) {
+    const urls=[];
+    const c=checker(async url=>{urls.push(url);return url===site?broken():Response.json(feed());});
+    assert.equal((await c.check()).status,'available');
+    assert.deepEqual(urls,[site,release]);
+  }
+  const urls=[];
+  const offline=checker(async url=>{urls.push(url);throw Error('offline')});
+  assert.equal((await offline.check()).status,'error');assert.deepEqual(urls,UPDATE_FEED_URLS);assert.throws(()=>offline.downloadURL());
+  await checker(async url=>{urls.push(url);return Response.json(feed())}).check();
+  assert.deepEqual(urls.slice(2),[site]);
+});
 test('incompatible systems and unsupported architectures cannot download', async () => {
   const c=checker(async()=>Response.json(feed()),{systemVersion:'12.7.1'});
-  assert.equal((await c.check()).status,'incompatible');assert.throws(()=>c.downloadURL());
-  const other=checker(async()=>Response.json(feed()),{arch:'x64'});
+  assert.equal((await c.check()).status,'incompatible'); assert.throws(()=>c.downloadURL());
+  const urls=[];
+  const other=checker(async url=>{urls.push(url);return Response.json(feed());},{arch:'x64'});
   assert.equal((await other.check()).status,'unsupported');assert.throws(()=>other.downloadURL());
+  assert.deepEqual(urls,[UPDATE_FEED_URLS[0]]);
 });
 test('download metadata rejects untrusted destinations, mismatched versions, malformed hashes and oversized notes', () => {
   for (const url of ['http://github.com/a','https://evil.example/a','https://github.com.evil.example/a',feed().downloads.arm64.url+'?token=private',feed().downloads.arm64.url.replace('mac-v0.1.4','mac-v0.1.5'),feed().downloads.arm64.url.replace('https://','https://user:password@')]) {
@@ -50,10 +68,10 @@ test('concurrent checks share one request; offline and oversized replies become 
 });
 test('disabled channels never check and shutdown aborts requests without late events', async () => {
   const disabled=checker(()=>{throw Error('must not fetch')},{enabled:false});assert.equal((await disabled.check()).status,'disabled');
-  let signal,resolve;const states=[];
-  const c=checker(async(_url,options)=>{signal=options.signal;return new Promise(r=>resolve=r)},{onChange:s=>states.push(s.status)});
-  const pending=c.check();c.dispose();assert.ok(signal.aborted);resolve(Response.json(feed()));await pending;
-  assert.deepEqual(states,['checking']);assert.throws(()=>c.downloadURL());
+  let resolve;const signals=[],states=[];
+  const c=checker(async(_url,options)=>{signals.push(options.signal);return new Promise(r=>resolve=r)},{onChange:s=>states.push(s.status)});
+  const pending=c.check();c.dispose();assert.ok(signals[0].aborted);resolve(Response.json(feed()));await pending;
+  assert.ok(signals.every(signal=>signal.aborted));assert.deepEqual(states,['checking']);assert.throws(()=>c.downloadURL());
 });
 test('publish feed exactly describes the notarized release and round-trips through the installed client', async t => {
   const directory=await mkdtemp(path.join(os.tmpdir(),'twh-update-feed-'));t.after(()=>rm(directory,{recursive:true,force:true}));

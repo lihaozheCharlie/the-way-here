@@ -80,14 +80,35 @@ electron-builder 固定依赖的 `@electron/osx-sign` 1.3.3 在签名前遍历�
 
 ### 官网发布（`desktop:site`，0.1.13 起；0.1.14 起免代理直连）
 
-官网托管在本仓库的 GitHub Pages，地址 `https://lihaozhecharlie.github.io/the-way-here/download/`，来源是 `gh-pages` 分支。分支里只有生成的三个页面、根目录的跳转页和 `.nojekyll`，用的是发布本身的 GitHub 登录，不依赖其他应用的站点工具。`pnpm desktop:publish` 逐资产带重试上传并跳过草稿里已通过摘要校验的文件；随后运行 `pnpm desktop:site`（`desktop:ship` 已包含），脚本依次：
+官网托管在本仓库的 GitHub Pages，地址 `https://lihaozhecharlie.github.io/the-way-here/download/`，来源是 `gh-pages` 分支。分支里只有生成的三个页面、客户端更新用的 `download/update.json` 与 `download/update/mac-v<版本>/latest-mac.yml`、根目录的跳转页和 `.nojekyll`，用的是发布本身的 GitHub 登录，不依赖其他应用的站点工具。`pnpm desktop:publish` 逐资产带重试上传并跳过草稿里已通过摘要校验的文件；随后运行 `pnpm desktop:site`（`desktop:ship` 已包含），脚本依次：
 
-1. 通过 `api.github.com` 核对当前版本已公开的 Release 与 DMG 资产（大小、公开下载地址、GitHub 服务端计算的完整 SHA-256 与本地已公证 `release.json` 一致），再用 `prepare-direct-site.mjs` 对公开资产 URL 发起匿名首尾 64 KB Range 探测（校验 `HTTP 206`、完整 `Content-Range` 与首尾字节一致，含 DMG 尾部 UDIF 结构），生成页面；如需全量回下并重跑安装启动，可显式设 `TWH_VERIFY_FULL_DOWNLOAD=1`。
-2. 直接通过 GitHub Git Data API（blobs → tree → commit → 非强推快进更新 ref）续写 `gh-pages` 历史，不依赖 SSH 代理配置或 `github.com` 网页推送；提交前核对生成页面与 `docs/direct-download/site/` 的文件清单一致、下载页写的是当前版本。
+1. 通过 `api.github.com` 核对当前版本已公开的 Release 与 DMG 资产（大小、公开下载地址、GitHub 服务端计算的完整 SHA-256 与本地已公证 `release.json` 一致），ZIP 资产同样核对服务端 SHA-256 与本地文件；再用 `prepare-direct-site.mjs` 对公开资产 URL 发起匿名首尾 64 KB Range 探测（校验 `HTTP 206`、完整 `Content-Range` 与首尾字节一致，含 DMG 尾部 UDIF 结构），ZIP 的探测走客户端使用的 GitHub API 资产地址，然后生成页面与两份更新文件；如需全量回下并重跑安装启动，可显式设 `TWH_VERIFY_FULL_DOWNLOAD=1`。
+2. 直接通过 GitHub Git Data API（blobs → tree → commit → 非强推快进更新 ref）续写 `gh-pages` 历史，不依赖 SSH 代理配置或 `github.com` 网页推送；提交前核对生成目录比 `docs/direct-download/site/` 恰好多出 `update.json` 与当前版本的 `latest-mac.yml`、下载页写的是当前版本、客户端读取更新清单的地址与这里发布的地址一致。
 3. 仓库尚未开启 Pages 时，用同一次 GitHub 登录把来源设为 `gh-pages` 分支；已开启但来源分支或地址与预期不符则报错。
-4. 等 GitHub 报告本次提交构建成功，再逐个下载公开地址上的文件与本地比对摘要；不一致就等待重试，超时即失败。
+4. 等 GitHub 报告本次提交构建成功，再逐个下载公开地址上的文件与本地比对摘要；不一致就等待重试，超时即失败。上一版的 `update.json` 可能还在官网缓存里（最长 10 分钟），两个更新文件单独计时等待，不挤占页面的核验时限。
 
 以上 `desktop:release`、`desktop:publish`、`desktop:site` 三步默认均无需设置代理环境变量即可在大陆网络直连完成；若所在网络要求统一代理或显式全量回下，仍可按需设置 `HTTPS_PROXY`（本机代理端口会变动，可用 `scutil --proxy | awk '/HTTPSPort/ {print $3}'` 读取）。结果记录在 `.runtime/direct-site/publish.json`。
+
+### 检查更新与下载不再依赖 github.com（0.1.17 起）
+
+原因：客户端检查更新和下载安装包原先都从 `github.com` 出发，而该域名在大陆直连时时通时断（2026-12-09、12-14、12-20 三次发版回验直连都超时，当晚复测又恢复），不翻墙时设置页只显示「暂时无法检查更新」。应用走系统代理，开着代理则正常。真正存放内容的三个域名——官网所在的 `lihaozhecharlie.github.io`、`api.github.com`、发布文件服务器 `release-assets.githubusercontent.com`——每次直连都可达。
+
+客户端（`apps/desktop/src/updates.mjs`、`update-installer.mjs`）：
+
+1. 检查：先读 `https://lihaozhecharlie.github.io/the-way-here/download/update.json`，读不到或不合法再读 GitHub Release 的固定地址，每处 15 秒超时。官网缓存最长 10 分钟，新版本可能晚几分钟出现。
+2. 清单：先读 `…/download/update/mac-v<版本>/latest-mac.yml`，取不到再读 Release 里的同版本清单。
+3. 下载：官网清单的条目是不带路径的 ZIP 文件名，另带该 ZIP 的 GitHub API 资产地址 `assetApiUrl`。传输时把下载地址换成它，并带 `Accept: application/octet-stream`（API 只有收到这个请求头才以 302 指向文件服务器，否则返回 JSON）。文件名、大小、SHA-512 与 `update.json` 逐项核对，更新库下载后再校验 SHA-512，Squirrel.Mac 替换前验证签名。Release 里的清单与 `update.json` 保持原格式，0.1.16 及更早客户端继续按原路径使用；它们要再翻墙更新这一次，或手动安装。
+
+发布：`prepare-direct-site.mjs` 先确认本地 ZIP 的 SHA-512 与 `release.json` 一致，再对 API 资产地址做匿名首尾 64 KB 探测，然后把 Release 的 `latest-mac.yml` 改写成官网版（`prepare-update-feed.mjs` 的 `siteUpdateManifest`），与 `update.json` 一起放进生成目录，随页面发布并读回核验。
+
+已知限制：
+
+- GitHub Pages 不支持 HTTP 跳转（没有 `_redirects`），安装包不能放在官网上，只能经 API 地址取 Release 里的文件。
+- 发布文件服务器在部分大陆网络直连时被限速：2026-12-20 晚实测单连接 16–50 KB/s，8 个连接并行合计约 250 KB/s，经本机代理 23 MB/s。不翻墙能发现并下载更新，但 283 MB 的安装包会下载很久；要快只能另加国内镜像。
+- 匿名 API 对同一出口 IP 每小时限 60 次，一次更新占 1 次。
+- 官网的「下载 Mac 版」按钮仍指向 `github.com`：浏览器发不出上述请求头，走不了同一条路。
+
+2026-12-20 改动当天已验证：17 项更新相关单测通过；用 0.1.16 的真实产物生成官网文件，经 API 地址探测到的首尾字节与已验证 ZIP 一致；`publish-site.mjs` 用假的 `gh` 与站点读回完整空跑通过；真实 Electron 中检查、清单、下载、SHA-512 校验到「就绪」全程通过（完整下载经本机代理，直连另取 64 KB 逐字节比对）；用 0.1.16 的已签名构建完成真实 Squirrel.Mac 替换与重启。尚未验证：官网真实发布后的两份更新文件，随下一次发版的 `desktop:site` 首次生效并读回核验。
 
 原 ChatGPT Sites 地址（`the-way-here-support.charlielii.chatgpt.site` 与跳转到它的 `the-way-here-support.finedeer64.chatgpt.site`）的 `/download/` 三页已于 2026-12-08 改为跳转到本站对应页面，站内其他文件未动。0.1.12 及更早客户端内置的隐私与支持链接因此仍能到达当前内容；0.1.13 起的客户端直接使用本站地址。
 
@@ -122,7 +143,7 @@ GitHub 托管端大小、SHA-256 与本机文件一致；经公开下载地址�
 
 ## 自动检查、点击下载（0.1.4 起）
 
-固定检查地址：`https://github.com/lihaozheCharlie/the-way-here/releases/latest/download/update.json`。它随最新正式发布切换，不需要修改已安装客户端或为每次更新重新配置地址。仅下载用户点击的安装包；退出后手动替换安装。0.1.3 及更早客户端须手动安装一次 0.1.4。
+固定检查地址：`https://github.com/lihaozheCharlie/the-way-here/releases/latest/download/update.json`。它随最新正式发布切换，不需要修改已安装客户端或为每次更新重新配置地址。仅下载用户点击的安装包；退出后手动替换安装。0.1.3 及更早客户端须手动安装一次 0.1.4。0.1.17 起客户端先读官网上的同一份 `update.json`，见上文「检查更新与下载不再依赖 github.com」。
 
 以后开发完成，先递增 `apps/desktop/package.json` 的版本号，准备中英文纯文本说明（每种最多 4000 字符），运行：
 
