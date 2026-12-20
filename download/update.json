@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "version": "0.1.17",
+  "notes": {
+    "zh": "0.1.17\n\n检查更新不再需要翻墙\n- 检查更新时先访问官网，不再只依赖 GitHub。不翻墙也能发现新版本，不再只提示「暂时无法检查更新」。\n- 下载更新改走 GitHub 的接口地址，不翻墙也能下载并自动安装；文件校验和签名验证与原来一样。\n- 这一版本身还是旧方式发现的：已安装 0.1.16 或更早版本，要开着代理检查更新一次，或者从官网手动安装。从下一版起生效。\n- 新版本发布后，最多可能晚十来分钟才被检查到。\n- 不翻墙时下载速度取决于当时的网络，可能很慢；开着代理下载快得多。",
+    "en": "0.1.17\n\nUpdate checks no longer need a proxy or VPN\n- The app now asks the official site first instead of relying only on GitHub. New versions are found without a proxy or VPN, and \"cannot check for updates\" no longer appears just because GitHub is unreachable.\n- Updates download through GitHub's API address, so downloading and installing also works without a proxy or VPN. File checksums and signature verification are unchanged.\n- This version itself is still found the old way: with 0.1.16 or earlier installed, check for updates once with a proxy on, or install manually from the official site. The change takes effect from the next version.\n- After a new version is published it can take up to about ten minutes longer to show up.\n- Without a proxy or VPN the download speed depends on the network at the time and may be very slow. With a proxy on it is much faster."
+  },
+  "downloads": {
+    "arm64": {
+      "url": "https://github.com/lihaozheCharlie/the-way-here/releases/download/mac-v0.1.17/The-Way-Here-0.1.17-arm64.dmg",
+      "size": 277973055,
+      "sha256": "6fcd7a95416475d8a075d4172381b424d16a5e3dd777862d72e97ce5a08d71ab",
+      "minimumSystemVersion": "13.0",
+      "installer": {
+        "filename": "The-Way-Here-0.1.17-arm64.zip",
+        "size": 283344099,
+        "sha512": "cCisMocbSSr02dfnZ8+jYvFBlW89W1wu0Vp35s9YUiLygQCzxBd+mwtgqGV5ZP1ZWiEvsmiiGMRUrbNMQpyENQ=="
+      }
+    }
+  }
+}
