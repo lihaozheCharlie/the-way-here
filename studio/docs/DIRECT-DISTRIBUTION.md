@@ -108,7 +108,7 @@ electron-builder 固定依赖的 `@electron/osx-sign` 1.3.3 在签名前遍历�
 - 匿名 API 对同一出口 IP 每小时限 60 次，一次更新占 1 次。
 - 官网的「下载 Mac 版」按钮仍指向 `github.com`：浏览器发不出上述请求头，走不了同一条路。
 
-2026-12-20 改动当天已验证：17 项更新相关单测通过；用 0.1.16 的真实产物生成官网文件，经 API 地址探测到的首尾字节与已验证 ZIP 一致；`publish-site.mjs` 用假的 `gh` 与站点读回完整空跑通过；真实 Electron 中检查、清单、下载、SHA-512 校验到「就绪」全程通过（完整下载经本机代理，直连另取 64 KB 逐字节比对）；用 0.1.16 的已签名构建完成真实 Squirrel.Mac 替换与重启。尚未验证：官网真实发布后的两份更新文件，随下一次发版的 `desktop:site` 首次生效并读回核验。
+2026-12-20 改动当天已验证：17 项更新相关单测通过；用 0.1.16 的真实产物生成官网文件，经 API 地址探测到的首尾字节与已验证 ZIP 一致；`publish-site.mjs` 用假的 `gh` 与站点读回完整空跑通过；真实 Electron 中检查、清单、下载、SHA-512 校验到「就绪」全程通过（完整下载经本机代理，直连另取 64 KB 逐字节比对）；用 0.1.16 的已签名构建完成真实 Squirrel.Mac 替换与重启。0.1.17 发布时在真实官网上补验：两份更新文件随 `desktop:site` 发布并读回一致；产品代码以直连运行时只用官网地址就发现 0.1.17，全程没有访问 `github.com`，经 API 地址取回的安装包首尾字节与已验证文件一致，详见下文 0.1.17 发布验收。
 
 原 ChatGPT Sites 地址（`the-way-here-support.charlielii.chatgpt.site` 与跳转到它的 `the-way-here-support.finedeer64.chatgpt.site`）的 `/download/` 三页已于 2026-12-08 改为跳转到本站对应页面，站内其他文件未动。0.1.12 及更早客户端内置的隐私与支持链接因此仍能到达当前内容；0.1.13 起的客户端直接使用本站地址。
 
@@ -289,3 +289,13 @@ iCloud 实测补充上一节的待验收项：同一目录在几分钟内删除�
 发布前在 `studio/` 跑过类型检查、lint（0 错误）、各包测试与构建。未设代理，系统代理关闭。应用公证 `f787182c-db3d-4640-873c-f4879dd0618a` Accepted，票据与 Gatekeeper 通过。DMG 277927797 字节，SHA-256 `d6208bb25d74105d381eed24bea943f0ac77307efc5087382ef06ccad26775bc`；ZIP 283343186 字节。`release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、偏好保留与原生自动更新替换均通过。[GitHub 正式发布](https://github.com/lihaozheCharlie/the-way-here/releases/tag/mac-v0.1.16)
 
 `desktop:publish` 与 `desktop:site` 均未设代理、一次成功。GitHub 公开的五个资产大小与 SHA-256 和本地产物逐一相同，`releases/latest` 已是 mac-v0.1.16。官网 `gh-pages` 提交 `5096b8dc221b1a4c301b9cc7e2254cbf42075bdf`，公开地址读回的下载页显示 0.1.16。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/) 验收用的进程、用户目录和挂载均已清理，没有覆盖或重启用户正在使用的应用。
+
+## 0.1.17 发布验收（2026-12-20）
+
+本版让检查更新与下载不再依赖 `github.com`（提交 `72ea71b`）：客户端先读官网上的 `update.json` 与 `latest-mac.yml`，安装包经 GitHub API 的资产地址下载，Release 原地址保留为第二入口；发官网时多带这两份文件并读回核验。做法与限制见上文「检查更新与下载不再依赖 github.com（0.1.17 起）」。已安装的 0.1.16 及更早版本只认原地址，要开着代理检查更新一次或手动安装。
+
+发布前在 `studio/` 跑过类型检查、lint（0 错误、549 条警告，与改动前相同）、1237 项测试与构建。系统代理开着；发版前实测 Apple 的时间戳与公证接口经代理稳定可达，签名身份与公证凭据预检通过，没有关闭代理。应用公证 `03e73e2b-3ad1-423a-a189-d90e0fe752d7` Accepted，票据与 Gatekeeper 通过。DMG 277973055 字节，SHA-256 `6fcd7a95416475d8a075d4172381b424d16a5e3dd777862d72e97ce5a08d71ab`；ZIP 283344099 字节。`release.json` 的 ready、startupVerified、autoUpdateVerified、preferencesVerified 均为 true；DMG 与 ZIP 的真实安装启动、偏好保留，以及随包更新组件的原生替换与重启均通过。`desktop:release` 13 分 52 秒。
+
+`desktop:publish` 2 分 22 秒、`desktop:site` 73 秒，均一次成功，未设代理环境变量。GitHub 公开的五个资产大小与 SHA-256 和本地产物逐一相同，`releases/latest` 已是 mac-v0.1.17。官网 `gh-pages` 提交 `bfcc2d9d57bf2fc5ec79eec60ad61082e80ff737`，这次连同 `download/update.json` 与 `download/update/mac-v0.1.17/latest-mac.yml` 一起发布，公开地址读回的六项均与本地一致。[官网下载](https://lihaozhecharlie.github.io/the-way-here/download/) 显示 0.1.17、278 MB。
+
+脚本之外另做验收，不发布任何内容：用产品里的 `UpdateChecker` 与 `createMacInstaller`，在真实 Electron 中以 0.1.16 的版本号运行。检查与清单走直连：只用官网地址即返回 0.1.17，全程没有访问 `github.com`；官网清单写的是不带路径的 ZIP 文件名和 API 资产地址；经该地址直连取回安装包首尾各 64 KB，与已验证的 ZIP 逐字节相同。完整下载那一段走了本机代理（当晚直连被限速到几十 KB/s，跑不完），下载完成后 SHA-512 与 feed 一致。旧客户端读取的固定地址仍返回 0.1.17 的 `update.json`。验收用的进程、缓存和临时目录均已清理，没有碰用户正在使用的应用。
