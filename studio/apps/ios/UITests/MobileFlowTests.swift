@@ -112,6 +112,47 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["search-result-2026-11-20.md"].firstMatch.waitForExistence(timeout: 15))
         app.navigationBars["搜索"].buttons["取消"].tap()
     }
+    func testLettersTheMacWroteAreListedAndReadOnly() {
+        let app = launch()
+        app.buttons["tab-records"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["record-2026-12-10.md"].firstMatch.waitForExistence(timeout: 20))
+        // Letters are wiki pages, so the records never list them.
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "record-2026-12-10 ")).firstMatch.exists)
+        let entry = app.descendants(matching: .any)["letters-entry"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20)); entry.tap()
+        XCTAssertTrue(app.navigationBars["近况回信"].waitForExistence(timeout: 10))
+        let row = app.descendants(matching: .any)["letter-2026-12-10 匿名视角：走完那段路再回头.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // The page that only lists the letters is not one of them.
+        XCTAssertFalse(app.descendants(matching: .any)["letter-近况对话总览.md"].firstMatch.exists)
+        row.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "加一句评价")).firstMatch.waitForExistence(timeout: 15))
+        // Read only: what the Mac wrote is neither edited nor deleted here.
+        XCTAssertFalse(app.buttons["record-edit"].exists)
+        app.buttons["更多"].tap()
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", "删除")).firstMatch.exists)
+        // Copying is the way out of the menu, back leads through the letters to the records.
+        app.buttons["复制全文"].tap()
+        back(app, to: "近况回信")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        back(app, to: "生活记录")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
+    }
+    func testAKnowledgeBaseWithoutLettersSaysWhereTheyComeFrom() {
+        let app = launch("no-letters-" + UUID().uuidString.lowercased(), onboarded: false)
+        XCTAssertTrue(app.buttons["welcome-create-library"].waitForExistence(timeout: 20)); app.buttons["welcome-create-library"].tap()
+        let name = app.textFields["new-library-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Blank pages")
+        let make = app.buttons["new-library-create"]
+        XCTAssertTrue(make.waitForExistence(timeout: 5)); make.tap()
+        XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
+        app.buttons["tab-records"].tap()
+        let entry = app.descendants(matching: .any)["letters-entry"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20)); entry.tap()
+        XCTAssertTrue(app.navigationBars["近况回信"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["还没有回信"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Mac 在构建知识库时写成")).firstMatch.exists)
+    }
     func testSettingsAndLibraryPickerOpenFromTheToolbar() {
         let app = launch()
         XCTAssertTrue(app.buttons["设置"].waitForExistence(timeout: 20)); app.buttons["设置"].tap()

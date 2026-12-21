@@ -1,7 +1,10 @@
 "%@ · 仅这台 iPhone" = "%@ · On this iPhone only";
 "%@ 份记录" = "%@ records";
 "%@ 字" = "%@ characters";
+"%@ 封" = "%@ letters";
+"%@ 年" = "%@";
 "%@ 条记录还在本机，联网后自动上传" = "%@ records are still on this iPhone and will upload when online";
+"%@视角" = "%@ lens";
 "1 分钟后" = "After 1 minute";
 "1. 打开系统设置，选择“操作按钮”。" = "1. Open Settings and choose Action Button.";
 "2. 滑动至“快捷指令”，点按“选取快捷指令”。" = "2. Swipe to Shortcut and tap Choose Shortcut.";
@@ -42,6 +45,8 @@
 "使用设备密码保护" = "Protect with device passcode";
 "使用设备密码继续" = "Continue with device passcode";
 "例如：生活记录" = "For example: Daily life";
+"依据 %@ 的材料" = "Based on records from %@";
+"依据 %@ 至 %@ 的材料" = "Based on records from %@ to %@";
 "保存中…" = "Saving…";
 "保存位置" = "Save location";
 "保存到" = "Save to";
@@ -61,6 +66,7 @@
 "内容" = "Content";
 "写一段" = "Write";
 "写下一段自己的话" = "Write down a few words of your own";
+"写于 %@" = "Written %@";
 "冲突副本" = "Conflict copy";
 "分享前预览" = "Preview before sharing";
 "分享的文字或链接" = "Shared text or link";
@@ -95,6 +101,8 @@
 "同步与 iCloud" = "Sync and iCloud";
 "同步冲突" = "Sync conflict";
 "名称" = "Name";
+"回信暂时无法读取" = "Letters can’t be read right now";
+"回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。" = "Letters are written on the Mac when it builds your knowledge base, and appear here once they sync to this iPhone.";
 "在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。" = "On the Mac, open The Way Here → Preferences → iPhone → Move to iPhone shared location. Keep the Mac online, then look again here once it has synced.";
 "在 The Way Here 记一笔" = "Record a note in The Way Here";
 "在快捷指令 App 中添加 The Way Here 动作，也可以用 Siri 运行命名后的快捷指令。" = "Add The Way Here actions in the Shortcuts app, or run a named shortcut with Siri.";
@@ -148,6 +156,7 @@
 "手机与 Mac 使用同一个 iCloud 容器。在 Mac 上把知识库存进去，这里就会看到它。" = "The phone and the Mac use the same iCloud container. Put the knowledge base there from the Mac and it appears here.";
 "手机只保存原文。iCloud 把它同步到 Mac，整理和 Wiki 构建都在 Mac 上完成。" = "The phone saves only the original. iCloud syncs it to the Mac, where it is organized and the Wiki is built.";
 "打不开这份记录" = "This record cannot be opened";
+"打不开这封回信" = "This letter can’t be opened";
 "打开 App 开始" = "Open the app to start";
 "打开 The Way Here，给此刻留一段自己的话。" = "Open The Way Here and leave a few words of your own for this moment.";
 "打开你的生活记录" = "Open your life records";
@@ -346,8 +355,10 @@
 "输入习惯" = "Input habits";
 "迁入共享位置后，Mac 上的 The Way Here 就能打开这个知识库，记录通过 iCloud 同步。草稿和最近删除不受影响。" = "Once it is in the shared location, The Way Here on your Mac can open this knowledge base, and records sync through iCloud. Drafts and Recently Deleted are not affected.";
 "迁到 iCloud" = "Move to iCloud";
+"近况回信" = "Recent letters";
 "返回上一层" = "Go up one level";
 "还只是草稿，没有写入知识库。" = "Still a draft. Nothing has been written to the knowledge base.";
+"还没有回信" = "No letters yet";
 "还没有开启 iCloud" = "iCloud is off";
 "还没有找到知识库" = "No knowledge base found yet";
 "还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。" = "No knowledge base found yet. On the Mac, open The Way Here → Preferences → iPhone → Move to iPhone shared location.";

@@ -8,6 +8,8 @@ public actor KnowledgeBaseStore {
     public nonisolated let base: KnowledgeBase
     let files = FileManager.default
     private var ubiquitous: Bool?
+    /// Each letter's heading and first sentence by change date, so the pass every few seconds reads a head again only when it changed.
+    private var heads: [String: (modifiedAt: Date, title: String, excerpt: String?)] = [:]
 
     public init(root: URL, base: KnowledgeBase) throws {
         try base.validate()
@@ -71,29 +73,73 @@ public actor KnowledgeBaseStore {
         let sources = try url(base.sourcesPath)
         guard files.fileExists(atPath: sources.path) else { return [] }
         var remote: [String: Date] = [:]
-        if try isUbiquitous() { remote = try await remoteRecords(under: sources, timeout: queryTimeout) }
+        if try isUbiquitous() { remote = try await remoteMarkdown(under: sources, timeout: queryTimeout) }
         var result: [RecordSummary] = []
-        for path in try localRecords(under: sources).union(remote.keys) {
+        for path in try localMarkdown(under: sources, as: base.sourcesPath).union(remote.keys) {
             let file = root.appendingPathComponent(path)
             let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? remote[path] ?? .distantPast
             let local = isLocal(file)
-            result.append(RecordSummary(path: path, modifiedAt: date, downloaded: local, excerpt: local ? Self.excerpt(of: file) : nil))
+            result.append(RecordSummary(path: path, modifiedAt: date, downloaded: local, excerpt: local ? Self.opening(of: file).excerpt : nil))
         }
         return result.sorted { $0.modifiedAt == $1.modifiedAt ? $0.path < $1.path : $0.modifiedAt > $1.modifiedAt }
     }
 
-    /// The first sentence of a record's body. Only the head of the file is read, so listing
-    /// a large knowledge base stays cheap.
-    static func excerpt(of file: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
-        defer { try? handle.close() }
-        var lines = String(decoding: (try? handle.read(upToCount: 2048)) ?? Data(), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        if lines.first == "---" { lines = Array(lines.dropFirst().drop(while: { $0 != "---" }).dropFirst()) }
-        return lines.first { !$0.hasPrefix("#") }.map { String($0.prefix(120)) }
+    /// The recent letters the Mac keeps in the wiki's "12 " section. As with the records, iCloud
+    /// lists letters this phone has not downloaded only through metadata, so both views are merged.
+    public func letterSummaries(queryTimeout: TimeInterval = 4) async throws -> [LetterSummary] {
+        var paths = Set<String>(), remote: [String: Date] = [:]
+        for (folder, relative) in try lettersSections() {
+            paths.formUnion(try localMarkdown(under: folder, as: relative))
+            if try isUbiquitous() { remote.merge(try await remoteMarkdown(under: folder, timeout: queryTimeout)) { _, new in new } }
+        }
+        var result: [LetterSummary] = []
+        for path in paths.union(remote.keys) where Letters.isLetter(String(path.dropFirst(base.wikiPath.count + 1))) {
+            let filename = (path as NSString).lastPathComponent
+            let file = root.appendingPathComponent(path)
+            let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? remote[path] ?? .distantPast
+            let local = isLocal(file)
+            let opened = local ? head(of: file, path: path, modifiedAt: date) : nil
+            result.append(LetterSummary(path: path, day: Letters.day(in: filename) ?? MobileProtocol.calendarDate(date), modifiedAt: date, downloaded: local,
+                                        title: opened?.title ?? Letters.name(filename), excerpt: opened?.excerpt))
+        }
+        return result.sorted { $0.day == $1.day ? $0.path < $1.path : $0.day > $1.day }
     }
 
-    /// Local Markdown files as content-relative paths. Hidden entries and links are skipped.
-    func localRecords(under directory: URL) throws -> Set<String> {
+    /// Each letter's heading and first sentence as last read, so a head is read again only when its change date moves.
+    private func head(of file: URL, path: String, modifiedAt: Date) -> (title: String, excerpt: String?) {
+        if let known = heads[path], known.modifiedAt == modifiedAt { return (known.title, known.excerpt) }
+        let read = Self.opening(of: file)
+        let value = (title: read.title.map(LetterDocument.words) ?? Letters.name((path as NSString).lastPathComponent), excerpt: read.excerpt.map(LetterDocument.words))
+        heads[path] = (modifiedAt, value.title, value.excerpt)
+        return value
+    }
+
+    /// The folders directly under the wiki that hold the letters, with their content-relative paths.
+    private func lettersSections() throws -> [(url: URL, path: String)] {
+        let wiki = try url(base.wikiPath)
+        guard files.fileExists(atPath: wiki.path) else { return [] }
+        return try files.contentsOfDirectory(at: wiki, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]).compactMap { folder in
+            let relative = base.wikiPath + "/" + folder.lastPathComponent
+            guard folder.lastPathComponent.hasPrefix(Letters.section), MobileProtocol.validPath(relative) else { return nil }
+            let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            return values.isDirectory == true && values.isSymbolicLink != true ? (url: folder, path: relative) : nil
+        }
+    }
+
+    /// The head of a Markdown file past its front matter: its first-level heading and its first
+    /// sentence, for telling pages apart in a list. Only the head is read, so listing a large
+    /// knowledge base stays cheap.
+    static func opening(of file: URL) -> (title: String?, excerpt: String?) {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return (nil, nil) }
+        defer { try? handle.close() }
+        var lines = String(decoding: (try? handle.read(upToCount: 4096)) ?? Data(), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if lines.first == "---" { lines = Array(lines.dropFirst().drop(while: { $0 != "---" }).dropFirst()) }
+        return (lines.first { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) }, lines.first { !$0.hasPrefix("#") }.map { String($0.prefix(120)) })
+    }
+
+    /// Local Markdown files under a directory of this content folder, as content-relative paths.
+    /// Hidden entries and links are skipped.
+    func localMarkdown(under directory: URL, as relative: String) throws -> Set<String> {
         var result = Set<String>()
         guard let iterator = files.enumerator(atPath: directory.path) else { return [] }
         for case let child as String in iterator {
@@ -101,15 +147,15 @@ public actor KnowledgeBaseStore {
             let file = directory.appendingPathComponent(child)
             let values = try file.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
             if values.isSymbolicLink == true { iterator.skipDescendants(); continue }
-            if values.isRegularFile == true, file.pathExtension.lowercased() == "md" { result.insert(base.sourcesPath + "/" + child) }
+            if values.isRegularFile == true, file.pathExtension.lowercased() == "md" { result.insert(relative + "/" + child) }
         }
         return result
     }
 
-    /// Records iCloud knows about under `sources`, with their change dates.
-    func remoteRecords(under sources: URL, timeout: TimeInterval) async throws -> [String: Date] {
+    /// Markdown files iCloud knows about under a directory of this content folder, with their change dates.
+    func remoteMarkdown(under directory: URL, timeout: TimeInterval) async throws -> [String: Date] {
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            CloudMetadata.beneath(sources),
+            CloudMetadata.beneath(directory),
             NSPredicate(format: "%K ENDSWITH[cd] %@", NSMetadataItemFSNameKey, ".md"),
             NSPredicate(format: "NOT (%K CONTAINS %@)", NSMetadataItemPathKey, "/."),
         ])

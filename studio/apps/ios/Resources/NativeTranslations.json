@@ -399,5 +399,16 @@
   "请为知识库起一个名字": "Give the knowledge base a name",
   "迁入共享位置后，Mac 上的 The Way Here 就能打开这个知识库，记录通过 iCloud 同步。草稿和最近删除不受影响。": "Once it is in the shared location, The Way Here on your Mac can open this knowledge base, and records sync through iCloud. Drafts and Recently Deleted are not affected.",
   "迁到 iCloud": "Move to iCloud",
-  "还没有开启 iCloud": "iCloud is off"
+  "还没有开启 iCloud": "iCloud is off",
+  "近况回信": "Recent letters",
+  "%@ 封": "%@ letters",
+  "%@ 年": "%@",
+  "还没有回信": "No letters yet",
+  "回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。": "Letters are written on the Mac when it builds your knowledge base, and appear here once they sync to this iPhone.",
+  "回信暂时无法读取": "Letters can’t be read right now",
+  "写于 %@": "Written %@",
+  "依据 %@ 的材料": "Based on records from %@",
+  "依据 %@ 至 %@ 的材料": "Based on records from %@ to %@",
+  "%@视角": "%@ lens",
+  "打不开这封回信": "This letter can’t be opened"
 }

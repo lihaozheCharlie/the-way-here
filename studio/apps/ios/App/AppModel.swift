@@ -21,6 +21,10 @@ import WidgetKit
     @Published var unreadableLibraries: [String] = []
     @Published var active: Located?
     @Published var records: [RecordSummary] = []
+    /// The recent letters the Mac wrote into the wiki, the only wiki pages this phone shows.
+    @Published var letters: [LetterSummary] = []
+    /// Why the letters could not be listed. It is shown where they are listed, not raised every few seconds as an alert.
+    @Published var lettersFailure: String?
     @Published var sourceFolders: [String] = []
     @Published var drafts: [Draft] = []
     @Published var trash: [TrashEntry] = []
@@ -113,7 +117,7 @@ import WidgetKit
     private func clearLibrary() async throws {
         if active != nil { try await saveDraft() }
         active = nil; store = nil; history = nil; trashStore = nil
-        records = []; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
+        records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
         publishSystemEntries()
     }
 
@@ -165,14 +169,14 @@ import WidgetKit
         let next = try KnowledgeBaseStore(root: located.library.root, base: located.base)
         let nextHistory = try historyStore(for: located.base.id), nextTrash = trashStore(for: located.base.id)
         if !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { try await saveDraft() }
-        let previous = (active: active, store: store, records: records, folders: sourceFolders, drafts: drafts, text: draftText, draftId: draftId, folder: folder)
+        let previous = (active: active, store: store, records: records, letters: letters, lettersFailure: lettersFailure, folders: sourceFolders, drafts: drafts, text: draftText, draftId: draftId, folder: folder)
         active = located; store = next; history = nextHistory; trashStore = nextTrash
-        contents = [:]; records = []; sourceFolders = []; drafts = []; trash = []; pendingUploads = 0
+        contents = [:]; records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; pendingUploads = 0
         draftText = ""; draftId = UUID().uuidString.lowercased(); folder = UserDefaults.standard.string(forKey: "folder.\(located.base.id)") ?? "随手记"
         guard await refresh() else {
             // A library that will not open must not replace the one already showing.
             if let shown = previous.active {
-                active = shown; store = previous.store; records = previous.records; sourceFolders = previous.folders; drafts = previous.drafts
+                active = shown; store = previous.store; records = previous.records; letters = previous.letters; lettersFailure = previous.lettersFailure; sourceFolders = previous.folders; drafts = previous.drafts
                 draftText = previous.text; draftId = previous.draftId; folder = previous.folder
                 history = try historyStore(for: shown.base.id); trashStore = trashStore(for: shown.base.id)
             }
@@ -201,6 +205,13 @@ import WidgetKit
             let listed = try await store.recordSummaries()
             if listed != records { records = listed }
             sourceFolders = try await store.folders(containing: records)
+            // Letters are read-only and secondary: when they cannot be listed, the records above stay and the
+            // pass still succeeds, so opening a library does not fail over them.
+            do {
+                let written = try await store.letterSummaries()
+                if written != letters { letters = written }
+                lettersFailure = nil
+            } catch is CancellationError {} catch { lettersFailure = error.localizedDescription }
             drafts = (try await history?.drafts()) ?? []
             trash = (try await trashStore?.entries()) ?? []
             let status = try await store.uploadStatus(of: drafts.compactMap { $0.savedPath })
@@ -274,15 +285,16 @@ import WidgetKit
         await refresh()
     }
 
-    /// Opens a record, downloading it from iCloud first when needed. Already-read text is reused
-    /// until its change date moves.
-    func record(_ summary: RecordSummary) async throws -> Record {
+    /// Opens a record or a letter, downloading it from iCloud first when needed. Already-read text
+    /// is reused until its change date moves.
+    func record(path: String, modifiedAt: Date) async throws -> Record {
         guard let store else { throw MobileError.unavailable("请先打开一个知识库。") }
-        if let cached = contents[summary.path], cached.modifiedAt == summary.modifiedAt { return cached.record }
-        let record = try await store.record(summary.path)
-        contents[summary.path] = (summary.modifiedAt, record)
+        if let cached = contents[path], cached.modifiedAt == modifiedAt { return cached.record }
+        let record = try await store.record(path)
+        contents[path] = (modifiedAt, record)
         return record
     }
+    func record(_ summary: RecordSummary) async throws -> Record { try await record(path: summary.path, modifiedAt: summary.modifiedAt) }
     /// What full-text search may look through: every record already on this phone.
     func searchableRecords() async throws -> [Record] {
         var result: [Record] = []

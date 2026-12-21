@@ -38,6 +38,8 @@ struct RecordsView: View {
         List {
             ShellSyncSummary()
             NavigationLink { FolderBrowserView() } label: { Label("按文件夹浏览", systemImage: "folder") }
+            NavigationLink { LettersView() } label: { HStack { Label("近况回信", systemImage: "envelope"); Spacer(); if !model.letters.isEmpty { Text(MobileL10n.format("%@ 封", [String(model.letters.count)])).font(.subheadline).foregroundStyle(.secondary) } } }
+                .accessibilityIdentifier("letters-entry")
             if records.isEmpty && drafts.isEmpty { EmptyMessage(title: "还没有记录", detail: "点中间按钮说一段或写一段。") }
             ForEach(months, id: \.self) { month in Section(LocalizedStringKey(month)) {
                 ForEach(records.filter { self.month($0) == month }) { record in
@@ -100,7 +102,6 @@ struct RecordView: View {
     @State private var failure: String?
     @State private var fontSize: Double = 17
     @State private var editor = false
-    @State private var synthesizer = AVSpeechSynthesizer()
     @State private var deleting = false
     /// The list's latest view of this record, so an edit made here or on the Mac reloads the text.
     private var latest: RecordSummary { model.records.first { $0.path == record.path } ?? record }
@@ -119,7 +120,7 @@ struct RecordView: View {
                             Text((try? AttributedString(markdown: paragraph, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(paragraph)).font(Theme.serif(fontSize)).lineSpacing(fontSize * 0.8).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                         }
                     }.padding(20)
-                }.onDisappear { synthesizer.stopSpeaking(at: .immediate) }
+                }
             } else if let failure {
                 EmptyMessage(title: "打不开这份记录", detail: failure, symbol: "icloud.slash")
                 Button("重试") { Task { await load() } }.buttonStyle(.bordered)
@@ -139,15 +140,27 @@ struct RecordView: View {
                 Button("删除", role: .destructive) { deleting = true }
             } label: { Label("更多", systemImage: "ellipsis") }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if content != nil { BottomActionBar { ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { typeSizeButtons; Spacer(minLength: 8); speakButton.fixedSize() }
-            VStack(spacing: 8) { HStack(spacing: 8) { typeSizeButtons }; speakButton.frame(maxWidth: .infinity) }
-        } } } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if content != nil { BottomActionBar { ReadingBar(fontSize: $fontSize, spoken: content?.bodyMarkdown ?? "") } } }
         .sheet(isPresented: $editor, onDismiss: { Task { await model.refresh() } }) { if let content { NavigationStack { RecordEditorView(record: record, opened: content) }.environmentObject(model) } }
         .confirmationDialog("移到最近删除？保留 30 天。", isPresented: $deleting) { Button("移到最近删除", role: .destructive) { model.perform { try await model.delete(record); dismiss() } } }
         .task(id: latest.modifiedAt) { await load() }
         
     }
+    private func load() async {
+        do { content = try await model.record(latest); failure = nil }
+        catch is CancellationError {} catch { failure = error.localizedDescription }
+    }
+}
+
+/// Type size and read-aloud, the same for everything read here: records and letters.
+struct ReadingBar: View {
+    @Binding var fontSize: Double
+    var spoken: String
+    @State private var synthesizer = AVSpeechSynthesizer()
+    var body: some View { ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) { typeSizeButtons; Spacer(minLength: 8); speakButton.fixedSize() }
+        VStack(spacing: 8) { HStack(spacing: 8) { typeSizeButtons }; speakButton.frame(maxWidth: .infinity) }
+    }.onDisappear { synthesizer.stopSpeaking(at: .immediate) } }
     private var typeSizeButtons: some View {
         HStack(spacing: 8) {
             Button { fontSize = max(15, fontSize - 1) } label: { Label("缩小字号", systemImage: "textformat.size.smaller").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
@@ -158,15 +171,11 @@ struct RecordView: View {
         Button(synthesizer.isSpeaking ? MobileL10n.text("停止朗读") : MobileL10n.text("朗读"), systemImage: "speaker.wave.2") {
             if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
             else {
-                let speech = AVSpeechUtterance(string: content?.bodyMarkdown ?? "")
-                speech.voice = AVSpeechSynthesisVoice(language: NLLanguageRecognizer.dominantLanguage(for: content?.bodyMarkdown ?? "")?.rawValue ?? AVSpeechSynthesisVoice.currentLanguageCode())
+                let speech = AVSpeechUtterance(string: spoken)
+                speech.voice = AVSpeechSynthesisVoice(language: NLLanguageRecognizer.dominantLanguage(for: spoken)?.rawValue ?? AVSpeechSynthesisVoice.currentLanguageCode())
                 synthesizer.speak(speech)
             }
         }.frame(minHeight: 44)
-    }
-    private func load() async {
-        do { content = try await model.record(latest); failure = nil }
-        catch is CancellationError {} catch { failure = error.localizedDescription }
     }
 }
 

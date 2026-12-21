@@ -1,6 +1,6 @@
 # iPhone 宿主
 
-The Way Here 的 iPhone 端是一个薄客户端：原生 iOS 17+，只有「此刻」和「记录」两个入口。它不调用任何大模型，也没有自己的服务器；手机直接读写 iCloud 共享位置里知识库的生活记录，整理与构建在 Mac 上完成。
+The Way Here 的 iPhone 端是一个薄客户端：原生 iOS 17+，只有「此刻」和「记录」两个入口。它不调用任何大模型，也没有自己的服务器；手机直接读写 iCloud 共享位置里知识库的生活记录，阅读 Mac 写好的近况回信，整理与构建在 Mac 上完成。
 
 ## 两端如何协作
 
@@ -10,6 +10,7 @@ The Way Here 的 iPhone 端是一个薄客户端：原生 iOS 17+，只有「此
 - 手机把记录直接写进共享容器里的 `sources`。文件是唯一副本：没有本地副本、任务队列或三方合并，iCloud 负责把它送到 Mac。还没下载到手机的记录在列表里只有标题，打开时再下载。
 - 手机保存的每个文件都叫 `原文 YYYY-MM-DD iPhone-xxxxxxxx.md`，正文与 Mac 的「只存原文」一致。这个名字是跨设备契约：Mac 端的 `PhoneCaptures`（`apps/server/src/runtime/phone-captures.ts`）只凭文件名认出 iPhone 记录，登记进导入历史，并在知识库空闲时自动构建。构建过的记录不会再次自动构建，失败的留在待构建里由用户重试。
 - 手机编辑已有记录时校验内容哈希。文件已被 Mac 改过，手机的修改另存为 `…conflicted copy-iPhone-<id>.md`，沿用 Mac 能识别的冲突副本命名。
+- 「记录」里能读到 Mac 构建时写好的**近况回信**：Wiki 里 `12 ` 开头目录下的 `YYYY-MM-DD 标题.md`，识别规则与桌面索引相同（`packages/wiki-core/src/page-paths.ts`），不含「总览」页。回信在手机上只读，可调字号、朗读、导出，不能编辑或删除；Wiki 的其余页面不在手机上显示。回信同样没有副本，未下载的在列表里只有名字，打开时再下载。
 - 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到。在 Mac 上用「偏好设置 → 通用 → iPhone → 移到 iPhone 共享位置…」把知识库放进去，不要用「存储位置」里通用的「移动内容位置…」。
 - 草稿历史与最近删除只存在这台手机，不进 iCloud。
 
@@ -26,7 +27,7 @@ pnpm ios:test
 
 `ios:verify` 会真实执行全部 Swift XCTest、各原生目标的 Swift 语法检查和模拟器 SDK 下的整体编译。没有完整 Xcode 时，输出明确的未验证状态；`ios:build` / `ios:test` 则失败，不能把语法解析当成 iPhone 编译。`ios:test` 需要 Xcode 已完成首次启动并装有 iPhone 模拟器 runtime：CoreSimulator 版本落后于 Xcode 时模拟器会被禁用，此时先打开一次 Xcode。
 
-2026-12-19 实测：核心库 XCTest 32 项通过，主 App、分享扩展与小组件在模拟器 SDK 下整体编译通过；`UITests` 的 14 项在 iPhone 17 模拟器（iOS 26.1，Xcode 27.3）上全部通过。界面测试用 `TWH_UI_TEST_CLOUD=off` 让夹具里代替 iCloud 的文件夹缺席，以此走本机新建与迁入 iCloud 的流程。模拟器没有设置密码时，系统的密码界面会一直等着输入，所以 App 锁那条用例只断言锁定时内容不露出；Face ID 与设备密码的通过和拒绝仍要在真机上验收。这台模拟器的录屏里中文显示为方框，用例按控件标签定位，不受影响。
+2026-12-22 实测：核心库 XCTest 36 项通过，主 App、分享扩展与小组件在模拟器 SDK 下整体编译通过；`UITests` 的 16 项在 iPhone 17 模拟器（iOS 26.1，Xcode 27.3）上全部通过。界面测试用 `TWH_UI_TEST_CLOUD=off` 让夹具里代替 iCloud 的文件夹缺席，以此走本机新建与迁入 iCloud 的流程；夹具的 Wiki 里放了两封匿名回信和总览页，回信的两条用例据此走列表、阅读与空状态。模拟器没有设置密码时，系统的密码界面会一直等着输入，所以 App 锁那条用例只断言锁定时内容不露出；Face ID 与设备密码的通过和拒绝仍要在真机上验收。这台模拟器的录屏里中文显示为方框，用例按控件标签定位，不受影响。
 
 安装并首次打开 Xcode，安装一个 iPhone 模拟器 runtime、接受系统所需组件后，构建脚本会优先使用 `/Applications/Xcode.app`，不修改全局开发者目录。打开 `TheWayHere.xcodeproj` 可进行原生调试。工程由 `scripts/generate-ios-project.py` 生成；新增文件后运行 `ios:prepare`。修改生成工程的目标设置时应修改生成器。
 

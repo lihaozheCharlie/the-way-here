@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const native = JSON.parse(await readFile(new URL("../apps/ios/Resources/NativeTranslations.json", import.meta.url), "utf8")) as Record<string, string>;
 /** Literals that are data rather than interface text: folder names the Mac also uses, markers
- * inside file names, Markdown a button inserts, a regular expression, and the words an error
- * message is sorted by. Translating any of them would change what is read from or written to disk. */
+ * inside file names, the name of the page that lists the letters, Markdown a button inserts, a
+ * regular expression, and the words an error message is sorted by. Translating any of them would
+ * change what is read from or written to disk. */
 const dataLiterals = new Set([
-  "随手记", "日记", "想法", "（恢复）.md", "的副本", "**文字**",
+  "随手记", "日记", "想法", "（恢复）.md", "的副本", "**文字**", "总览",
   "^原文 \\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]) iPhone-[0-9a-f]{8}\\.md$",
   "网络", "联网", "连接", "下载", "解析", "格式", "编码", "授权", "权限",
 ]);
