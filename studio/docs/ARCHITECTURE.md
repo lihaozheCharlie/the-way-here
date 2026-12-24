@@ -324,7 +324,7 @@ flowchart LR
 ### 前端
 
 - `apps/web/src/app/` 只保留应用壳、页面路由装配和主导航。功能及共享层不反向依赖应用壳。
-- `features/overview/` 按 `Today`、`KnowledgeHome`、`QuestionsHub`、`FocusWorkspace`、`GrowthHub` 组织页面；对话问题模型留在 `talking-questions.ts`。
+- `features/overview/` 按 `Today`、`KnowledgeHome`、`QuestionsHub`、`FocusWorkspace`、`GrowthHub` 组织页面；对话问题模型留在 `talking-questions.ts`。「理解自己」页分三层：`insights-model.ts` 是纯函数的判断模型（排序、挂靠、小节角色、阅读分块），`InsightReading.tsx` 读一条判断，`GrowthHub.tsx` 取数并持有「正在读哪一条」的状态。
 - `features/knowledge/` 按人生地图、人物、卡片、回信、模型、搜索和阅读组织页面；共用内嵌预览由 `PagePreview.tsx` 承担。页面直接导入，不经过混合页面集合。理解分类导航留在功能目录中。
 - `features/sources/` 管理生活记录、导入、照片与账单记忆；`features/collaboration/` 管理上下文 Agent、对话及设置。`AgentContext` 只在协作功能模型中定义。
 - `api.ts` 是不依赖 React 的 HTTP 客户端；`shared/use-api.ts` 管理请求取消、加载与刷新状态；`shared/routing.tsx` 管理页面链接及返回上下文，`shared/categories.ts` 保存跨功能的分类展示名。
