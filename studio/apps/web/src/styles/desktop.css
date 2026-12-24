@@ -224,10 +224,6 @@ button.primary-action:hover,button.desktop-primary:hover { background:var(--acce
 .cycle-stages > section { padding:10px; background:var(--surface-tinted); border-radius:var(--radius-control); }
 .cycle-stages b { font-size:13px; }
 .cycle-stages p { font-size:14px; line-height:1.6; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
-.insights-card-detail[hidden] { display:none; }
-.desktop-shell .insights-line-card,.desktop-shell .insights-loop-card,.desktop-shell .insights-model-card,.desktop-shell .insights-system-grid > .file-list-row > button:first-child { border-radius:var(--radius-panel); background:var(--surface); box-shadow:var(--shadow-panel); border:0; }
-.desktop-shell .insights-line-card h3,.desktop-shell .insights-loop-card h3,.desktop-shell .insights-model-card h3 { font-size:14px; }
-.desktop-shell .insights-model-toggles button.is-active { background:var(--surface); color:var(--ink); }
 .focus-conversation-grid { display:grid; grid-template-columns:minmax(0,6fr) minmax(0,4fr); gap:16px; margin:24px 0; height:var(--conversation-height, min(600px, calc(100dvh - 300px))); min-height:340px; }
 .focus-conversation { min-height:0; height:100%; min-width:0; position:relative; }
 .focus-conversation .context-agent-layer,.focus-conversation .context-agent-panel { position:relative; inset:auto; width:100%; height:100%; max-height:none; border-radius:var(--radius-panel); box-shadow:var(--shadow-panel); }

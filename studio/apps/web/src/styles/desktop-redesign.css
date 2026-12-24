@@ -100,7 +100,7 @@
 
 /* Desktop v2: white panels on a cool canvas, blue actions and coral companionship. */
 .desktop-titlebar { background:var(--sidebar); }
-.desktop-shell :is(.home-intro-card, .today-capture, .home-opener, .questions-topic-card, .questions-open-chat, .understanding-entry, .understanding-digest-card, .understanding-overview-foot, .insights-line-card, .insights-loop-card, .insights-model-card) {
+.desktop-shell :is(.home-intro-card, .today-capture, .home-opener, .questions-topic-card, .questions-open-chat, .understanding-entry, .understanding-digest-card, .understanding-overview-foot) {
   background:var(--surface); border:1px solid var(--line); box-shadow:var(--shadow-card);
 }
 .desktop-shell .today-capture { padding:24px; border-radius:var(--radius-panel); }
