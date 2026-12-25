@@ -376,6 +376,21 @@ describe("the insight scroll", () => {
     expect(chip.hasAttribute("aria-describedby")).toBe(false);
   });
 
+  it("puts the peek under a clue that spans the row and leaves no room on either side, above it when there is no room below", async () => {
+    await mount();
+    const sat = chapters()[0]!.querySelectorAll(".insights-sat-card")[0]!;
+    const around = (top: number) => { sat.getBoundingClientRect = () => ({ top, left: 260, right: 1084, bottom: top + 48, width: 824, height: 48 }); };
+    const peek = () => dom.document.body.querySelectorAll(".insights-peek")[0]!;
+    around(300);
+    await hover(sat);
+    expect([peek().style.left, peek().style.top]).toEqual(["260px", "356px"]);
+    await act(async () => { dom.fire(sat, "pointerout", { relatedTarget: chapters()[0]! }); });
+    expect(dom.document.body.querySelectorAll(".insights-peek")).toHaveLength(0);
+    around(700);
+    await hover(sat);
+    expect([peek().style.left, peek().style.top]).toEqual(["260px", "532px"]);
+  });
+
   it("keeps the verdict out of the tab order, since the title and the read button already open it", async () => {
     await mount();
     for (const chapter of chapters()) {

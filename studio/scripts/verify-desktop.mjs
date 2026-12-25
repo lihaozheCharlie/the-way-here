@@ -1,6 +1,6 @@
 import { _electron as electron, expect } from '@playwright/test';
 import { writeBookAppearance } from './book-session.mjs';
-import { cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
@@ -128,6 +128,78 @@ validation:
   expect(await restarted.evaluate(() => fetch('/api/agent-settings').then(response => response.json()))).toEqual(savedSettings);
   expect(await readFile(settingsFile, 'utf8')).toBe(encryptedSettings);
   console.log('PASS: desktop restarts with encrypted AI settings, preserving model choices and ciphertext.');
+
+  // 默认外观下的「理解自己」线索长卷。这一页只改了默认外观，所以要换一份没选手记外观的数据目录再启动。
+  // 桌面里 Cmd+点正文链接由主进程另开一个窗口，其余操作都留在原窗口。
+  await app.close();
+  app = undefined;
+  const plainProfile = path.join(root, 'profile-default');
+  const launchPlain = () => installedExecutable
+    ? launchInstalledApp(installedExecutable, plainProfile, env)
+    : electron.launch({ args: [path.join(studio, 'apps/desktop'), '--diagnostics', `--user-data-dir=${plainProfile}`], env, timeout: 60000 });
+  app = await launchPlain();
+  pid = app.process?.().pid;
+  const self = app.page ?? await app.firstWindow();
+  self.setDefaultTimeout(10000);
+  self.on('pageerror', error => errors.push(error.message));
+  await self.waitForURL('**/');
+  // 「不再提醒」记在按工作区算的状态里，换数据目录后不一定再弹；弹了才关。
+  await self.locator('.model-onboarding-dialog').waitFor({ state: 'visible', timeout: 3000 }).catch(() => {});
+  if (await self.locator('.model-onboarding-dialog').isVisible()) {
+    await self.getByRole('button', { name: '稍后配置', exact: true }).click();
+    await self.getByRole('checkbox', { name: '不再提醒我', exact: true }).check();
+    await self.getByRole('button', { name: '稍后配置', exact: true }).click();
+  }
+  await self.goto(`${origin}/insights`);
+  const chapter = self.locator('.insights-chapter').first();
+  await expect(chapter).toBeVisible();
+  await expectControlsReachable(self);
+  const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  // 指到线索上出预览卡，Esc 收掉它。
+  await self.locator('.insights-chapter .insights-sat-card, .insights-chapter .insights-chip').first().hover();
+  await expect(self.getByRole('tooltip')).toBeVisible();
+  await self.keyboard.press('Escape');
+  await expect(self.getByRole('tooltip')).toHaveCount(0);
+  await self.mouse.move(2, 2);
+  // 读这一章。正文里指向别的判断的链接可能收在折叠里，先展开。
+  await chapter.getByRole('button', { name: '读这条主线', exact: true }).click();
+  await expect(self.getByRole('button', { name: '收起', exact: true })).toBeVisible();
+  const folded = chapter.locator('.insights-read details:not([open])').filter({ has: self.locator('a[data-insights-clue]') });
+  while (await folded.count()) await folded.first().locator(':scope > summary').click();
+  const proseLink = chapter.locator('.insights-read a[data-insights-clue]').first();
+  await expect(proseLink).toBeVisible();
+  const readingTitle = (await chapter.locator('.insights-read-title').textContent()).trim();
+  const before = await windows();
+  // Cmd+点：另开一个窗口去这一篇的阅读器，这里读着的不动。
+  const popped = app.waitForEvent('window', { timeout: 15000 });
+  await proseLink.click({ modifiers: ['Meta'] });
+  const opened = await popped;
+  await opened.waitForURL(url => new URL(url).pathname.startsWith('/page/'), { timeout: 30000 });
+  await expect(chapter.locator('.insights-read-title')).toHaveText(readingTitle);
+  expect(await windows()).toBe(before + 1);
+  const openedPath = new URL(opened.url()).pathname;
+  await app.evaluate(({ BrowserWindow }, pathname) => { for (const win of BrowserWindow.getAllWindows()) if (new URL(win.webContents.getURL()).pathname === pathname) win.close(); }, openedPath);
+  await expect.poll(windows).toBe(before);
+  // 普通点击：就地换着读，不开窗口。Esc 收起后焦点回到这一章的按钮上。
+  await proseLink.click();
+  await expect(chapter.locator('.insights-read-title')).not.toHaveText(readingTitle);
+  expect(await windows()).toBe(before);
+  await self.mouse.move(2, 2);
+  await self.keyboard.press('Escape');
+  await expect(self.getByRole('button', { name: '收起', exact: true })).toHaveCount(0);
+  await expect(chapter.getByRole('button', { name: '读这条主线', exact: true })).toBeFocused();
+  // 数据刷新经桌面运行时推过来：读着一个被牵着的循环时，它的页面先被改、后被删。
+  const sat = chapter.locator('.insights-sat-card').first();
+  const cycleFile = path.join(root, 'vault/demo', `${await sat.getAttribute('data-insights-clue')}.md`);
+  await sat.click();
+  await expect(self.locator('.insights-chapter.is-open .insights-read')).toBeVisible();
+  await appendFile(cycleFile, '\n\n## 桌面刷新验收\n\n这一小节是验收时追加的。\n');
+  await expect(self.locator('.insights-chapter.is-open .insights-read')).toContainText('桌面刷新验收', { timeout: 20000 });
+  await rm(cycleFile);
+  await expect(self.locator('.insights-read')).toHaveCount(0, { timeout: 20000 });
+  await expect(chapter.getByRole('button', { name: '读这条主线', exact: true })).toBeFocused();
+  expect(errors).toEqual([]);
+  console.log('PASS: in the default shell, understanding yourself reads in place, Cmd+click opens the full page in a new window, and a refresh that removes what is being read returns focus to its chapter.');
 
 } finally {
   try {

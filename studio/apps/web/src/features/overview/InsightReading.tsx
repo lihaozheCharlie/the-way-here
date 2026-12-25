@@ -60,9 +60,13 @@ export function InsightPeek({ insight, anchor }: { insight: Insight; anchor: HTM
     const card = node.current;
     if (card) {
       const around = anchor.getBoundingClientRect();
-      let left = around.right + 12;
-      if (left + card.offsetWidth > window.innerWidth - 12) left = Math.max(12, around.left - card.offsetWidth - 12);
-      const top = Math.max(12, Math.min(around.top - 10, window.innerHeight - card.offsetHeight - 12));
+      const [width, height] = [card.offsetWidth, card.offsetHeight];
+      // 先放线索右边，再放左边；整行宽的线索两边都没有位置，就贴着它的左缘放到下面，下面不够再放到上面。
+      const beside = window.innerWidth - 24 - around.right >= width ? around.right + 12 : around.left - width - 12 >= 12 ? around.left - width - 12 : null;
+      const left = beside ?? Math.max(12, Math.min(around.left, window.innerWidth - 12 - width));
+      const top = beside !== null
+        ? Math.max(12, Math.min(around.top - 10, window.innerHeight - 12 - height))
+        : around.bottom + height + 8 <= window.innerHeight - 12 ? around.bottom + 8 : Math.max(12, around.top - height - 8);
       card.style.left = `${left}px`;
       card.style.top = `${top}px`;
     }

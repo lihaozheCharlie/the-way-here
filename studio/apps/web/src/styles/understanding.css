@@ -58,7 +58,7 @@
   width: min(1180px, 100%);
   margin: 0 auto;
   padding-bottom: 46px;
-  /* 宽度跟着长卷自己的容器走：右侧助手面板打开时它也会变窄，按视口判断跟不上。 */
+  /* 索引栏收不收，看长卷自己有多宽（窗口宽度减去左侧导航），比按视口判断准。助手面板是浮在上面的，不让长卷变窄。 */
   container: insights / inline-size;
   color: var(--ink);
   font-family: var(--font-ui);
@@ -118,6 +118,8 @@
 .understanding-self-page .insights-crumbs-current { color: var(--ink); font-weight: 650; }
 .understanding-self-page .insights-read { scroll-margin-top: var(--insights-sticky); }
 .understanding-self-page .insights-read-title { margin: 12px 0 0; font-size: 23px; font-weight: 650; letter-spacing: -.01em; line-height: 1.35; }
+/* 标题只是焦点的落点（读屏软件从这里开始念），不是能按的东西，不画焦点框。 */
+.understanding-self-page .insights-read-title:focus { outline: none; }
 .understanding-self-page .insights-read-verdict { margin-top: 14px; padding: 2px 0 2px 16px; border-left: 3px solid var(--kind); }
 .understanding-self-page .insights-verdict-label { display: block; margin-bottom: 4px; color: var(--kind-ink); font-size: 12px; font-weight: 700; }
 .understanding-self-page .insights-read-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
