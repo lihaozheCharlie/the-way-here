@@ -1,29 +1,38 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { SectionedPageView, StructuredCard, WikiPage, WikiPageSummary } from "@the-way-here/shared";
 import { api } from "../../api";
 import { markdownWithoutFrontmatter } from "../../shared/document-model";
 import { apiPageHref } from "../../shared/routing";
-import { tr, useDemoLabels } from "../../shared/i18n";
+import { isDemoLibrary, tr, useActiveLibraryId, useDemoLabels, useI18n } from "../../shared/i18n";
+import { MarkdownBody } from "../../shared/markdown";
 import { useApi } from "../../shared/use-api";
-import { useDismissLayer } from "../../shared/use-dismiss-layer";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { ReadOnlyPageDialog } from "../knowledge/ReadOnlyPageDialog";
 import { Empty, Loading } from "../../shared/ui";
-import { ATTACHED_KINDS, buildInsightModel, clearReading, INSIGHT_KINDS, kindName, kindQuestion, presentInsightCards, spanPosition, stageReading, storedReading, type Insight, type InsightKind, type InsightModel, type Reading } from "./insights-model";
-import { ClueButton, cycleFlowLine, InsightPeek, InsightReading, insightCount, KindIcon, KindTag, sizeText, type OpenInsight } from "./InsightReading";
+import { openContextAgent, type AgentContext } from "../collaboration/model";
+import {
+  buildInsightModel, INSIGHT_KINDS, insightAtPage, insightClueDetails, insightEvidence, insightFlow, insightGist, insightLineDetails, insightLineRule, insightRule, insightStages, insightSummary, insightTake, kindName, kindQuestion, markSegments, nestedInsights, pageIdFromHref, presentInsightCards, ruleLabel, sourceNote, spanPosition, type Insight, type InsightDetail, type InsightKind, type InsightModel,
+} from "./insights-model";
 
 export function GrowthHub({ revision }: { revision: number }) {
   const demo = useDemoLabels();
+  const { locale } = useI18n();
+  const libraryId = useActiveLibraryId();
   const lines = useApi<StructuredCard[]>("/api/views/cards/personal-lines", revision);
   const cycles = useApi<StructuredCard[]>("/api/views/cards/cycles", revision);
   const systems = useApi<StructuredCard[]>("/api/views/cards/systems", revision);
   const modelCards = useApi<StructuredCard[]>("/api/views/cards/mental-models", revision);
   const legacyModels = useApi<SectionedPageView>("/api/views/mental-models", revision);
   const pages = useApi<WikiPageSummary[]>("/api/pages?sources=false", revision);
+  // 演示库的英文小节是另外一份正文，里面的双链由前端按页面索引换成链接；来源页不在上面的索引里，
+  // 只在英文演示库下补取一次，证据和挂靠才和中文界面一致。
+  const needSourcePages = locale === "en" && isDemoLibrary(libraryId);
+  const sourcePages = useApi<WikiPageSummary[]>(needSourcePages ? "/api/pages?sources=true" : "", revision);
+  const linkPages = useMemo(() => sourcePages.data && needSourcePages ? [...(pages.data ?? []), ...sourcePages.data] : pages.data, [needSourcePages, pages.data, sourcePages.data]);
   const sources: Array<[InsightKind, typeof lines]> = [["line", lines], ["cycle", cycles], ["system", systems], ["model", modelCards]];
   const failed = sources.find(([, source]) => source.error);
-  const loading = pages.loading || legacyModels.loading || sources.some(([, source]) => source.loading);
-  const cards = useMemo(() => presentInsightCards({ lines: lines.data, cycles: cycles.data, systems: systems.data, modelCards: modelCards.data, legacyModels: legacyModels.data, pages: pages.data, demo }), [lines.data, cycles.data, systems.data, modelCards.data, legacyModels.data, pages.data, demo]);
+  const loading = pages.loading || legacyModels.loading || (needSourcePages && !sourcePages.data && sourcePages.loading) || sources.some(([, source]) => source.loading);
+  const cards = useMemo(() => presentInsightCards({ lines: lines.data, cycles: cycles.data, systems: systems.data, modelCards: modelCards.data, legacyModels: legacyModels.data, pages: linkPages, demo }), [lines.data, cycles.data, systems.data, modelCards.data, legacyModels.data, linkPages, demo]);
   // 卡片只带按「##」切出来的小节。没有小节的页（只有一个标题的模型页、没分小节的循环）要从整页里取正文。
   const whole = useWholePages(cards ? [...cards.line, ...cards.cycle, ...cards.system, ...cards.model].filter((card) => !card.sections.length).map((card) => card.id) : [], revision);
   const model = useMemo(() => {
@@ -33,13 +42,17 @@ export function GrowthHub({ revision }: { revision: number }) {
       const page = whole.get(card.id);
       if (card.sections.length || !page) return card;
       const body = markdownWithoutFrontmatter(demo.englishDocument(page.relativePath, page.markdown, page.outgoingLinks) ?? page.renderedMarkdown).replace(/^\s*#\s+.+(?:\n|$)/, "").trim();
-      return { ...card, sections: [{ heading: card.title, body }] };
+      return { ...card, sections: [{ heading: "", body }] };
     };
-    return buildInsightModel({ line: cards.line.map(fill), cycle: cards.cycle.map(fill), system: cards.system.map(fill), model: cards.model.map(fill) }, pages.data);
-  }, [cards, whole, pages.data, demo]);
+    return buildInsightModel({ line: cards.line.map(fill), cycle: cards.cycle.map(fill), system: cards.system.map(fill), model: cards.model.map(fill) }, linkPages);
+  }, [cards, whole, linkPages, demo]);
+  // 总入口页里的「当前最高判断」是页面顶部那句归纳的首选来源；拿不到时用主线标题连成一句，不挡页面显示。
+  const homeId = linkPages?.find((page) => page.category === "home")?.id;
+  const home = useApi<WikiPage>(homeId ? apiPageHref(homeId) : "", revision);
+  const overview = home.data ? demo.englishDocument(home.data.relativePath, home.data.markdown, home.data.outgoingLinks) ?? home.data.markdown : undefined;
   if (failed) return <Empty>{tr(kindName(failed[0]))}{tr("：")}{tr(failed[1].error ?? "")}</Empty>;
   if (loading || !model) return <Loading label={tr("正在把经历整理成可用的理解路径")} />;
-  return <InsightScroll model={model} revision={revision} />;
+  return <InsightPage model={model} revision={revision} overview={overview} pages={linkPages} />;
 }
 
 const noPages = new Map<string, WikiPage>();
@@ -71,223 +84,430 @@ function useWholePages(ids: string[], revision: number): Map<string, WikiPage> |
 
 const calm = (): ScrollBehavior => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-/** 收起后焦点回到哪里：打开它的那一章（或小卡）里的某个按钮，或者读之前指着的那条线索。 */
-type Mark = "title" | "verdict" | "read";
-type Opener = { host: string; mark: Mark } | { host: string; clue: string };
-
-const openerFor = (host: string, trigger: HTMLElement): Opener =>
-  trigger.dataset.insightsClue ? { host, clue: trigger.dataset.insightsClue } : { host, mark: trigger.dataset.insightOpen === "title" || trigger.dataset.insightOpen === "verdict" ? trigger.dataset.insightOpen : "read" };
-
-function returnTo(host: HTMLElement | undefined, opener: Opener): HTMLElement | null {
-  if (!host) return null;
-  return "clue" in opener
-    ? host.querySelector<HTMLElement>(`[data-insights-clue="${opener.clue.replace(/"/g, '\\"')}"]`)
-    : host.querySelector<HTMLElement>(`[data-insight-open="${opener.mark}"]`);
-}
-
-const clueOf = (target: EventTarget | null) => (target as HTMLElement | null)?.closest<HTMLElement>("[data-insights-clue]") ?? null;
-
-/** 浏览器只在焦点来自键盘时让 :focus-visible 成立，鼠标点出来的焦点不算。 */
-const focusVisible = (element: HTMLElement) => {
-  try { return element.matches(":focus-visible"); } catch { return true; /* 不认这个选择器的浏览器里，焦点来了就弹。 */ }
+const icons: Record<InsightKind, ReactNode> = {
+  line: <><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.2 2.2 4.8-5" /></>,
+  cycle: <><path d="M17 4h4v4" /><path d="M20 8a8 8 0 0 0-14-2M7 20H3v-4" /><path d="M4 16a8 8 0 0 0 14 2" /></>,
+  system: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  model: <><path d="M9.5 3a4 4 0 0 0-3.8 5.2A4 4 0 0 0 5 15v1.5A3.5 3.5 0 0 0 8.5 20h1" /><path d="M14.5 3a4 4 0 0 1 3.8 5.2A4 4 0 0 1 19 15v1.5a3.5 3.5 0 0 1-3.5 3.5h-1M9.5 20h5" /></>,
 };
 
-function SpanBar({ insight, span, years = false }: { insight: Insight; span: { from: number; to: number }; years?: boolean }) {
-  if (!insight.start || !insight.end) return null;
-  const from = spanPosition(insight.start, span), to = spanPosition(insight.end, span);
-  const bar = years ? <span className="insights-span-track"><i style={{ left: `${from * 100}%`, width: `${Math.max(1.5, (to - from) * 100)}%` }} /></span>
-    : <span className="insights-span"><i style={{ left: `${from * 100}%`, width: `${Math.max(1.5, (to - from) * 100)}%` }} /></span>;
-  if (!years) return bar;
-  return <span className="insights-span insights-span--years"><em>{insight.start.slice(0, 4)}</em>{bar}<em>{insight.end.slice(0, 4)}</em></span>;
+function KindIcon({ kind }: { kind: InsightKind }) {
+  return <svg className="insights-kind-icon" viewBox="0 0 24 24" aria-hidden="true">{icons[kind]}</svg>;
 }
 
-/** 一章下面挂的三组线索：谁、叫什么、先露几条。 */
-export const chapterClues: ReadonlyArray<readonly [InsightKind, string, number]> = [["system", "落在", 3], ["model", "能用", 3], ["line", "相邻", 4]];
+function KindTag({ kind }: { kind: InsightKind }) {
+  return <span className={`insights-tag insights-kind-${kind}`}><KindIcon kind={kind} />{tr(kindName(kind))}</span>;
+}
 
-const Chapter = memo(function Chapter({ line, index, model, reading, registerHost, onOpen }: { line: Insight; index: number; model: InsightModel; reading: ReactNode; registerHost: (id: string, node: HTMLElement | null) => void; onOpen: OpenInsight }) {
-  const ref = useCallback((node: HTMLElement | null) => registerHost(line.id, node), [line.id, registerHost]);
-  const region = `insights-chapter-read-${index}`;
-  const open = Boolean(reading);
-  const expand = (event: ReactMouseEvent<HTMLButtonElement>) => onOpen(line.id, event.currentTarget);
-  const expanded = { "aria-expanded": open, "aria-controls": open ? region : undefined };
-  // 结论按钮和标题、「读这条主线」打开的是同一处，就不占 Tab 的位置：键盘从后两处进。
-  return <article className={`insights-chapter insights-kind-line${open ? " is-open" : ""}`} data-insight-host={line.id} ref={ref} aria-labelledby={`insights-chapter-title-${index}`}>
-    <div className="insights-chapter-head">
-      <span className="insights-chapter-no">{String(index + 1).padStart(2, "0")}</span>
-      <KindTag kind="line" />
-      <h2 className="insights-chapter-title" id={`insights-chapter-title-${index}`}><button type="button" onClick={expand} {...expanded} data-insight-open="title">{line.title}</button></h2>
-      {open ? null : <SpanBar insight={line} span={model.span} years />}
+function Chevron({ right = false }: { right?: boolean }) {
+  return <svg className={`insights-chevron${right ? " insights-chevron--right" : ""}`} viewBox="0 0 12 12" aria-hidden="true">
+    <path d={right ? "M4.5 2.5 8 6 4.5 9.5" : "M2.5 4.5 6 8l3.5-3.5"} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+
+function Marked({ text }: { text: string }) {
+  return <>{markSegments(text).map((segment, index) => segment.mark ? <mark key={index}>{segment.text}</mark> : <Fragment key={index}>{segment.text}</Fragment>)}</>;
+}
+
+function SpanBar({ insight, span }: { insight: Insight; span: { from: number; to: number } }) {
+  if (!insight.start || !insight.end) return null;
+  const from = spanPosition(insight.start, span), to = spanPosition(insight.end, span);
+  return <span className="insights-span-years"><em>{insight.start.slice(0, 4)}</em><span className="insights-span-track"><i style={{ left: `${from * 100}%`, width: `${Math.max(1.5, (to - from) * 100)}%` }} /></span><em>{insight.end.slice(0, 4)}</em></span>;
+}
+
+/** 正文里的链接不离开这一页：指向判断的就展开到它所在的位置，其余打开只读预览。带修饰键的点击交给浏览器。 */
+type LinkHandler = (href: string) => void;
+
+function Prose({ body, className = "", onLink }: { body: string; className?: string; onLink: LinkHandler }) {
+  const intercept = (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    const anchor = typeof target?.closest === "function" ? target.closest<HTMLAnchorElement>("a[href]") : null;
+    const href = anchor?.getAttribute("href") ?? "";
+    if (!href.startsWith("/page/")) return;
+    event.preventDefault();
+    onLink(href);
+  };
+  return <div className={`insights-md ${className}`} onClickCapture={intercept}><MarkdownBody>{body}</MarkdownBody></div>;
+}
+
+const noAncestors: ReadonlySet<string> = new Set();
+
+const categoryLabels: Partial<Record<WikiPageSummary["category"], string>> = {
+  "life-stages": "阶段", events: "事件", entities: "人物或地点", systems: "现实系统", "personal-lines": "个人主线", cycles: "反复循环", "mental-models": "思维模型", sources: "记录", "relationship-roles": "人与关系",
+};
+
+function evidenceWhen(source: { when: string; date: string }, page: WikiPageSummary | undefined): string {
+  if (source.when) return source.when;
+  if (source.date) return source.date;
+  if (page?.start) return page.start.slice(0, 4);
+  const label = page ? categoryLabels[page.category] : undefined;
+  return label ? tr(label) : "";
+}
+
+type Feedback = "like" | "part" | "dislike";
+const feedbackChoices: ReadonlyArray<readonly [Feedback, string]> = [["like", "像"], ["part", "有一部分不对"], ["dislike", "不像"]];
+
+type ClueScopeProps = {
+  model: InsightModel;
+  openClues: ReadonlySet<string>;
+  onToggleClue: (key: string) => void;
+  onLink: LinkHandler;
+  onReveal: (insight: Insight) => void;
+};
+
+const ClueGroup = memo(function ClueGroup({ clues, scope, ancestors, model, openClues, onToggleClue, onLink, onReveal }: ClueScopeProps & { clues: Insight[]; scope: string; ancestors: ReadonlySet<string> }) {
+  const keyOf = (clue: Insight) => `${scope}:${clue.id}`;
+  return <>
+    <div className="insights-pull">
+      {clues.map((clue) => {
+        const key = keyOf(clue), open = openClues.has(key);
+        return <button key={clue.id} type="button" className={`insights-clue-btn insights-kind-${clue.kind}${open ? " is-open" : ""}`} data-insights-clue={clue.id} aria-expanded={open} aria-controls={open ? `insight-clue-${key}` : undefined} onClick={() => onToggleClue(key)}>
+          <KindTag kind={clue.kind} />
+          <span className="insights-clue-btn-title">{clue.title}</span>
+          <Chevron right />
+        </button>;
+      })}
     </div>
-    {reading ? <div className="insights-host-read" id={region}>{reading}</div> : <>
-      <button type="button" className="insights-chapter-verdict" tabIndex={-1} onClick={expand} {...expanded} data-insight-open="verdict"><span>{line.verdict || tr("这条主线还没有形成独立的核心判断。")}</span></button>
-      {line.links.cycle.length ? <div className="insights-sat">
-        {line.links.cycle.slice(0, 2).map((id) => {
-          const cycle = model.byId.get(id)!;
-          const flow = cycleFlowLine(cycle);
-          return <button type="button" className="insights-sat-card insights-kind-cycle" key={id} data-insights-clue={id} onClick={(event) => onOpen(id, event.currentTarget)}><KindIcon kind="cycle" /><b>{cycle.title}</b>{flow ? <small>{flow}</small> : null}</button>;
-        })}
-        {line.links.cycle.length > 2 ? <ClueButton more insight={model.byId.get(line.links.cycle[2]!)!} onOpen={onOpen}>{tr(line.links.cycle.length - 2 === 1 ? "还有 1 个循环" : "还有 ${count} 个循环", { count: line.links.cycle.length - 2 })}</ClueButton> : null}
-      </div> : null}
-      <div className="insights-chapter-chips">
-        {chapterClues.map(([kind, label, limit]) => {
-          const ids = line.links[kind];
-          if (!ids.length) return null;
-          const rest = ids.length - limit;
-          return <Fragment key={kind}><span className="insights-chips-label">{tr(label)}</span>
-            {ids.slice(0, limit).map((id) => <ClueButton key={id} insight={model.byId.get(id)!} onOpen={onOpen} />)}
-            {rest > 0 ? <ClueButton more insight={model.byId.get(ids[limit]!)!} onOpen={onOpen}>{tr("还有 ${count} 条", { count: rest })}</ClueButton> : null}
-          </Fragment>;
-        })}
+    {clues.filter((clue) => openClues.has(keyOf(clue))).map((clue) => {
+      const key = keyOf(clue);
+      return <div className="insights-nest" key={clue.id} id={`insight-clue-${key}`}>
+        <ClueCard insight={clue} scope={key} ancestors={new Set([...ancestors, clue.id])} model={model} openClues={openClues} onToggleClue={onToggleClue} onLink={onLink} onReveal={onReveal} />
+      </div>;
+    })}
+  </>;
+});
+
+const ClueCard = memo(function ClueCard({ insight, scope, ancestors, model, openClues, onToggleClue, onLink, onReveal }: ClueScopeProps & { insight: Insight; scope: string; ancestors: ReadonlySet<string> }) {
+  const one = insightSummary(insight);
+  const flow = insightFlow(insight);
+  const rule = insightRule(insight);
+  const details = insightClueDetails(insight);
+  const nested = nestedInsights(insight, model, ancestors);
+  const label = insight.kind === "line" ? "" : ruleLabel(insight.kind);
+  const jump = (href: string) => {
+    const target = insightAtPage(model, pageIdFromHref(href));
+    if (target) onReveal(target); else onLink(href);
+  };
+  return <section className={`insights-clue insights-kind-${insight.kind}`} aria-label={insight.title}>
+    <KindTag kind={insight.kind} />
+    <h4 className="insights-clue-title">{insight.title}</h4>
+    {one ? <p className="insights-clue-one">{one}</p> : null}
+    {flow.length > 1 ? <div className="insights-flow">
+      {flow.map((step, index) => <Fragment key={index}>{index ? <i aria-hidden="true">→</i> : null}<span>{step}</span></Fragment>)}
+    </div> : null}
+    {rule ? <div className="insights-clue-rule"><b>{label}</b><Prose body={rule.body} onLink={jump} /></div> : null}
+    {details.length ? <details className="insights-more">
+      <summary>{tr("更多细节")}<Chevron /></summary>
+      <div className="insights-more-body">
+        {details.map((item, index) => <section key={`${item.heading}-${index}`}>
+          {item.heading ? <h5>{item.heading}</h5> : null}
+          <Prose body={item.body} onLink={jump} />
+        </section>)}
       </div>
-      <div className="insights-chapter-foot">
-        <button type="button" className="insights-btn insights-btn--ghost" onClick={expand} {...expanded} data-insight-open="read">{tr("读这条主线")}</button>
-        <span className="insights-meta">{sizeText(line.sections.length, line.chars)}</span>
+    </details> : null}
+    {nested.length ? <div className="insights-subclues">
+      <div className="insights-pull-label">{tr("接着往里读")}</div>
+      <ClueGroup clues={nested} scope={scope} ancestors={ancestors} model={model} openClues={openClues} onToggleClue={onToggleClue} onLink={onLink} onReveal={onReveal} />
+    </div> : null}
+  </section>;
+});
+
+function DetailList({ details, onLink }: { details: InsightDetail[]; onLink: LinkHandler }) {
+  return <>{details.map((item, index) => <section key={`${item.heading}-${index}`}>
+    {item.heading ? <h5>{item.heading}</h5> : null}
+    <Prose body={item.body} onLink={onLink} />
+  </section>)}</>;
+}
+
+const LineCard = memo(function LineCard({ line, index, model, open, clues, next, feedback, pagesById, openClues, onToggleLine, onToggleClue, onLink, onReveal, onFeedback, onNext, registerSection }: {
+  line: Insight; index: number; model: InsightModel; open: boolean; clues: Insight[]; next?: Insight; feedback?: Feedback;
+  pagesById: Map<string, WikiPageSummary>; openClues: ReadonlySet<string>; onToggleLine: (id: string) => void; onToggleClue: (key: string) => void;
+  onLink: LinkHandler; onReveal: (insight: Insight) => void; onFeedback: (line: Insight, choice: Feedback) => void; onNext: (index: number) => void;
+  registerSection: (key: string, node: HTMLElement | null) => void;
+}) {
+  const ref = useCallback((node: HTMLElement | null) => registerSection(`line-${line.id}`, node), [line.id, registerSection]);
+  const take = insightTake(line);
+  const stages = insightStages(line);
+  const details = insightLineDetails(line);
+  const rule = insightLineRule(line, clues);
+  const evidence = insightEvidence(line);
+  const bodyId = `insight-line-body-${line.id}`;
+  const jump = (href: string) => {
+    const target = insightAtPage(model, pageIdFromHref(href));
+    if (target) onReveal(target); else onLink(href);
+  };
+  return <article className={`insights-line insights-kind-line${open ? " is-open" : ""}`} id={`insight-line-${line.id}`} ref={ref}>
+    <div className="insights-line-head">
+      <div className="insights-line-meta">
+        <span className="insights-line-no">{String(index + 1).padStart(2, "0")}</span>
+        <KindTag kind="line" />
+        <SpanBar insight={line} span={model.span} />
       </div>
-    </>}
+      <h2 className="insights-line-title">
+        <button type="button" className="insights-line-open" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={() => onToggleLine(line.id)}>{line.title}</button>
+      </h2>
+      <p className="insights-line-take"><Marked text={take} /></p>
+      <div className="insights-line-hint">
+        <span className="insights-line-toggle">{open ? tr("收起") : tr("展开来龙去脉")}<Chevron /></span>
+        <span className="insights-dots" aria-hidden="true">{clues.map((clue) => <i key={clue.id} className={`insights-dot insights-kind-${clue.kind}`} />)}</span>
+        <span>{tr("牵着 ${clues} 条线索 · ${evidence} 条依据", { clues: clues.length, evidence: evidence.length })}</span>
+      </div>
+    </div>
+    {open ? <div className="insights-line-body" id={bodyId}>
+      {stages.length ? <section className="insights-line-block">
+        <h3 className="insights-block-label">{tr("它是怎么走过来的")}</h3>
+        <ol className="insights-steps">
+          {stages.map((stage, at) => <li key={at}><b>{stage.label}</b><span>{stage.text}</span></li>)}
+        </ol>
+      </section> : null}
+      {rule ? <section className="insights-line-block">
+        <div className="insights-rule">
+          <div className="insights-rule-title">{tr("所以，现在的做法")}</div>
+          <Prose body={rule.body} onLink={jump} />
+        </div>
+      </section> : null}
+      {clues.length ? <section className="insights-line-block">
+        <div className="insights-block-label insights-block-label--row"><span>{tr("它牵着这些线索")}</span><small>{tr("点开，在这里往里读")}</small></div>
+        <ClueGroup clues={clues} scope={line.id} ancestors={noAncestors} model={model} openClues={openClues} onToggleClue={onToggleClue} onLink={jump} onReveal={onReveal} />
+      </section> : null}
+      {details.length ? <section className="insights-line-block">
+        <details className="insights-more">
+          <summary>{tr("更多细节")}<Chevron /></summary>
+          <div className="insights-more-body"><DetailList details={details} onLink={jump} /></div>
+        </details>
+      </section> : null}
+      {evidence.length ? <section className="insights-line-block">
+        <details className="insights-more insights-evidence">
+          <summary>{tr("依据 · ${count} 条", { count: evidence.length })}<Chevron /></summary>
+          <ul className="insights-ev">
+            {evidence.map((source) => {
+              const note = sourceNote(line, source);
+              const when = evidenceWhen(source, pagesById.get(source.id));
+              return <li key={source.id}>
+                <button type="button" className="insights-ev-item" onClick={() => onLink(`/page/${source.id.split("/").map(encodeURIComponent).join("/")}`)}>
+                  <b>{when}</b>
+                  <span><strong>{source.label}</strong>{note ? <small>{note}</small> : null}</span>
+                </button>
+              </li>;
+            })}
+          </ul>
+        </details>
+      </section> : null}
+      <footer className="insights-line-foot">
+        <div className="insights-feedback">
+          <span>{tr("这一条像你吗？")}</span>
+          {feedbackChoices.map(([choice, label]) => <button key={choice} type="button" aria-pressed={feedback === choice} className={feedback === choice ? "is-on" : ""} onClick={() => onFeedback(line, choice)}>{tr(label)}</button>)}
+        </div>
+        {next ? <button type="button" className="insights-next" onClick={() => onNext(index)}>{tr("下一条：${title} ↓", { title: next.title })}</button>
+          : <span className="insights-next-end">{tr("已经读完 ${count} 条主线", { count: model.lines.length })}</span>}
+      </footer>
+    </div> : null}
   </article>;
 });
 
-const LeftoverCard = memo(function LeftoverCard({ insight, index, reading, registerHost, onOpen }: { insight: Insight; index: number; reading: ReactNode; registerHost: (id: string, node: HTMLElement | null) => void; onOpen: OpenInsight }) {
-  const ref = useCallback((node: HTMLElement | null) => registerHost(insight.id, node), [insight.id, registerHost]);
-  const region = `insights-leftover-read-${index}`;
-  const open = Boolean(reading);
-  const expand = (event: ReactMouseEvent<HTMLButtonElement>) => onOpen(insight.id, event.currentTarget);
-  const expanded = { "aria-expanded": open, "aria-controls": open ? region : undefined };
-  const flow = insight.kind === "cycle" ? cycleFlowLine(insight) : "";
-  return <article className={`insights-leftover-card insights-kind-${insight.kind}${open ? " is-open" : ""}`} data-insight-host={insight.id} ref={ref} aria-labelledby={`insights-leftover-title-${index}`}>
-    {reading ? <div className="insights-host-read" id={region}>{reading}</div> : <>
-      <div className="insights-kind-row"><KindTag kind={insight.kind} />{insight.updatedAt ? <span className="insights-meta">{tr("${date} 更新", { date: insight.updatedAt.slice(5) })}</span> : null}</div>
-      <h3 className="insights-leftover-title" id={`insights-leftover-title-${index}`}><button type="button" onClick={expand} {...expanded} data-insight-open="title">{insight.title}</button></h3>
-      {insight.verdict ? <button type="button" className="insights-leftover-verdict" tabIndex={-1} onClick={expand} {...expanded} data-insight-open="verdict"><span>{insight.verdict}</span></button> : null}
-      {flow ? <small className="insights-leftover-flow">{flow}</small> : null}
-      <div><button type="button" className="insights-btn insights-btn--text" onClick={expand} {...expanded} data-insight-open="read">{tr("读这一条")} <span aria-hidden="true">›</span></button></div>
-    </>}
-  </article>;
-});
-
-function InsightScroll({ model, revision }: { model: InsightModel; revision: number }) {
-  const [reading, setReading] = useState<Reading | null>(() => storedReading() ?? null);
-  const [peek, setPeek] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+function InsightPage({ model, revision, overview, pages }: { model: InsightModel; revision: number; overview?: string; pages?: WikiPageSummary[] }) {
+  const [openLines, setOpenLines] = useState<ReadonlySet<string>>(() => new Set());
+  const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
+  const [openClues, setOpenClues] = useState<ReadonlySet<string>>(() => new Set());
+  const [feedback, setFeedback] = useState<Record<string, Feedback>>({});
   const [preview, setPreview] = useState<string | null>(null);
-  const hosts = useRef(new Map<string, HTMLElement>());
-  const title = useRef<HTMLHeadingElement>(null);
-  // 读着的这一条还要在、读它的那一章（或小卡）也还要在才算数：刷新后哪一个没了，就当没在读。
-  const current = reading && model.byId.has(reading.id) && model.hosts.has(reading.host) ? reading : null;
-  const readingInsight = current ? model.byId.get(current.id) : undefined;
-  const peekInsight = peek ? model.byId.get(peek.id) : undefined;
-  // 从哪里打开的，只在开始读另一张卡里的内容时记一次。
-  const opener = useRef<Opener | null>(current ? { host: current.host, mark: "read" } : null);
-  const closing = useRef<Opener | null>(null);
-  const registerHost = useCallback((id: string, node: HTMLElement | null) => {
-    if (node) hosts.current.set(id, node);
-    else hosts.current.delete(id);
+  const [active, setActive] = useState("gist");
+  const [pendingReveal, setPendingReveal] = useState<{ id: string; nonce: number } | null>(null);
+  const [pendingScroll, setPendingScroll] = useState<{ key: string; nonce: number } | null>(null);
+  const sections = useRef(new Map<string, HTMLElement>());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pagesById = useMemo(() => new Map((pages ?? []).map((page) => [page.id, page] as const)), [pages]);
+  const gist = insightGist(overview, model.lines);
+  const total = model.all.length;
+  const latest = model.all.map((item) => item.updatedAt ?? "").sort().at(-1);
+
+  const registerSection = useCallback((key: string, node: HTMLElement | null) => {
+    if (node) sections.current.set(key, node);
+    else sections.current.delete(key);
+  }, []);
+  const registerGist = useCallback((node: HTMLElement | null) => registerSection("gist", node), [registerSection]);
+  const scrollTo = useCallback((key: string, block: ScrollLogicalPosition = "start") => {
+    sections.current.get(key)?.scrollIntoView({ block, behavior: calm() });
   }, []);
 
-  useEffect(clearReading, []);
-
-  const open = useCallback<OpenInsight>((id, trigger) => {
-    if (!model.byId.has(id)) return;
-    const clicked = trigger.closest<HTMLElement>("[data-insight-host]")?.dataset.insightHost;
-    const host = clicked ?? (model.leftover.some((item) => item.id === id) ? id : model.lines[0]?.id);
-    if (!host) return;
-    if (!current || current.host !== host) opener.current = openerFor(host, trigger);
-    setPeek(null);
-    setReading({ id, host });
-  }, [model, current]);
-  const close = useCallback(() => {
-    closing.current = current ? opener.current : null;
-    opener.current = null;
-    setPeek(null);
-    setReading(null);
-  }, [current]);
-  const step = useCallback((delta: number) => {
-    if (!current || !readingInsight) return;
-    const siblings = model.ofKind[readingInsight.kind];
-    const next = siblings[siblings.findIndex((item) => item.id === readingInsight.id) + delta];
-    if (!next) return;
-    // 主线一条就是一章：翻到别章去了，收起时回到那一章，不是最开始打开的那章。
-    if (next.kind === "line" && next.id !== current.host) opener.current = { host: next.id, mark: "read" };
-    setReading({ id: next.id, host: next.kind === "line" ? next.id : current.host });
-  }, [model, current, readingInsight]);
-  const leave = useCallback(() => { if (current) stageReading(current); }, [current]);
-  const jump = (id: string) => hosts.current.get(id)?.scrollIntoView({ block: "start", behavior: calm() });
-
-  const shown = useRef<Reading | null>(null);
-  useLayoutEffect(() => {
-    const before = shown.current;
-    shown.current = current;
-    if (current) {
-      hosts.current.get(current.host)?.scrollIntoView({ block: "start", behavior: calm() });
-      title.current?.focus({ preventScroll: true });
-    } else if (closing.current) {
-      const back = closing.current;
-      closing.current = null;
-      const element = hosts.current.get(back.host);
-      element?.scrollIntoView({ block: "start", behavior: calm() });
-      // 记下的那枚线索刷新后可能已经不在了，退回这一章自己的按钮。
-      (returnTo(element, back) ?? element?.querySelector<HTMLElement>('[data-insight-open="read"], [data-insight-open="title"]'))?.focus({ preventScroll: true });
-    } else if (before && document.activeElement === document.body) {
-      // 没有按收起，正文却没了（刷新后读的那一条不在了）：正文一卸载焦点就掉到页面上，送回它所在的那一章。
-      hosts.current.get(before.host)?.querySelector<HTMLElement>('[data-insight-open="read"]')?.focus({ preventScroll: true });
+  const toggleLine = useCallback((id: string) => {
+    setOpenLines((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+    setRead((prev) => prev.has(id) ? prev : new Set(prev).add(id));
+  }, []);
+  const toggleClue = useCallback((key: string) => {
+    setOpenClues((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }, []);
+  const openLine = useCallback((id: string) => {
+    setOpenLines((prev) => prev.has(id) ? prev : new Set(prev).add(id));
+    setRead((prev) => prev.has(id) ? prev : new Set(prev).add(id));
+  }, []);
+  const reveal = useCallback((insight: Insight) => {
+    if (insight.kind === "line") {
+      openLine(insight.id);
+      scrollTo(`line-${insight.id}`);
+      return;
     }
-  }, [current]);
+    const host = model.hostOf.get(insight.id);
+    if (host) {
+      openLine(host);
+      setOpenClues((prev) => prev.has(`${host}:${insight.id}`) ? prev : new Set(prev).add(`${host}:${insight.id}`));
+      setPendingReveal({ id: `insight-clue-${host}:${insight.id}`, nonce: Date.now() });
+    } else {
+      setOpenClues((prev) => prev.has(`leftover:${insight.id}`) ? prev : new Set(prev).add(`leftover:${insight.id}`));
+      setPendingReveal({ id: `insight-clue-leftover:${insight.id}`, nonce: Date.now() });
+    }
+  }, [model, openLine, scrollTo]);
+  const handleLink = useCallback((href: string) => {
+    const pageId = pageIdFromHref(href);
+    const target = insightAtPage(model, pageId);
+    if (target) reveal(target); else setPreview(pageId);
+  }, [model, reveal]);
+  const chooseFeedback = useCallback((line: Insight, choice: Feedback) => {
+    setFeedback((prev) => ({ ...prev, [line.id]: choice }));
+    if (choice !== "like") {
+      openContextAgent({ prompt: tr("我觉得关于“${title}”的理解不完全符合我。请先让我说明哪里不准确，再一起找反例。", { title: line.title }), mode: "write" });
+    }
+  }, []);
 
-  // 预览卡压在读着的内容上面：一次 Esc 只关最上面的一层。
-  useDismissLayer(current !== null, close);
-  useDismissLayer(peek !== null, () => setPeek(null), { outside: true, priority: 2 });
-  const peeking = peek !== null;
   useEffect(() => {
-    if (!peeking) return;
-    // 一滚动，预览卡就和指着的按钮对不上了。scroll 不冒泡，从捕获上接。
-    const hide = () => setPeek(null);
-    window.addEventListener("scroll", hide, true);
-    return () => window.removeEventListener("scroll", hide, true);
-  }, [peeking]);
+    if (!pendingReveal) return;
+    document.getElementById(pendingReveal.id)?.scrollIntoView({ block: "nearest", behavior: calm() });
+    setPendingReveal(null);
+  }, [pendingReveal]);
 
-  const over = (event: ReactPointerEvent<HTMLElement>) => {
-    const clue = clueOf(event.target);
-    if (clue && !clue.contains(event.relatedTarget as Node | null)) setPeek({ id: clue.dataset.insightsClue!, anchor: clue });
+  // 展开主线会改变页面高度，等这一帧渲染完再滚到它，落点才是展开后的位置。
+  useEffect(() => {
+    if (!pendingScroll) return;
+    sections.current.get(pendingScroll.key)?.scrollIntoView({ block: "start", behavior: calm() });
+    setPendingScroll(null);
+  }, [pendingScroll]);
+
+  const allOpen = model.lines.length > 0 && model.lines.every((line) => openLines.has(line.id));
+  const toggleAll = () => {
+    if (allOpen) {
+      setOpenLines(new Set());
+    } else {
+      const ids = model.lines.map((line) => line.id);
+      setOpenLines(new Set(ids));
+      setRead((prev) => new Set([...prev, ...ids]));
+    }
   };
-  const out = (event: ReactPointerEvent<HTMLElement>) => {
-    const clue = clueOf(event.target);
-    if (clue && !clue.contains(event.relatedTarget as Node | null)) setPeek(null);
+  const startFirst = () => {
+    const first = model.lines[0];
+    if (!first) return;
+    openLine(first.id);
+    setPendingScroll({ key: `line-${first.id}`, nonce: Date.now() });
   };
-  const focusIn = (event: ReactFocusEvent<HTMLElement>) => {
-    const clue = clueOf(event.target);
-    if (clue && focusVisible(clue)) setPeek({ id: clue.dataset.insightsClue!, anchor: clue });
+  const goNext = (index: number) => {
+    const next = model.lines[index + 1];
+    if (!next) return;
+    openLine(next.id);
+    setPendingScroll({ key: `line-${next.id}`, nonce: Date.now() });
   };
-  const focusOut = (event: ReactFocusEvent<HTMLElement>) => {
-    if (clueOf(event.target)) setPeek(null);
+  const jump = (key: string) => {
+    setActive(key);
+    scrollTo(key);
   };
 
-  const readingView = current && readingInsight && model.byId.has(current.host) ? <InsightReading key={current.id} insight={readingInsight} model={model} host={model.byId.get(current.host)!} titleRef={title} onOpen={open} onClose={close} onStep={step} onPreview={setPreview} onLeave={leave} /> : null;
-  const latest = model.all.map((item) => item.updatedAt ?? "").sort().at(-1);
-  const kind = readingInsight ? tr(kindName(readingInsight.kind)) : "";
-  const agent = readingInsight
-    ? { scope: tr("理解自己 · ${meta.title}", { "meta.title": kind }), title: readingInsight.title, pageId: readingInsight.pageId, summary: readingInsight.verdict, defaultMode: "write" as const, suggestions: [tr("我想补充一段与“${meta.title}”有关的新经历，请更新当前页面及受影响的关联页。", { "meta.title": readingInsight.title }), tr("请结合当前内容和原始证据，指出一个可能遗漏的反例或竞争解释。")] }
-    : { scope: tr("理解自己"), title: tr("个人主线、反复循环、现实系统与思维模型"), summary: tr("从当前问题出发，结合已有的长期命题、循环、系统和判断工具。"), defaultMode: "read" as const, suggestions: [tr("结合我的个人主线、反复循环和近期状态，现在最值得理解的一个问题是什么？"), tr("最近发生的事更像哪一种旧模式？请给出证据和竞争解释。"), tr("我有一个新的自我观察，帮我判断它应该补充到哪条路径。")] };
-  return <div className="growth-hub understanding-self-page" onPointerOver={over} onPointerOut={out} onFocus={focusIn} onBlur={focusOut}>
-    <header className="insights-page-head">
-      <div><h1>{tr("理解自己")}</h1><p>{tr("我目前这样理解你，不像就纠正。每一条先给结论，想细看再展开；牵着别的线索，就地接着读。")}</p></div>
-      <div className="insights-head-stat"><b>{insightCount(model.all.length)}</b><span>{latest ? tr("条判断 · 最近更新 ${date}", { date: latest.slice(5) }) : tr("条判断")}</span></div>
-    </header>
-    <div className="insights-legend">{INSIGHT_KINDS.map((item) => <span key={item} className={`insights-kind-${item}`}><KindIcon kind={item} /><b>{tr(kindName(item))}</b>{tr(kindQuestion(item))}</span>)}</div>
-    <div className="insights-layout">
-      <div className="insights-flow">
-        {model.lines.length ? model.lines.map((line, index) => <Chapter key={line.id} line={line} index={index} model={model} reading={current?.host === line.id ? readingView : null} registerHost={registerHost} onOpen={open} />) : <Empty>{tr("还没有形成个人主线。")}</Empty>}
-        {model.leftover.length ? <section className="insights-leftover" aria-labelledby="insights-leftover-title">
-          <h2 className="insights-caption" id="insights-leftover-title">{tr("没有被主线牵到的")} <span>{tr("${count} 条", { count: model.leftover.length })}</span></h2>
-          <div className="insights-leftover-grid">{model.leftover.map((insight, index) => <LeftoverCard key={insight.id} insight={insight} index={index} reading={current?.host === insight.id ? readingView : null} registerHost={registerHost} onOpen={open} />)}</div>
-        </section> : null}
+  useEffect(() => {
+    const root: HTMLElement | Window = rootRef.current?.closest<HTMLElement>(".main-area") ?? window;
+    const container = root === window ? null : root as HTMLElement;
+    const spy = () => {
+      const offset = 140;
+      const top = container ? container.getBoundingClientRect().top : 0;
+      let current = "gist";
+      for (const key of ["gist", ...model.lines.map((line) => `line-${line.id}`)]) {
+        const element = sections.current.get(key);
+        if (element && element.getBoundingClientRect().top - top <= offset) current = key;
+      }
+      setActive(current);
+    };
+    spy();
+    root.addEventListener("scroll", spy, { passive: true });
+    return () => root.removeEventListener("scroll", spy);
+  }, [model.lines]);
+
+  const context: AgentContext = {
+    scope: tr("理解自己"),
+    title: tr("个人主线、反复循环、现实系统与思维模型"),
+    summary: tr("从当前问题出发，结合已有的长期命题、循环、系统和判断工具。"),
+    defaultMode: "read",
+    suggestions: [
+      tr("结合我的个人主线、反复循环和近期状态，现在最值得理解的一个问题是什么？"),
+      tr("最近发生的事更像哪一种旧模式？请给出证据和竞争解释。"),
+      tr("我有一个新的自我观察，帮我判断它应该补充到哪条路径。"),
+    ],
+  };
+  return <div className="growth-hub understanding-self-page insights-page" ref={rootRef}>
+    <header className="insights-head">
+      <p className="insights-kicker">{latest ? tr("已有理解 · ${count} 条判断 · 最近更新 ${date}", { count: total, date: latest.slice(5) }) : tr("已有理解 · ${count} 条判断", { count: total })}</p>
+      <h1>{tr("理解自己")}</h1>
+      <p className="insights-sub">{tr("我目前这样理解你。不像，就直接纠正。")}</p>
+      <div className="insights-depth" aria-label={tr("阅读层次")}>
+        <span><em>1</em>{tr("一句话结论")}</span><i aria-hidden="true">→</i>
+        <span><em>2</em>{tr("来龙去脉")}</span><i aria-hidden="true">→</i>
+        <span><em>3</em>{tr("牵着的线索与依据")}</span>
       </div>
-      <nav className="insights-rail" aria-label={tr("主线索引")}>
-        <div className="insights-rail-head">{tr("主线")} <span>{tr("${count} 条", { count: model.lines.length })}</span></div>
-        <ol>{model.lines.map((line, index) => <li key={line.id}><button type="button" className="insights-kind-line" onClick={() => jump(line.id)}><span className="insights-rail-no">{String(index + 1).padStart(2, "0")}</span><span className="insights-rail-title">{line.title}</span><SpanBar insight={line} span={model.span} /></button></li>)}</ol>
-        <div className="insights-rail-sum">{ATTACHED_KINDS.map((item) => <div key={item} className={`insights-kind-${item}`}><KindIcon kind={item} />{tr(kindName(item))}<b>{model.ofKind[item].length}</b></div>)}</div>
-      </nav>
+    </header>
+    <div className="insights-layout">
+      <main className="insights-main">
+        <section className="insights-gist" id="insight-gist" ref={registerGist} aria-labelledby="insights-gist-label">
+          <div className="insights-gist-meta"><span id="insights-gist-label">{tr("先读这一句 · 30 秒")}</span><span>{tr("由 ${count} 条判断归纳", { count: total })}</span></div>
+          <p><Marked text={gist} /></p>
+          {model.lines.length ? <div className="insights-gist-go">
+            <button type="button" className="insights-btn-primary" onClick={startFirst}>{tr("从第一条开始读")}</button>
+            <span>{tr("想知道为什么，就点开下面的主线")}</span>
+          </div> : null}
+        </section>
+        <div className="insights-section-head">
+          <h2>{tr("${count} 条主线", { count: model.lines.length })}<small>{tr("${total} 条判断里的骨架，其余 ${rest} 条挂在主线下面", { total, rest: Math.max(0, total - model.lines.length) })}</small></h2>
+          {model.lines.length ? <button type="button" className="insights-link" onClick={toggleAll}>{allOpen ? tr("全部收起") : tr("全部展开")}</button> : null}
+        </div>
+        {model.lines.length ? model.lines.map((line, index) => <LineCard key={line.id} line={line} index={index} model={model} open={openLines.has(line.id)} clues={model.lineClues.get(line.id) ?? []} next={model.lines[index + 1]} feedback={feedback[line.id]} pagesById={pagesById} openClues={openClues} onToggleLine={toggleLine} onToggleClue={toggleClue} onLink={handleLink} onReveal={reveal} onFeedback={chooseFeedback} onNext={goNext} registerSection={registerSection} />) : <Empty>{tr("还没有形成个人主线。")}</Empty>}
+        {model.leftover.length ? <section className="insights-leftover" aria-labelledby="insights-leftover-title">
+          <div className="insights-section-head">
+            <h2 id="insights-leftover-title">{tr("没有被主线牵到的")}<small>{tr("${count} 条", { count: model.leftover.length })}</small></h2>
+          </div>
+          <ClueGroup clues={model.leftover} scope="leftover" ancestors={noAncestors} model={model} openClues={openClues} onToggleClue={toggleClue} onLink={handleLink} onReveal={reveal} />
+        </section> : null}
+      </main>
+      <aside className="insights-rail">
+        <nav className="insights-panel insights-toc" aria-label={tr("本页目录")}>
+          <h2>{tr("本页目录")}</h2>
+          <ol>
+            <li><button type="button" className={active === "gist" ? "is-current" : ""} aria-current={active === "gist" ? "location" : undefined} onClick={() => jump("gist")}><span className="insights-toc-no">·</span><span className="insights-toc-title">{tr("一句话结论")}</span></button></li>
+            {model.lines.map((line, index) => {
+              const key = `line-${line.id}`;
+              return <li key={line.id}><button type="button" className={active === key ? "is-current" : ""} aria-current={active === key ? "location" : undefined} onClick={() => jump(key)}>
+                <span className="insights-toc-no">{String(index + 1).padStart(2, "0")}</span>
+                <span className="insights-toc-title">{line.title}{read.has(line.id) ? <i className="insights-read-dot" aria-hidden="true" /> : null}</span>
+              </button></li>;
+            })}
+          </ol>
+          <div className="insights-prog" aria-hidden="true"><b style={{ width: `${model.lines.length ? read.size / model.lines.length * 100 : 0}%` }} /></div>
+          <p className="insights-prog-t">{tr("已读 ${done} / ${total} 条主线", { done: read.size, total: model.lines.length })}</p>
+        </nav>
+        <section className="insights-panel insights-legend-panel" aria-labelledby="insights-legend-title">
+          <h2 id="insights-legend-title">{tr("四种线索")}</h2>
+          <ul className="insights-legend">
+            {INSIGHT_KINDS.map((kind) => <li key={kind} className={`insights-kind-${kind}`}>
+              <span className="insights-tag"><KindIcon kind={kind} />{tr(kindName(kind))}</span>
+              <p>{tr(kindQuestion(kind))}</p>
+            </li>)}
+          </ul>
+        </section>
+      </aside>
     </div>
-    {peek && peekInsight ? <InsightPeek insight={peekInsight} anchor={peek.anchor} /> : null}
     {preview ? <ReadOnlyPageDialog key={preview} pageId={preview} revision={revision} onClose={() => setPreview(null)} /> : null}
-    <PageAgentContext context={agent} />
+    <PageAgentContext context={context} />
   </div>;
 }

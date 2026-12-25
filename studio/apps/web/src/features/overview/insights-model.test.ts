@@ -1,10 +1,10 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 // 本机日历日：文件修改时间是 UTC 时刻，页面上要按这台电脑的日期显示。
 const localDay = (iso: string) => { const date = new Date(iso); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; };
 import type { StructuredCard, WikiPage, WikiPageSummary } from "@the-way-here/shared";
 import { translate } from "../../shared/i18n";
-import { buildInsightModel, cycleFlow, cycleRows, cycleSegments, classifySection, evidenceRange, firstPoint, INSIGHT_KINDS, insightCardDetail, insightExcerpt, insightSectionText, kindName, kindQuestion, mentalModelPanels, plainInsightText, presentInsightCards, type ModelCard, presentedCard, readingParts, relationLabel, spanPosition, spanText, stageReading, storedReading, clearReading } from "./insights-model";
+import { buildInsightModel, cycleRows, cycleSegments, classifySection, fallbackGist, firstPoint, INSIGHT_KINDS, insightCardDetail, insightClueDetails, insightEvidence, insightExcerpt, insightFlow, insightGist, insightLineDetails, insightLineRule, insightRule, insightSectionText, insightStages, insightSummary, insightTake, kindName, kindQuestion, markSegments, mentalModelPanels, nestedInsights, overviewGist, plainInsightText, presentInsightCards, ruleLabel, sourceNote, type ModelCard, presentedCard, spanPosition } from "./insights-model";
 
 const card: StructuredCard = {
   id: "line",
@@ -91,6 +91,7 @@ const summary = (id: string, extra: Partial<WikiPageSummary> = {}): WikiPageSumm
 const longProse = "这一段是成段的叙述，".repeat(22);
 const make = (id: string, title: string, sections: Array<[string, string]>): StructuredCard => ({ id, title, excerpt: `${title}的摘要`, sections: sections.map(([heading, body]) => ({ heading, body })) });
 const empty = { cycle: [] as StructuredCard[], system: [] as StructuredCard[], model: [] as ModelCard[] };
+const cycleCards = () => ({ cycle: [cards.cycle[0]!], system: [], model: [] });
 const cards = {
   line: [
     make(ids.early, "早年的线", [
@@ -158,11 +159,27 @@ describe("insight scroll model", () => {
   });
 
   test("hangs loops, systems and models under the threads that reach them and lists the rest as leftovers", () => {
-    expect([...scroll.attached].sort()).toEqual([ids.pushed, ids.held].sort());
-    expect(scroll.leftover.map((insight) => insight.title)).toEqual(["没人牵的循环", "没人牵的系统", "没人牵的模型"]);
+    // looseModel 没有直接链到主线，但它链到了挂在早年的线下面的循环，顺着链接挂过去。
+    expect([...scroll.attached].sort()).toEqual([ids.pushed, ids.held, ids.looseModel].sort());
+    expect(scroll.hostOf.get(ids.pushed)).toBe(ids.early);
+    expect(scroll.hostOf.get(ids.held)).toBe(ids.late);
+    expect(scroll.hostOf.get(ids.looseModel)).toBe(ids.early);
+    expect(scroll.lineClues.get(ids.early)!.map((insight) => insight.title)).toEqual(["被牵到的循环", "没人牵的模型"]);
+    expect(scroll.lineClues.get(ids.late)!.map((insight) => insight.title)).toEqual(["落在这里的系统"]);
+    expect(scroll.leftover.map((insight) => insight.title)).toEqual(["没人牵的循环", "没人牵的系统"]);
     expect(named("早年的线").links).toEqual({ line: [], cycle: [ids.pushed], system: [], model: [] });
     expect(named("后来的线").links.system).toEqual([ids.held]);
     expect([...scroll.linkedTo.get(ids.pushed)!].sort()).toEqual([ids.early, ids.looseModel].sort());
+  });
+
+  test("hangs an unlinked clue under the thread whose evidence it shares", () => {
+    const linked = make("l", "有记录的主线", [["核心判断", "看记录。"], ["关键证据", `[同一份记录](${href("sources/日记/2026.05.29")})`]]);
+    const cycle = make("c", "看过同一份记录的循环", [["循环定义", "看完就急。"], ["关联", `[同一份记录](${href("sources/日记/2026.05.29")})`]]);
+    const loose = make("m", "没有关系的模型", [["模型定义", "没关系。"]]);
+    const model = buildInsightModel({ line: [linked], cycle: [cycle], system: [], model: [{ ...loose, pageId: loose.id }] }, undefined);
+    expect(model.hostOf.get("c")).toBe("l");
+    expect(model.lineClues.get("l")!.map((insight) => insight.title)).toEqual(["看过同一份记录的循环"]);
+    expect(model.leftover.map((insight) => insight.title)).toEqual(["没有关系的模型"]);
   });
 
   test("collects the pages a judgment points at that are not judgments, with the date written in the link or the address", () => {
@@ -170,7 +187,6 @@ describe("insight scroll model", () => {
       { id: "sources/日记/2003.04.05", label: "一段记录", date: "2003-04-05", when: "2003.04.05" },
       { id: "wiki/02 阶段/某个阶段", label: "一个阶段", date: "", when: "" },
     ]);
-    expect(evidenceRange(named("早年的线"))).toEqual({ from: "2003-04-05", to: "2003-04-05" });
     const only = (title: string, body: string) => buildInsightModel({ line: [make("l", title, [["关键证据", body]])], ...empty }, undefined).ofKind.line[0]!;
     expect(only("线", ["2005.13.04", "2005.03.32", "2003.04.05", "2005-3-4"].map((date, at) => `[记${at}](${href(`sources/日记/${date}`)})`).join(" ")).sources.map((source) => source.date))
       .toEqual(["", "", "2003-04-05", "2005-03-04"]);
@@ -208,33 +224,27 @@ describe("insight scroll model", () => {
     expect(spanPosition("2020-09-01", scroll.span)).toBeCloseTo(235 / 12 / (59 / 3), 6);
     expect(spanPosition("2026-01-01", scroll.span)).toBe(1);
     expect(spanPosition(undefined, scroll.span)).toBe(0);
-    expect(spanText(named("早年的线"))).toBe("记录跨 2001 — 2010");
-    expect(spanText(named("没人牵的循环"))).toBe("2005 年的记录");
-    expect(spanText(named("只有记录日期的线"))).toBe("2005 年的记录");
-    expect(spanText(named("没有日期的线"))).toBe("");
-    expect(spanText(named("落在这里的系统"))).toBe("");
   });
 
   test("leads with the first paragraph of the judgment and falls back to the card excerpt", () => {
     expect(named("早年的线").verdict).toBe("先把事做完。");
     expect(named("早年的线").lead?.heading).toBe("核心判断");
-    expect(named("早年的线").chars).toBe(named("早年的线").sections.reduce((total, section) => total + section.chars, 0));
     expect(buildInsightModel({ line: [make("l", "没有结论小节", [["演化脉络", "只有叙述。"]])], ...empty }, undefined).ofKind.line[0]!.verdict).toBe("只有叙述。");
     expect(buildInsightModel({ line: [make("l", "没有小节", [])], ...empty }, undefined).ofKind.line[0]!.verdict).toBe("没有小节的摘要");
   });
 
-  test("drops a links section that is only a list, and keeps the words around its links under the full story", () => {
+  test("drops a links section that is only a list, and keeps the words around its links as prose", () => {
     const withLinks = (body: string) => buildInsightModel({ line: [make("l", "线", [["核心判断", "先看。"], ["关联页面", body]])], ...empty }, undefined).ofKind.line[0]!;
     const list = withLinks(`- [甲](${href("wiki/04 循环/甲")})\n- [乙](${href("wiki/04 循环/乙")})\n- [丙](${href("wiki/04 循环/丙")})`);
     expect(list.sections.map((section) => section.role)).toEqual(["verdict", "links"]);
-    expect(readingParts(list).story).toEqual([]);
-    // 链接后面跟着解释：这些字要留在「展开叙述」里；被链到的循环在卡片里，链接照常变成线索。
+    expect(insightLineDetails(list).map((detail) => detail.heading)).toEqual([]);
+    // 链接后面跟着解释：这些字要留在更多细节里；被链到的循环在卡片里，链接照常变成线索。
     const explained = buildInsightModel({
       line: [make("l", "线", [["核心判断", "先看。"], ["关联页面", `- [甲](${href("wiki/04 循环/甲")})：每逢年底复盘就出现，因为把别人的评价当成了自己的标准。\n- [乙](${href("wiki/04 循环/乙")})：和它前后脚出现。`]])],
       cycle: [make("wiki/04 循环/甲", "甲", []), make("wiki/04 循环/乙", "乙", [])], system: [], model: [],
     }, undefined).ofKind.line[0]!;
     expect(explained.sections.map((section) => section.role)).toEqual(["verdict", "narrative"]);
-    expect(readingParts(explained).story.map((section) => section.heading)).toEqual(["关联页面"]);
+    expect(insightLineDetails(explained).map((detail) => detail.heading)).toEqual(["关联页面"]);
     expect(explained.links.cycle).toEqual(["wiki/04 循环/甲", "wiki/04 循环/乙"]);
   });
 
@@ -248,34 +258,100 @@ describe("insight scroll model", () => {
     expect(byId.get("n")).toMatchObject({ start: "2010-09-01", end: "2010-09-01" });
   });
 
-  test("says where a judgment can be read in place", () => {
-    expect([...scroll.hosts]).toEqual([...scroll.lines.map((line) => line.id), ...scroll.leftover.map((item) => item.id)]);
-    expect(scroll.hosts.has(ids.pushed)).toBe(false);
+  test("prefers the evidence sections for the evidence list, falling back to every non-judgment link", () => {
+    const line = make("l", "有证据小节的主线", [
+      ["核心判断", "先看。"],
+      ["关联页面", `[关联里的记录](${href("sources/日记/2003.01.01")})`],
+      ["关键证据", `[关键记录](${href("sources/日记/2004.02.02")})`],
+    ]);
+    const built = buildInsightModel({ line: [line], ...empty }, undefined).ofKind.line[0]!;
+    expect(built.sources.map((source) => source.label)).toEqual(["关联里的记录", "关键记录"]);
+    expect(insightEvidence(built).map((source) => source.label)).toEqual(["关键记录"]);
+    expect(named("早年的线").evidenceSources.map((source) => source.label)).toEqual(["一段记录", "一个阶段"]);
+  });
+
+  test("writes the take, the stages, the action and the details out of the sections", () => {
+    expect(insightTake(named("早年的线"))).toBe("先把事做完。");
+    expect(insightStages(named("早年的线")).map((stage) => stage.label)).toEqual(["演化脉络"]);
+    expect(insightRule(named("早年的线"))).toEqual({ heading: "操作规则", body: "- 先问清楚\n- 再动手\n- 留出复核" });
+    expect(insightLineDetails(named("早年的线")).map((detail) => detail.heading)).toEqual(["核心判断", "演化脉络"]);
+    const bold = buildInsightModel({ line: [make("b", "粗体线", [["核心判断", "**先做完**再说。\n\n后来先问。"]])], ...empty }, undefined).ofKind.line[0]!;
+    expect(insightTake(bold)).toBe("**先做完**再说。");
+    const colon = buildInsightModel({ line: [make("c", "冒号线", [["核心判断", "一直在处理两个问题：\n\n- 位置\n- 选择权"]])], ...empty }, undefined).ofKind.line[0]!;
+    expect(insightTake(colon)).toBe("一直在处理两个问题");
+    expect(markSegments("把**选择权**握在手里")).toEqual([{ text: "把" }, { text: "选择权", mark: true }, { text: "握在手里" }]);
+  });
+
+  test("turns a markdown table of stages into timeline steps and keeps prose sections as summaries plus full details", () => {
+    const line = make("l", "会演化", [
+      ["核心判断", "先做重要的事。"],
+      ["驱动方式演化", "| 阶段 | 主要驱动 | 上限 |\n|---|---|---|\n| 学生早期 | 热血 | 容易自责 |\n| 后来 | 系统 | 会变成规划 |"],
+      ["早期模式", "典型语言是这两个字。\n\n- 不能轻浮冒进\n- 唯有努力"],
+      ["操作规则", "看看下一步。"],
+    ]);
+    const built = buildInsightModel({ line: [line], ...empty }, undefined).ofKind.line[0]!;
+    expect(insightStages(built)).toEqual([
+      { label: "学生早期", text: "主要驱动：热血；上限：容易自责" },
+      { label: "后来", text: "主要驱动：系统；上限：会变成规划" },
+      { label: "早期模式", text: "不能轻浮冒进、唯有努力" },
+    ]);
+    expect(insightLineDetails(built).map((detail) => detail.heading)).toEqual(["早期模式"]);
+    expect(insightLineDetails(built)[0]!.body).toContain("典型语言是这两个字。");
+  });
+
+  test("summarises a clue, its flow, its rule, its details and the clues it leads to", () => {
+    const cycle = named("被牵到的循环");
+    expect(insightSummary(cycle)).toBe("一被评价就急着证明。");
+    expect(insightFlow(cycle)).toEqual([]);
+    expect(insightRule(cycle)).toEqual({ heading: "中断点", body: "先停十分钟，再决定做不做。" });
+    expect(insightClueDetails(cycle).map((detail) => detail.heading)).toEqual(["触发", "惯性反应", "代价"]);
+    const chained = buildInsightModel({ line: [], ...empty, cycle: [make("c", "写成一条链的循环", [
+      ["循环", "定下高目标 → 热情启动 → 日常中断 → 自责 → 再定一个更高的目标。大学日记里已有这个模式。"],
+      ["中断点", "把目标缩成普通日子也能做的动作。"],
+    ])] }, undefined).ofKind.cycle[0]!;
+    expect(insightSummary(chained)).toBe("大学日记里已有这个模式。");
+    expect(insightFlow(chained)).toEqual(["定下高目标", "热情启动", "日常中断", "自责", "再定一个更高的目标"]);
+    expect(insightClueDetails(chained)).toEqual([]);
+    const links = nestedInsights(named("没人牵的模型"), scroll, new Set());
+    expect(links.map((insight) => insight.id)).toEqual([ids.pushed]);
+    expect(nestedInsights(named("被牵到的循环"), scroll, new Set([ids.looseModel])).map((insight) => insight.id)).toEqual([]);
+  });
+
+  test("binds each clue to the thread's action, and falls back to a clue's action when the thread wrote none", () => {
+    expect(insightLineRule(named("早年的线"), scroll.lineClues.get(ids.early)!)!.heading).toBe("操作规则");
+    expect(insightLineRule(named("后来的线"), scroll.lineClues.get(ids.late)!)).toBeUndefined();
+    const line = make("l", "没写做法的主线", [["核心判断", "先做完。"], ["关联页面", `[被牵到的循环](${href(ids.pushed)})`]]);
+    const built = buildInsightModel({ line: [line], ...cycleCards() }, undefined);
+    expect(insightLineRule(built.lines[0]!, built.lineClues.get("l")!)).toEqual({ heading: "中断点", body: "先停十分钟，再决定做不做。" });
+  });
+
+  test("takes the one-sentence gist from the overview page when it has one, and otherwise joins the threads", () => {
+    const overview = `---\ntype: wiki\n---\n# 个人操作系统\n\n## 当前最高判断\n\n你不是缺少道理，而是需要**把道理压回动作的系统**。\n\n## 其他\n\n不取。`;
+    expect(overviewGist(overview)).toBe("你不是缺少道理，而是需要**把道理压回动作的系统**。");
+    expect(overviewGist("# 个人操作系统\n\n没有这一节。")).toBe("");
+    expect(insightGist(overview, scroll.lines)).toBe(overviewGist(overview));
+    expect(insightGist(undefined, scroll.lines)).toContain("4 条主线连成一条路");
+    expect(insightGist(undefined, scroll.lines)).toContain("**早年的线**");
+    expect(fallbackGist([])).toBe("");
+    expect(fallbackGist([named("早年的线")])).toContain("**早年的线**");
+  });
+
+  test("reads the sentence a page writes beside a link as the evidence note", () => {
+    const line = make("l", "线", [["核心判断", "先看。"], ["关联", `看[一段记录](${href("sources/日记/2003.04.05")})讲了当天发生了什么。`]]);
+    const built = buildInsightModel({ line: [line], ...empty }, undefined).ofKind.line[0]!;
+    expect(sourceNote(built, built.sources[0]!)).toBe("讲了当天发生了什么");
+  });
+
+  test("names what to do on each kind of clue", () => {
+    expect(ruleLabel("cycle")).toBe("在这里打断");
+    expect(ruleLabel("system")).toBe("操作规则");
+    expect(ruleLabel("model")).toBe("行动规则");
   });
 
   test("keeps a model page that has no sections, to be filled from the whole page like the other kinds", () => {
     const demo = { sections: () => undefined, heading: () => "", title: (value: string) => value, excerpt: (_id: string, value: string) => value, englishDocument: () => undefined };
     const bare = presentInsightCards({ lines: [], cycles: [], systems: [], modelCards: [make("m", "没有小节的模型", []), make("wiki/09 模型/思维模型总览", "思维模型总览", [])], demo })!;
     expect(bare.model.map((item) => [item.id, item.pageId, item.sections.length])).toEqual([["m", "m", 0]]);
-  });
-
-  test("splits a judgment into a lead, short skeleton blocks, folded prose and evidence", () => {
-    const line = readingParts(named("早年的线"));
-    expect(line.lead?.heading).toBe("核心判断");
-    expect(line.blocks.map((part) => [part.section.heading, part.wide, part.folded])).toEqual([["操作规则", false, false]]);
-    expect(line.story.map((section) => section.heading)).toEqual(["演化脉络"]);
-    expect(line.evidence.map((section) => section.heading)).toEqual(["关键证据"]);
-
-    const mixed = buildInsightModel({ line: [], ...empty, cycle: [make("c", "混合的循环", [
-      ["循环定义", "定义。"],
-      ["代价", longProse],
-      ["触发", "- 甲\n- 乙"],
-      ["组成", "| 项 | 说明 |\n| --- | --- |\n| 甲 | 一 |"],
-      ["中断点", `- ${"做".repeat(400)}\n- ${"做".repeat(400)}`],
-    ])] }, undefined).ofKind.cycle[0]!;
-    const parts = readingParts(mixed);
-    expect(parts.blocks.map((part) => [part.section.heading, part.wide, part.folded])).toEqual([["触发", false, false], ["组成", true, true], ["中断点", true, true]]);
-    expect(parts.story.map((section) => section.heading)).toEqual(["代价"]);
   });
 
   test("takes the first readable point out of a section", () => {
@@ -291,48 +367,6 @@ describe("insight scroll model", () => {
     expect(firstPoint("先把手里的事放一放，再决定下一步", 10)).toBe("先把手里的事放一放…");
     // 额度按份量算：英文一句话的字符数是中文的三倍多，截在同一个意思的长度上。
     expect(firstPoint("Ask first what the actual task is, then separate the facts that can improve from the part that only re-proves you in your head.", 18)).toBe("Ask first what the actual task is, then separate the facts that can…");
-  });
-
-  test("lays out a loop as its steps and the place to break it", () => {
-    expect(cycleFlow(named("被牵到的循环"))).toEqual({ steps: ["被评价、被比较", "熬夜赶工、不敢求助"], brk: "先停十分钟，再决定做不做" });
-    const english = buildInsightModel({ line: [], ...empty, cycle: [make("c", "A loop", [
-      ["Loop definition", "A loop."],
-      ["The loop", "Set a high bar → start with heat → it breaks. Later it repeats."],
-      ["What works and what costs", "Willingness to restart is real strength."],
-      ["Break point", "Shrink the goal. Pick up from the small action."],
-    ])] }, undefined).ofKind.cycle[0]!;
-    expect(cycleFlow(english)).toEqual({ steps: ["Set a high bar", "start with heat", "it breaks"], brk: "Shrink the goal" });
-    const chained = buildInsightModel({ line: [], ...empty, cycle: [make("c", "写成一条链的循环", [
-      ["循环定义", "定得太高，摔得很重。"],
-      ["循环", "定下高目标 → 热情启动 → 日常中断 → 自责 → 再定一个更高的目标。大学日记里已有这个模式。"],
-      ["代价", "睡眠变少。"],
-      ["中断点", "把目标缩成普通日子也能做的动作。"],
-    ])] }, undefined).ofKind.cycle[0]!;
-    expect(cycleFlow(chained)).toEqual({ steps: ["定下高目标", "热情启动", "日常中断", "自责", "再定一个更高的目标"], brk: "把目标缩成普通日子也能做的动作" });
-    const prose = buildInsightModel({ line: [], ...empty, cycle: [make("c", "A loop in prose", [
-      ["Loop definition", "A loop."],
-      ["Triggers", "Being ranked or compared in public, in a class or a team."],
-      ["Break point", "Shrink the goal."],
-    ])] }, undefined).ofKind.cycle[0]!;
-    expect(cycleFlow(prose)).toEqual({ steps: ["Being ranked or compared in public, in a class or a team"], brk: "Shrink the goal" });
-    // 英文的流程小节字符数过两百，份量却不大：照常当骨架块，不该被当成成段长文折进叙述。
-    const longer = buildInsightModel({ line: [], ...empty, cycle: [make("c", "A loop in a longer voice", [
-      ["Loop definition", "A loop."],
-      ["The loop", "Set a high bar for yourself → start with heat → everyday execution breaks → self-blame → set a bigger goal. The pattern is already in the college diary and keeps recurring in habits and how work gets done."],
-      ["What works and what it costs", "Willingness to restart is real strength. Self-blame turns “the method needs adjusting” into “I am not good enough”, which costs sleep and makes the next start heavier than it needs to be."],
-      ["Break point", "Ask first what the actual task is, then separate the facts that can improve from the part that only re-proves you in your head."],
-    ])] }, undefined).ofKind.cycle[0]!;
-    expect(readingParts(longer).blocks.map((part) => [part.section.heading, part.wide, part.folded])).toEqual([["The loop", false, false], ["What works and what it costs", false, false], ["Break point", false, false]]);
-    expect(cycleFlow(longer)).toEqual({ steps: ["Set a high bar for yourself", "start with heat", "everyday execution breaks", "self-blame", "set a bigger goal"], brk: "Ask first what the actual task is, then separate the facts that can improve from the part that only re-proves you in your head" });
-    // 句号后面跟着引号也算句末，不然英文的链会把下一句整个吞进最后一步。
-    const quoted = buildInsightModel({ line: [], ...empty, cycle: [make("c", "A quoted loop", [
-      ["Loop definition", "A loop."],
-      ["The loop", 'Public ranking → rush to prove yourself → attention shifts to "how others see me." This thread shows up early.'],
-      ["Break point", 'Ask first: "What is the actual task to finish now?" Then separate the facts.'],
-    ])] }, undefined).ofKind.cycle[0]!;
-    expect(cycleFlow(quoted)).toEqual({ steps: ["Public ranking", "rush to prove yourself", 'attention shifts to "how others see me."'], brk: 'Ask first: "What is the actual task to finish now?"' });
-    expect(cycleFlow(buildInsightModel({ line: [], ...empty, cycle: [make("c", "带引号的中文", [["循环", "定目标 → 熬夜 → 自责“又没做到”。后面是解释。"]])] }, undefined).ofKind.cycle[0]!)).toEqual({ steps: ["定目标", "熬夜", "自责“又没做到”"] });
-    expect(cycleFlow(named("没有日期的线"))).toEqual({ steps: [] });
   });
 
   test("presents the four card sources once they have all arrived", () => {
@@ -367,29 +401,10 @@ describe("insight scroll model", () => {
     expect(model.leftover).toEqual([]);
   });
 
-  test("remembers the reading being left for the full page until the page has picked it back up", () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal("sessionStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) });
-    expect(storedReading()).toBeUndefined();
-    stageReading({ id: "一条判断", host: "一章" });
-    expect(storedReading()).toEqual({ id: "一条判断", host: "一章" });
-    expect(storedReading()).toEqual({ id: "一条判断", host: "一章" });
-    clearReading();
-    expect(storedReading()).toBeUndefined();
-    for (const bad of ["{不是 json", "null", JSON.stringify({ id: "只有编号" })]) {
-      store.set("twh:insights-reading", bad);
-      expect(storedReading()).toBeUndefined();
-    }
-    vi.unstubAllGlobals();
-    expect(() => { stageReading({ id: "一条判断", host: "一章" }); clearReading(); }).not.toThrow();
-    expect(storedReading()).toBeUndefined();
-  });
-
-  test("has English for every name, question and relationship the scroll shows", () => {
+  test("has English for every name and question the page shows", () => {
     for (const kind of INSIGHT_KINDS) {
       expect(translate("en", kindName(kind)), kind).not.toBe(kindName(kind));
       expect(translate("en", kindQuestion(kind)), kind).not.toBe(kindQuestion(kind));
-      for (const other of INSIGHT_KINDS) expect(translate("en", relationLabel(kind, other)), `${kind}→${other}`).not.toBe(relationLabel(kind, other));
     }
   });
 });

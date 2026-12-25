@@ -5,9 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StructuredCard, WikiPage, WikiPageSummary } from "@the-way-here/shared";
 import type { AgentContext } from "../collaboration/model";
 import { InspectorProvider, useInspector } from "../desktop/InspectorContext";
-import { translate } from "../../shared/i18n";
 import { apiPageHref } from "../../shared/routing";
-import { GrowthHub, chapterClues } from "./GrowthHub";
+import { GrowthHub } from "./GrowthHub";
 
 const mocks = vi.hoisted(() => ({ useApi: vi.fn(), api: vi.fn() }));
 vi.mock("../../shared/use-api", () => ({ useApi: mocks.useApi }));
@@ -88,13 +87,12 @@ class MiniElement extends MiniNode {
   get offsetHeight() { return 160; }
   classes() { return (this.getAttribute("class") ?? "").split(/\s+/).filter(Boolean); }
   get textContent() { return this.childNodes.map((child) => (child as MiniText).nodeValue ?? "").join(""); }
-  // 断言失败时打印这个节点，只打印它是什么，不走进整棵树。
-  toJSON() { return `<${this.tagName}${this.getAttribute("class") ? ` .${this.classes().join(".")}` : ""}${this.getAttribute("data-insight-host") ? ` ${this.getAttribute("data-insight-host")}` : ""}>${this.textContent.slice(0, 40)}`; }
+  toJSON() { return `<${this.tagName}${this.getAttribute("class") ? ` .${this.classes().join(".")}` : ""}>${this.textContent.slice(0, 40)}</${this.tagName}>`; }
   set textContent(value: string) { this.childNodes.slice().forEach((child) => this.removeChild(child)); if (value) this.appendChild(new MiniText(value)); }
   setAttribute(name: string, value: unknown) { this.attributes.set(name, String(value)); }
   getAttribute(name: string) { return this.attributes.get(name) ?? null; }
-  removeAttribute(name: string) { this.attributes.delete(name); }
   hasAttribute(name: string) { return this.attributes.has(name); }
+  removeAttribute(name: string) { this.attributes.delete(name); }
   addEventListener(type: string, listener: (event: unknown) => void, options?: boolean | { capture?: boolean }) { this.listeners.push({ type, capture: typeof options === "object" ? Boolean(options.capture) : Boolean(options), listener }); }
   removeEventListener(type: string, listener: (event: unknown) => void) { this.listeners = this.listeners.filter((item) => !(item.type === type && item.listener === listener)); }
   matches(selector: string): boolean { return selector === ":focus-visible" ? this.ownerDocument.focusVisible : matches(this, selector); }
@@ -107,14 +105,13 @@ class MiniElement extends MiniNode {
     visit(this);
     return found;
   }
-  getBoundingClientRect() { return { top: 100, left: 100, right: 260, bottom: 130, width: 160, height: 30 }; }
+  getBoundingClientRect() { return { top: 1000, left: 100, right: 260, bottom: 1030, width: 160, height: 30 }; }
   scrolled: unknown[] = [];
   scrollIntoView(options: unknown) { this.scrolled.push(options); }
   focus() { this.ownerDocument.activeElement = this; }
 }
 class MiniDocument extends MiniNode {
   nodeType = 9;
-  // 浏览器只在焦点来自键盘时让 :focus-visible 成立，这里由测试说了算。
   focusVisible = false;
   body = new MiniElement("body", this);
   documentElement = { dataset: {} as Record<string, string>, lang: "" };
@@ -126,9 +123,10 @@ class MiniDocument extends MiniNode {
   addEventListener() { /* 文档层只接 selectionchange，这里用不到 */ }
   removeEventListener() { /* 同上 */ }
   querySelectorAll(selector: string) { return this.body.querySelectorAll(selector); }
+  getElementById(id: string) { return this.body.findAll((node) => node.getAttribute("id") === id)[0] ?? null; }
 }
 
-type Event_ = { type: string; target: MiniElement; button: number; defaultPrevented: boolean; stopped: boolean; preventDefault(): void; stopPropagation(): void };
+type Event_ = { type: string; target: MiniElement; button: number; defaultPrevented: boolean; stopped: boolean; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; preventDefault(): void; stopPropagation(): void };
 
 function install() {
   const document = new MiniDocument();
@@ -167,25 +165,31 @@ function install() {
 }
 
 const href = (id: string) => `/page/${id.split("/").map(encodeURIComponent).join("/")}`;
-const ids = { early: "wiki/01 主线/早年的线", late: "wiki/01 主线/后来的线", cycle: "wiki/04 循环/被牵到的循环", looseCycle: "wiki/04 循环/没人牵的循环", system: "wiki/06 系统/落在这里的系统", model: "wiki/09 模型/没人牵的模型", stage: "wiki/02 阶段/某个阶段" };
-const summary = (id: string, start: string, end: string): WikiPageSummary => ({ id, relativePath: `${id}.md`, title: id.split("/").at(-1)!, category: "personal-lines", aliases: [], tags: [], locations: [], sources: [], excerpt: "", modifiedAt: "2026-01-01T00:00:00.000Z", start, end, isSource: false });
+const ids = { early: "wiki/01 主线/早年的线", late: "wiki/01 主线/后来的线", cycle: "wiki/04 循环/被牵到的循环", looseCycle: "wiki/04 循环/没人牵的循环", system: "wiki/06 系统/落在这里的系统", looseSystem: "wiki/06 系统/没人牵的系统", model: "wiki/09 模型/顺着链接挂的模型", stage: "wiki/02 阶段/某个阶段", home: "wiki/00 总入口/个人操作系统", record: "sources/日记/2003.04.05" };
+const summary = (id: string, extra: Partial<WikiPageSummary> = {}): WikiPageSummary => ({ id, relativePath: `${id}.md`, title: id.split("/").at(-1)!, category: "personal-lines", aliases: [], tags: [], locations: [], sources: [], excerpt: "", modifiedAt: "2026-01-01T00:00:00.000Z", isSource: false, ...extra });
 const card = (id: string, title: string, sections: Array<[string, string]>): StructuredCard => ({ id, title, excerpt: `${title}的摘要`, sections: sections.map(([heading, body]) => ({ heading, body })) });
 const lines = [
   card(ids.early, "早年的线", [
-    ["核心判断", `先把事做完。看看 [一个阶段](${href(ids.stage)}) 和 [被牵到的循环](${href(ids.cycle)})。`],
+    ["核心判断", `先把事做完。\n\n后来看[一个阶段](${href(ids.stage)})和[被牵到的循环](${href(ids.cycle)})。`],
+    ["演化脉络", "早年先学会做事。\n\n后来学会先问这件事。"],
     ["操作规则", "- 先问清楚\n- 再动手"],
-    ["关键证据", `[一段记录](${href("sources/日记/2003.04.05")})`],
+    ["关键证据", `[一段记录](${href(ids.record)})`],
   ]),
-  card(ids.late, "后来的线", [["核心判断", "慢慢来。"], ["关联页面", `[落在这里的系统](${href(ids.system)})`]]),
+  card(ids.late, "后来的线", [["核心判断", "慢慢来。"], ["演化脉络", "中间试过别的。"], ["关联页面", `[落在这里的系统](${href(ids.system)})`]]),
 ];
 const cycles = [
-  card(ids.cycle, "被牵到的循环", [["循环定义", "一被评价就急着证明。"], ["触发", "- 被评价"], ["中断点", "先停十分钟。"]]),
-  card(ids.looseCycle, "没人牵的循环", [["循环定义", "立了志又放下。"], ["触发", "- 定下大目标"], ["中断点", "把目标缩小。"]]),
+  card(ids.cycle, "被牵到的循环", [
+    ["循环", "公开分层 → 急于证明 → 短期行动力变强。这条线索先在高中出现。"],
+    ["有效部分与代价", "能在压力下行动；但会消耗注意力。"],
+    ["中断点", "先停十分钟，再决定做不做。"],
+  ]),
+  card(ids.looseCycle, "没人牵的循环", [["循环定义", "立了志又放下。"], ["触发", "- 定下大目标"], ["中断点", "把目标缩到今晚能做完。"]]),
 ];
-const systems = [card(ids.system, "落在这里的系统", [["当前定义", "注意力是有限的。"]])];
-const models = [{ ...card(ids.model, "没人牵的模型", [["模型定义", "先看证据。"]]), pageId: ids.model } as StructuredCard];
-const pages = [summary(ids.early, "2001-02-03", "2010-05-06"), summary(ids.late, "2011-07-08", "2020-09-01"), summary(ids.cycle, "2005-03-04", "2006-03-04"), summary(ids.looseCycle, "2005-03-04", "2005-03-04"), summary(ids.system, "", ""), summary(ids.model, "", "")];
-const overview = { ...summary("wiki/09 模型/模型总览", "", ""), markdown: "", renderedMarkdown: "", properties: {}, sections: [], outgoingLinks: [], incomingLinks: [] } as WikiPage;
+const systems = [card(ids.system, "落在这里的系统", [["当前定义", "注意力是有限的。"], ["操作规则", "先停一下。"]]), card(ids.looseSystem, "没人牵的系统", [["当前定义", "家是后盾。"]])];
+const models = [{ ...card(ids.model, "顺着链接挂的模型", [["模型定义", "先看证据。"], ["它解释什么", `[被牵到的循环](${href(ids.cycle)})`]]), pageId: ids.model } as StructuredCard];
+const pages: WikiPageSummary[] = [summary(ids.early, { start: "2001-02-03", end: "2010-05-06" }), summary(ids.late, { start: "2011-07-08", end: "2020-09-01" }), summary(ids.cycle, { category: "cycles" }), summary(ids.looseCycle, { category: "cycles" }), summary(ids.system, { category: "systems" }), summary(ids.looseSystem, { category: "systems" }), summary(ids.stage, { category: "life-stages", title: "某个阶段", start: "2005-09-01" }), summary(ids.record, { category: "sources", isSource: true })];
+const overview = { ...summary("wiki/09 模型/模型总览", { category: "mental-models" }), markdown: "", renderedMarkdown: "", properties: {}, sections: [], outgoingLinks: [], incomingLinks: [] } as WikiPage;
+const homePage = (markdown: string): WikiPage => ({ ...summary(ids.home, { category: "home", title: "个人操作系统" }), markdown, renderedMarkdown: markdown, properties: {}, sections: [], outgoingLinks: [], incomingLinks: [] });
 const data: Record<string, unknown> = {
   "/api/views/cards/personal-lines": lines, "/api/views/cards/cycles": cycles, "/api/views/cards/systems": systems, "/api/views/cards/mental-models": models,
   "/api/views/mental-models": { page: overview, sections: [] }, "/api/pages?sources=false": pages,
@@ -194,35 +198,35 @@ const state: Record<string, { loading?: boolean; error?: string }> = {};
 
 let dom: ReturnType<typeof install>;
 let root: ReturnType<typeof createRoot>;
-// 渲染里不能改外面的变量：路由和助手上下文等提交之后再记进这个对象，供断言读取。
-const spy: { seen?: { path: string; search: string; state?: unknown }; agent?: AgentContext } = {};
+const spy: { seen?: { path: string; search: string }; agent?: AgentContext } = {};
 function Spy() {
   const location = useLocation();
   const context = useInspector()?.context;
-  useEffect(() => { spy.agent = context; spy.seen = { path: location.pathname, search: location.search, state: location.state }; }, [context, location.pathname, location.search, location.state]);
+  useEffect(() => { spy.agent = context; spy.seen = { path: location.pathname, search: location.search }; }, [context, location.pathname, location.search]);
   return null;
 }
 const mount = (revision = 0) => act(async () => { root.render(<MemoryRouter initialEntries={["/insights"]}><InspectorProvider><GrowthHub revision={revision} /><Spy /></InspectorProvider></MemoryRouter>); });
 const text = (node: MiniNode | null | undefined): string => node instanceof MiniText ? node.nodeValue : node?.childNodes.map((child) => text(child)).join("") ?? "";
+const findAll = (predicate: (node: MiniElement) => boolean) => dom.document.body.findAll(predicate);
 const buttons = (scope: MiniElement = dom.document.body) => scope.findAll((node) => node.tagName === "button");
 const button = (label: string, scope?: MiniElement) => buttons(scope).find((node) => text(node) === label);
-const links = (scope: MiniElement = dom.document.body) => scope.findAll((node) => node.tagName === "a");
-const chapters = () => dom.document.body.findAll((node) => node.classList.contains("insights-chapter"));
-const readings = () => dom.document.body.findAll((node) => node.classList.contains("insights-read"));
-const readingTitle = () => text(readings()[0]?.querySelectorAll(".insights-read-title")[0]);
+const buttonWith = (fragment: string, scope?: MiniElement) => buttons(scope).find((node) => text(node).includes(fragment));
+const byClass = (name: string, scope: MiniElement = dom.document.body) => scope.findAll((node) => node.classList.contains(name));
+const lines_ = () => byClass("insights-line");
+const clues_ = (scope: MiniElement = dom.document.body) => byClass("insights-clue", scope);
 const click = async (target: MiniElement | undefined) => { if (!target) throw new Error("要点的元素不在页面上"); await act(async () => { dom.fire(target, "click"); }); };
-const hover = async (target: MiniElement | undefined) => { if (!target) throw new Error("要指的元素不在页面上"); await act(async () => { dom.fire(target, "pointerover", { relatedTarget: target.parentNode }); }); };
-const escape = async () => { await act(async () => { dom.key("Escape"); }); };
-const isFocused = (label: string, scope: MiniElement) => dom.document.activeElement === button(label, scope);
-const openThread = async (title: string) => { const chapter = chapters().find((node) => text(node).includes(title))!; await click(button("读这条主线", chapter)); };
+const openLine = async (title: string) => { const line = lines_().find((node) => text(node).includes(title))!; await click(button(title, line)); return line; };
 
 beforeEach(() => {
   dom = install();
   for (const key of Object.keys(state)) delete state[key];
   data["/api/views/cards/personal-lines"] = lines;
   data["/api/views/cards/cycles"] = cycles;
+  data["/api/views/cards/systems"] = systems;
   data["/api/views/cards/mental-models"] = models;
   data["/api/views/mental-models"] = { page: overview, sections: [] };
+  data["/api/pages?sources=false"] = pages;
+  delete data[apiPageHref(ids.home)];
   mocks.useApi.mockReset();
   mocks.api.mockReset();
   mocks.useApi.mockImplementation((url: string) => ({ data: state[url]?.error ? undefined : data[url], loading: Boolean(state[url]?.loading), error: state[url]?.error }));
@@ -235,353 +239,232 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("the insight scroll", () => {
-  it("puts every judgment on the page, each loop, system and model under the thread that reaches it", async () => {
+describe("the understanding-self page", () => {
+  it("shows the one-sentence gist, two main threads on the table, and the four-clue legend in the rail", async () => {
     await mount();
     const page = text(dom.document.body);
-    for (const title of ["早年的线", "后来的线", "被牵到的循环", "落在这里的系统", "没人牵的循环", "没人牵的模型"]) expect(page, title).toContain(title);
-    expect(page).not.toContain("查看全部");
-    expect(chapters()).toHaveLength(2);
-    const first = chapters()[0]!, second = chapters()[1]!;
-    expect(text(first)).toContain("早年的线");
-    expect(text(first.querySelectorAll(".insights-sat-card")[0])).toContain("被牵到的循环");
-    expect(text(second.querySelectorAll(".insights-chip")[0])).toBe("落在这里的系统");
-    expect(text(dom.document.body.findAll((node) => node.classList.contains("insights-chip")).find((node) => text(node) === "落在这里的系统")!)).toBe("落在这里的系统");
-    expect(text(dom.document.body.findAll((node) => node.classList.contains("insights-leftover"))[0])).toContain("2 条");
-    expect(readings()).toHaveLength(0);
+    expect(page).toContain("先读这一句 · 30 秒");
+    expect(page).toContain("由 7 条判断归纳");
+    expect(page).toContain("这 2 条主线连成一条路");
+    expect(page).toContain("早年的线");
+    expect(page).toContain("后来的线");
+    expect(page).toContain("2 条主线");
+    expect(page).toContain("7 条判断里的骨架，其余 5 条挂在主线下面");
+    expect(lines_()).toHaveLength(2);
+    expect(clues_()).toHaveLength(0);
+    const first = lines_()[0]!;
+    expect(text(first)).toContain("先把事做完。");
+    expect(text(first)).toContain("牵着 2 条线索 · 1 条依据");
+    expect(text(first)).toContain("展开来龙去脉");
+    const toc = byClass("insights-toc")[0]!;
+    expect(text(toc)).toContain("一句话结论");
+    expect(text(toc)).toContain("01早年的线");
+    expect(text(toc)).toContain("已读 0 / 2 条主线");
+    expect(byClass("insights-legend")[0]!.findAll((node) => node.tagName === "li")).toHaveLength(4);
+    for (const label of ["个人主线", "反复循环", "现实系统", "思维模型", "哪条长期故事正在被澄清", "什么在反复，在哪里能中断", "现实现在怎样运转", "用什么判断"]) expect(page).toContain(label);
+    expect(spy.seen).toEqual({ path: "/insights", search: "" });
   });
 
-  it("reads a thread inside its own chapter and stays on the page", async () => {
+  it("reads the first thread from the top, unfolding its story, current practice, clues and evidence", async () => {
     await mount();
-    const chapter = chapters()[0]!;
-    await click(button("读这条主线", chapter));
-    expect(spy.seen).toMatchObject({ path: "/insights", search: "" });
-    expect(readings()).toHaveLength(1);
-    expect(chapter.contains(readings()[0]!)).toBe(true);
-    expect(readingTitle()).toBe("早年的线");
-    expect(button("读这条主线", chapter)).toBeUndefined();
-    expect(button("读这条主线", chapters()[1]!)).toBeTruthy();
-    expect(button("早年的线", chapter)?.getAttribute("aria-expanded")).toBe("true");
-    expect(chapter.scrolled.length).toBeGreaterThan(0);
-    expect(dom.document.activeElement).toBe(readings()[0]!.querySelectorAll(".insights-read-title")[0]);
+    await click(button("从第一条开始读"));
+    expect(lines_()).toHaveLength(2);
+    const first = lines_()[0]!;
+    expect(first.classList.contains("is-open")).toBe(true);
+    expect(button("早年的线", first)!.getAttribute("aria-expanded")).toBe("true");
+    expect(text(first)).toContain("它是怎么走过来的");
+    expect(text(first)).toContain("演化脉络");
+    expect(text(first)).toContain("所以，现在的做法");
+    expect(text(first)).toContain("先问清楚");
+    expect(text(first)).toContain("它牵着这些线索");
+    expect(text(first)).toContain("反复循环被牵到的循环");
+    expect(text(first)).toContain("模型顺着链接挂的模型");
+    expect(text(first)).toContain("依据 · 1 条");
+    expect(first.scrolled.length).toBeGreaterThan(0);
+    expect(text(byClass("insights-toc")[0]!)).toContain("已读 1 / 2 条主线");
+    expect(byClass("insights-read-dot")).toHaveLength(1);
   });
 
-  it("follows a clue under the reading to another judgment, in the same chapter, and shows the way there", async () => {
+  it("toggles a thread by its title, and expands or collapses all threads with the section link", async () => {
     await mount();
-    await openThread("早年的线");
-    await click(button("被牵到的循环"));
-    const chapter = chapters()[0]!;
+    const first = await openLine("早年的线");
+    expect(text(first)).toContain("所以，现在的做法");
+    await click(button("早年的线", first));
+    expect(text(first)).not.toContain("所以，现在的做法");
+    expect(text(button("全部展开")!)).toBe("全部展开");
+    await click(button("全部展开"));
+    expect(text(lines_()[0]!)).toContain("所以，现在的做法");
+    expect(text(lines_()[1]!)).toContain("所以，现在的做法");
+    expect(text(lines_()[1]!)).toContain("先停一下");
+    expect(text(byClass("insights-toc")[0]!)).toContain("已读 2 / 2 条主线");
+    await click(button("全部收起"));
+    expect(lines_().every((line) => !line.classList.contains("is-open"))).toBe(true);
+    expect(text(byClass("insights-toc")[0]!)).toContain("已读 2 / 2 条主线");
+  });
+
+  it("opens a clue right under its thread, with its summary, flow, break point, details and inward clues", async () => {
+    await mount();
+    const line = await openLine("早年的线");
+    const clueButton = buttonWith("被牵到的循环", line)!;
+    expect(clueButton.getAttribute("aria-expanded")).toBe("false");
+    await click(clueButton);
+    expect(spy.seen).toEqual({ path: "/insights", search: "" });
+    expect(clueButton.getAttribute("aria-expanded")).toBe("true");
+    expect(clues_()).toHaveLength(1);
+    const clue = clues_()[0]!;
+    expect(line.findAll((node) => node.classList.contains("insights-nest")).includes(clue.closest(".insights-nest")!)).toBe(true);
+    expect(text(clue)).toContain("被牵到的循环");
+    expect(text(clue)).toContain("这条线索先在高中出现。");
+    expect(text(clue)).toContain("公开分层→急于证明→短期行动力变强");
+    expect(text(clue)).toContain("在这里打断");
+    expect(text(clue)).toContain("先停十分钟，再决定做不做。");
+    expect(text(clue)).toContain("更多细节");
+    expect(text(clue)).toContain("有效部分与代价");
+    await click(clueButton);
+    expect(clues_()).toHaveLength(0);
+  });
+
+  it("lets a clue lead further inward without leaving the page", async () => {
+    await mount();
+    const line = await openLine("早年的线");
+    await click(buttonWith("顺着链接挂的模型", line));
+    expect(clues_()).toHaveLength(1);
+    const modelClue = clues_()[0]!;
+    expect(text(modelClue)).toContain("先看证据。");
+    expect(text(modelClue)).toContain("接着往里读");
+    const nestedButton = buttonWith("被牵到的循环", modelClue)!;
+    expect(nestedButton.getAttribute("aria-expanded")).toBe("false");
+    await click(nestedButton);
+    expect(clues_()).toHaveLength(2);
+    const nested = clues_()[1]!;
+    expect(modelClue.contains(nested)).toBe(true);
+    expect(text(nested)).toContain("在这里打断");
+    expect(spy.seen).toEqual({ path: "/insights", search: "" });
+  });
+
+  it("reveals the judgment and opens the source preview when reading links inside a thread", async () => {
+    await mount();
+    const line = await openLine("早年的线");
+    const details = line.findAll((node) => node.classList.contains("insights-more"))[0]!;
+    expect(text(details)).toContain("核心判断");
+    const links = () => details.findAll((node) => node.tagName === "a");
+    await click(links().find((node) => text(node) === "被牵到的循环"));
+    expect(byClass("insights-clue")).toHaveLength(1);
+    expect(text(byClass("insights-clue")[0]!)).toContain("先停十分钟");
+    await click(links().find((node) => text(node) === "一个阶段"));
+    expect(findAll((node) => node.getAttribute("data-preview") === ids.stage)).toHaveLength(1);
     expect(spy.seen?.path).toBe("/insights");
-    expect(readings()).toHaveLength(1);
-    expect(chapter.contains(readings()[0]!)).toBe(true);
-    expect(readingTitle()).toBe("被牵到的循环");
-    const trail = chapter.querySelectorAll(".insights-trail")[0]!;
-    expect(trail.querySelectorAll(".insights-crumbs")[0]!.querySelectorAll("span").map(text)).toEqual(["早年的线", "被牵到的循环"]);
-    expect(text(trail)).toContain("收起");
-    expect(text(readings()[0])).toContain("先停十分钟");
   });
 
-  it("reads a link inside the prose in place when it points at a judgment", async () => {
+  it("opens an evidence entry in the read-only preview and keeps modified clicks for the browser", async () => {
     await mount();
-    await openThread("早年的线");
-    const judgment = links(readings()[0]!).find((node) => text(node) === "被牵到的循环")!;
-    await hover(judgment);
-    expect(text(dom.document.body.querySelectorAll(".insights-peek")[0])).toContain("一被评价就急着证明。");
-    await click(judgment);
-    expect(spy.seen?.path).toBe("/insights");
-    expect(readingTitle()).toBe("被牵到的循环");
-  });
-
-  it("leaves a modified click on a prose link alone, for the browser to open it its own way", async () => {
-    await mount();
-    await openThread("早年的线");
-    const judgment = links(readings()[0]!).find((node) => text(node) === "被牵到的循环")!;
-    const event = await act(async () => dom.fire(judgment, "click", { metaKey: true }));
+    const line = await openLine("早年的线");
+    const item = line.findAll((node) => node.classList.contains("insights-ev-item"))[0]!;
+    expect(text(item)).toContain("2003.04.05");
+    expect(text(item)).toContain("一段记录");
+    await click(item);
+    expect(findAll((node) => node.getAttribute("data-preview") === ids.record)).toHaveLength(1);
+    // 正文里的链接带修饰键时不拦，交给浏览器新标签页打开。
+    const details = line.findAll((node) => node.classList.contains("insights-more"))[0]!;
+    const stage = details.findAll((node) => node.tagName === "a").find((node) => text(node) === "一个阶段")!;
+    const event = await act(async () => dom.fire(stage, "click", { metaKey: true }));
     expect(event.defaultPrevented).toBe(false);
-    expect(readingTitle()).toBe("早年的线");
-    await act(async () => dom.fire(links(readings()[0]!).find((node) => text(node) === "一个阶段")!, "click", { ctrlKey: true }));
-    expect(dom.document.body.findAll((node) => node.hasAttribute("data-preview"))).toHaveLength(0);
+    expect(findAll((node) => node.getAttribute("data-preview") === ids.stage)).toHaveLength(0);
   });
 
-  it("lists every source a judgment points at", async () => {
-    data["/api/views/cards/personal-lines"] = [card(ids.early, "早年的线", [
-      ["核心判断", "先把事做完。"],
-      ["关键证据", Array.from({ length: 45 }, (_, at) => `[记录${at}](${href(`sources/记录/第${at}篇`)})`).join(" ")],
-    ])];
-    try {
-      await mount();
-      await openThread("早年的线");
-      expect(readings()[0]!.querySelectorAll(".insights-source")).toHaveLength(45);
-      expect(text(readings()[0]!.querySelectorAll(".insights-fold")[0])).toContain("45 条来源");
-    } finally {
-      data["/api/views/cards/personal-lines"] = lines;
-    }
+  it("lists the clues that no thread reaches under their own heading, expandable in place", async () => {
+    await mount();
+    const leftover = byClass("insights-leftover")[0]!;
+    expect(text(leftover)).toContain("没有被主线牵到的");
+    expect(text(leftover)).toContain("2 条");
+    await click(buttonWith("没人牵的循环", leftover));
+    const card_ = byClass("insights-clue", leftover)[0]!;
+    expect(text(card_)).toContain("立了志又放下。");
+    expect(text(card_)).toContain("把目标缩到今晚能做完。");
+    expect(text(card_)).toContain("没人牵的循环");
+    await click(buttonWith("没人牵的系统", leftover));
+    expect(byClass("insights-clue", leftover)).toHaveLength(2);
   });
 
-  it("returns to the thread it paged to, not the one it started in", async () => {
+  it("steps to the next thread, and says so after the last one", async () => {
     await mount();
-    await openThread("早年的线");
-    await click(button("下一条个人主线 ›"));
-    expect(readingTitle()).toBe("后来的线");
-    // 打开第一章时它滚动过一次是应当的；收起这一下只能落在翻到的那一章。
-    const scrolled = chapters().map((chapter) => chapter.scrolled.length);
-    await click(button("‹ 收起"));
-    expect(readings()).toHaveLength(0);
-    expect(isFocused("读这条主线", chapters()[1]!)).toBe(true);
-    expect(chapters()[1]!.scrolled.length).toBe(scrolled[1]! + 1);
-    expect(chapters()[0]!.scrolled.length).toBe(scrolled[0]);
+    await click(button("从第一条开始读"));
+    const next = buttonWith("下一条：后来的线");
+    expect(next).toBeTruthy();
+    await click(next);
+    const second = lines_()[1]!;
+    expect(second.classList.contains("is-open")).toBe(true);
+    expect(text(second)).toContain("中间试过别的");
+    expect(second.scrolled.length).toBeGreaterThan(0);
+    expect(text(second)).toContain("已经读完 2 条主线");
+    expect(buttonWith("下一条：", second)).toBeUndefined();
+    expect(buttonWith("下一条：后来的线")).toBeTruthy();
   });
 
-  it("keeps the reading through a refresh, and lets go of it when what it was read in is gone", async () => {
+  it("records a reaction to a thread, and opens a correction when it is partly or fully off", async () => {
     await mount();
-    await openThread("早年的线");
-    await click(button("被牵到的循环"));
-    expect(readingTitle()).toBe("被牵到的循环");
-    data["/api/views/cards/personal-lines"] = [card(ids.early, "早年的线", [["核心判断", "刷新后的结论。"], ["关联页面", `[被牵到的循环](${href(ids.cycle)}) · [落在这里的系统](${href(ids.system)})`]]), lines[1]!];
-    await mount();
-    expect(readingTitle()).toBe("被牵到的循环");
-    expect(text(chapters()[0]!.querySelectorAll(".insights-crumbs")[0]!)).toContain("早年的线");
-    // 刷新后这个循环没了：读着的这一条跟着消失，Esc 不被白白吃掉，助手也不再以为还在读它。
-    data["/api/views/cards/cycles"] = cycles.slice(1);
-    // 浏览器在聚焦着的元素被卸载时把焦点放回页面本身。
-    dom.document.activeElement = dom.document.body;
-    await mount();
-    expect(readings()).toHaveLength(0);
-    expect(isFocused("读这条主线", chapters()[0]!)).toBe(true);
-    let event: { preventDefault: ReturnType<typeof vi.fn> } | undefined;
-    await act(async () => { event = dom.key("Escape"); });
-    expect(event!.preventDefault).not.toHaveBeenCalled();
-    expect(spy.agent).toMatchObject({ scope: "理解自己", defaultMode: "read" });
-    // 接着在原来那一章点别的线索：收起时焦点回到这一枚线索上。
-    await click(button("落在这里的系统", chapters()[0]!));
-    expect(readingTitle()).toBe("落在这里的系统");
-    await click(button("‹ 收起"));
-    expect(isFocused("落在这里的系统", chapters()[0]!)).toBe(true);
-    data["/api/views/cards/personal-lines"] = lines;
-    data["/api/views/cards/cycles"] = cycles;
+    const opened = dom.on("open-context-agent");
+    const line = await openLine("早年的线");
+    const like = button("像", line)!;
+    expect(like.getAttribute("aria-pressed")).toBe("false");
+    await click(like);
+    expect(like.getAttribute("aria-pressed")).toBe("true");
+    expect(opened).toHaveLength(0);
+    const part = button("有一部分不对", line)!;
+    await click(part);
+    expect(part.getAttribute("aria-pressed")).toBe("true");
+    expect(like.getAttribute("aria-pressed")).toBe("false");
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ detail: { prompt: expect.stringContaining("早年的线"), mode: "write" } });
+    await click(button("不像", line));
+    expect(opened).toHaveLength(2);
   });
 
-  it("shows the peek for a clue that got focus from the keyboard, not for one that got focus from a click", async () => {
+  it("jumps from the table of contents and marks the section that is being read", async () => {
     await mount();
-    const chip = button("落在这里的系统", chapters()[1]!)!;
-    await act(async () => { dom.focus(chip, false); });
-    expect(dom.document.body.querySelectorAll(".insights-peek")).toHaveLength(0);
-    await act(async () => { dom.focus(chip, true); });
-    const peek = dom.document.body.querySelectorAll(".insights-peek");
-    expect(peek).toHaveLength(1);
-    // 读屏软件靠这个属性把预览卡念给聚焦着的那条线索；卡收起来了，关联也要跟着撤掉。
-    expect(chip.getAttribute("aria-describedby")).toBe(peek[0]!.getAttribute("id"));
-    await act(async () => { dom.scroll(); });
-    expect(dom.document.body.querySelectorAll(".insights-peek")).toHaveLength(0);
-    expect(chip.hasAttribute("aria-describedby")).toBe(false);
+    const toc = byClass("insights-toc")[0]!;
+    const firstItem = buttonWith("一句话结论", toc)!;
+    const lineItem = buttonWith("后来的线", toc)!;
+    expect(firstItem.getAttribute("aria-current")).toBe("location");
+    expect(lineItem.getAttribute("aria-current")).toBeNull();
+    await click(lineItem);
+    expect(lineItem.getAttribute("aria-current")).toBe("location");
+    expect(firstItem.getAttribute("aria-current")).toBeNull();
+    expect(lines_()[1]!.scrolled.length).toBeGreaterThan(0);
+    // 滚动页面时目录跟着换：后来的线已经滚到顶端以上。
+    await act(async () => {
+      byClass("insights-gist")[0]!.getBoundingClientRect = () => ({ top: -400, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+      lines_()[0]!.getBoundingClientRect = () => ({ top: -300, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+      lines_()[1]!.getBoundingClientRect = () => ({ top: 40, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+      dom.scroll();
+    });
+    expect(buttonWith("后来的线", toc)!.getAttribute("aria-current")).toBe("location");
   });
 
-  it("puts the peek under a clue that spans the row and leaves no room on either side, above it when there is no room below", async () => {
+  it("prefers the highest judgment in the home page for the one-sentence gist", async () => {
+    const markdown = "---\ntype: wiki\n---\n# 个人操作系统\n\n## 当前最高判断\n\n你不是缺少道理，而是需要**把道理压回动作的系统**。\n\n## 其他\n\n不显示。";
+    data["/api/pages?sources=false"] = [...pages, summary(ids.home, { category: "home", title: "个人操作系统" })];
+    data[apiPageHref(ids.home)] = homePage(markdown);
     await mount();
-    const sat = chapters()[0]!.querySelectorAll(".insights-sat-card")[0]!;
-    const around = (top: number) => { sat.getBoundingClientRect = () => ({ top, left: 260, right: 1084, bottom: top + 48, width: 824, height: 48 }); };
-    const peek = () => dom.document.body.querySelectorAll(".insights-peek")[0]!;
-    around(300);
-    await hover(sat);
-    expect([peek().style.left, peek().style.top]).toEqual(["260px", "356px"]);
-    await act(async () => { dom.fire(sat, "pointerout", { relatedTarget: chapters()[0]! }); });
-    expect(dom.document.body.querySelectorAll(".insights-peek")).toHaveLength(0);
-    around(700);
-    await hover(sat);
-    expect([peek().style.left, peek().style.top]).toEqual(["260px", "532px"]);
+    const gist = byClass("insights-gist")[0]!;
+    expect(text(gist)).toContain("你不是缺少道理，而是需要把道理压回动作的系统。");
+    expect(gist.findAll((node) => node.tagName === "mark").map(text)).toEqual(["把道理压回动作的系统"]);
+    expect(text(gist)).not.toContain("不显示");
   });
 
-  it("keeps the verdict out of the tab order, since the title and the read button already open it", async () => {
-    await mount();
-    for (const chapter of chapters()) {
-      expect(chapter.querySelectorAll('[data-insight-open="verdict"]')[0]!.getAttribute("tabindex")).toBe("-1");
-      expect(chapter.querySelectorAll('[data-insight-open="title"]')[0]!.getAttribute("tabindex")).not.toBe("-1");
-      expect(button("读这条主线", chapter)!.getAttribute("tabindex")).not.toBe("-1");
-    }
-  });
-
-  it("opens a link that points at another page in the read-only dialog without leaving", async () => {
-    await mount();
-    await openThread("早年的线");
-    await click(links(readings()[0]!).find((node) => text(node) === "一个阶段"));
-    expect(spy.seen?.path).toBe("/insights");
-    expect(readings()).toHaveLength(1);
-    expect(dom.document.body.findAll((node) => node.getAttribute("data-preview") === ids.stage)).toHaveLength(1);
-  });
-
-  it("opens an evidence source in the same read-only dialog", async () => {
-    await mount();
-    await openThread("早年的线");
-    const sources = readings()[0]!.querySelectorAll(".insights-source");
-    expect(sources.map(text)).toEqual(["一个阶段", "2003.04.05一段记录"]);
-    const source = sources[1]!;
-    await click(source);
-    expect(spy.seen?.path).toBe("/insights");
-    expect(dom.document.body.findAll((node) => node.getAttribute("data-preview") === "sources/日记/2003.04.05")).toHaveLength(1);
-  });
-
-  it("links a model that shares one overview page with other models to its part of that page, which has no way back", async () => {
+  it("keeps the page up while a whole page is fetched for a judgment without sections, and handles failures", async () => {
     data["/api/views/cards/mental-models"] = [];
-    data["/api/views/mental-models"] = { page: overview, sections: [{ level: 2, heading: "一、认真核对", body: "证据先行。" }, { level: 2, heading: "二、大胆尝试", body: "代价要看清。" }] };
-    await mount();
-    const shared = dom.document.body.findAll((node) => node.classList.contains("insights-leftover-card")).find((node) => text(node).includes("认真核对"))!;
-    await click(button("读这一条 ›", shared));
-    expect(readingTitle()).toBe("认真核对");
-    await click(links(readings()[0]!).find((node) => text(node).includes("打开完整原文"))!);
-    expect(spy.seen).toMatchObject({ path: "/mental-models", search: `?model=${encodeURIComponent("一、认真核对")}` });
-    expect(spy.seen?.state).toBeNull();
-  });
-
-  it("keeps the scroll, and what is being read in it, through a refresh while whole pages are still being fetched", async () => {
-    // 没有小节的页要另外取整页：取整页的请求由这里的假接口来答。
-    data["/api/views/cards/mental-models"] = [{ ...card(ids.model, "没人牵的模型", []), excerpt: "先看证据。" }];
-    const whole: Record<string, WikiPage> = { [apiPageHref(ids.model)]: { ...overview, id: ids.model, relativePath: `${ids.model}.md`, markdown: "", renderedMarkdown: "# 没人牵的模型\n\n先看证据，再下结论。" } };
+    data["/api/views/mental-models"] = { page: overview, sections: [] };
+    data["/api/views/cards/cycles"] = [...cycles, card("wiki/04 循环/没分小节的循环", "没分小节的循环", [])];
+    const whole: Record<string, WikiPage> = { [apiPageHref("wiki/04 循环/没分小节的循环")]: { ...overview, id: "wiki/04 循环/没分小节的循环", relativePath: "wiki/04 循环/没分小节的循环.md", markdown: "", renderedMarkdown: "# 没分小节的循环\n\n没分小节时，正文从整页里补。\n\n后面还有一段。" } };
     mocks.api.mockImplementation((url: string) => Promise.resolve(whole[url]));
     const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     await mount();
     await settle();
-    const leftover = () => dom.document.body.findAll((node) => node.classList.contains("insights-leftover-card"));
-    await click(button("读这一条 ›", leftover().find((node) => text(node).includes("没人牵的模型"))!));
-    expect(text(readings()[0]!)).toContain("先看证据，再下结论");
-    const chapter = chapters()[0]!;
-    // 刷新换了版本号，还多出一个要单独取整页的循环：页面不退回加载态，读着的内容原样留着。
-    data["/api/views/cards/cycles"] = [...cycles, card("wiki/04 循环/没分小节的循环", "没分小节的循环", [])];
-    await mount(1);
-    expect(text(dom.document.body)).not.toContain("正在把经历整理成可用的理解路径");
-    expect(chapters()[0]).toBe(chapter);
-    expect(readingTitle()).toBe("没人牵的模型");
-    await settle();
-    await click(button("‹ 收起"));
-    expect(leftover().map((node) => text(node).includes("没分小节的循环"))).toContain(true);
-  });
-
-  it("collapses back to the chapter summary and returns focus to the button that opened it", async () => {
-    await mount();
-    await click(button("读这条主线", chapters()[0]!));
-    await click(button("‹ 收起"));
-    expect(readings()).toHaveLength(0);
-    const chapter = chapters()[0]!;
-    expect(text(chapter)).toContain("先把事做完");
-    expect(chapter.scrolled.length).toBeGreaterThan(0);
-    expect(dom.document.activeElement).toBe(button("读这条主线", chapter));
-  });
-
-  it("lets Escape close the reading, after it has closed a preview that is showing", async () => {
-    await mount();
-    await openThread("早年的线");
-    const clue = button("被牵到的循环");
-    await hover(clue);
-    expect(text(dom.document.body.findAll((node) => node.classList.contains("insights-peek"))[0])).toContain("一被评价就急着证明");
-    await escape();
-    expect(dom.document.body.findAll((node) => node.classList.contains("insights-peek"))).toHaveLength(0);
-    expect(readings()).toHaveLength(1);
-    await escape();
-    expect(readings()).toHaveLength(0);
-    expect(dom.document.activeElement).toBe(button("读这条主线", chapters()[0]!));
-  });
-
-  it("keeps one reading open at a time, and reads a clue in the chapter or card it was clicked in", async () => {
-    await mount();
-    await openThread("早年的线");
-    await click(button("读这条主线", chapters()[1]!));
-    expect(readings()).toHaveLength(1);
-    expect(chapters()[1]!.contains(readings()[0]!)).toBe(true);
-    expect(readingTitle()).toBe("后来的线");
-    await click(chapters()[0]!.querySelectorAll(".insights-sat-card")[0]);
-    expect(readings()).toHaveLength(1);
-    expect(readingTitle()).toBe("被牵到的循环");
-    expect(chapters()[0]!.contains(readings()[0]!)).toBe(true);
-    await click(button("读这一条 ›", dom.document.body.findAll((node) => node.classList.contains("insights-leftover-card")).find((node) => text(node).includes("没人牵的循环"))!));
-    expect(readings()).toHaveLength(1);
-    expect(readingTitle()).toBe("没人牵的循环");
-    expect(dom.document.body.findAll((node) => node.classList.contains("insights-leftover-card") && node.classList.contains("is-open"))).toHaveLength(1);
-    await click(button("‹ 收起"));
-    expect(dom.document.activeElement).toBe(button("读这一条 ›"));
-  });
-
-  it("steps to the neighbor of the same kind, and moves to the next thread's chapter when that is a thread", async () => {
-    await mount();
-    await openThread("早年的线");
-    await click(button("下一条个人主线 ›"));
-    expect(readingTitle()).toBe("后来的线");
-    expect(chapters()[1]!.contains(readings()[0]!)).toBe(true);
-    await click(button("‹ 上一条个人主线"));
-    expect(chapters()[0]!.contains(readings()[0]!)).toBe(true);
-    await click(button("被牵到的循环"));
-    expect(button("‹ 上一条反复循环")?.hasAttribute("disabled")).toBe(true);
-    await click(button("下一条反复循环 ›"));
-    expect(readingTitle()).toBe("没人牵的循环");
-    expect(chapters()[0]!.contains(readings()[0]!)).toBe(true);
-    expect(chapters()[0]!.querySelectorAll(".insights-crumbs")[0]!.querySelectorAll("span").map(text)).toEqual(["早年的线", "没人牵的循环"]);
-  });
-
-  it("reads a leftover judgment inside its own card", async () => {
-    await mount();
-    const card_ = dom.document.body.findAll((node) => node.classList.contains("insights-leftover-card")).find((node) => text(node).includes("没人牵的循环"))!;
-    await click(button("读这一条 ›", card_));
-    expect(card_.contains(readings()[0]!)).toBe(true);
-    expect(readingTitle()).toBe("没人牵的循环");
-    expect(text(card_.querySelectorAll(".insights-trail")[0]!)).not.toContain("›");
-  });
-
-  it("leaves the page only through the full-page link, which goes to the page itself and carries the way back", async () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal("sessionStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) });
-    await mount();
-    await openThread("早年的线");
-    const fullPage = () => links(readings()[0]!).find((node) => text(node).includes("打开完整原文"))!;
-    expect(fullPage().getAttribute("href")).toBe(href(ids.early));
-    expect(spy.seen?.path).toBe("/insights");
-    await click(button("被牵到的循环"));
-    expect(fullPage().getAttribute("href")).toBe(href(ids.cycle));
-    await click(fullPage());
-    expect(spy.seen).toEqual({ path: href(ids.cycle), search: "", state: { returnTo: "/insights", returnLabel: "返回理解自己" } });
-    expect(JSON.parse(store.get("twh:insights-reading")!)).toEqual({ id: ids.cycle, host: ids.early });
-  });
-
-  it("picks the reading back up in its own chapter after returning from the full page, once", async () => {
-    const removeItem = vi.fn();
-    vi.stubGlobal("sessionStorage", { getItem: () => JSON.stringify({ id: ids.cycle, host: ids.early }), setItem: vi.fn(), removeItem });
-    await mount();
-    expect(removeItem).toHaveBeenCalledWith("twh:insights-reading");
-    expect(readings()).toHaveLength(1);
-    expect(readingTitle()).toBe("被牵到的循环");
-    expect(chapters()[0]!.contains(readings()[0]!)).toBe(true);
-    expect(text(chapters()[0]!.querySelectorAll(".insights-crumbs")[0]!)).toContain("早年的线");
-    await escape();
-    expect(readings()).toHaveLength(0);
-    expect(dom.document.activeElement).toBe(button("读这条主线", chapters()[0]!));
-  });
-
-  it("opens at the top when nothing was left for it to pick up", async () => {
-    vi.stubGlobal("sessionStorage", { getItem: () => JSON.stringify({ id: ids.cycle }), setItem: vi.fn(), removeItem: vi.fn() });
-    await mount();
-    expect(readings()).toHaveLength(0);
-  });
-
-  it("hands the assistant the judgment being read, and the page as a whole otherwise", async () => {
-    await mount();
-    expect(spy.agent).toMatchObject({ scope: "理解自己", defaultMode: "read" });
-    await openThread("早年的线");
-    expect(spy.agent).toMatchObject({ scope: "理解自己 · 个人主线", title: "早年的线", pageId: ids.early, summary: "先把事做完。看看 一个阶段 和 被牵到的循环。", defaultMode: "write" });
-    expect(spy.agent?.suggestions?.join("\n")).toContain("“早年的线”");
-    await click(button("被牵到的循环"));
-    expect(spy.agent).toMatchObject({ title: "被牵到的循环", pageId: ids.cycle, defaultMode: "write" });
-    expect(spy.agent?.suggestions?.join("\n")).toContain("“被牵到的循环”");
-    await click(button("‹ 收起"));
-    expect(spy.agent).toMatchObject({ scope: "理解自己", defaultMode: "read" });
-  });
-
-  it("starts a correction about the judgment being read", async () => {
-    const opened = dom.on("open-context-agent");
-    await mount();
-    await openThread("早年的线");
-    await click(button("不像我？说出来"));
-    expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatchObject({ detail: { prompt: expect.stringContaining("早年的线"), mode: "write" } });
-  });
-
-  it("waits for the cards and the page index, says which source failed, and shows the empty state", async () => {
+    await click(buttonWith("没分小节的循环", byClass("insights-leftover")[0]!));
+    const card_ = byClass("insights-clue", byClass("insights-leftover")[0]!)[0]!;
+    expect(text(card_)).toContain("没分小节时，正文从整页里补。");
+    expect(text(card_)).toContain("后面还有一段。");
     state["/api/pages?sources=false"] = { loading: true };
     await mount();
     expect(text(dom.document.body)).toContain("正在把经历整理成可用的理解路径");
@@ -594,10 +477,10 @@ describe("the insight scroll", () => {
     await mount();
     expect(text(dom.document.body)).toContain("还没有形成个人主线。");
     expect(text(dom.document.body)).toContain("没人牵的循环");
-    data["/api/views/cards/personal-lines"] = lines;
   });
 
-  it("has English for the labels it looks up by table", () => {
-    for (const [, label] of chapterClues) expect(translate("en", label), label).not.toBe(label);
+  it("publishes the page as context for the assistant", async () => {
+    await mount();
+    expect(spy.agent).toMatchObject({ scope: "理解自己", defaultMode: "read" });
   });
 });

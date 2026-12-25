@@ -87,7 +87,7 @@ export const INSIGHT_KINDS: readonly InsightKind[] = ["line", "cycle", "system",
 /** 挂在主线下面的三类。 */
 export const ATTACHED_KINDS: readonly InsightKind[] = ["cycle", "system", "model"];
 
-export type InsightSection = { heading: string; body: string; role: SectionRole; chars: number; /** 正文的份量，见 textWeight。 */ weight: number; listLike: boolean; hasTable: boolean };
+export type InsightSection = { heading: string; body: string; role: SectionRole };
 /** `date` 是 YYYY-MM-DD，没有就空串；`when` 是原文写法，如 2003.04.05。 */
 export type InsightSource = { id: string; label: string; date: string; when: string };
 export type Insight = {
@@ -101,8 +101,6 @@ export type Insight = {
   end?: string;
   /** 页面属性里的更新日期，没写时是文件的修改日期。 */
   updatedAt?: string;
-  /** 各节正文字数之和。 */
-  chars: number;
   /** 按页面顺序。 */
   sections: InsightSection[];
   /** 第一个 role 为 verdict 的小节。 */
@@ -113,6 +111,8 @@ export type Insight = {
   links: Record<InsightKind, string[]>;
   /** 指向非判断页面的链接，去重。 */
   sources: InsightSource[];
+  /** 证据类小节里引到的非判断页面；没有证据小节时为空，显示依据时退回 sources。 */
+  evidenceSources: InsightSource[];
 };
 export type InsightModel = {
   all: Insight[];
@@ -120,12 +120,14 @@ export type InsightModel = {
   /** 主线按 start 升序，没有 start 的留在最后，再按标题；其余按 updatedAt 降序，同一页上的保持页面里的先后，别的再按标题。 */
   ofKind: Record<InsightKind, Insight[]>;
   lines: Insight[];
-  /** 至少被一条主线链接到的非主线判断 id。 */
+  /** 挂在一条主线下面的循环、系统、模型 id。 */
   attached: Set<string>;
+  /** 每条主线挂着的线索，按循环、系统、模型分组，组内沿用 ofKind 的顺序。 */
+  lineClues: Map<string, Insight[]>;
+  /** 每条线索挂在哪条主线下：主线 id；没挂到的没有记录。 */
+  hostOf: Map<string, string>;
   /** 没被主线牵到的循环、系统、模型，按循环、系统、模型分组，组内沿用 ofKind 的顺序。 */
   leftover: Insight[];
-  /** 能就地读的位置：每一章，加上没被牵到的判断自己的小卡。 */
-  hosts: Set<string>;
   /** 反向：哪些判断链接到了这个 id。 */
   linkedTo: Map<string, Set<string>>;
   /** 有起止日期的判断里最早的 start 到最晚的 end 加一个月，换算成年。 */
@@ -197,12 +199,18 @@ const sectionRoles: ReadonlyArray<readonly [SectionRole, RegExp]> = [
   ["verdict", /判断|定义|目标|^(?:模型|核心|一句话)?说明$|\b(?:judg(?:e)?ment|definition|goal|about (?:this|the))/i],
   ["evidence", /证据|记录|出处|资料|\b(?:evidence|sources?|records?|references?|logs?|history)/i],
   ["narrative", /^(?:相关|关联)/],
-  ["action", /怎么做|做法|行动|操作|规则|步骤|中断|修正|要求|验收|标准|下一步|可执行|提醒|复查|清单|任务|模板|建议|练习|\b(?:how to|actions?|operat\w*|rules?|steps?|practice|interrupt|break|fixes|corrections?|requirements?|criteria|checklists?|reminders?|templates?)/i],
-  ["structure", /触发|惯性|反应|代价|有效|循环|机制|适用|边界|解释|风险|组成|结构|约束|面板|工具|状态|\b(?:triggers?|reflex|reactions?|costs?|works?|loops?|mechanisms?|boundar\w*|risks?|structures?|constraints?|panels?|states?|tools?|explain\w*|compos\w*|effective|appl(?:y|ies|ication|icable)\w*)/i],
+  // 「反复出现的行动缺口」讲的是问题，不是做法；「行动」不能把它也归成怎么做。
+  ["action", /怎么做|做法|行动(?!缺口)|操作|规则|步骤|中断|修正|要求|验收|标准|下一步|可执行|提醒|复查|清单|任务|模板|建议|练习|版本|追责|\b(?:how to|actions?|operat\w*|rules?|steps?|practice|interrupt|break|fixes|corrections?|requirements?|criteria|checklists?|reminders?|templates?)/i],
+  ["structure", /触发|惯性|反应|代价|有效|循环|机制|适用|边界|解释|风险|组成|结构|约束|面板|工具|状态|缺口|\b(?:triggers?|reflex|reactions?|costs?|works?|loops?|mechanisms?|boundar\w*|risks?|structures?|constraints?|panels?|states?|tools?|explain\w*|compos\w*|effective|appl(?:y|ies|ication|icable)\w*)/i],
 ];
 
+// 按日期起头的小节是某次更新或样本，归叙述；即使标题里碰巧有「任务」「中断」这样的词。
+const datedHeading = /^\d{4}[.\-年]\d{1,2}/;
+
 export function classifySection(heading: string): SectionRole {
-  return sectionRoles.find(([, pattern]) => pattern.test(heading))?.[0] ?? "narrative";
+  const matched = sectionRoles.find(([, pattern]) => pattern.test(heading))?.[0] ?? "narrative";
+  if (datedHeading.test(heading.trim()) && matched !== "links" && matched !== "verdict" && matched !== "evidence") return "narrative";
+  return matched;
 }
 
 const writtenDate = /(\d{4})[.\-_年/](\d{1,2})[.\-_月/](\d{1,2})日?/g;
@@ -253,24 +261,19 @@ export function buildInsightModel(cards: InsightCards, pages: WikiPageSummary[] 
   const make = (kind: InsightKind, card: StructuredCard, pageId: string): Insight => {
     const page = index.get(pageId);
     const sections: InsightSection[] = card.sections.map((section) => {
-      const lines = section.body.split("\n").filter((line) => line.trim());
       const role = classifySection(section.heading);
-      const text = plainInsightText(section.body);
-      return {
-        heading: section.heading, body: section.body, role: role === "links" && !bareLinkList(section.body) ? "narrative" : role, chars: text.length, weight: textWeight(text),
-        listLike: lines.filter((line) => /^\s*(?:[-*+]|\d+[.)])\s+|^\s*\|/.test(line)).length >= Math.max(2, lines.length * 0.5),
-        hasTable: /^\s*\|/m.test(section.body),
-      };
+      return { heading: section.heading, body: section.body, role: role === "links" && !bareLinkList(section.body) ? "narrative" : role };
     });
     const lead = sections.find((section) => section.role === "verdict");
     return {
       id: card.id, pageId, kind, title: card.title,
       updatedAt: isoDate(card.updatedAt) ?? localDay(page?.modifiedAt),
-      chars: sections.reduce((total, section) => total + section.chars, 0), sections, lead,
+      sections, lead,
       // 没有结论小节时退到第一节的第一段：摘录把各节标题粘在正文前面，放大了不好读。
       verdict: (lead && firstParagraph(lead.body)) || firstParagraph(sections[0]?.body ?? "") || card.excerpt,
       links: { line: [], cycle: [], system: [], model: [] } as Record<InsightKind, string[]>,
       sources: [] as InsightSource[],
+      evidenceSources: [] as InsightSource[],
     };
   };
   const made: Insight[] = [
@@ -286,25 +289,31 @@ export function buildInsightModel(cards: InsightCards, pages: WikiPageSummary[] 
   const linkedTo = new Map<string, Set<string>>();
   for (const insight of made) {
     const seen = new Set<string>();
+    const citedAsEvidence = new Set<string>();
     for (const section of insight.sections) {
       for (const [, label, href] of section.body.matchAll(pageLink)) {
         const pageId = pageIdFromHref(href!);
-        if (pageId === insight.pageId || seen.has(pageId)) continue;
-        seen.add(pageId);
+        if (pageId === insight.pageId) continue;
         // 旧库的模型共用一页：链到这一页，就是链到页上的每一个。
         const targets = onPage.get(pageId);
         if (targets) {
+          if (seen.has(pageId)) continue;
+          seen.add(pageId);
           for (const target of targets) {
             insight.links[target.kind].push(target.id);
             if (!linkedTo.has(target.id)) linkedTo.set(target.id, new Set());
             linkedTo.get(target.id)!.add(insight.id);
           }
-        } else {
-          const when = [label!, pageId].map((text) => text.match(writtenDate)?.[0]).find(Boolean) ?? "";
-          insight.sources.push({ id: pageId, label: label || pageId.split("/").at(-1) || pageId, date: isoDate(when) ?? "", when });
+          continue;
         }
+        if (section.role === "evidence") citedAsEvidence.add(pageId);
+        if (seen.has(pageId)) continue;
+        seen.add(pageId);
+        const when = [label!, pageId].map((text) => text.match(writtenDate)?.[0]).find(Boolean) ?? "";
+        insight.sources.push({ id: pageId, label: label || pageId.split("/").at(-1) || pageId, date: isoDate(when) ?? "", when });
       }
     }
+    insight.evidenceSources = insight.sources.filter((source) => citedAsEvidence.has(source.id));
   }
 
   for (const insight of made) {
@@ -334,35 +343,78 @@ export function buildInsightModel(cards: InsightCards, pages: WikiPageSummary[] 
   const byId = new Map(all.map((insight) => [insight.id, insight]));
 
   const lines = ofKind.line;
-  const attached = new Set(lines.flatMap((line) => ATTACHED_KINDS.flatMap((kind) => line.links[kind])));
-  const leftover = ATTACHED_KINDS.flatMap((kind) => ofKind[kind]).filter((insight) => !attached.has(insight.id));
+  // 线索挂在哪条主线下。先看主线直接链到的；没有的，顺着判断之间的链接找；还没有的，
+  // 看它们引到的记录和哪条主线（或已经挂好的线索）是同一份——同一份记录牵出的判断，挂在同一条来路上。
+  const clueList = ATTACHED_KINDS.flatMap((kind) => ofKind[kind]);
+  const hostOf = new Map<string, string>();
+  for (const line of lines) {
+    for (const kind of ATTACHED_KINDS) {
+      for (const id of line.links[kind]) {
+        if (byId.has(id) && !hostOf.has(id)) hostOf.set(id, line.id);
+      }
+    }
+  }
+  const adjacency = new Map<string, string[]>();
+  const connect = (from: string, to: string) => {
+    if (from === to) return;
+    const list = adjacency.get(from) ?? [];
+    if (!list.includes(to)) list.push(to);
+    adjacency.set(from, list);
+  };
+  for (const insight of all) {
+    for (const kind of INSIGHT_KINDS) {
+      for (const target of insight.links[kind]) {
+        if (!byId.has(target)) continue;
+        connect(insight.id, target);
+        connect(target, insight.id);
+      }
+    }
+  }
+  for (const clue of clueList) {
+    if (hostOf.has(clue.id)) continue;
+    const queue = [...(adjacency.get(clue.id) ?? [])];
+    const seen = new Set<string>([clue.id]);
+    for (let at = 0; at < queue.length; at += 1) {
+      const next = queue[at]!;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      const target = byId.get(next);
+      if (!target) continue;
+      if (target.kind === "line") { hostOf.set(clue.id, target.id); break; }
+      const host = hostOf.get(next);
+      if (host) { hostOf.set(clue.id, host); break; }
+      queue.push(...(adjacency.get(next) ?? []));
+    }
+  }
+  const sourcesOf = new Map(all.map((insight) => [insight.id, new Set(insight.sources.map((source) => source.id))]));
+  for (const clue of clueList) {
+    if (hostOf.has(clue.id)) continue;
+    const clueSources = sourcesOf.get(clue.id)!;
+    if (!clueSources.size) continue;
+    let best: { lineId: string; score: number } | undefined;
+    for (const line of lines) {
+      const lineSources = sourcesOf.get(line.id)!;
+      let score = 0;
+      for (const source of clueSources) if (lineSources.has(source)) score += 3;
+      for (const hosted of clueList) {
+        if (hostOf.get(hosted.id) !== line.id) continue;
+        const hostedSources = sourcesOf.get(hosted.id)!;
+        for (const source of clueSources) {
+          if (hostedSources.has(source)) { score += 1; break; }
+        }
+      }
+      if (score > 0 && (!best || score > best.score)) best = { lineId: line.id, score };
+    }
+    if (best) hostOf.set(clue.id, best.lineId);
+  }
+  const attached = new Set(hostOf.keys());
+  const lineClues = new Map(lines.map((line) => [line.id, clueList.filter((clue) => hostOf.get(clue.id) === line.id)]));
+  const leftover = clueList.filter((insight) => !attached.has(insight.id));
   const dated = all.filter((insight) => yearOf(insight.start) !== null && yearOf(insight.end) !== null);
   const span = dated.length
     ? { from: Math.min(...dated.map((insight) => yearOf(insight.start)!)), to: Math.max(...dated.map((insight) => yearOf(insight.end)!)) + 1 / 12 }
     : { from: 0, to: 0 };
-  return { all, byId, ofKind, lines, attached, leftover, hosts: new Set([...lines, ...leftover].map((insight) => insight.id)), linkedTo, span };
-}
-
-export type ReadingPart = { section: InsightSection; wide: boolean; folded: boolean };
-
-/** 读一条判断的骨架：lead 单独放大，blocks 是条目式的结构小节和「怎么做」，story 是成段长文，evidence 是证据小节。 */
-export function readingParts(insight: Insight): { lead?: InsightSection; blocks: ReadingPart[]; story: InsightSection[]; evidence: InsightSection[] } {
-  const leadIndex = insight.sections.findIndex((section) => section.role === "verdict");
-  const rest = insight.sections.filter((_, at) => at !== leadIndex);
-  // 骨架块只放条目式的或很短的小节。标题像要点、正文却是成段长文的，归到「展开叙述」里去。长短按份量算，英文才不会被一律当成长文。
-  const proseLike = (section: InsightSection) => !section.listLike && section.weight > 200;
-  const overlong = (section: InsightSection) => section.weight > (section.role === "action" ? 720 : 420);
-  // 短的骨架块排在前面，独占整行的排在后面，格子中间才不会留空洞。
-  const blocks = rest
-    .filter((section) => section.role === "action" || (section.role === "structure" && !proseLike(section)))
-    .map((section) => ({ section, wide: section.hasTable || proseLike(section) || overlong(section), folded: section.hasTable || overlong(section) }))
-    .sort((a, b) => Number(a.wide) - Number(b.wide));
-  return {
-    lead: insight.sections[leadIndex],
-    blocks,
-    story: rest.filter((section) => section.role === "narrative" || section.role === "verdict" || (section.role === "structure" && proseLike(section))),
-    evidence: rest.filter((section) => section.role === "evidence"),
-  };
+  return { all, byId, ofKind, lines, attached, lineClues, hostOf, leftover, linkedTo, span };
 }
 
 /** 一段话有多长：汉字、日文假名、韩文和全角标点算 1，空格不算，其他字符算 0.3。英文说同一件事要多出两三倍的字符，按字符数定的额度对它就太紧。 */
@@ -410,55 +462,14 @@ export function firstPoint(body: string, max = 26): string {
   return clip(end > 6 ? text.slice(0, end).replace(/[。.；;]$/, "") : text.replace(/[。.；;：:]\s*$/, ""), max);
 }
 
-/** 一小节对流程的贡献：第一行是用箭头连起来的一条链就拆成几步，否则取它最先能读的一句话。 */
-function flowSteps(section: InsightSection): string[] {
-  const first = section.body.split("\n").find((line) => line.trim() && !/^\s*(?:[-*+]|\d+[.)]\s|[#|])/.test(line));
-  const lead = plainInsightText(first ?? "");
-  if (!lead.includes("→")) return [firstPoint(section.body, 18)].filter(Boolean);
-  // 只取第一句里的链：最后一个箭头后面常跟着一句解释，不挤在流程条上。
-  const end = firstSentenceEnd(lead);
-  const steps = (end < 0 ? lead : lead.slice(0, end)).split("→").map((step) => step.trim()).filter(Boolean);
-  return steps.map((step, index) => (index === steps.length - 1 ? step.replace(/[。.；;]$/, "") : step));
-}
-
-/** 循环的一行流程：各结构小节各出几步（代价不是流程里的一步），中断点来自「怎么做」类的小节。 */
-export function cycleFlow(insight: Insight): { steps: string[]; brk?: string } {
-  const { blocks } = readingParts(insight);
-  const steps = blocks.filter((part) => part.section.role === "structure" && !/有效|场景|代价|works|cost/i.test(part.section.heading)).flatMap((part) => flowSteps(part.section));
-  const brk = blocks.filter((part) => part.section.role === "action").map((part) => firstPoint(part.section.body, 60)).find(Boolean);
-  return brk ? { steps, brk } : { steps };
-}
-
-// 关系的叫法是按「谁指向谁」的两类推出来的：Wiki 里只记了「关联页面」，没写方向含义。
-const relationLabels: Record<InsightKind, Record<InsightKind, string>> = {
-  line: { cycle: "推动它的循环", system: "它落在的现实", model: "它能用的模型", line: "相邻的主线" },
-  cycle: { line: "它推动的主线", cycle: "一起出现的循环", system: "它扰动的现实", model: "能中断它的模型" },
-  system: { line: "它属于的主线", cycle: "在这里反复的循环", system: "一起运转的系统", model: "管着它的模型" },
-  model: { line: "它解释的主线", cycle: "它解释的循环", system: "它解释的现实", model: "相邻的模型" },
-};
 const kindNames: Record<InsightKind, string> = { line: "个人主线", cycle: "反复循环", system: "现实系统", model: "思维模型" };
 const kindQuestions: Record<InsightKind, string> = { line: "哪条长期故事正在被澄清", cycle: "什么在反复，在哪里能中断", system: "现实现在怎样运转", model: "用什么判断" };
 
-export function relationLabel(from: InsightKind, to: InsightKind): string {
-  return relationLabels[from][to]!;
-}
 export function kindName(kind: InsightKind): string {
   return kindNames[kind]!;
 }
 export function kindQuestion(kind: InsightKind): string {
   return kindQuestions[kind]!;
-}
-
-export function evidenceRange(insight: Insight): { from: string; to: string } | undefined {
-  const dates = insight.sources.map((source) => source.date).filter(Boolean).sort();
-  return dates.length ? { from: dates[0]!, to: dates.at(-1)! } : undefined;
-}
-
-export function spanText(insight: Insight): string {
-  const from = yearOf(insight.start), to = yearOf(insight.end);
-  if (from === null || to === null) return "";
-  const start = Math.floor(from), end = Math.floor(to);
-  return start === end ? tr("${year} 年的记录", { year: start }) : tr("记录跨 ${from} — ${to}", { from: start, to: end });
 }
 
 export function spanPosition(date: string | undefined, span: { from: number; to: number }): number {
@@ -467,25 +478,312 @@ export function spanPosition(date: string | undefined, span: { from: number; to:
   return Math.max(0, Math.min(1, (year - span.from) / (span.to - span.from)));
 }
 
-const readingKey = "twh:insights-reading";
+export type MarkSegment = { text: string; mark?: boolean };
 
-/** 正在读的那一条，和读它的那张卡（一章，或一张没被主线牵到的小卡）。 */
-export type Reading = { id: string; host: string };
-
-/** 去看完整原文之前记下读到哪一条，回到这一页时接着读。 */
-export function stageReading(reading: Reading): void {
-  try { sessionStorage.setItem(readingKey, JSON.stringify(reading)); } catch { /* 存不下就回到长卷顶上。 */ }
+/** 把正文里的 **重点** 拆成普通文字和要标出的片段；其余 Markdown 记号在这里不显示。 */
+export function markSegments(text: string): MarkSegment[] {
+  const segments: MarkSegment[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/\*\*([^*]+)\*\*/g)) {
+    const at = match.index ?? 0;
+    if (at > last) segments.push({ text: text.slice(last, at) });
+    segments.push({ text: match[1]!, mark: true });
+    last = at + match[0].length;
+  }
+  if (last < text.length) segments.push({ text: text.slice(last) });
+  return segments.length ? segments : text ? [{ text }] : [];
 }
 
-export function storedReading(): Reading | undefined {
-  try {
-    const stored = JSON.parse(sessionStorage.getItem(readingKey) || "null") as Reading | null;
-    if (typeof stored?.id === "string" && typeof stored.host === "string") return { id: stored.id, host: stored.host };
-  } catch { /* 读不出就当没记过。 */ }
+function plainKeepingBold(value: string): string {
+  const mark = "\u0000";
+  const tagged = value.replace(/\*\*([^*\n]+)\*\*/g, (_match, inner: string) => `${mark}${inner}${mark}`);
+  return plainInsightText(tagged).replace(/\u0000([^\u0000]*)\u0000/g, (_match, inner: string) => `**${inner}**`).trim();
+}
+
+function paragraphs(body: string): string[] {
+  return body.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+}
+
+const relationLine = /^\s*(?:关联|相关|Related(?:\s+pages)?)\s*[:：]/i;
+
+/** 页面末尾用「关联：…」一行挂链接时，这些链接已经变成线索或依据，正文里不再重复显示这一行。 */
+function withoutRelations(body: string): string {
+  return paragraphs(body).filter((part) => !relationLine.test(part)).join("\n\n");
+}
+
+const hasPageLink = /\]\(\/page\//;
+
+function sentenceParts(text: string): string[] {
+  const parts: string[] = [];
+  const pattern = /[^。！？.!?\n]+(?:[。！？]+[”’"'）】)]*|[.!?]+[”’"'）】)]*(?=\s|$)|$)/g;
+  for (const match of text.matchAll(pattern)) {
+    const part = match[0].trim();
+    if (part) parts.push(part);
+  }
+  return parts.length ? parts : text.trim() ? [text.trim()] : [];
+}
+
+/** 没有「##」小节的页面补成一整段时，按空行拆开：最后一段有字的当结论，前面的是来路，其余放更多细节。 */
+function filledShape(insight: Insight): { take: string; journey: string[]; rest: string[]; others: string[] } | undefined {
+  if (insight.sections.length !== 1) return undefined;
+  const [section] = insight.sections;
+  if (!section || section.heading || !section.body.trim()) return undefined;
+  const items = paragraphs(section.body).map((block, index) => ({ block, index, links: hasPageLink.test(block) }));
+  if (!items.length) return undefined;
+  const takeItem = [...items].reverse().find((item) => !item.links) ?? items.at(-1)!;
+  const journeyItems = items.filter((item) => item !== takeItem && !item.links && item.index < takeItem.index);
+  const journeySet = new Set(journeyItems);
+  const rest = items.filter((item) => item !== takeItem && !journeySet.has(item)).map((item) => item.block);
+  const others = items.filter((item) => item !== takeItem).map((item) => item.block);
+  return { take: takeItem.block, journey: journeyItems.map((item) => item.block), rest, others };
+}
+
+/** 主线卡上那句结论：核心判断的第一段，保留作者写的 **重点**。 */
+export function insightTake(insight: Insight): string {
+  const filled = filledShape(insight);
+  if (filled) return plainKeepingBold(withoutRelations(filled.take)).replace(/[：:]\s*$/, "");
+  const lead = insight.lead ?? insight.sections[0];
+  const block = lead ? paragraphs(withoutRelations(lead.body))[0] : undefined;
+  // 第一段只写到冒号、下面才是列表时，卡片上收起的那一句不把冒号一起留着。
+  return plainKeepingBold(block || insight.verdict || "").replace(/[：:]\s*$/, "");
+}
+
+/** 线索卡上的那一句：循环把箭头连起来的流程句留在流程条里，这里取后面说明模式的那一段。 */
+export function insightSummary(insight: Insight): string {
+  const filled = filledShape(insight);
+  const lead = insight.lead ?? insight.sections[0];
+  const block = filled ? withoutRelations(filled.take) : lead ? paragraphs(withoutRelations(lead.body))[0] ?? "" : "";
+  const text = plainInsightText(block || insight.verdict || "");
+  if (!text || insight.kind !== "cycle") return text;
+  const sentences = sentenceParts(text);
+  const rest = sentences.filter((sentence) => !sentence.includes("→") && !sentence.includes("->"));
+  return (rest.length ? rest : sentences).join("");
+}
+
+/** 循环里用箭头写成一条链的那一步一行；没有写出链的循环不硬拆。 */
+export function insightFlow(insight: Insight): string[] {
+  if (insight.kind !== "cycle") return [];
+  for (const section of insight.sections) {
+    const first = section.body.split("\n").find((line) => line.trim() && !/^\s*(?:[-*+]|\d+[.)]\s|[#|])/.test(line));
+    const lead = plainInsightText(first ?? "");
+    if (!lead.includes("→")) continue;
+    const end = firstSentenceEnd(lead);
+    const steps = (end < 0 ? lead : lead.slice(0, end)).split("→").map((step) => step.trim()).filter(Boolean);
+    if (steps.length >= 2) return steps.map((step, index) => index === steps.length - 1 ? step.replace(/[。.；;：:]$/, "") : step);
+  }
+  return [];
+}
+
+export type InsightRule = { heading: string; body: string };
+
+function ruleRank(heading: string): number {
+  if (/(?:操作|行动|核心)规则|做法|怎么做|中断|修正|实践/i.test(heading)) return 0;
+  if (/下一步|可执行|提醒|要求|禁止/i.test(heading)) return 1;
+  if (/标准|验收|清单|原则|模板|任务|版本|追责/i.test(heading)) return 2;
+  return 3;
+}
+
+function ruleSectionOf(insight: Insight): InsightSection | undefined {
+  const usable = (section: InsightSection) => withoutRelations(section.body).trim().length > 0;
+  const actions = insight.sections
+    .filter((section) => section.role === "action" && usable(section))
+    .map((section, order) => ({ section, order, rank: ruleRank(section.heading) }))
+    .sort((a, b) => a.rank - b.rank || a.order - b.order);
+  if (actions[0]) return actions[0].section;
+  return insight.sections.find((section) => (section.role === "structure" || section.role === "narrative")
+    && /边界|版本|追责|标准|原则|模板|提醒|清单/.test(section.heading)
+    && !/反例|counterexample/i.test(section.heading) && usable(section));
+}
+
+/** 「现在的做法」/「在哪里打断」/「操作规则」/「行动规则」：取这条判断最像行动指引的那一小节。 */
+export function insightRule(insight: Insight): InsightRule | undefined {
+  const section = ruleSectionOf(insight);
+  if (!section) return undefined;
+  const body = withoutRelations(section.body).trim();
+  return body ? { heading: section.heading, body } : undefined;
+}
+
+/** 主线自己没有写做法时，退到它牵着的线索里最先给出的做法。 */
+export function insightLineRule(insight: Insight, clues: Insight[]): InsightRule | undefined {
+  const own = insightRule(insight);
+  if (own) return own;
+  for (const clue of clues) {
+    const rule = insightRule(clue);
+    if (rule) return rule;
+  }
   return undefined;
 }
 
-/** 记下的那一条只在回到这一页时用一次。 */
-export function clearReading(): void {
-  try { sessionStorage.removeItem(readingKey); } catch { /* 没有可用的存储。 */ }
+export function ruleLabel(kind: Exclude<InsightKind, "line">): string {
+  return tr(kind === "cycle" ? "在这里打断" : kind === "system" ? "操作规则" : "行动规则");
+}
+
+function splitTableRow(line: string): string[] {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, "|").trim());
+}
+
+function tableRows(body: string): Array<{ label: string; text: string }> | undefined {
+  const lines = body.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("|"));
+  if (lines.length < 3) return undefined;
+  const header = splitTableRow(lines[0]!);
+  if (header.length < 2 || !/^[|\s:-]+$/.test(lines[1]!)) return undefined;
+  const rows = lines.slice(2).map(splitTableRow).filter((cells) => cells.some(Boolean));
+  if (rows.length < 2) return undefined;
+  return rows.map((cells) => {
+    const label = plainInsightText(cells[0] ?? "");
+    const text = cells.slice(1).map((cell, at) => {
+      const value = plainInsightText(cell);
+      if (!value) return "";
+      const column = plainInsightText(header[at + 1] ?? "");
+      return column ? `${column}：${value}` : value;
+    }).filter(Boolean).join("；");
+    return { label: label || "", text: text || label };
+  }).filter((row) => row.label || row.text);
+}
+
+export type InsightStage = { label: string; text: string };
+
+/** 主线下面的「它是怎么走过来的」：叙述与结构小节各成一步；成表的演化按行展开。 */
+export function insightStages(insight: Insight): InsightStage[] {
+  const filled = filledShape(insight);
+  if (filled) {
+    return filled.journey.map((block, index) => ({
+      label: filled.journey.length > 1 ? String(index + 1).padStart(2, "0") : tr("来路"),
+      text: plainInsightText(block),
+    }));
+  }
+  const rule = ruleSectionOf(insight);
+  const stages: InsightStage[] = [];
+  for (const section of insight.sections) {
+    if (section === insight.lead || section === rule) continue;
+    if (section.role === "links" || section.role === "evidence" || section.role === "action" || section.role === "verdict") continue;
+    const body = withoutRelations(section.body).trim();
+    if (!body) continue;
+    const rows = tableRows(body);
+    if (rows) {
+      for (const row of rows) stages.push({ label: row.label, text: row.text });
+      continue;
+    }
+    const text = firstPoint(body, 90) || plainInsightText(body);
+    if (text) stages.push({ label: section.heading, text });
+  }
+  return stages;
+}
+
+export type InsightDetail = { heading: string; body: string };
+
+/** 主线卡里默认收起的「更多细节」：正文里没有在阶段、做法和依据里显示的完整小节。 */
+export function insightLineDetails(insight: Insight): InsightDetail[] {
+  const filled = filledShape(insight);
+  if (filled) return filled.rest.length ? [{ heading: "", body: filled.rest.join("\n\n") }] : [];
+  const rule = ruleSectionOf(insight);
+  const details: InsightDetail[] = [];
+  for (const section of insight.sections) {
+    if (section === rule || section.role === "links") continue;
+    const body = withoutRelations(section.body).trim();
+    if (!body) continue;
+    if (section.role === "evidence") {
+      if (!bareLinkList(body)) details.push({ heading: section.heading, body });
+      continue;
+    }
+    if (section === insight.lead) {
+      const rest = paragraphs(body).slice(1).join("\n\n").trim();
+      if (rest) details.push({ heading: section.heading, body: rest });
+      continue;
+    }
+    if (section.role === "action" || section.role === "verdict") {
+      details.push({ heading: section.heading, body });
+      continue;
+    }
+    if (!tableRows(body)) details.push({ heading: section.heading, body });
+  }
+  return details;
+}
+
+/** 线索卡里默认收起的「更多细节」：除了一句结论和做法之外的完整小节。 */
+export function insightClueDetails(insight: Insight): InsightDetail[] {
+  const filled = filledShape(insight);
+  if (filled) return filled.others.length ? [{ heading: "", body: filled.others.join("\n\n") }] : [];
+  const rule = ruleSectionOf(insight);
+  const summary = insight.lead ?? insight.sections[0];
+  const details: InsightDetail[] = [];
+  for (const section of insight.sections) {
+    if (section === rule || section.role === "links") continue;
+    const body = withoutRelations(section.body).trim();
+    if (!body) continue;
+    if (section === summary) {
+      const rest = paragraphs(body).slice(1).join("\n\n").trim();
+      if (rest) details.push({ heading: section.heading, body: rest });
+      continue;
+    }
+    details.push({ heading: section.heading, body });
+  }
+  return details;
+}
+
+/** 主线卡「依据」里的条目：优先证据小节引到的页面，没有证据小节时用全部非判断页面。 */
+export function insightEvidence(insight: Insight): InsightSource[] {
+  return insight.evidenceSources.length ? insight.evidenceSources : insight.sources;
+}
+
+/** 页面在链接旁边写的一句话，当作依据条目的说明。 */
+export function sourceNote(insight: Insight, source: InsightSource): string {
+  for (const section of insight.sections) {
+    for (const match of section.body.matchAll(pageLink)) {
+      if (pageIdFromHref(match[2]!) !== source.id) continue;
+      const after = section.body.slice((match.index ?? 0) + match[0].length);
+      const sentence = after.split(/[。；;！？!?\n]/)[0]!.trim();
+      if (!sentence || /^(?:和|与|及|·|、|，|,|\/)/.test(sentence)) continue;
+      const note = plainInsightText(sentence).replace(/^[：:，,、\s]+/, "").replace(/[。.；;：:]$/, "").trim();
+      if (note) return note;
+    }
+  }
+  return "";
+}
+
+/** 线索卡「接着往里读」：它链到的其他线索，排除自己和这一条路径上的祖先，免得绕回原地。 */
+export function nestedInsights(insight: Insight, model: InsightModel, ancestors: ReadonlySet<string>): Insight[] {
+  const seen = new Set<string>([insight.id, ...ancestors]);
+  const found: Insight[] = [];
+  for (const kind of ATTACHED_KINDS) {
+    for (const id of insight.links[kind]) {
+      if (seen.has(id)) continue;
+      const target = model.byId.get(id);
+      if (!target || target.kind === "line") continue;
+      seen.add(id);
+      found.push(target);
+    }
+  }
+  return found;
+}
+
+/** 知识库总入口页里的「当前最高判断」第一段，没有就返回空串。 */
+export function overviewGist(markdown: string | undefined): string {
+  if (!markdown) return "";
+  const lines = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").split(/\r?\n/);
+  const body: string[] = [];
+  let inside = false;
+  for (const line of lines) {
+    const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      if (inside) break;
+      if (heading[1]!.length === 2 && /当前最高判断|最高判断|一句话结论|Current highest judgment|Highest judgment/i.test(heading[2]!)) inside = true;
+      continue;
+    }
+    if (inside) body.push(line);
+  }
+  const text = paragraphs(body.join("\n").trim())[0];
+  return text ? plainKeepingBold(text) : "";
+}
+
+/** 没有总入口判断时，用主线标题连成页面顶部的那一句归纳。 */
+export function fallbackGist(lines: Insight[]): string {
+  const titles = lines.map((line) => `**${line.title}**`);
+  if (titles.length === 0) return "";
+  if (titles.length === 1) return tr("这条主线是：${title}。", { title: titles[0]! });
+  return tr("这 ${count} 条主线连成一条路：${titles}。", { count: titles.length, titles: titles.join(tr("、")) });
+}
+
+export function insightGist(markdown: string | undefined, lines: Insight[]): string {
+  return overviewGist(markdown) || fallbackGist(lines);
 }
