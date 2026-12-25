@@ -218,6 +218,41 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Trail notebook"].waitForExistence(timeout: 10)); XCTAssertTrue(app.staticTexts["匿名测试知识库"].exists)
         app.buttons["完成"].firstMatch.tap()
     }
+    func testCreatingALibraryFromThePickerReturnsToTheNewLibrary() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["选择知识库"].waitForExistence(timeout: 20)); app.buttons["选择知识库"].tap()
+        XCTAssertTrue(app.buttons["libraries-create"].waitForExistence(timeout: 10)); app.buttons["libraries-create"].tap()
+        let name = app.textFields["new-library-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Pocket notes")
+        app.buttons["new-library-create"].tap()
+        XCTAssertTrue(app.navigationBars["新建知识库"].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["选择知识库"].waitForExistence(timeout: 10)); XCTAssertTrue(app.buttons["选择知识库"].isHittable)
+        app.buttons["选择知识库"].tap()
+        XCTAssertTrue(app.staticTexts["Pocket notes"].waitForExistence(timeout: 10))
+        app.buttons["完成"].firstMatch.tap()
+    }
+    func testANewLibraryTakesAVoiceNoteFromWelcomeToTheRecordsList() {
+        let app = launch("new-life-" + UUID().uuidString.lowercased(), speech: true, onboarded: false)
+        XCTAssertTrue(app.buttons["welcome-create-library"].waitForExistence(timeout: 20)); app.buttons["welcome-create-library"].tap()
+        let name = app.textFields["new-library-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("生活记录")
+        app.buttons["new-library-create"].tap()
+        XCTAssertTrue(app.textViews["此刻发生了什么"].waitForExistence(timeout: 20))
+        app.buttons["选择知识库"].tap()
+        XCTAssertTrue(app.staticTexts["生活记录"].waitForExistence(timeout: 10))
+        app.buttons["完成"].firstMatch.tap()
+        app.buttons["central-capture-button"].tap()
+        let transcript = app.textViews["实时识别文字，可修改"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 15)); contains(transcript, "simulated for acceptance")
+        app.buttons.matching(NSPredicate(format: "label == %@", "完成")).firstMatch.tap()
+        let editor = app.textViews["记录正文"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15)); contains(editor, "simulated for acceptance")
+        app.buttons["writing-save"].tap()
+        XCTAssertTrue(app.textViews["此刻发生了什么"].waitForExistence(timeout: 15))
+        app.buttons["tab-records"].tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "record-原文 ")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+    }
     func testAKnowledgeBaseMadeWithoutICloudStaysOnThisPhoneUntilItMovesToICloud() {
         let fixture = "device-" + UUID().uuidString.lowercased(), text = "Kept on this phone before the move"
         var app = launch(fixture, cloud: "off")

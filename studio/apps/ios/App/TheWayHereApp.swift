@@ -83,7 +83,7 @@ struct MobileShell: View {
         .onChange(of: model.active?.id) { _, _ in captureMenu = false }
         .overlay { if captureMenu { CaptureQuickMenu(selected: captureSelection, choose: choose, close: { captureMenu = false }).onPreferenceChange(CaptureActionFrames.self) { captureFrames = $0 }.transition(.opacity) } }
         .overlay(alignment: .bottom) { if let undo = model.recordingUndo { HStack { Text("语音已加入草稿"); Button("撤销") { model.perform { try await model.undoRecording() } } }.font(.footnote).padding(12).background(.regularMaterial, in: Capsule()).padding(.bottom, 70).task(id: undo.expires) { try? await Task.sleep(for: .seconds(3)); if model.recordingUndo?.expires == undo.expires { model.recordingUndo = nil } } } }
-        .overlay(alignment: .top) { if let message = model.message { Text(MobileL10n.text(message)).font(.footnote).padding(12).background(Theme.pale, in: Capsule()).padding().onTapGesture { model.message = nil }.task(id: message) { try? await Task.sleep(for: .seconds(4)); if model.message == message { model.message = nil } } } }
+        .overlay(alignment: .top) { if let message = model.message { Text(MobileL10n.text(message)).font(.footnote).padding(12).background(Theme.pale, in: Capsule()).padding(.horizontal).padding(.top, 52).onTapGesture { model.message = nil }.task(id: message) { try? await Task.sleep(for: .seconds(4)); if model.message == message { model.message = nil } } } }
     }
     private var recordingActive: Bool { model.presented == .recording || LiveCapture.activity != nil }
     private var showGlobalStatus: Bool { !model.online || model.quotaExceeded }
@@ -194,6 +194,7 @@ struct LibraryConnectionView: View {
 struct NewLibraryView: View {
     @EnvironmentObject private var model: AppModel
     var finishesOnboarding = false
+    var onCreated: (() -> Void)?
     @State private var name = ""
     @State private var creating = false
     private var onThisPhone: Bool { model.container == nil }
@@ -218,7 +219,7 @@ struct NewLibraryView: View {
         guard !creating else { return }; creating = true
         Task {
             defer { creating = false }
-            do { try await model.createLibrary(named: name); if finishesOnboarding { model.finishOnboarding() } } catch { model.error = error.localizedDescription }
+            do { try await model.createLibrary(named: name); if finishesOnboarding { model.finishOnboarding() } else { onCreated?() } } catch { model.error = error.localizedDescription }
         }
     }
 }
@@ -240,7 +241,7 @@ struct LibrariesView: View {
             if model.container == nil { Text("尚未连接 iCloud。请在系统设置里登录，并为 The Way Here 开启 iCloud Drive。").font(.footnote).foregroundStyle(Theme.orange) }
             if model.container != nil && model.libraries.isEmpty { Text("还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
-            NavigationLink("新建知识库") { NewLibraryView() }.accessibilityIdentifier("libraries-create")
+            NavigationLink("新建知识库") { NewLibraryView(onCreated: { dismiss() }) }.accessibilityIdentifier("libraries-create")
             NavigationLink("连接说明") { LibraryConnectionView() }
             Button("重新查找") { model.perform { try await model.discover() } }
         }.navigationTitle("选择知识库").toolbar { Button("完成") { dismiss() } }.presentationDetents([.medium, .large]).accessibilityElement(children: .contain)
