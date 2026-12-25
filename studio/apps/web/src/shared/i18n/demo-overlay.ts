@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { AppLocale } from "./locale";
 import { translate, translateInterpolated, useActiveLibraryId, useI18n } from "./locale";
 import { demoEnglishDocument, demoEnglishHeading, demoEnglishSections, demoListExcerpt, type DemoBodyLink } from "./demo-body";
@@ -135,10 +136,11 @@ export function demoPathTooltip(libraryId: string | null | undefined, locale: Ap
   }).join("/");
 }
 
+/** 这组函数只随知识库和语言变。返回同一个对象，把它放进依赖的缓存和 memo 才不会被每次渲染冲掉。 */
 export function useDemoLabels() {
   const libraryId = useActiveLibraryId();
   const { locale } = useI18n();
-  return {
+  return useMemo(() => ({
     libraryId,
     locale,
     title: (value: string) => demoTitleLabel(libraryId, locale, value),
@@ -156,5 +158,5 @@ export function useDemoLabels() {
     tag: (value: string) => demoTagLabel(libraryId, locale, value),
     libraryName: (id: string | null | undefined, name: string) => demoLibraryLabel(id, locale, name),
     englishDocument: (relativePath: string, fileMarkdown: string, links?: DemoBodyLink[]) => demoEnglishDocument(libraryId, locale, relativePath, fileMarkdown, links),
-  };
+  }), [libraryId, locale]);
 }

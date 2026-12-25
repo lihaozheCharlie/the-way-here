@@ -162,39 +162,41 @@ validation:
   }
   record('personal lines, cycles, systems and mental models share document browser geometry and navigation');
 
-  // 理解自己是一条线索长卷：点开就地读，顺着线索读不离开这一页，只有「打开完整原文」会走。
   await go('/insights');
   const readThread = page.getByRole('button', { name: '读这条主线', exact: true });
   await expect(readThread.first()).toBeVisible();
-  const firstChapter = page.getByRole('article').filter({ has: page.getByRole('button', { name: '读这条主线', exact: true }) }).first();
-  const chapterTitle = (await firstChapter.getByRole('heading', { level: 2 }).textContent()).trim();
-  // 展开后摘要按钮会换成阅读视图，所以按章节名（aria-labelledby）认这一章。
-  const chapter = page.getByRole('article', { name: chapterTitle, exact: true });
+  const chapter = page.locator('.insights-chapter').first();
+  const chapterTitle = (await chapter.getByRole('heading', { level: 2 }).textContent()).trim();
   const insightsUrl = page.url();
+  // 指着线索出预览卡，没在读别的时 Esc 收掉它。
+  await page.locator('.insights-chapter .insights-sat-card, .insights-chapter .insights-chip').first().hover();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.mouse.move(0, 0);
   await chapter.getByRole('button', { name: '读这条主线', exact: true }).click();
   await expect(chapter.getByRole('heading', { level: 3, name: chapterTitle })).toBeVisible();
-  await expect(chapter.getByRole('button', { name: '‹ 收起' })).toBeVisible();
+  await expect(chapter.getByRole('button', { name: '收起', exact: true })).toBeVisible();
   expect(page.url()).toBe(insightsUrl);
   await chapter.getByRole('heading', { name: '牵着谁', exact: true }).locator('..').getByRole('button').first().hover();
   await expect(page.getByRole('tooltip')).toBeVisible();
   await chapter.getByRole('heading', { name: '牵着谁', exact: true }).locator('..').getByRole('button').first().click();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(chapter.getByRole('heading', { level: 3 }).first()).not.toHaveText(chapterTitle);
-  await expect(chapter.getByRole('button', { name: '‹ 收起' }).locator('..')).toContainText(chapterTitle);
+  await expect(chapter.getByRole('button', { name: '收起', exact: true }).locator('..')).toContainText(chapterTitle);
   await chapter.getByText('证据', { exact: true }).first().click();
   await chapter.locator('.insights-sources').getByRole('button').first().click();
   await expect(page.getByRole('dialog', { name: '文件预览' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(chapter.getByRole('button', { name: '‹ 收起' })).toBeVisible();
+  await expect(chapter.getByRole('button', { name: '收起', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: '‹ 收起' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '收起', exact: true })).toHaveCount(0);
   await expect(chapter.getByRole('button', { name: '读这条主线', exact: true })).toBeFocused();
   const leftover = page.locator('.insights-leftover-card.is-open');
   await page.getByRole('button', { name: /读这一条/ }).first().click();
-  await expect(leftover.getByRole('button', { name: '‹ 收起' })).toBeVisible();
+  await expect(leftover.getByRole('button', { name: '收起', exact: true })).toBeVisible();
   expect(page.url()).toBe(insightsUrl);
-  // 只有「打开完整原文」离开这一页。
   await leftover.getByRole('link', { name: /打开完整原文/ }).click();
   if (/\/mental-models\?model=/.test(page.url())) {
     // 旧库的模型共用一页总览，模型页上没有返回按钮，回去的路是一直亮着的「理解自己」。
@@ -202,13 +204,17 @@ validation:
     await expect(page).toHaveURL(/\/insights$/);
     await expect(readThread.first()).toBeVisible();
   } else {
-    // 一页一条判断的去这一篇的阅读器，它带着回来的路；回来时接着读离开前的那一条。
     await expect(page).toHaveURL(/\/page\/wiki\//);
+    // 一页一条判断的走阅读器。浏览器的返回、阅读器自己的返回，回来都接着读离开前的那一条。
+    await page.goBack();
+    await expect(page).toHaveURL(/\/insights$/);
+    await expect(leftover.getByRole('button', { name: '收起', exact: true })).toBeVisible();
+    await leftover.getByRole('link', { name: /打开完整原文/ }).click();
     await page.getByRole('button', { name: /返回理解自己/ }).click();
     await expect(page).toHaveURL(/\/insights$/);
-    await expect(leftover.getByRole('button', { name: '‹ 收起' })).toBeVisible();
+    await expect(leftover.getByRole('button', { name: '收起', exact: true })).toBeVisible();
   }
-  record('understanding yourself reads threads and their clues in place, with one way out to the full page');
+  record('understanding yourself reads threads and their clues in place, peeks on hover, and picks the reading back up after the browser goes back');
 
   await go('/');
   await page.getByRole('button', { name: '搜索与命令', exact: true }).click();

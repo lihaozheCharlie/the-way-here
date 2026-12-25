@@ -1,5 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { SectionedPageView, StructuredCard, WikiPage, WikiPageSummary } from "@the-way-here/shared";
 import { api } from "../../api";
 import { markdownWithoutFrontmatter } from "../../shared/document-model";
@@ -10,7 +9,7 @@ import { useDismissLayer } from "../../shared/use-dismiss-layer";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { ReadOnlyPageDialog } from "../knowledge/ReadOnlyPageDialog";
 import { Empty, Loading } from "../../shared/ui";
-import { buildInsightModel, clearReading, INSIGHT_KINDS, kindName, kindQuestion, presentInsightCards, spanPosition, stageReading, storedReading, type Insight, type InsightKind, type InsightModel, type Reading } from "./insights-model";
+import { ATTACHED_KINDS, buildInsightModel, clearReading, INSIGHT_KINDS, kindName, kindQuestion, presentInsightCards, spanPosition, stageReading, storedReading, type Insight, type InsightKind, type InsightModel, type Reading } from "./insights-model";
 import { ClueButton, cycleFlowLine, InsightPeek, InsightReading, insightCount, KindIcon, KindTag, sizeText, type OpenInsight } from "./InsightReading";
 
 export function GrowthHub({ revision }: { revision: number }) {
@@ -20,17 +19,17 @@ export function GrowthHub({ revision }: { revision: number }) {
   const systems = useApi<StructuredCard[]>("/api/views/cards/systems", revision);
   const modelCards = useApi<StructuredCard[]>("/api/views/cards/mental-models", revision);
   const legacyModels = useApi<SectionedPageView>("/api/views/mental-models", revision);
-  // 页面索引只用来取起止日期和更新时间：它失败不挡页面，只是不显示日期。
   const pages = useApi<WikiPageSummary[]>("/api/pages?sources=false", revision);
   const sources: Array<[InsightKind, typeof lines]> = [["line", lines], ["cycle", cycles], ["system", systems], ["model", modelCards]];
   const failed = sources.find(([, source]) => source.error);
   const loading = pages.loading || legacyModels.loading || sources.some(([, source]) => source.loading);
   const cards = useMemo(() => presentInsightCards({ lines: lines.data, cycles: cycles.data, systems: systems.data, modelCards: modelCards.data, legacyModels: legacyModels.data, pages: pages.data, demo }), [lines.data, cycles.data, systems.data, modelCards.data, legacyModels.data, pages.data, demo]);
+  // 卡片只带按「##」切出来的小节。没有小节的页（只有一个标题的模型页、没分小节的循环）要从整页里取正文。
   const whole = useWholePages(cards ? [...cards.line, ...cards.cycle, ...cards.system, ...cards.model].filter((card) => !card.sections.length).map((card) => card.id) : [], revision);
   const model = useMemo(() => {
     if (!cards || !whole) return undefined;
-    // 没有「##」小节的页面，卡片只带一段摘录，正文和链接只在整个页面里：把整页正文当成一节。
-    const fill = (card: StructuredCard): StructuredCard => {
+    // 旧库的模型卡片 id 是小节标题，不等于页面地址；会走到这里来补正文的，只有 id 就是页面地址的卡片。
+    const fill = <T extends StructuredCard>(card: T): T => {
       const page = whole.get(card.id);
       if (card.sections.length || !page) return card;
       const body = markdownWithoutFrontmatter(demo.englishDocument(page.relativePath, page.markdown, page.outgoingLinks) ?? page.renderedMarkdown).replace(/^\s*#\s+.+(?:\n|$)/, "").trim();
@@ -44,38 +43,54 @@ export function GrowthHub({ revision }: { revision: number }) {
 }
 
 const noPages = new Map<string, WikiPage>();
+type WholePages = { pages: Map<string, WikiPage>; tried: Set<string> };
 
-/** 页面索引里没有「##」小节的判断页，正文和链接只在整个页面里：单独把这几页取回来。没取完时返回 undefined，页面接着等。 */
+/** 没小节的页面的整页内容。取过的页一直留着，刷新和新出现这样的页都不清空，否则页面会退回加载态、把正在读的位置冲掉；
+ *  只有第一批还没到时返回 undefined。某个页面取失败了就不带它，照常用卡片自带的摘要。 */
 function useWholePages(ids: string[], revision: number): Map<string, WikiPage> | undefined {
   const key = ids.join("\n");
-  const [loaded, setLoaded] = useState<{ key: string; pages: Map<string, WikiPage> }>();
+  const [loaded, setLoaded] = useState<WholePages>();
   useEffect(() => {
     const wanted = key ? key.split("\n") : [];
     if (!wanted.length) return;
     let active = true;
     const controller = new AbortController();
     void Promise.all(wanted.map((id) => api<WikiPage>(apiPageHref(id), { signal: controller.signal }).then((page) => [id, page] as const).catch(() => null)))
-      .then((results) => { if (active) setLoaded({ key, pages: new Map(results.filter((item): item is readonly [string, WikiPage] => item !== null)) }); });
+      .then((results) => {
+        if (!active) return;
+        const fetched = results.filter((item): item is readonly [string, WikiPage] => item !== null);
+        setLoaded((prev) => ({ pages: new Map([...prev?.pages ?? [], ...fetched]), tried: new Set([...prev?.tried ?? [], ...wanted]) }));
+      });
     return () => { active = false; controller.abort(); };
   }, [key, revision]);
-  return key ? (loaded?.key === key ? loaded.pages : undefined) : noPages;
+  return useMemo(() => {
+    if (!key) return noPages;
+    return loaded ? new Map(key.split("\n").flatMap((id) => { const page = loaded.pages.get(id); return page ? [[id, page] as const] : []; })) : undefined;
+  }, [loaded, key]);
 }
 
 const calm = (): ScrollBehavior => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-// 收起后摘要重新画过，按下过的那个按钮按记号找回：要么是展开按钮，要么是一枚线索。
-function returnTo(host: HTMLElement | undefined, mark: string): HTMLElement | null {
+/** 收起后焦点回到哪里：打开它的那一章（或小卡）里的某个按钮，或者读之前指着的那条线索。 */
+type Mark = "title" | "verdict" | "read";
+type Opener = { host: string; mark: Mark } | { host: string; clue: string };
+
+const openerFor = (host: string, trigger: HTMLElement): Opener =>
+  trigger.dataset.insightsClue ? { host, clue: trigger.dataset.insightsClue } : { host, mark: trigger.dataset.insightOpen === "title" || trigger.dataset.insightOpen === "verdict" ? trigger.dataset.insightOpen : "read" };
+
+function returnTo(host: HTMLElement | undefined, opener: Opener): HTMLElement | null {
   if (!host) return null;
-  const clue = mark.startsWith("clue:") ? mark.slice(5) : "";
-  return clue ? host.querySelector<HTMLElement>(`[data-insights-clue="${clue.replace(/"/g, '\\"')}"]`) : host.querySelector<HTMLElement>(`[data-insight-open="${mark}"]`);
+  return "clue" in opener
+    ? host.querySelector<HTMLElement>(`[data-insights-clue="${opener.clue.replace(/"/g, '\\"')}"]`)
+    : host.querySelector<HTMLElement>(`[data-insight-open="${opener.mark}"]`);
 }
 
 const clueOf = (target: EventTarget | null) => (target as HTMLElement | null)?.closest<HTMLElement>("[data-insights-clue]") ?? null;
 
-/** 多出来的线索收成「还有 N 个」，null 的位置就是收起来的那一条。 */
-function shorten<T>(ids: T[], limit: number): Array<T | null> {
-  return ids.length > limit ? [...ids.slice(0, limit), null] : ids;
-}
+/** 浏览器只在焦点来自键盘时让 :focus-visible 成立，鼠标点出来的焦点不算。 */
+const focusVisible = (element: HTMLElement) => {
+  try { return element.matches(":focus-visible"); } catch { return true; /* 不认这个选择器的浏览器里，焦点来了就弹。 */ }
+};
 
 function SpanBar({ insight, span, years = false }: { insight: Insight; span: { from: number; to: number }; years?: boolean }) {
   if (!insight.start || !insight.end) return null;
@@ -89,12 +104,13 @@ function SpanBar({ insight, span, years = false }: { insight: Insight; span: { f
 /** 一章下面挂的三组线索：谁、叫什么、先露几条。 */
 export const chapterClues: ReadonlyArray<readonly [InsightKind, string, number]> = [["system", "落在", 3], ["model", "能用", 3], ["line", "相邻", 4]];
 
-function Chapter({ line, index, model, reading, registerHost, onOpen }: { line: Insight; index: number; model: InsightModel; reading: ReactNode; registerHost: (id: string, node: HTMLElement | null) => void; onOpen: OpenInsight }) {
+const Chapter = memo(function Chapter({ line, index, model, reading, registerHost, onOpen }: { line: Insight; index: number; model: InsightModel; reading: ReactNode; registerHost: (id: string, node: HTMLElement | null) => void; onOpen: OpenInsight }) {
   const ref = useCallback((node: HTMLElement | null) => registerHost(line.id, node), [line.id, registerHost]);
   const region = `insights-chapter-read-${index}`;
   const open = Boolean(reading);
   const expand = (event: ReactMouseEvent<HTMLButtonElement>) => onOpen(line.id, event.currentTarget);
   const expanded = { "aria-expanded": open, "aria-controls": open ? region : undefined };
+  // 结论按钮和标题、「读这条主线」打开的是同一处，就不占 Tab 的位置：键盘从后两处进。
   return <article className={`insights-chapter insights-kind-line${open ? " is-open" : ""}`} data-insight-host={line.id} ref={ref} aria-labelledby={`insights-chapter-title-${index}`}>
     <div className="insights-chapter-head">
       <span className="insights-chapter-no">{String(index + 1).padStart(2, "0")}</span>
@@ -103,14 +119,14 @@ function Chapter({ line, index, model, reading, registerHost, onOpen }: { line: 
       {open ? null : <SpanBar insight={line} span={model.span} years />}
     </div>
     {reading ? <div className="insights-host-read" id={region}>{reading}</div> : <>
-      <button type="button" className="insights-chapter-verdict" onClick={expand} {...expanded} data-insight-open="verdict"><span>{line.verdict || tr("这条主线还没有形成独立的核心判断。")}</span></button>
+      <button type="button" className="insights-chapter-verdict" tabIndex={-1} onClick={expand} {...expanded} data-insight-open="verdict"><span>{line.verdict || tr("这条主线还没有形成独立的核心判断。")}</span></button>
       {line.links.cycle.length ? <div className="insights-sat">
-        {shorten(line.links.cycle, 2).map((id) => {
-          if (!id) return <ClueButton key="more" more insight={model.byId.get(line.links.cycle[2]!)!} onOpen={onOpen}>{tr(line.links.cycle.length - 2 === 1 ? "还有 1 个循环" : "还有 ${count} 个循环", { count: line.links.cycle.length - 2 })}</ClueButton>;
+        {line.links.cycle.slice(0, 2).map((id) => {
           const cycle = model.byId.get(id)!;
           const flow = cycleFlowLine(cycle);
           return <button type="button" className="insights-sat-card insights-kind-cycle" key={id} data-insights-clue={id} onClick={(event) => onOpen(id, event.currentTarget)}><KindIcon kind="cycle" /><b>{cycle.title}</b>{flow ? <small>{flow}</small> : null}</button>;
         })}
+        {line.links.cycle.length > 2 ? <ClueButton more insight={model.byId.get(line.links.cycle[2]!)!} onOpen={onOpen}>{tr(line.links.cycle.length - 2 === 1 ? "还有 1 个循环" : "还有 ${count} 个循环", { count: line.links.cycle.length - 2 })}</ClueButton> : null}
       </div> : null}
       <div className="insights-chapter-chips">
         {chapterClues.map(([kind, label, limit]) => {
@@ -129,9 +145,9 @@ function Chapter({ line, index, model, reading, registerHost, onOpen }: { line: 
       </div>
     </>}
   </article>;
-}
+});
 
-function LeftoverCard({ insight, index, reading, registerHost, onOpen }: { insight: Insight; index: number; reading: ReactNode; registerHost: (id: string, node: HTMLElement | null) => void; onOpen: OpenInsight }) {
+const LeftoverCard = memo(function LeftoverCard({ insight, index, reading, registerHost, onOpen }: { insight: Insight; index: number; reading: ReactNode; registerHost: (id: string, node: HTMLElement | null) => void; onOpen: OpenInsight }) {
   const ref = useCallback((node: HTMLElement | null) => registerHost(insight.id, node), [insight.id, registerHost]);
   const region = `insights-leftover-read-${index}`;
   const open = Boolean(reading);
@@ -142,83 +158,83 @@ function LeftoverCard({ insight, index, reading, registerHost, onOpen }: { insig
     {reading ? <div className="insights-host-read" id={region}>{reading}</div> : <>
       <div className="insights-kind-row"><KindTag kind={insight.kind} />{insight.updatedAt ? <span className="insights-meta">{tr("${date} 更新", { date: insight.updatedAt.slice(5) })}</span> : null}</div>
       <h3 className="insights-leftover-title" id={`insights-leftover-title-${index}`}><button type="button" onClick={expand} {...expanded} data-insight-open="title">{insight.title}</button></h3>
-      {insight.verdict ? <button type="button" className="insights-leftover-verdict" onClick={expand} {...expanded} data-insight-open="verdict"><span>{insight.verdict}</span></button> : null}
+      {insight.verdict ? <button type="button" className="insights-leftover-verdict" tabIndex={-1} onClick={expand} {...expanded} data-insight-open="verdict"><span>{insight.verdict}</span></button> : null}
       {flow ? <small className="insights-leftover-flow">{flow}</small> : null}
-      <div><button type="button" className="insights-btn insights-btn--text" onClick={expand} {...expanded} data-insight-open="read">{tr("读这一条")} ›</button></div>
+      <div><button type="button" className="insights-btn insights-btn--text" onClick={expand} {...expanded} data-insight-open="read">{tr("读这一条")} <span aria-hidden="true">›</span></button></div>
     </>}
   </article>;
-}
+});
 
 function InsightScroll({ model, revision }: { model: InsightModel; revision: number }) {
-  // 从完整原文回到这一页时，接着读离开前读的那一条。
   const [reading, setReading] = useState<Reading | null>(() => storedReading() ?? null);
   const [peek, setPeek] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const hosts = useRef(new Map<string, HTMLElement>());
   const title = useRef<HTMLHeadingElement>(null);
-  // 展开时按下的那个按钮，收起时焦点回到它身上。
-  const opener = useRef<{ host: string; button: string } | null>(reading ? { host: reading.host, button: "read" } : null);
-  // 收起之后要做的事：章节回到视口顶部，焦点回到当时按下的按钮。摘要重新画过才能找，所以等提交以后再做。
-  const closing = useRef<{ host: string; button: string } | null>(null);
+  // 读着的这一条还要在、读它的那一章（或小卡）也还要在才算数：刷新后哪一个没了，就当没在读。
+  const current = reading && model.byId.has(reading.id) && model.hosts.has(reading.host) ? reading : null;
+  const readingInsight = current ? model.byId.get(current.id) : undefined;
+  const peekInsight = peek ? model.byId.get(peek.id) : undefined;
+  // 从哪里打开的，只在开始读另一张卡里的内容时记一次。
+  const opener = useRef<Opener | null>(current ? { host: current.host, mark: "read" } : null);
+  const closing = useRef<Opener | null>(null);
   const registerHost = useCallback((id: string, node: HTMLElement | null) => {
     if (node) hosts.current.set(id, node);
     else hosts.current.delete(id);
   }, []);
-  // 数据刷新后正在读的那一条可能没了，这时按没展开处理。
-  const current = reading && model.byId.has(reading.id) && model.byId.has(reading.host) ? reading : null;
-  const readingInsight = current ? model.byId.get(current.id) : undefined;
-  const peekInsight = peek ? model.byId.get(peek.id) : undefined;
 
-  // 记下的那一条只用一次。
   useEffect(clearReading, []);
 
-  // 下面几个回调交给读着的正文，指到线索上出预览卡时它们不能变，正文才不用重画。
   const open = useCallback<OpenInsight>((id, trigger) => {
     if (!model.byId.has(id)) return;
-    // 在展开着的正文里顺着线索走，留在原处；点别处的线索或章名，就在点到的这一章或这张小卡里读，原先展开的收起。
     const clicked = trigger.closest<HTMLElement>("[data-insight-host]")?.dataset.insightHost;
-    const host = (reading && clicked === reading.host ? reading.host : clicked) ?? (model.leftover.some((item) => item.id === id) ? id : model.lines[0]?.id);
+    const host = clicked ?? (model.leftover.some((item) => item.id === id) ? id : model.lines[0]?.id);
     if (!host) return;
-    // 换了卡，或者刚从没展开到展开：记下这次按的是哪个按钮，收起时把焦点还给它。
-    if (!reading || reading.host !== host) opener.current = { host, button: trigger.dataset.insightsClue ? `clue:${trigger.dataset.insightsClue}` : (trigger.dataset.insightOpen ?? "read") };
+    if (!current || current.host !== host) opener.current = openerFor(host, trigger);
     setPeek(null);
     setReading({ id, host });
-  }, [model, reading]);
+  }, [model, current]);
   const close = useCallback(() => {
-    closing.current = reading ? opener.current : null;
+    closing.current = current ? opener.current : null;
     opener.current = null;
     setPeek(null);
     setReading(null);
-  }, [reading]);
+  }, [current]);
   const step = useCallback((delta: number) => {
-    if (!reading || !readingInsight) return;
+    if (!current || !readingInsight) return;
     const siblings = model.ofKind[readingInsight.kind];
     const next = siblings[siblings.findIndex((item) => item.id === readingInsight.id) + delta];
     if (!next) return;
-    // 换到另一条主线时，宿主也换成那一章。
-    setReading({ id: next.id, host: next.kind === "line" ? next.id : reading.host });
-  }, [reading, readingInsight, model]);
-  const leave = useCallback(() => { if (reading) stageReading(reading); }, [reading]);
+    // 主线一条就是一章：翻到别章去了，收起时回到那一章，不是最开始打开的那章。
+    if (next.kind === "line" && next.id !== current.host) opener.current = { host: next.id, mark: "read" };
+    setReading({ id: next.id, host: next.kind === "line" ? next.id : current.host });
+  }, [model, current, readingInsight]);
+  const leave = useCallback(() => { if (current) stageReading(current); }, [current]);
   const jump = (id: string) => hosts.current.get(id)?.scrollIntoView({ block: "start", behavior: calm() });
 
+  const shown = useRef<Reading | null>(null);
   useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = current;
     if (current) {
-      // 展开后章节滚到视口顶部，焦点移到正文标题上。
       hosts.current.get(current.host)?.scrollIntoView({ block: "start", behavior: calm() });
       title.current?.focus({ preventScroll: true });
     } else if (closing.current) {
-      // 收起后摘要是重新画的，按下过的那个按钮按记号找回。
-      const { host, button } = closing.current;
+      const back = closing.current;
       closing.current = null;
-      const element = hosts.current.get(host);
+      const element = hosts.current.get(back.host);
       element?.scrollIntoView({ block: "start", behavior: calm() });
-      returnTo(element, button)?.focus({ preventScroll: true });
+      // 记下的那枚线索刷新后可能已经不在了，退回这一章自己的按钮。
+      (returnTo(element, back) ?? element?.querySelector<HTMLElement>('[data-insight-open="read"], [data-insight-open="title"]'))?.focus({ preventScroll: true });
+    } else if (before && document.activeElement === document.body) {
+      // 没有按收起，正文却没了（刷新后读的那一条不在了）：正文一卸载焦点就掉到页面上，送回它所在的那一章。
+      hosts.current.get(before.host)?.querySelector<HTMLElement>('[data-insight-open="read"]')?.focus({ preventScroll: true });
     }
   }, [current]);
 
-  // Esc 归最上面一层：预览卡在正文之上，只读弹窗又在这两者之上。
-  useDismissLayer(reading !== null, close);
-  useDismissLayer(peek !== null, () => setPeek(null), { outside: true });
+  // 预览卡压在读着的内容上面：一次 Esc 只关最上面的一层。
+  useDismissLayer(current !== null, close);
+  useDismissLayer(peek !== null, () => setPeek(null), { outside: true, priority: 2 });
   const peeking = peek !== null;
   useEffect(() => {
     if (!peeking) return;
@@ -230,7 +246,6 @@ function InsightScroll({ model, revision }: { model: InsightModel; revision: num
 
   const over = (event: ReactPointerEvent<HTMLElement>) => {
     const clue = clueOf(event.target);
-    // 从按钮里的图标挪到文字上不算离开。
     if (clue && !clue.contains(event.relatedTarget as Node | null)) setPeek({ id: clue.dataset.insightsClue!, anchor: clue });
   };
   const out = (event: ReactPointerEvent<HTMLElement>) => {
@@ -239,7 +254,7 @@ function InsightScroll({ model, revision }: { model: InsightModel; revision: num
   };
   const focusIn = (event: ReactFocusEvent<HTMLElement>) => {
     const clue = clueOf(event.target);
-    if (clue) setPeek({ id: clue.dataset.insightsClue!, anchor: clue });
+    if (clue && focusVisible(clue)) setPeek({ id: clue.dataset.insightsClue!, anchor: clue });
   };
   const focusOut = (event: ReactFocusEvent<HTMLElement>) => {
     if (clueOf(event.target)) setPeek(null);
@@ -268,10 +283,10 @@ function InsightScroll({ model, revision }: { model: InsightModel; revision: num
       <nav className="insights-rail" aria-label={tr("主线索引")}>
         <div className="insights-rail-head">{tr("主线")} <span>{tr("${count} 条", { count: model.lines.length })}</span></div>
         <ol>{model.lines.map((line, index) => <li key={line.id}><button type="button" className="insights-kind-line" onClick={() => jump(line.id)}><span className="insights-rail-no">{String(index + 1).padStart(2, "0")}</span><span className="insights-rail-title">{line.title}</span><SpanBar insight={line} span={model.span} /></button></li>)}</ol>
-        <div className="insights-rail-sum">{(["cycle", "system", "model"] as const).map((item) => <div key={item} className={`insights-kind-${item}`}><KindIcon kind={item} />{tr(kindName(item))}<b>{model.ofKind[item].length}</b></div>)}</div>
+        <div className="insights-rail-sum">{ATTACHED_KINDS.map((item) => <div key={item} className={`insights-kind-${item}`}><KindIcon kind={item} />{tr(kindName(item))}<b>{model.ofKind[item].length}</b></div>)}</div>
       </nav>
     </div>
-    {peek && peekInsight ? createPortal(<div className="understanding-self-page insights-peek-layer"><InsightPeek insight={peekInsight} anchor={peek.anchor} /></div>, document.body) : null}
+    {peek && peekInsight ? <InsightPeek insight={peekInsight} anchor={peek.anchor} /> : null}
     {preview ? <ReadOnlyPageDialog key={preview} pageId={preview} revision={revision} onClose={() => setPreview(null)} /> : null}
     <PageAgentContext context={agent} />
   </div>;

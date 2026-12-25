@@ -52,13 +52,13 @@
 .understanding-banner-count b { display: block; font-size: 31px; font-weight: 620; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .understanding-banner-count span { display: block; margin-top: 7px; color:var(--muted); font-size: 12px; }
 
-/* 「理解自己」线索长卷：主线排成章，循环、系统、模型挂在各自的主线下面；点开任何一条都在原地读，顺着线索读不离开页面。 */
 .growth-hub.understanding-self-page {
   --insights-sticky: 14px;
   --insights-well: color-mix(in srgb, var(--canvas) 45%, var(--paper));
   width: min(1180px, 100%);
   margin: 0 auto;
   padding-bottom: 46px;
+  /* 宽度跟着长卷自己的容器走：右侧助手面板打开时它也会变窄，按视口判断跟不上。 */
   container: insights / inline-size;
   color: var(--ink);
   font-family: var(--font-ui);
@@ -67,13 +67,12 @@
 }
 .understanding-self-page button { padding: 0; color: inherit; background: none; border: 0; text-align: left; }
 
-/* 四类各有三个色：图记、深字、浅底。系统没有专属色，用次要墨色。 */
-.understanding-self-page .insights-kind-line { --k: var(--accent); --ki: var(--accent-ink); --ks: var(--accent-soft); }
-.understanding-self-page .insights-kind-cycle { --k: var(--watch); --ki: var(--watch-ink); --ks: var(--watch-soft); }
-.understanding-self-page .insights-kind-system { --k: var(--ink-soft); --ki: color-mix(in srgb, var(--ink-soft) 62%, var(--ink)); --ks: color-mix(in srgb, var(--ink-soft) 8%, var(--paper)); }
-.understanding-self-page .insights-kind-model { --k: color-mix(in srgb, var(--category-violet) 68%, var(--paper)); --ki: var(--category-violet); --ks: var(--category-violet-soft); }
+.understanding-self-page .insights-kind-line { --kind: var(--accent); --kind-ink: var(--accent-ink); --kind-soft: var(--accent-soft); }
+.understanding-self-page .insights-kind-cycle { --kind: var(--watch); --kind-ink: var(--watch-ink); --kind-soft: var(--watch-soft); }
+/* 系统没有专属色，用次要墨色。 */
+.understanding-self-page .insights-kind-system { --kind: var(--ink-soft); --kind-ink: color-mix(in srgb, var(--ink-soft) 62%, var(--ink)); --kind-soft: color-mix(in srgb, var(--ink-soft) 8%, var(--paper)); }
+.understanding-self-page .insights-kind-model { --kind: color-mix(in srgb, var(--category-violet) 68%, var(--paper)); --kind-ink: var(--category-violet); --kind-soft: var(--category-violet-soft); }
 
-/* 页头与四类问题：压成一行，让正文更早开始。 */
 .understanding-self-page .insights-page-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 6px 0 10px; }
 .understanding-self-page .insights-page-head h1 { margin: 0; font-family: var(--font-ui); font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
 .understanding-self-page .insights-page-head p { max-width: 52em; margin: 6px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.7; }
@@ -81,25 +80,24 @@
 .understanding-self-page .insights-head-stat b { color: var(--accent-ink); font-size: 22px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
 .understanding-self-page .insights-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 16px; color: var(--muted); font-size: 12px; }
 .understanding-self-page .insights-legend > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.understanding-self-page .insights-legend .insights-kind-icon { width: 13px; height: 13px; color: var(--k); }
-.understanding-self-page .insights-legend b { flex: none; color: var(--ki); font-weight: 650; }
+.understanding-self-page .insights-legend .insights-kind-icon { width: 13px; height: 13px; color: var(--kind); }
+.understanding-self-page .insights-legend b { flex: none; color: var(--kind-ink); font-weight: 650; }
 
-/* 共用小件 */
 .understanding-self-page .insights-kind-icon { width: 15px; height: 15px; flex: none; stroke: currentColor; stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.understanding-self-page .insights-tag { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 3px 9px 3px 7px; background: var(--ks); border-radius: var(--radius-pill); color: var(--ki); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.understanding-self-page .insights-tag { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 3px 9px 3px 7px; background: var(--kind-soft); border-radius: var(--radius-pill); color: var(--kind-ink); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .understanding-self-page .insights-kind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .understanding-self-page .insights-meta { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .understanding-self-page .insights-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .understanding-self-page .insights-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 10px 4px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink); font-size: 12.5px; line-height: 1.35; }
 .understanding-self-page .insights-chip > span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.understanding-self-page .insights-chip:hover { border-color: var(--k); background: var(--ks); }
+.understanding-self-page .insights-chip:hover { border-color: var(--kind); background: var(--kind-soft); }
 .understanding-self-page .insights-chip--more { color: var(--muted); }
-/* 正文里的线索不做成胶囊，只加一条按类别着色的虚线，读起来是连着的一句话。 */
-.understanding-self-page .insights-md a[data-insights-clue] { display: inline; padding: 0 1px; border-bottom: 1.5px dotted color-mix(in srgb, var(--k) 78%, var(--paper)); border-radius: 3px; color: inherit; line-height: inherit; }
-.understanding-self-page .insights-md a[data-insights-clue]:hover { background: var(--ks); color: var(--ki); border-bottom-style: solid; }
+/* 正文里的线索不做成胶囊，只加一条按类别着色的虚线，读起来还是连着的一句话。 */
+.understanding-self-page .insights-md a[data-insights-clue] { display: inline; padding: 0 1px; border-bottom: 1.5px dotted color-mix(in srgb, var(--kind) 78%, var(--paper)); border-radius: 3px; color: inherit; line-height: inherit; }
+.understanding-self-page .insights-md a[data-insights-clue]:hover { background: var(--kind-soft); color: var(--kind-ink); border-bottom-style: solid; }
 .understanding-self-page .insights-md a[data-insights-source] { display: inline; padding: 0; background: none; border-radius: 0; color: inherit; border-bottom: 1px dotted var(--line-strong); }
 .understanding-self-page .insights-span { position: relative; display: block; height: 5px; border-radius: var(--radius-pill); background: var(--surface-tinted); }
-.understanding-self-page .insights-span i { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--radius-pill); background: var(--k); }
+.understanding-self-page .insights-span i { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: var(--radius-pill); background: var(--kind); }
 .understanding-self-page .insights-span--years { display: flex; align-items: center; height: auto; margin-top: 7px; background: none; }
 .understanding-self-page .insights-span--years em { color: var(--muted); font: 400 11px var(--font-mono); font-style: normal; }
 .understanding-self-page .insights-span-track { position: relative; flex: 1; height: 5px; border-radius: var(--radius-pill); background: var(--surface-tinted); }
@@ -113,7 +111,6 @@
 .understanding-self-page .insights-caption { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; font-weight: 650; }
 .understanding-self-page .insights-caption span { color: var(--muted); font-size: 12px; font-weight: 500; }
 
-/* 读一条判断 */
 .understanding-self-page .insights-trail { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 0 0 12px; padding: 6px 8px 6px 6px; background: var(--canvas); border-radius: var(--radius-control); color: var(--ink-soft); font-size: 12.5px; }
 .understanding-self-page .insights-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .understanding-self-page .insights-crumbs span { overflow: hidden; text-overflow: ellipsis; }
@@ -121,8 +118,8 @@
 .understanding-self-page .insights-crumbs-current { color: var(--ink); font-weight: 650; }
 .understanding-self-page .insights-read { scroll-margin-top: var(--insights-sticky); }
 .understanding-self-page .insights-read-title { margin: 12px 0 0; font-size: 23px; font-weight: 650; letter-spacing: -.01em; line-height: 1.35; }
-.understanding-self-page .insights-read-verdict { margin-top: 14px; padding: 2px 0 2px 16px; border-left: 3px solid var(--k); }
-.understanding-self-page .insights-verdict-label { display: block; margin-bottom: 4px; color: var(--ki); font-size: 12px; font-weight: 700; }
+.understanding-self-page .insights-read-verdict { margin-top: 14px; padding: 2px 0 2px 16px; border-left: 3px solid var(--kind); }
+.understanding-self-page .insights-verdict-label { display: block; margin-bottom: 4px; color: var(--kind-ink); font-size: 12px; font-weight: 700; }
 .understanding-self-page .insights-read-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
 .understanding-self-page .insights-block { min-width: 0; padding: 13px 15px 14px; background: var(--insights-well); border: 1px solid var(--line); border-radius: var(--radius-card-small); }
 .understanding-self-page .insights-block--wide { grid-column: 1 / -1; }
@@ -137,13 +134,13 @@
 .understanding-self-page details.insights-block[open] h4::before { transform: rotate(90deg); }
 .understanding-self-page .insights-block > summary { display: block; cursor: pointer; list-style: none; }
 .understanding-self-page .insights-block > summary::-webkit-details-marker { display: none; }
-.understanding-self-page .insights-loop { margin-top: 18px; padding: 13px 15px; background: var(--ks); border: 1px solid color-mix(in srgb, var(--k) 38%, var(--paper)); border-radius: 14px; }
+.understanding-self-page .insights-loop { margin-top: 18px; padding: 13px 15px; background: var(--kind-soft); border: 1px solid color-mix(in srgb, var(--kind) 38%, var(--paper)); border-radius: 14px; }
 .understanding-self-page .insights-loop-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.understanding-self-page .insights-loop-step { padding: 5px 12px; background: var(--paper); border: 1px solid color-mix(in srgb, var(--k) 46%, var(--paper)); border-radius: var(--radius-pill); font-family: var(--font-display); font-size: 15px; font-weight: 500; line-height: 1.5; }
-.understanding-self-page .insights-loop-arrow { color: var(--ki); font-size: 14px; font-style: normal; }
-.understanding-self-page .insights-loop-back { margin-left: 4px; color: var(--ki); font-size: 19px; font-style: normal; }
+.understanding-self-page .insights-loop-step { padding: 5px 12px; background: var(--paper); border: 1px solid color-mix(in srgb, var(--kind) 46%, var(--paper)); border-radius: var(--radius-pill); font-family: var(--font-display); font-size: 15px; font-weight: 500; line-height: 1.5; }
+.understanding-self-page .insights-loop-arrow { color: var(--kind-ink); font-size: 14px; font-style: normal; }
+.understanding-self-page .insights-loop-back { margin-left: 4px; color: var(--kind-ink); font-size: 19px; font-style: normal; }
 .understanding-self-page .insights-loop-break { display: flex; gap: 8px; margin-top: 10px; color: var(--ink); font-size: 13.5px; line-height: 1.65; }
-.understanding-self-page .insights-loop-break b { flex: none; color: var(--ki); }
+.understanding-self-page .insights-loop-break b { flex: none; color: var(--kind-ink); }
 .understanding-self-page .insights-fold { margin-top: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card-small); }
 .understanding-self-page .insights-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 11px 15px; color: var(--ink-soft); font-size: 13px; list-style: none; cursor: pointer; }
 .understanding-self-page .insights-fold > summary::-webkit-details-marker { display: none; }
@@ -166,7 +163,6 @@
 .understanding-self-page .insights-read-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
 .understanding-self-page .insights-pager { display: flex; gap: 4px; }
 
-/* 正文：骨架里用界面字体，成段的长文用宋体。 */
 .understanding-self-page .insights-md { color: var(--ink); font-size: 14.5px; line-height: 1.75; }
 .understanding-self-page .insights-md:has(table) { overflow-x: auto; }
 .understanding-self-page .insights-md p { margin: 5px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -183,13 +179,10 @@
 .understanding-self-page .insights-md tr:last-child td { border-bottom: 0; }
 .understanding-self-page .insights-md--prose { color: var(--ink); font-family: var(--font-display); font-size: 17px; line-height: 1.85; }
 .understanding-self-page .insights-md--prose code { font-family: var(--font-ui); font-size: 12.5px; }
-/* 结论的第一段大字，排在正文规则之后才盖得过它。 */
 .understanding-self-page .insights-verdict-body p { margin: 5px 0; color: var(--ink-soft); font-family: var(--font-display); font-size: 17px; line-height: 1.8; }
 .understanding-self-page .insights-verdict-body p:first-child { color: var(--ink); font-size: 21px; font-weight: 500; line-height: 1.72; }
-/* 没有结论小节的页面，结论位置放摘录的纯文本。 */
 .understanding-self-page .insights-verdict-plain { margin: 5px 0; color: var(--ink); font-family: var(--font-display); font-size: 21px; font-weight: 500; line-height: 1.72; }
 
-/* 线索长卷：左边是主线各章，右边是常驻的索引栏。 */
 .understanding-self-page .insights-layout { display: grid; grid-template-columns: minmax(0, 1fr) 212px; gap: 26px; align-items: start; }
 .understanding-self-page .insights-chapter { position: relative; margin-bottom: 14px; padding: 20px 26px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card); scroll-margin-top: var(--insights-sticky); }
 .understanding-self-page .insights-chapter.is-open { border-color: var(--accent); }
@@ -197,7 +190,6 @@
 .understanding-self-page .insights-chapter-no { color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
 .understanding-self-page .insights-chapter-title { max-width: 34em; margin: 0; font-size: 17px; font-weight: 650; line-height: 1.45; }
 .understanding-self-page .insights-chapter-title button:hover { color: var(--accent-ink); }
-/* 展开之后，这一章的摘要让位给正文：结论只在正文里出现一次，章名缩成一行小字。 */
 .understanding-self-page .insights-chapter.is-open .insights-chapter-title { color: var(--muted); font-size: 13px; font-weight: 500; }
 .understanding-self-page .insights-chapter-head .insights-span--years { flex: 0 1 176px; min-width: 150px; max-width: 176px; margin: 0 0 0 auto; }
 .understanding-self-page .insights-chapter-head .insights-span--years em { font-size: 10.5px; }
@@ -218,7 +210,7 @@
 .understanding-self-page .insights-leftover { margin-top: 26px; }
 .understanding-self-page .insights-leftover-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
 .understanding-self-page .insights-leftover-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card); scroll-margin-top: var(--insights-sticky); }
-/* 展开阅读的小卡横跨整行：长段落不挤在一列里。 */
+/* 展开阅读的小卡横跨整行，长段落不挤在一列里。 */
 .understanding-self-page .insights-leftover-card.is-open { grid-column: 1 / -1; }
 .understanding-self-page .insights-leftover-title { margin: 0; font-size: 14.5px; font-weight: 650; line-height: 1.45; }
 .understanding-self-page .insights-leftover-flow { color: var(--watch-ink); font-size: 13px; line-height: 1.6; }
@@ -236,13 +228,11 @@
 .understanding-self-page .insights-rail-sum div { display: flex; align-items: center; gap: 6px; }
 .understanding-self-page .insights-rail-sum b { margin-left: auto; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* 悬停预览卡：挂在 body 上，固定在视口里，跟着指着的那个按钮定位。 */
 .understanding-self-page .insights-peek { position: fixed; z-index: 1150; width: 318px; padding: 13px 15px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-pop); pointer-events: none; }
 .understanding-self-page .insights-peek-title { margin: 6px 0 0; font-size: 13.5px; font-weight: 650; line-height: 1.45; }
 .understanding-self-page .insights-peek-verdict { display: -webkit-box; margin-top: 7px; overflow: hidden; color: var(--ink); font-family: var(--font-display); font-size: 15px; line-height: 1.7; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
 .understanding-self-page .insights-peek-go { display: block; margin-top: 7px; color: var(--accent-ink); font-size: 12px; font-weight: 650; }
 
-/* 宽度跟着长卷自己的容器走：右侧助手面板打开时它也会变窄，按视口判断跟不上。 */
 @container insights (width < 860px) {
   .understanding-self-page .insights-layout { grid-template-columns: minmax(0, 1fr); }
   .understanding-self-page .insights-rail { display: none; }

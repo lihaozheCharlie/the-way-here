@@ -284,7 +284,7 @@ html:has(.quick-capture),body:has(.quick-capture),#root:has(.quick-capture) { mi
 .danger-action:hover { background:var(--danger-soft); }
 .segmented-tabs { position:relative; isolation:isolate; }
 .segmented-tabs::before { content:""; position:absolute; left:0; top:4px; bottom:4px; width:var(--tab-width,0); transform:translateX(var(--tab-x,0)); background:var(--surface); border-radius:var(--radius-pill); box-shadow:var(--shadow-panel); transition:transform .2s var(--ease),width .2s var(--ease); z-index:-1; }
-.segmented-tabs button,.segmented-tabs button[aria-selected=true],.desktop-shell .insights-model-toggles.segmented-tabs button.is-active { background:transparent; box-shadow:none; }
+.segmented-tabs button,.segmented-tabs button[aria-selected=true] { background:transparent; box-shadow:none; }
 @media(prefers-reduced-motion:reduce) { .segmented-tabs::before { transition:none; } }
 .focus-evidence-panel { height:100%; min-height:0; }
 .focus-evidence-panel .aux-panel-content { height:100%; overflow-y:auto; }

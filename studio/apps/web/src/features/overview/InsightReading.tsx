@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
-import React, { memo, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import React, { memo, useId, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { Insight, InsightKind, InsightModel, InsightSection, ReadingPart } from "./insights-model";
 import { cycleFlow, evidenceRange, insightAtPage, INSIGHT_KINDS, kindName, pageIdFromHref, readingParts, relationLabel, spanText } from "./insights-model";
 import { tr, uiDateLocale } from "../../shared/i18n";
@@ -35,45 +36,45 @@ export function sizeText(sections: number, chars: number, about = false): string
   return tr(about ? "${sections} 节 · 约 ${chars} 字" : "${sections} 节 · ${chars} 字", values);
 }
 
-/** 英文里 1 后面要用单数。 */
 function countText(count: number, one: string, many: string): string {
   return tr(count === 1 ? one : many, { count });
 }
 
-/** 循环的一行流程，挂在主线下面的循环卡和没被牵到的小卡上用。 */
 export function cycleFlowLine(insight: Insight): string {
   const { steps, brk } = cycleFlow(insight);
   return [steps.join(" → "), brk ? tr("中断：${brk}", { brk }) : ""].filter(Boolean).join("\u3000");
 }
 
-/** 指向另一条判断的按钮：指上去先看结论，点开就地读。 */
 export function ClueButton({ insight, onOpen, more = false, children }: { insight: Insight; onOpen: OpenInsight; more?: boolean; children?: ReactNode }) {
   return <button type="button" className={`insights-chip insights-kind-${insight.kind}${more ? " insights-chip--more" : ""}`} data-insights-clue={insight.id} onClick={(event) => onOpen(insight.id, event.currentTarget)}>
     {more ? children : <><KindIcon kind={insight.kind} /><span>{insight.title}</span></>}
   </button>;
 }
 
-/** 悬停预览卡：类别、起止、标题和结论。挂在 body 上，不受长卷容器查询的影响。 */
+/** 指着、或用键盘聚焦一条线索时的预览卡。挂在 body 上，不被章节的边界裁掉；读屏软件靠 aria-describedby 把它念给那条线索。 */
 export function InsightPeek({ insight, anchor }: { insight: Insight; anchor: HTMLElement }) {
   const node = useRef<HTMLDivElement>(null);
+  const id = useId();
   useLayoutEffect(() => {
+    anchor.setAttribute("aria-describedby", id);
     const card = node.current;
-    if (!card) return;
-    const around = anchor.getBoundingClientRect();
-    // 放在按钮右边，放不下就换到左边；上下都不出视口。
-    let left = around.right + 12;
-    if (left + card.offsetWidth > window.innerWidth - 12) left = Math.max(12, around.left - card.offsetWidth - 12);
-    const top = Math.max(12, Math.min(around.top - 10, window.innerHeight - card.offsetHeight - 12));
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
-  }, [anchor]);
+    if (card) {
+      const around = anchor.getBoundingClientRect();
+      let left = around.right + 12;
+      if (left + card.offsetWidth > window.innerWidth - 12) left = Math.max(12, around.left - card.offsetWidth - 12);
+      const top = Math.max(12, Math.min(around.top - 10, window.innerHeight - card.offsetHeight - 12));
+      card.style.left = `${left}px`;
+      card.style.top = `${top}px`;
+    }
+    return () => anchor.removeAttribute("aria-describedby");
+  }, [anchor, id]);
   const years = spanText(insight);
-  return <div className={`insights-peek insights-kind-${insight.kind}`} role="tooltip" ref={node}>
+  return createPortal(<div className="understanding-self-page insights-peek-layer"><div className={`insights-peek insights-kind-${insight.kind}`} role="tooltip" id={id} ref={node}>
     <div className="insights-kind-row"><KindTag kind={insight.kind} />{years ? <span className="insights-meta">{years}</span> : null}</div>
     <h4 className="insights-peek-title">{insight.title}</h4>
     <div className="insights-peek-verdict">{insight.verdict}</div>
-    <span className="insights-peek-go">{tr("点击就地读")} ›</span>
-  </div>;
+    <span className="insights-peek-go">{tr("点击就地读")} <span aria-hidden="true">›</span></span>
+  </div></div>, document.body);
 }
 
 function Prose({ body, className = "" }: { body: string; className?: string }) {
@@ -88,7 +89,6 @@ function Block({ part }: { part: ReadingPart }) {
     {folded ? <span className="insights-meta">{section.hasTable ? tr("表格 · ${chars} 字", { chars: insightCount(section.chars) }) : tr("${chars} 字", { chars: insightCount(section.chars) })}</span> : null}
   </h4>;
   const className = `insights-block insights-block--${section.role}${wide ? " insights-block--wide" : ""}`;
-  // 带表格的、偏长的小节先折成一行标题，免得格子被撑开。
   return folded
     ? <details className={className}><summary>{heading}</summary><Prose body={section.body} /></details>
     : <section className={className}>{heading}<Prose body={section.body} /></section>;
@@ -98,13 +98,13 @@ function StorySection({ section }: { section: InsightSection }) {
   return <section className="insights-nsec"><h4>{section.heading}</h4><Prose body={section.body} className="insights-md--prose" /></section>;
 }
 
-/** 「打开完整原文」去的地址：一页一条判断的去这一页，阅读器带着「返回理解自己」；旧库的模型共用一页总览，去模型页里它那一段。 */
-function fullPageHref(insight: Insight): string {
-  return insight.pageId === insight.id ? pageHref(insight.pageId) : mentalModelHref(insight.id);
-}
+/** 旧库的模型共用一页，没有自己的页面：它的「完整原文」是那一页里它那一段。 */
+const hasOwnPage = (insight: Insight) => insight.pageId === insight.id;
+const fullPageHref = (insight: Insight) => hasOwnPage(insight) ? pageHref(insight.pageId) : mentalModelHref(insight.id);
 
-/** 读一条判断：结论在最上面，然后是骨架和「怎么做」，叙述与证据默认收起，最后是它牵着的线索。 */
-// 指到线索上出预览卡时页面会重画；正文里的 Markdown 只在换了一条判断时才重画。
+/** 按钮文字里只表示方向的符号，念出来是噪音。 */
+const Glyph = ({ children }: { children: ReactNode }) => <span aria-hidden="true">{children}</span>;
+
 export const InsightReading = memo(function InsightReading({ insight, model, host, titleRef, onOpen, onClose, onStep, onPreview, onLeave }: {
   insight: Insight; model: InsightModel; host: Insight; titleRef: RefObject<HTMLHeadingElement | null>;
   onOpen: OpenInsight; onClose: () => void; onStep: (delta: number) => void; onPreview: (pageId: string) => void; onLeave: () => void;
@@ -121,17 +121,17 @@ export const InsightReading = memo(function InsightReading({ insight, model, hos
     range ? `${range.from.replace(/-/g, ".")} — ${range.to.replace(/-/g, ".")}` : "",
     evidence.length ? countText(evidence.length, "1 段记录", "${count} 段记录") : "",
   ].filter(Boolean).join(" · ");
-  // 链出去的按关系分组；只链进来、这一条没链回去的并成一组。
   const groups: Array<{ label: string; ids: string[] }> = INSIGHT_KINDS
     .filter((kind) => insight.links[kind].length)
     .map((kind) => ({ label: tr(relationLabel(insight.kind, kind)), ids: insight.links[kind] }));
-  const incoming = INSIGHT_KINDS.flatMap((kind) => model.ofKind[kind])
+  // 「提到它的」只列它没有链回去的：互相链着的，上面已经按关系列过。
+  const incoming = model.all
     .filter((other) => model.linkedTo.get(insight.id)?.has(other.id) && !insight.links[other.kind].includes(other.id))
     .map((other) => other.id);
   if (incoming.length) groups.push({ label: tr("提到它的"), ids: incoming });
 
+  // 正文里指向别的判断的链接，标成线索：悬停出预览卡，点开就地读。
   useLayoutEffect(() => {
-    // MarkdownBody 把页面链接画成 <a>。哪一个指向判断、是哪一类，只有这里知道：画完补上记号，样式、悬停预览和点击都靠它认。
     for (const anchor of article.current?.querySelectorAll<HTMLAnchorElement>('a[href^="/page/"]') ?? []) {
       const target = insightAtPage(model, pageIdFromHref(anchor.getAttribute("href") ?? ""));
       if (target) {
@@ -142,14 +142,14 @@ export const InsightReading = memo(function InsightReading({ insight, model, hos
   });
 
   const intercept = (event: ReactMouseEvent<HTMLElement>) => {
+    // 带修饰键的点击、中键和右键，交给浏览器：新标签页打开、桌面端新开窗口都靠它。
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[href]");
-    // 只管正文里画出来的链接。页脚的「打开完整原文」也是指向这一页的地址，它是要走的，不能截。
+    // 只管正文里的链接；页脚「打开完整原文」是路由自己的链接。
     if (!anchor?.closest(".insights-md")) return;
     const url = new URL(anchor.href, window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith("/page/")) return;
-    // 正文里的链接默认跳页面。这里截住：指向判断的就地换着读，指向别的页面的开只读弹窗，都不离开这一页。
     event.preventDefault();
-    event.stopPropagation();
     const pageId = pageIdFromHref(`${url.pathname}${url.hash}`);
     const target = insightAtPage(model, pageId);
     if (target) onOpen(target.id, anchor);
@@ -160,8 +160,8 @@ export const InsightReading = memo(function InsightReading({ insight, model, hos
   const years = spanText(insight);
   return <>
     <div className="insights-trail">
-      <button type="button" className="insights-btn insights-btn--text" onClick={onClose}>‹ {tr("收起")}</button>
-      {crumbs.length ? <span className="insights-crumbs">{crumbs.map((crumb, index) => <React.Fragment key={index}>{index ? <i>›</i> : null}<span className={index === crumbs.length - 1 ? "insights-crumbs-current" : undefined}>{crumb}</span></React.Fragment>)}</span> : null}
+      <button type="button" className="insights-btn insights-btn--text" onClick={onClose}><Glyph>‹ </Glyph>{tr("收起")}</button>
+      {crumbs.length ? <span className="insights-crumbs">{crumbs.map((crumb, index) => <React.Fragment key={index}>{index ? <i aria-hidden="true">›</i> : null}<span className={index === crumbs.length - 1 ? "insights-crumbs-current" : undefined}>{crumb}</span></React.Fragment>)}</span> : null}
     </div>
     <article className={`insights-read insights-kind-${insight.kind}`} ref={article} onClickCapture={intercept}>
       <header>
@@ -177,8 +177,8 @@ export const InsightReading = memo(function InsightReading({ insight, model, hos
       </header>
       {flow && (flow.steps.length > 0 || flow.brk) ? <div className="insights-loop">
         <div className="insights-loop-steps">
-          {flow.steps.map((step, index) => <React.Fragment key={index}>{index ? <i className="insights-loop-arrow">→</i> : null}<span className="insights-loop-step">{step}</span></React.Fragment>)}
-          {flow.steps.length ? <i className="insights-loop-back">↺</i> : null}
+          {flow.steps.map((step, index) => <React.Fragment key={index}>{index ? <i className="insights-loop-arrow" aria-hidden="true">→</i> : null}<span className="insights-loop-step">{step}</span></React.Fragment>)}
+          {flow.steps.length ? <i className="insights-loop-back" aria-hidden="true">↺</i> : null}
         </div>
         {flow.brk ? <div className="insights-loop-break"><b>{tr("在哪里中断")}</b><span>{flow.brk}</span></div> : null}
       </div> : null}
@@ -190,7 +190,7 @@ export const InsightReading = memo(function InsightReading({ insight, model, hos
       {evidence.length || insight.sources.length ? <details className="insights-fold">
         <summary><b>{tr("证据")}</b>{evidenceSummary ? <span>{evidenceSummary}</span> : null}</summary>
         <div className="insights-fold-body">
-          {insight.sources.length ? <div className="insights-sources">{insight.sources.slice(0, 40).map((source) => <button type="button" className="insights-source" key={source.id} onClick={() => onPreview(source.id)}>{source.when ? <b>{source.when}</b> : null}<span>{source.label}</span></button>)}</div> : null}
+          {insight.sources.length ? <div className="insights-sources">{insight.sources.map((source) => <button type="button" className="insights-source" key={source.id} onClick={() => onPreview(source.id)}>{source.when ? <b>{source.when}</b> : null}<span>{source.label}</span></button>)}</div> : null}
           {evidence.map((section, index) => <StorySection key={`${section.heading}-${index}`} section={section} />)}
         </div>
       </details> : null}
@@ -204,12 +204,13 @@ export const InsightReading = memo(function InsightReading({ insight, model, hos
       </section>
       <footer className="insights-read-foot">
         <div className="insights-pager">
-          <button type="button" className="insights-btn insights-btn--ghost" disabled={at <= 0} onClick={() => onStep(-1)}>{tr("‹ 上一条${kind}", { kind })}</button>
-          <button type="button" className="insights-btn insights-btn--ghost" disabled={at < 0 || at >= siblings.length - 1} onClick={() => onStep(1)}>{tr("下一条${kind} ›", { kind })}</button>
+          <button type="button" className="insights-btn insights-btn--ghost" disabled={at <= 0} onClick={() => onStep(-1)}><Glyph>‹ </Glyph>{tr("上一条${kind}", { kind })}</button>
+          <button type="button" className="insights-btn insights-btn--ghost" disabled={at < 0 || at >= siblings.length - 1} onClick={() => onStep(1)}>{tr("下一条${kind}", { kind })}<Glyph> ›</Glyph></button>
         </div>
         <div className="insights-pager">
           <button type="button" className="insights-btn insights-btn--ghost" onClick={() => openContextAgent({ prompt: tr("我觉得关于“${title}”的理解不完全符合我。请先让我说明哪里不准确，再一起找反例。", { title: insight.title }), mode: "write" })}>{tr("不像我？说出来")}</button>
-          <NavLink className="insights-btn insights-btn--primary" to={fullPageHref(insight)} state={{ returnTo: "/insights", returnLabel: tr("返回理解自己") }} onClick={onLeave}>{tr("打开完整原文")} ↗</NavLink>
+          {/* 整页阅读器认这个返回入口；思维模型页不认，带了也没用。 */}
+          <NavLink className="insights-btn insights-btn--primary" to={fullPageHref(insight)} state={hasOwnPage(insight) ? { returnTo: "/insights", returnLabel: tr("返回理解自己") } : undefined} onClick={onLeave}>{tr("打开完整原文")} <Glyph>↗</Glyph></NavLink>
         </div>
       </footer>
     </article>
