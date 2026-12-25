@@ -32,7 +32,7 @@ struct LibrarySettingsView: View {
                 LabeledContent("文件夹", value: active.library.directory)
                 LabeledContent("生活记录位置", value: active.base.sourcesPath)
             }
-            Text("知识库由 Mac 管理。这里可以记录和阅读；整理、重命名和 Wiki 构建请在 Mac 上进行。").font(.footnote).foregroundStyle(.secondary)
+            Text("这里可以记录和阅读，也可以新建知识库。整理、重命名和 Wiki 构建请在 Mac 上进行。").font(.footnote).foregroundStyle(.secondary)
         }
         if onThisPhone { Section("迁到 iCloud") {
             Text("迁入共享位置后，Mac 上的 The Way Here 就能打开这个知识库，记录通过 iCloud 同步。草稿和最近删除不受影响。").font(.subheadline)
@@ -62,7 +62,7 @@ struct SyncSettingsView: View {
                 Text(MobileL10n.text("未发现此 App 的 iCloud 容器。请在系统设置登录 Apple 账号，并为 The Way Here 开启 iCloud Drive。"))
                 Button("打开应用系统设置") { openSystemSettings() }
             } else { Text(MobileL10n.text("iCloud Drive 已可用。系统不会向 App 提供 Apple 账号邮箱或完整容量信息。")) }
-            Text("手机只保存原文。iCloud 把它同步到 Mac，整理和 Wiki 构建都在 Mac 上完成。").font(.footnote).foregroundStyle(.secondary)
+            Text(MobileL10n.text(model.active?.library.location == .device ? "手机只保存原文。这个知识库只在这台 iPhone 上，迁到 iCloud 后才会送到 Mac。" : "手机只保存原文。iCloud 把它同步到 Mac，整理和 Wiki 构建都在 Mac 上完成。")).font(.footnote).foregroundStyle(.secondary)
             if ProcessInfo.processInfo.isLowPowerModeEnabled { Label("低电量模式可能延后上传", systemImage: "battery.25percent").foregroundStyle(Theme.orange) }
             if let error = model.error { Text(MobileL10n.text(error)).font(.caption).foregroundStyle(.red) }
         }
@@ -89,7 +89,7 @@ struct SpeechSettingsView: View {
     private var localAvailable: Bool { (language == "auto" ? Locale.preferredLanguages : [language]).contains { SFSpeechRecognizer(locale: Locale(identifier: $0))?.supportsOnDeviceRecognition == true } }
     private var dialects: [String] { SFSpeechRecognizer.supportedLocales().map(\.identifier).filter { $0.hasPrefix("zh") || $0.hasPrefix("yue") }.sorted() }
     var body: some View { Form {
-        Section("识别语言") { Picker("识别语言", selection: $language) { Text("自动（跟随系统语言）").tag("auto"); Text("简体中文").tag("zh-CN"); Text("English").tag("en-US"); ForEach(dialects.filter { !["zh-CN", "en-US"].contains($0) }, id: \.self) { value in Text(Locale.current.localizedString(forIdentifier: value) ?? value).tag(value) } }
+        Section("识别语言") { Picker("识别语言", selection: $language) { Text("自动（跟随系统语言）").tag("auto"); Text("简体中文").tag("zh-CN"); Text("English").tag("en-US"); ForEach(dialects.filter { !["zh-CN", "en-US"].contains($0) }, id: \.self) { value in Text(Locale(identifier: MobileL10n.language).localizedString(forIdentifier: value) ?? value).tag(value) } }
             Label(localAvailable ? MobileL10n.text("当前语言支持本机识别") : MobileL10n.text("本机语言资源尚不可用"), systemImage: localAvailable ? "checkmark.circle" : "exclamationmark.circle").foregroundStyle(localAvailable ? Theme.blue : Theme.orange)
             if !localAvailable { Text("请在系统设置中下载或启用此语言资源，再返回重试。系统不向 App 提供下载百分比；你仍可使用键盘记录。").font(.caption) }
         }
@@ -104,31 +104,33 @@ struct LanguageSettingsView: View {
     var body: some View { Form { Picker("界面语言", selection: $interface) { Text("跟随系统").tag("system"); Text("中文").tag("zh-Hans"); Text("English").tag("en") }.accessibilityIdentifier("interface-language-picker"); Text("原始记录的语言保持不变，不会自动翻译。").font(.footnote) }.navigationTitle(Text(MobileL10n.text("语言"))).navigationBarTitleDisplayMode(.inline).environment(\.locale, interface == "system" ? .current : Locale(identifier: interface)).accessibilityElement(children: .contain) }
 }
 struct PrivacySettingsView: View {
+    @EnvironmentObject private var model: AppModel
     @AppStorage("privacy.lock") private var lock = false
     @AppStorage("privacy.hidePreview") private var hide = true
     @AppStorage("privacy.lockMinutes") private var minutes = 0
     @State private var verifying = false
+    @State private var pendingLock = false
     @State private var authError = ""
     private var biometrics: Bool { LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) }
     var body: some View { Form {
         Section("App 锁") {
             Toggle(biometrics ? MobileL10n.text("Face ID / Touch ID 与设备密码") : MobileL10n.text("使用设备密码保护"), isOn: Binding(get: { lock }, set: setLock)).disabled(verifying)
             if verifying { ProgressView("验证身份…") }
-            if !authError.isEmpty { Text(MobileL10n.text(authError)).font(.caption).foregroundStyle(.red); Button("重新验证") { setLock(true) } }
+            if !authError.isEmpty { Text(MobileL10n.text(authError)).font(.caption).foregroundStyle(.red); Button("重新验证") { setLock(pendingLock) } }
             Picker("重新锁定", selection: $minutes) { Text("立即").tag(0); Text("1 分钟后").tag(1); Text("5 分钟后").tag(5) }; Toggle("切后台隐藏内容预览", isOn: $hide)
             Text("打开或回到前台时验证；系统生物识别失败后可使用设备密码。").font(.caption)
         }
-        Section("数据在哪") { Text("记录只保存在你自己的 iCloud 或这台 iPhone 上，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。").font(.subheadline); Text("草稿和最近删除只留在这台 iPhone。").font(.footnote).foregroundStyle(.secondary) }
+        Section("数据在哪") { Text(MobileL10n.text(model.active?.library.location == .device ? "记录只保存在这台 iPhone 上。迁到 iCloud 后才会与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。" : "记录只保存在你自己的 iCloud 或这台 iPhone 上，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。")).font(.subheadline); Text("草稿和最近删除只留在这台 iPhone。").font(.footnote).foregroundStyle(.secondary) }
         NavigationLink("最近删除 · 保留 30 天") { TrashView() }
         Section("本机诊断") { NavigationLink("预览与分享诊断信息") { DiagnosticsView() }; Text("仅在你选择分享时导出，不自动发送；不包含记录或文件路径。").font(.caption) }
     }.navigationTitle("隐私与安全").navigationBarTitleDisplayMode(.inline) }
-    private func setLock(_ value: Bool) { guard !verifying else { return }; verifying = true; authError = ""; Task { defer { verifying = false }; do { let context = LAContext(); var error: NSError?; guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { throw MobileError.unavailable("请先在系统设置启用设备密码，再设置 App 锁。") }; if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: value ? "开启生活记录保护" : "关闭生活记录保护") { lock = value } } catch { authError = error.localizedDescription } } }
+    private func setLock(_ value: Bool) { guard !verifying else { return }; pendingLock = value; verifying = true; authError = ""; Task { defer { verifying = false }; do { let context = LAContext(); var error: NSError?; guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { throw MobileError.unavailable("请先在系统设置启用设备密码，再设置 App 锁。") }; if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: value ? "开启生活记录保护" : "关闭生活记录保护") { lock = value } } catch { authError = error.localizedDescription } } }
 }
 struct TrashView: View {
     @EnvironmentObject private var model: AppModel
     var body: some View { List {
         Text("在这台 iPhone 上删除的记录保留 30 天，只存在于本机。").font(.footnote)
-        ForEach(model.trash) { entry in VStack(alignment: .leading, spacing: 8) { Text(URL(fileURLWithPath: entry.path).lastPathComponent); Text(entry.deletedAt).font(.caption); Button("恢复") { model.perform { try await model.restore(entry) } } } }
+        ForEach(model.trash) { entry in VStack(alignment: .leading, spacing: 8) { Text(URL(fileURLWithPath: entry.path).lastPathComponent); Text(MobileProtocol.displayTime(entry.deletedAt)).font(.caption); Button("恢复") { model.perform { try await model.restore(entry) } }.frame(minHeight: 44) } }
         if model.trash.isEmpty { EmptyMessage(title: "最近删除是空的", detail: "删除记录会在这里保留 30 天。") }
     }.navigationTitle("最近删除").navigationBarTitleDisplayMode(.inline) }
 }

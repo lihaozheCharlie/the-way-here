@@ -43,6 +43,7 @@ import WidgetKit
     @Published var container: URL?
     @Published var pendingUploads = 0
     @Published var quotaExceeded = false
+    @Published private(set) var savingOriginal = false
     /// The text a recording was appended to, kept for a few seconds so joining it can be undone.
     struct RecordingUndo { var knowledgeBaseId: String; var draftId: String; var text: String; var expires: Date }
     @Published var recordingUndo: RecordingUndo?
@@ -95,7 +96,7 @@ import WidgetKit
             } else {
                 // Container discovery may block on the OS; keep it off the main actor.
                 let found = await Task.detached(priority: .userInitiated) { LibraryLocation.iCloud.root }.value
-                if container == nil || found != nil { container = found }
+                container = found
                 if let found {
                     try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
                     try await LibraryDiscovery.downloadManifests(under: found)
@@ -118,6 +119,7 @@ import WidgetKit
         if active != nil { try await saveDraft() }
         active = nil; store = nil; history = nil; trashStore = nil
         records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
+        presented = nil
         publishSystemEntries()
     }
 
@@ -168,17 +170,21 @@ import WidgetKit
         if let running = refreshTask { _ = await running.value }
         let next = try KnowledgeBaseStore(root: located.library.root, base: located.base)
         let nextHistory = try historyStore(for: located.base.id), nextTrash = trashStore(for: located.base.id)
-        if !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { try await saveDraft() }
-        let previous = (active: active, store: store, records: records, letters: letters, lettersFailure: lettersFailure, folders: sourceFolders, drafts: drafts, text: draftText, draftId: draftId, folder: folder)
+        if !draftText.isEmpty || drafts.contains(where: { $0.id == draftId && $0.status != "discarded" }) { try await saveDraft() }
+        let previous = (active: active, store: store, records: records, letters: letters, lettersFailure: lettersFailure, folders: sourceFolders, drafts: drafts, trash: trash, pendingUploads: pendingUploads, contents: contents, text: draftText, draftId: draftId, folder: folder)
         active = located; store = next; history = nextHistory; trashStore = nextTrash
         contents = [:]; records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; pendingUploads = 0
         draftText = ""; draftId = UUID().uuidString.lowercased(); folder = UserDefaults.standard.string(forKey: "folder.\(located.base.id)") ?? "随手记"
         guard await refresh() else {
             // A library that will not open must not replace the one already showing.
             if let shown = previous.active {
-                active = shown; store = previous.store; records = previous.records; letters = previous.letters; lettersFailure = previous.lettersFailure; sourceFolders = previous.folders; drafts = previous.drafts
+                active = shown; store = previous.store; records = previous.records; letters = previous.letters; lettersFailure = previous.lettersFailure; sourceFolders = previous.folders; drafts = previous.drafts; trash = previous.trash; pendingUploads = previous.pendingUploads; contents = previous.contents
                 draftText = previous.text; draftId = previous.draftId; folder = previous.folder
                 history = try historyStore(for: shown.base.id); trashStore = trashStore(for: shown.base.id)
+            } else {
+                active = nil; store = nil; history = nil; trashStore = nil
+                records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
+                draftText = previous.text; draftId = previous.draftId; folder = previous.folder
             }
             throw MobileError.unavailable("知识库没有打开成功，原来的内容与草稿已保留。")
         }
@@ -232,12 +238,13 @@ import WidgetKit
 
     /// `kind` marks a draft as spoken; without it the draft keeps the kind it already had.
     func saveDraft(kind: String? = nil) async throws {
-        guard let history, let active else { return }
+        guard let history, let active else { throw MobileError.unavailable("请先打开一个知识库。") }
         if draftText.isEmpty && !drafts.contains(where: { $0.id == draftId }) { return }
         var draft = drafts.first(where: { $0.id == draftId }) ?? Draft(knowledgeBaseId: active.base.id, text: draftText, folder: folder, id: draftId)
         draft.text = draftText; draft.folder = folder; draft.updatedAt = MobileProtocol.timestamp()
         if let kind { draft.kind = kind }
         if draftText.isEmpty { draft.status = "discarded" }
+        else if draft.status == "discarded" { draft.status = nil }
         try await history.save(draft)
         // The history and its counts read this list; the next pass is seconds away.
         drafts = [draft] + drafts.filter { $0.id != draft.id }
@@ -245,12 +252,15 @@ import WidgetKit
     }
 
     func saveOriginal() async throws {
-        guard let store, let history, let active else { return }
+        guard let store, let history, let active else { throw MobileError.unavailable("请先打开一个知识库。") }
+        guard !savingOriginal else { return }
+        savingOriginal = true; defer { savingOriginal = false }
         let text = draftText, folder = folder, id = draftId
         let path = try await store.saveOriginal(text: text, folder: folder)
         var draft = drafts.first(where: { $0.id == draftId }) ?? Draft(knowledgeBaseId: active.base.id, text: text, folder: folder, id: id)
         draft.text = text; draft.folder = folder; draft.status = "saved"; draft.savedPath = path; draft.updatedAt = MobileProtocol.timestamp()
         try await history.save(draft)
+        UserDefaults.standard.set(folder, forKey: "folder.\(active.base.id)")
         if self.active?.id == active.base.id { draftText = ""; draftId = UUID().uuidString.lowercased(); message = "原文已保存"; await refresh() }
     }
 
@@ -308,6 +318,7 @@ import WidgetKit
         guard let undo = recordingUndo, undo.expires > Date() else { recordingUndo = nil; return }
         var draft = drafts.first { $0.id == undo.draftId } ?? Draft(knowledgeBaseId: undo.knowledgeBaseId, folder: folder, id: undo.draftId)
         draft.text = undo.text; draft.updatedAt = MobileProtocol.timestamp()
+        draft.status = undo.text.isEmpty ? "discarded" : nil
         try await history?.save(draft)
         if active?.id == undo.knowledgeBaseId { draftText = undo.text }
         recordingUndo = nil
@@ -324,7 +335,7 @@ import WidgetKit
         switch url.host {
         case "record": presented = .recording
         case "write": presented = .writing
-        case "home": selectedTab = 0
+        case "home": selectedTab = 0; presented = nil
         default: break
         }
     }

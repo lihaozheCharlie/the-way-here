@@ -253,6 +253,85 @@ final class MobileFlowTests: XCTestCase {
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "record-原文 ")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15))
     }
+    func testANewEmptyLibraryShowsItsCaptureControlsAndClearsPromptsWhenTyping() {
+        let app = launch("empty-" + UUID().uuidString.lowercased(), onboarded: false)
+        XCTAssertTrue(app.buttons["welcome-create-library"].waitForExistence(timeout: 20)); app.buttons["welcome-create-library"].tap()
+        let name = app.textFields["new-library-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("空白知识库")
+        app.buttons["new-library-create"].tap()
+        let input = app.textViews["此刻发生了什么"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20))
+        let stash = app.buttons["暂存"]
+        XCTAssertTrue(stash.waitForExistence(timeout: 10))
+        XCTAssertTrue(stash.isHittable, "The capture card actions must fit on the first screen.")
+        XCTAssertFalse(stash.isEnabled, "Stashing an empty draft must be disabled.")
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "保存到")).firstMatch
+        XCTAssertTrue(folder.exists && folder.isEnabled && folder.isHittable)
+        let prompt = app.buttons["今天最让我在意的是…"]
+        XCTAssertTrue(prompt.exists)
+        input.tap(); input.typeText("我自己写的一段")
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 5))
+        contains(input, "我自己写的一段")
+        XCTAssertTrue(stash.isEnabled)
+    }
+    func testReadingAndEditingHideTheLegacyHeading() {
+        let app = launch()
+        app.buttons["tab-records"].tap()
+        let row = app.descendants(matching: .any)["record-2026-12-10.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20)); row.tap()
+        XCTAssertTrue(app.buttons["record-edit"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["2026-12-10"].exists)
+        XCTAssertFalse(app.staticTexts["# 2026-12-10"].exists)
+        app.buttons["record-edit"].tap()
+        let editor = app.textViews["record-editor-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        contains(editor, "今天下午在河边走了很久。")
+        XCTAssertFalse(((editor.value as? String) ?? "").contains("# "))
+        XCTAssertFalse(app.textFields["record-editor-title"].exists)
+        app.buttons["record-editor-cancel"].tap()
+        XCTAssertTrue(app.navigationBars["阅读"].waitForExistence(timeout: 10))
+    }
+    func testCancellingARecordingAsksBeforeDiscarding() {
+        let app = launch(speech: true)
+        XCTAssertTrue(app.buttons["central-capture-button"].waitForExistence(timeout: 20)); app.buttons["central-capture-button"].tap()
+        XCTAssertTrue(app.textViews["实时识别文字，可修改"].waitForExistence(timeout: 15))
+        app.buttons["取消"].tap()
+        let discard = app.buttons["丢弃这次录音"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 10)); discard.tap()
+        XCTAssertTrue(app.textViews["此刻发生了什么"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "草稿")).firstMatch.waitForExistence(timeout: 3))
+    }
+    func testHistoryShowsAReadableTime() {
+        let app = launch()
+        let input = app.textViews["此刻发生了什么"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText("History time")
+        app.buttons["暂存"].tap()
+        let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "草稿 1")).firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 10)); history.tap()
+        XCTAssertTrue(app.navigationBars["历史记录"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*T[0-9]{2}:[0-9]{2}:[0-9]{2}Z.*")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "年")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["完成"].firstMatch.tap()
+        XCTAssertTrue(app.textViews["此刻发生了什么"].waitForExistence(timeout: 10))
+    }
+    func testClearingAndRetypingADraftKeepsItRecoverable() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["central-capture-button"].waitForExistence(timeout: 20))
+        app.buttons["central-capture-button"].press(forDuration: 0.6)
+        let write = app.buttons.matching(NSPredicate(format: "label == %@", "写一段")).firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 10)); write.tap()
+        let editor = app.textViews["记录正文"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15)); editor.tap(); editor.typeText("First draft")
+        XCTAssertTrue(app.staticTexts["草稿已保存"].waitForExistence(timeout: 10))
+        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+        XCTAssertTrue(app.staticTexts["草稿已保存"].waitForExistence(timeout: 10))
+        editor.typeText("Second draft")
+        XCTAssertTrue(app.staticTexts["草稿已保存"].waitForExistence(timeout: 10))
+        app.buttons["完成"].firstMatch.tap()
+        let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "草稿 1")).firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 15)); history.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Second draft")).firstMatch.waitForExistence(timeout: 10))
+    }
     func testAKnowledgeBaseMadeWithoutICloudStaysOnThisPhoneUntilItMovesToICloud() {
         let fixture = "device-" + UUID().uuidString.lowercased(), text = "Kept on this phone before the move"
         var app = launch(fixture, cloud: "off")

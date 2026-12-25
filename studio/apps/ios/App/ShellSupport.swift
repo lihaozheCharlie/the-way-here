@@ -105,7 +105,7 @@ struct CaptureQuickMenu: View {
             } }
             Text("滑到选项上松开，或点按选择").font(.caption).foregroundStyle(.secondary)
         }.padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24)).padding(.horizontal, 18).padding(.bottom, 92)
-    }.accessibilityElement(children: .contain) }
+    }.accessibilityElement(children: .contain).accessibilityAddTraits(.isModal) }
     private func actionFrame(_ action: CaptureQuickAction) -> some View { GeometryReader { geometry in Color.clear.preference(key: CaptureActionFrames.self, value: [action: geometry.frame(in: .global)]) } }
 }
 
@@ -133,7 +133,7 @@ struct ShellSyncSummary: View {
             if model.refreshing { ProgressView().controlSize(.small) } else { Image(systemName: "chevron.right").font(.caption2) }
         }
         if !compact, model.pendingUploads > 0 { Text(MobileL10n.format("%@ 条记录还在本机，联网后自动上传", [String(model.pendingUploads)])) }
-    }.font(.caption).foregroundStyle(color).padding(.vertical, 5).frame(minHeight: 36).multilineTextAlignment(.leading) }.buttonStyle(.plain).accessibilityLabel("查看 iCloud 同步状态")
+    }.font(.caption).foregroundStyle(color).padding(.vertical, 5).frame(minHeight: 36).multilineTextAlignment(.leading) }.buttonStyle(.plain).accessibilityLabel("查看 iCloud 同步状态").accessibilityValue(Text(phoneSyncStatus(model)))
     .sheet(isPresented: $details) { NavigationStack { SyncSettingsView().environmentObject(model) }.toolbar { Button("完成") { details = false } } } }
 }
 @MainActor func presentShellFeedback(model: AppModel) {

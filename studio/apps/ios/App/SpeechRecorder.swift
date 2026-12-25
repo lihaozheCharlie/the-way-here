@@ -41,7 +41,7 @@ private final class SpeechAudioSink: @unchecked Sendable {
     func start() async {
         guard !running && !tapInstalled && !lifecycle.isStarting else { return }
         let token = lifecycle.beginStart()
-        fixtureMode = false
+        fixtureMode = false; error = nil
         if UITestFixtures.speechEnabled {
             guard lifecycle.activate(token) else { return }
             recordingToken = token
@@ -119,7 +119,7 @@ private final class SpeechAudioSink: @unchecked Sendable {
                     }
                     if text.count >= self.segment.count / 2 { self.segment = text; self.transcript = self.prefix + text }
                 }
-                if let error, self.running, !self.paused { self.error = MobileL10n.format("识别中断，已识别的文字已保留。%@", [error.localizedDescription]) }
+                if let error, self.running, !self.paused { self.error = MobileL10n.format("识别中断，已识别的文字已保留。%@", [error.localizedDescription]); self.stop() }
             }
         }
     }

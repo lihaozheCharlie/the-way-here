@@ -58,6 +58,10 @@ public enum MobileProtocol {
         return basic.date(from:value)
     }
     public static func timestamp(_ date: Date = Date()) -> String { ISO8601DateFormatter().string(from: date) }
+    public static func displayTime(_ value: String, locale: Locale = Locale(identifier: MobileL10n.language)) -> String {
+        guard let date = date(value) else { return value }
+        return date.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
+    }
     /// The local calendar day, as the Mac names its own captures.
     public static func calendarDate(_ date: Date = Date()) -> String {
         let formatter = DateFormatter()
@@ -191,14 +195,51 @@ public struct Record: Identifiable, Equatable, Sendable {
     public var id: String { path }
     public var path: String
     public var markdown: String
+    public var title: String { ((path as NSString).lastPathComponent as NSString).deletingPathExtension }
     public var hash: String { MobileProtocol.hash(Data(markdown.utf8)) }
-    public var title: String { markdown.split(separator: "\n").first(where: { $0.hasPrefix("# ") }).map { String($0.dropFirst(2)) } ?? (path as NSString).lastPathComponent.dropLast(3).description }
+    /// Front matter and a leading legacy heading are hidden from reading and editing; edits keep them verbatim.
+    private static func preservedPrefix(_ markdown: String) -> (prefix: String, body: String) {
+        let lines = markdown.components(separatedBy: "\n")
+        func logical(_ line: String) -> String { line.hasSuffix("\r") ? String(line.dropLast()) : line }
+        var contentStart = 0
+        if let first = lines.first, logical(first) == "---", let close = lines.dropFirst().firstIndex(where: { let line = logical($0); return line == "---" || line == "..." }) {
+            contentStart = close + 1
+        }
+        var first = contentStart
+        while first < lines.count, logical(lines[first]).trimmingCharacters(in: .whitespaces).isEmpty { first += 1 }
+        var end = contentStart
+        var hidden = contentStart > 0
+        if first < lines.count, logical(lines[first]).hasPrefix("# ") {
+            end = first + 1
+            while end < lines.count, logical(lines[end]).trimmingCharacters(in: .whitespaces).isEmpty { end += 1 }
+            hidden = true
+        } else {
+            end = first
+        }
+        guard hidden else { return ("", markdown) }
+        return (lines[0..<end].joined(separator: "\n"), lines[end...].joined(separator: "\n"))
+    }
+    public var editableBody: String { Self.preservedPrefix(markdown).body }
+    public func markdown(withBody body: String) -> String {
+        let prefix = Self.preservedPrefix(markdown).prefix
+        guard !prefix.isEmpty else { return body }
+        return body.isEmpty ? prefix : prefix + "\n" + body
+    }
     /// Display content only; hashes and edits continue to use the complete source.
     public var bodyMarkdown: String {
-        let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
-        let lines = normalized.components(separatedBy: "\n")
-        guard lines.first == "---", let end = lines.dropFirst().firstIndex(where: { $0 == "---" || $0 == "..." }) else { return markdown }
-        return lines.dropFirst(end + 1).joined(separator: "\n").trimmingCharacters(in: .newlines)
+        editableBody.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .newlines)
+    }
+    /// The record without Markdown markers, for reading aloud.
+    public var spokenText: String {
+        bodyMarkdown.split(separator: "\n").map { raw in
+            var line = LetterDocument.words(raw.trimmingCharacters(in: .whitespaces))
+            while line.hasPrefix("#") { line.removeFirst() }
+            line = line.trimmingCharacters(in: .whitespaces)
+            if ["- ", "* ", "+ ", "> "].contains(where: { line.hasPrefix($0) }) { line = String(line.dropFirst(2)) }
+            return line
+        }.filter { !$0.isEmpty }.joined(separator: "\n")
+            .replacingOccurrences(of: "\\[([^\\]]+)\\]\\([^)]*\\)", with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: "[*`]", with: "", options: .regularExpression)
     }
     public var excerpt: String { String(bodyMarkdown.split(separator: "\n").filter { !$0.hasPrefix("#") }.joined(separator: " ").prefix(160)) }
     public init(path: String, markdown: String) { self.path = path; self.markdown = markdown }

@@ -79,6 +79,7 @@
 "创建并使用" = "Create and use";
 "删除" = "Delete";
 "删除记录会在这里保留 30 天。" = "Deleted records stay here for 30 days.";
+"删除这条草稿？只删除这台 iPhone 上的草稿。" = "Delete this draft? This removes the draft on this iPhone only.";
 "删除这条记录？原始文件会在最近删除保留 30 天。" = "Delete this record? The original stays in Recently Deleted for 30 days.";
 "动作" = "Action";
 "历史分类" = "History filter";
@@ -87,6 +88,7 @@
 "原始记录的语言保持不变，不会自动翻译。" = "Original records keep their language and are not translated automatically.";
 "原文已交给 iCloud。整理和 Wiki 构建在 Mac 上进行。" = "The original has been handed to iCloud. Organizing and Wiki building happen on the Mac.";
 "原文已保存" = "Original saved";
+"原文已保存在这台 iPhone 上。迁到 iCloud 后，Mac 才能读到并构建。" = "The original is saved on this iPhone. Your Mac can read and build it after the knowledge base moves to iCloud.";
 "去系统设置开启" = "Turn on in Settings";
 "去系统设置开启 iCloud" = "Turn on iCloud in Settings";
 "反馈与建议" = "Feedback and suggestions";
@@ -137,7 +139,6 @@
 "已有同名文件夹" = "A folder with this name already exists";
 "已有记录不会因这次错误被清空。请保留当前输入，并在原页面重试。" = "Existing records are not erased by this error. Keep what you typed and try again on the same screen.";
 "已经连续失败 3 次。请查看同步状态；若仍无法恢复，请重启 App 或反馈问题。" = "This has failed 3 times in a row. Check sync status; if it still does not recover, restart the app or report a problem.";
-"已识别的内容会保留为草稿" = "Recognized text will be kept as a draft";
 "已迁到 iCloud" = "Moved to iCloud";
 "帮助与反馈" = "Help and feedback";
 "建议两份都保留。逐段合并按段落序号对照；增删可能错位，请核对全文。" = "Keeping both is recommended. Paragraph merge lines up paragraphs by number; insertions or deletions can shift them, so review the whole text.";
@@ -155,6 +156,7 @@
 "我想记住这个瞬间…" = "I want to remember this moment…";
 "手机与 Mac 使用同一个 iCloud 容器。在 Mac 上把知识库存进去，这里就会看到它。" = "The phone and the Mac use the same iCloud container. Put the knowledge base there from the Mac and it appears here.";
 "手机只保存原文。iCloud 把它同步到 Mac，整理和 Wiki 构建都在 Mac 上完成。" = "The phone saves only the original. iCloud syncs it to the Mac, where it is organized and the Wiki is built.";
+"手机只保存原文。这个知识库只在这台 iPhone 上，迁到 iCloud 后才会送到 Mac。" = "The phone keeps only originals. This knowledge base lives on this iPhone only and reaches your Mac after you move it to iCloud.";
 "打不开这份记录" = "This record cannot be opened";
 "打不开这封回信" = "This letter can’t be opened";
 "打开 App 开始" = "Open the app to start";
@@ -168,6 +170,7 @@
 "找不到这份记录，它可能已在其他设备上被移动或删除。" = "This record cannot be found. It may have been moved or deleted on another device.";
 "找到你的知识库" = "Your knowledge base was found";
 "把生活说出来，\n慢慢被理解" = "Speak about life.\nLet understanding grow.";
+"折叠文件夹" = "Collapse folder";
 "按住机身左侧的操作按钮" = "Hold the Action Button on the left side of the phone";
 "按名称排序" = "Sort by name";
 "按文件夹浏览" = "Browse folders";
@@ -224,8 +227,8 @@
 "查看 iCloud 同步状态" = "View iCloud sync status";
 "查看记录" = "View record";
 "查看设置步骤" = "See the setup steps";
-"标题" = "Title";
 "核对合并全文" = "Review the merged text";
+"核对后的合并内容" = "Merged text to review";
 "检查中…" = "Checking…";
 "正在与 iCloud 核对" = "Checking with iCloud";
 "正在从 iCloud 下载…" = "Downloading from iCloud…";
@@ -253,7 +256,7 @@
 "清除" = "Clear";
 "清除搜索历史" = "Clear search history";
 "滑到选项上松开，或点按选择" = "Slide to an option and release, or tap to choose";
-"点中间按钮说一段或写一段。" = "Tap the center button to speak or write.";
+"点中间按钮说一段，或点右上角写一段。" = "Tap the middle button to speak, or the button at the top right to write.";
 "点右上角新建文件夹，或回到此刻记一段。" = "Tap New at the top right to create a folder, or go back to Now to capture something.";
 "点按录音，长按选择采集方式" = "Tap to record; touch and hold to choose how to capture";
 "版本 %@ · 构建 %@" = "Version %@ · Build %@";
@@ -265,7 +268,7 @@
 "知识库" = "Knowledge base";
 "知识库位置无法识别，请在 Mac 上检查这个文件夹。" = "The knowledge base location is not recognized. Check this folder on the Mac.";
 "知识库保存在 iCloud 共享位置。Mac 上的 The Way Here 打开「新建知识库」，就能看到并打开它。" = "The knowledge base is kept in the iCloud shared location. In The Way Here on your Mac, open “New knowledge base” to see it and open it.";
-"知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置 → 知识库」里把它迁过去，与 Mac 共享。" = "The knowledge base is kept on this iPhone only. After you turn on iCloud, move it under Settings → Knowledge base to share it with your Mac.";
+"知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置」里把它迁到 iCloud。" = "The knowledge base is kept on this iPhone only. After you turn on iCloud, move it to iCloud under Settings.";
 "知识库名称不能超过 40 个字符" = "A knowledge base name can be at most 40 characters";
 "知识库没有创建成功，请重试。" = "The knowledge base was not created. Try again.";
 "知识库没有打开成功，原来的内容与草稿已保留。" = "The knowledge base did not open. The previous content and drafts are kept.";
@@ -273,7 +276,6 @@
 "知识库没有连接上。请打开 The Way Here 检查后重试。" = "The knowledge base is not connected. Open The Way Here to check, then try again.";
 "知识库清单内容无效，请在 Mac 上检查这个文件夹。" = "The knowledge base manifest is invalid. Check this folder on the Mac.";
 "知识库清单版本无法识别，请在 Mac 上重新打开这个知识库。" = "The knowledge base manifest has an unrecognized version. Open this knowledge base on the Mac again.";
-"知识库由 Mac 管理。这里可以记录和阅读；整理、重命名和 Wiki 构建请在 Mac 上进行。" = "The knowledge base is managed by the Mac. Capture and read here; organize, rename, and build the Wiki on the Mac.";
 "知道了" = "Got it";
 "离线 · 修改会在这台 iPhone 等待上传" = "Offline · Changes wait on this iPhone to upload";
 "离线 · 只搜索这台 iPhone 上已有的记录" = "Offline · Only records already on this iPhone are searched";
@@ -312,11 +314,14 @@
 "草稿和最近删除只留在这台 iPhone。" = "Drafts and Recently Deleted stay only on this iPhone.";
 "草稿已保存" = "Draft saved";
 "草稿已保留" = "Draft kept";
+"草稿未保存" = "Draft not saved";
+"要结束这次录音吗？" = "End this recording?";
 "记录" = "Records";
 "记录入口" = "Capture action";
 "记录只保存在你自己的 iCloud 或这台 iPhone 上，与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。" = "Records are saved only in your own iCloud or on this iPhone, and shared with The Way Here on the Mac. This app connects to no model service and has no server of its own.";
+"记录只保存在这台 iPhone 上。迁到 iCloud 后才会与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。" = "Records are saved on this iPhone only. After you move the knowledge base to iCloud, it is shared with The Way Here on the Mac. This app connects to no model service and has no server of its own.";
 "记录提醒" = "Capture reminder";
-"记录文件已不在这台设备看到的位置，它可能已在 Mac 上被移动或删除。" = "The record file is no longer where this device saw it. It may have been moved or deleted on the Mac.";
+"记录文件已不在本机上次看到的位置，它可能已在 Mac 上被移动或删除。" = "The record file is no longer where this device last saw it. It may have been moved or deleted on the Mac.";
 "记录正文" = "Record text";
 "记录状态" = "Record status";
 "设置" = "Settings";
@@ -355,8 +360,10 @@
 "输入习惯" = "Input habits";
 "迁入共享位置后，Mac 上的 The Way Here 就能打开这个知识库，记录通过 iCloud 同步。草稿和最近删除不受影响。" = "Once it is in the shared location, The Way Here on your Mac can open this knowledge base, and records sync through iCloud. Drafts and Recently Deleted are not affected.";
 "迁到 iCloud" = "Move to iCloud";
+"迁到 iCloud 并在 Mac 上构建知识库后，回信会出现在这里。" = "Letters appear here after the knowledge base is moved to iCloud and built on the Mac.";
 "近况回信" = "Recent letters";
 "返回上一层" = "Go up one level";
+"返回上一步" = "Back one step";
 "还只是草稿，没有写入知识库。" = "Still a draft. Nothing has been written to the knowledge base.";
 "还没有回信" = "No letters yet";
 "还没有开启 iCloud" = "iCloud is off";
@@ -377,6 +384,7 @@
 "这台 iPhone 的 iCloud 暂时不可用，请稍后再试。" = "iCloud is not available on this iPhone right now. Try again later.";
 "这台设备尚未配置系统邮件。你可以复制反馈，再用自己的邮箱发送。" = "System Mail is not set up on this device. Copy your feedback and send it from your own mail app.";
 "这里只保存原文，不调用任何模型；整理和构建都在 Mac 上完成。" = "Only the original is saved here, with no model involved. Organizing and building happen on the Mac.";
+"这里可以记录和阅读，也可以新建知识库。整理、重命名和 Wiki 构建请在 Mac 上进行。" = "Capture and read here, and create knowledge bases here. Organize, rename, and build the Wiki on the Mac.";
 "这里还没有内容" = "Nothing here yet";
 "连接现有知识库" = "Connect an existing knowledge base";
 "连接知识库" = "Connect a knowledge base";

@@ -129,7 +129,7 @@ struct RootToolbar: ViewModifier {
     @EnvironmentObject private var model: AppModel
     func body(content: Content) -> some View {
         content.toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button { model.presented = .libraries } label: { HStack(spacing: 6) { Circle().fill(model.quotaExceeded ? .red : model.active != nil ? .green : Theme.orange).frame(width: 7, height: 7).accessibilityHidden(true); Label(model.active?.base.name ?? MobileL10n.text("知识库"), systemImage: "books.vertical").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 150, alignment: .leading) } }.accessibilityLabel("选择知识库") }
+            ToolbarItem(placement: .topBarLeading) { Button { model.presented = .libraries } label: { HStack(spacing: 6) { Circle().fill(model.quotaExceeded ? .red : model.active != nil ? .green : Theme.orange).frame(width: 7, height: 7).accessibilityHidden(true); Label(model.active?.base.name ?? MobileL10n.text("知识库"), systemImage: "books.vertical").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 150, alignment: .leading) } }.accessibilityLabel("选择知识库").accessibilityValue(model.active?.base.name ?? "") }
             ToolbarItemGroup(placement: .topBarTrailing) { Button("搜索", systemImage: "magnifyingglass") { model.presented = .search }; Button("设置", systemImage: "slider.horizontal.3") { model.presented = .settings } }
         }
     }
@@ -137,17 +137,21 @@ struct RootToolbar: ViewModifier {
 struct WelcomeView: View {
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 24) {
-                Spacer(); Image(systemName: "waveform.path").font(.system(size: 56)).foregroundStyle(Theme.blue)
-                Text("把生活说出来，\n慢慢被理解").font(Theme.serif(36)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("welcome-headline")
-                Text("在生活现场记下来。内容通过你自己的 iCloud 与 Mac 上的 The Way Here 共享。").font(.body).foregroundStyle(.secondary)
-                Label("这里只保存原文，不调用任何模型；整理和构建都在 Mac 上完成。", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
-                Spacer()
-                VStack(spacing: 12) {
-                    NavigationLink("连接现有知识库") { LibraryConnectionView(finishesOnboarding: true) }.buttonStyle(PrimaryButton()).accessibilityIdentifier("welcome-connect-library")
-                    NavigationLink("新建知识库") { NewLibraryView(finishesOnboarding: true) }.buttonStyle(SecondaryButton()).accessibilityIdentifier("welcome-create-library")
-                }
-            }.padding(24).background(Theme.canvas).accessibilityElement(children: .contain)
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        Spacer(minLength: 24); Image(systemName: "waveform.path").font(.system(size: 56)).foregroundStyle(Theme.blue)
+                        Text("把生活说出来，\n慢慢被理解").font(Theme.serif(36)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("welcome-headline")
+                        Text("在生活现场记下来。内容通过你自己的 iCloud 与 Mac 上的 The Way Here 共享。").font(.body).foregroundStyle(.secondary)
+                        Label("这里只保存原文，不调用任何模型；整理和构建都在 Mac 上完成。", systemImage: "lock.shield").font(.footnote).foregroundStyle(.secondary)
+                        Spacer(minLength: 24)
+                        VStack(spacing: 12) {
+                            NavigationLink("连接现有知识库") { LibraryConnectionView(finishesOnboarding: true) }.buttonStyle(PrimaryButton()).accessibilityIdentifier("welcome-connect-library")
+                            NavigationLink("新建知识库") { NewLibraryView(finishesOnboarding: true) }.buttonStyle(SecondaryButton()).accessibilityIdentifier("welcome-create-library")
+                        }
+                    }.padding(24).frame(minHeight: geometry.size.height, alignment: .topLeading).accessibilityElement(children: .contain)
+                }.background(Theme.canvas.ignoresSafeArea())
+            }
         }
     }
 }
@@ -156,6 +160,7 @@ struct WelcomeView: View {
 struct LibraryConnectionView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
     var finishesOnboarding = false
     @State private var checking = false
     private var status: (title: String, symbol: String) {
@@ -186,13 +191,14 @@ struct LibraryConnectionView: View {
         .refreshable { await model.bootstrap() }
     }
     private func check() { Task { checking = true; await model.bootstrap(); checking = false } }
-    private func finish() { if finishesOnboarding { model.finishOnboarding() } }
+    private func finish() { if finishesOnboarding { model.finishOnboarding() } else { dismiss() } }
 }
 
 /// Makes a knowledge base on this phone. With iCloud it lands in the shared location the Mac reads;
 /// without, it stays here until it is moved there from Settings.
 struct NewLibraryView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     var finishesOnboarding = false
     var onCreated: (() -> Void)?
     @State private var name = ""
@@ -203,7 +209,7 @@ struct NewLibraryView: View {
             Text("新建知识库").font(Theme.serif(30))
             Paper {
                 TextField("例如：生活记录", text: $name).accessibilityIdentifier("new-library-name").submitLabel(.done).onSubmit(create)
-                Text(MobileL10n.text(onThisPhone ? "知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置 → 知识库」里把它迁过去，与 Mac 共享。" : "知识库保存在 iCloud 共享位置。Mac 上的 The Way Here 打开「新建知识库」，就能看到并打开它。")).font(.subheadline).foregroundStyle(.secondary)
+                Text(MobileL10n.text(onThisPhone ? "知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置」里把它迁到 iCloud。" : "知识库保存在 iCloud 共享位置。Mac 上的 The Way Here 打开「新建知识库」，就能看到并打开它。")).font(.subheadline).foregroundStyle(.secondary)
             }
             if onThisPhone { Paper {
                 Label("还没有开启 iCloud", systemImage: "icloud.slash").foregroundStyle(Theme.orange)
@@ -219,7 +225,7 @@ struct NewLibraryView: View {
         guard !creating else { return }; creating = true
         Task {
             defer { creating = false }
-            do { try await model.createLibrary(named: name); if finishesOnboarding { model.finishOnboarding() } else { onCreated?() } } catch { model.error = error.localizedDescription }
+            do { try await model.createLibrary(named: name); if finishesOnboarding { model.finishOnboarding() } else if let onCreated { onCreated() } else { dismiss() } } catch { model.error = error.localizedDescription }
         }
     }
 }

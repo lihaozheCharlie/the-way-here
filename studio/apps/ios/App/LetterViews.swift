@@ -9,7 +9,7 @@ struct LettersView: View {
         List {
             if model.letters.isEmpty {
                 if let failure = model.lettersFailure { EmptyMessage(title: "回信暂时无法读取", detail: failure, symbol: "exclamationmark.triangle") }
-                else { EmptyMessage(title: "还没有回信", detail: "回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。", symbol: "envelope") }
+                else { EmptyMessage(title: "还没有回信", detail: model.active?.library.location == .device ? "迁到 iCloud 并在 Mac 上构建知识库后，回信会出现在这里。" : "回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。", symbol: "envelope") }
             }
             ForEach(years, id: \.self) { year in Section(MobileL10n.format("%@ 年", [year])) {
                 ForEach(model.letters.filter { $0.year == year }) { letter in
