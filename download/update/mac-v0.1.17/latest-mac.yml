@@ -1,9 +1,0 @@
-version: 0.1.17
-files:
-  - url: The-Way-Here-0.1.17-arm64.zip
-    sha512: cCisMocbSSr02dfnZ8+jYvFBlW89W1wu0Vp35s9YUiLygQCzxBd+mwtgqGV5ZP1ZWiEvsmiiGMRUrbNMQpyENQ==
-    size: 283344099
-path: The-Way-Here-0.1.17-arm64.zip
-sha512: cCisMocbSSr02dfnZ8+jYvFBlW89W1wu0Vp35s9YUiLygQCzxBd+mwtgqGV5ZP1ZWiEvsmiiGMRUrbNMQpyENQ==
-releaseDate: 2026-12-20T14:45:23.694Z
-assetApiUrl: https://api.github.com/repos/lihaozheCharlie/the-way-here/releases/assets/911108418

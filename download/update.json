@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.17",
+  "version": "0.1.18",
   "notes": {
-    "zh": "0.1.17\n\n检查更新不再需要翻墙\n- 检查更新时先访问官网，不再只依赖 GitHub。不翻墙也能发现新版本，不再只提示「暂时无法检查更新」。\n- 下载更新改走 GitHub 的接口地址，不翻墙也能下载并自动安装；文件校验和签名验证与原来一样。\n- 这一版本身还是旧方式发现的：已安装 0.1.16 或更早版本，要开着代理检查更新一次，或者从官网手动安装。从下一版起生效。\n- 新版本发布后，最多可能晚十来分钟才被检查到。\n- 不翻墙时下载速度取决于当时的网络，可能很慢；开着代理下载快得多。",
-    "en": "0.1.17\n\nUpdate checks no longer need a proxy or VPN\n- The app now asks the official site first instead of relying only on GitHub. New versions are found without a proxy or VPN, and \"cannot check for updates\" no longer appears just because GitHub is unreachable.\n- Updates download through GitHub's API address, so downloading and installing also works without a proxy or VPN. File checksums and signature verification are unchanged.\n- This version itself is still found the old way: with 0.1.16 or earlier installed, check for updates once with a proxy on, or install manually from the official site. The change takes effect from the next version.\n- After a new version is published it can take up to about ten minutes longer to show up.\n- Without a proxy or VPN the download speed depends on the network at the time and may be very slow. With a proxy on it is much faster."
+    "zh": "0.1.18\n\n「理解自己」改成一条可以顺着读的路径\n- 打开「理解自己」，先读一句话结论，下面是几条主线，每条只显示标题和一句结论；循环、系统、模型这些线索收在主线下面，不再铺满整页。\n- 点开一条主线，就在原地读它的来龙去脉、唯一高亮的「现在的做法」和它牵着的线索；证据和更多细节按需展开，不用跳来跳去。\n- 点开线索会在主线下面就地缩进展开，还能顺着「接着往里读」继续往里看；正文里点到别的判断会直接展开到那一条，点到其他页面先打开预览，不离开这一页。\n- 右侧栏有本页目录、已读进度和四种线索图例，窗口窄了会自动收起；顶部可以全部展开或收起，也能从第一条开始读，或者一条一条往下看。\n- 每条主线读完可以回一句「像」「有一部分不对」或「不像」，后两种会直接打开助手，让你把不对的地方说清楚。",
+    "en": "0.1.18\n\n\"Understand yourself\" is now one path you can read straight through\n- Open \"Understand yourself\" and start with a one-sentence takeaway. Below it are your main threads, each showing only its title and a one-line conclusion; loops, systems and models are tucked under the threads instead of filling the page.\n- Open a thread to read its story, the single highlighted \"what you do now\" and the clues it carries, right where you are. Evidence and more details stay folded until you ask, with no jumping between pages.\n- Open a clue and it expands nested under its thread, and \"Keep reading inward\" takes you deeper. Links in the text to another judgment expand it in place, while links to other pages open a preview without leaving the page.\n- A side column keeps the page outline, reading progress and a legend for the four kinds of clues, and folds away on narrow windows. At the top you can expand or collapse everything, start with the first thread, or go one by one.\n- After each thread, tell it whether it sounds like you: \"Yes\", \"Partly off\" or \"Not really\"; the last two open a chat with the assistant so you can correct what is off."
   },
   "downloads": {
     "arm64": {
-      "url": "https://github.com/lihaozheCharlie/the-way-here/releases/download/mac-v0.1.17/The-Way-Here-0.1.17-arm64.dmg",
-      "size": 277973055,
-      "sha256": "6fcd7a95416475d8a075d4172381b424d16a5e3dd777862d72e97ce5a08d71ab",
+      "url": "https://github.com/lihaozheCharlie/the-way-here/releases/download/mac-v0.1.18/The-Way-Here-0.1.18-arm64.dmg",
+      "size": 277988757,
+      "sha256": "c1f3b27845a6b858730f46acfcdcbb4b0eb4b5320f7c2dd86eea6fbc7e87e621",
       "minimumSystemVersion": "13.0",
       "installer": {
-        "filename": "The-Way-Here-0.1.17-arm64.zip",
-        "size": 283344099,
-        "sha512": "cCisMocbSSr02dfnZ8+jYvFBlW89W1wu0Vp35s9YUiLygQCzxBd+mwtgqGV5ZP1ZWiEvsmiiGMRUrbNMQpyENQ=="
+        "filename": "The-Way-Here-0.1.18-arm64.zip",
+        "size": 283360821,
+        "sha512": "7aX6dhGyw/VBfoV8EfA4q+vXHhL0w4SaWPTrFWOWGbDgkpEJ2oAvifITbjScQhFgUYGqPZ7+XlMPTie2n9/OzQ=="
       }
     }
   }
