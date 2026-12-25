@@ -198,7 +198,6 @@
 "新建" = "New";
 "新建文件夹" = "New folder";
 "新建知识库" = "New knowledge base";
-"新建记录" = "New record";
 "新记录" = "New record";
 "方式" = "Method";
 "暂停" = "Pause";
@@ -256,7 +255,7 @@
 "清除" = "Clear";
 "清除搜索历史" = "Clear search history";
 "滑到选项上松开，或点按选择" = "Slide to an option and release, or tap to choose";
-"点中间按钮说一段，或点右上角写一段。" = "Tap the middle button to speak, or the button at the top right to write.";
+"点中间按钮说一段，或点上面的「写一段」。" = "Tap the middle button to speak, or Write above.";
 "点右上角新建文件夹，或回到此刻记一段。" = "Tap New at the top right to create a folder, or go back to Now to capture something.";
 "点按录音，长按选择采集方式" = "Tap to record; touch and hold to choose how to capture";
 "版本 %@ · 构建 %@" = "Version %@ · Build %@";

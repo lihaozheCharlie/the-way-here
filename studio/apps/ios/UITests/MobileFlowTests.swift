@@ -115,7 +115,7 @@ final class MobileFlowTests: XCTestCase {
     func testLettersTheMacWroteAreListedAndReadOnly() {
         let app = launch()
         app.buttons["tab-records"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["record-2026-12-10.md"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["record-2026-11-20.md"].firstMatch.waitForExistence(timeout: 20))
         // Letters are wiki pages, so the records never list them.
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "record-2026-12-10 ")).firstMatch.exists)
         let entry = app.descendants(matching: .any)["letters-entry"].firstMatch
@@ -277,15 +277,15 @@ final class MobileFlowTests: XCTestCase {
     func testReadingAndEditingHideTheLegacyHeading() {
         let app = launch()
         app.buttons["tab-records"].tap()
-        let row = app.descendants(matching: .any)["record-2026-12-10.md"].firstMatch
+        let row = app.descendants(matching: .any)["record-2026-12-01.md"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20)); row.tap()
         XCTAssertTrue(app.buttons["record-edit"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["2026-12-10"].exists)
-        XCTAssertFalse(app.staticTexts["# 2026-12-10"].exists)
+        XCTAssertTrue(app.staticTexts["2026-12-01"].exists)
+        XCTAssertFalse(app.staticTexts["# 2026-12-01"].exists)
         app.buttons["record-edit"].tap()
         let editor = app.textViews["record-editor-body"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        contains(editor, "今天下午在河边走了很久。")
+        contains(editor, "把书桌收拾了一下，找出去年的笔记本。")
         XCTAssertFalse(((editor.value as? String) ?? "").contains("# "))
         XCTAssertFalse(app.textFields["record-editor-title"].exists)
         app.buttons["record-editor-cancel"].tap()
@@ -331,6 +331,15 @@ final class MobileFlowTests: XCTestCase {
         let history = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "草稿 1")).firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 15)); history.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Second draft")).firstMatch.waitForExistence(timeout: 10))
+    }
+    func testReadingActionsStayInTheMoreMenu() {
+        let app = launch()
+        app.buttons["tab-records"].tap()
+        let row = app.descendants(matching: .any)["record-2026-11-20.md"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20)); row.tap()
+        let more = app.buttons["更多"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15)); more.tap()
+        for title in ["放大字号", "缩小字号", "朗读", "复制全文"] { XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 5), title) }
     }
     func testAKnowledgeBaseMadeWithoutICloudStaysOnThisPhoneUntilItMovesToICloud() {
         let fixture = "device-" + UUID().uuidString.lowercased(), text = "Kept on this phone before the move"

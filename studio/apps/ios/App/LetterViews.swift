@@ -14,11 +14,10 @@ struct LettersView: View {
             ForEach(years, id: \.self) { year in Section(MobileL10n.format("%@ 年", [year])) {
                 ForEach(model.letters.filter { $0.year == year }) { letter in
                     NavigationLink { LetterView(letter: letter) } label: { LetterRow(letter: letter) }
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
                         .accessibilityIdentifier("letter-" + letter.filename)
                 }
             } }
-        }.listStyle(.plain).background(Theme.canvas).navigationTitle(Text(MobileL10n.text("近况回信"))).refreshable { await model.refresh() }
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Theme.canvas).navigationTitle(Text(MobileL10n.text("近况回信"))).refreshable { await model.refresh() }
     }
 }
 
@@ -45,6 +44,7 @@ struct LetterView: View {
     @State private var markdown = ""
     @State private var failure: String?
     @State private var fontSize: Double = 17
+    @StateObject private var speaker = ReadAloudSpeaker()
     /// The list's latest view of this letter, so a version rewritten on the Mac reloads the text.
     private var latest: LetterSummary { model.letters.first { $0.path == letter.path } ?? letter }
     /// The days the letter draws on, as its front matter records them.
@@ -80,12 +80,18 @@ struct LetterView: View {
         .navigationTitle(Text(MobileL10n.text("近况回信"))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
+                if document != nil {
+                    Button { fontSize = max(15, fontSize - 1) } label: { Label("缩小字号", systemImage: "textformat.size.smaller") }.disabled(fontSize <= 15)
+                    Button { fontSize = min(28, fontSize + 1) } label: { Label("放大字号", systemImage: "textformat.size.larger") }.disabled(fontSize >= 28)
+                    Button { speaker.toggle(document?.spokenText ?? "") } label: { Label(MobileL10n.text(speaker.speaking ? "停止朗读" : "朗读"), systemImage: "speaker.wave.2") }
+                    Divider()
+                }
                 Text(latest.path)
                 ShareLink(item: markdown) { Label("导出 Markdown", systemImage: "square.and.arrow.up") }
                 Button("复制全文") { UIPasteboard.general.string = markdown }
             } label: { Label("更多", systemImage: "ellipsis") }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if document != nil { BottomActionBar { ReadingBar(fontSize: $fontSize, spoken: document?.spokenText ?? "") } } }
+        .onDisappear { speaker.stop() }
         .task(id: latest.modifiedAt) { await load() }
     }
     private func load() async {

@@ -129,7 +129,7 @@ struct RootToolbar: ViewModifier {
     @EnvironmentObject private var model: AppModel
     func body(content: Content) -> some View {
         content.toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button { model.presented = .libraries } label: { HStack(spacing: 6) { Circle().fill(model.quotaExceeded ? .red : model.active != nil ? .green : Theme.orange).frame(width: 7, height: 7).accessibilityHidden(true); Label(model.active?.base.name ?? MobileL10n.text("知识库"), systemImage: "books.vertical").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 150, alignment: .leading) } }.accessibilityLabel("选择知识库").accessibilityValue(model.active?.base.name ?? "") }
+            ToolbarItem(placement: .topBarLeading) { Button { model.presented = .libraries } label: { Image(systemName: "books.vertical").font(.title3).frame(width: 40, height: 40).overlay(alignment: .topTrailing) { Circle().fill(model.quotaExceeded ? .red : model.active != nil ? .green : Theme.orange).frame(width: 7, height: 7).offset(x: -3, y: 3).accessibilityHidden(true) } }.accessibilityLabel("选择知识库").accessibilityValue(model.active?.base.name ?? "") }
             ToolbarItemGroup(placement: .topBarTrailing) { Button("搜索", systemImage: "magnifyingglass") { model.presented = .search }; Button("设置", systemImage: "slider.horizontal.3") { model.presented = .settings } }
         }
     }
@@ -169,7 +169,6 @@ struct LibraryConnectionView: View {
     }
     var body: some View {
         Screen {
-            Text("连接知识库").font(Theme.serif(30))
             Paper {
                 if checking { ProgressView("正在查找 Mac 共享的知识库…") }
                 else { Label(status.title, systemImage: status.symbol); Text("手机与 Mac 使用同一个 iCloud 容器。在 Mac 上把知识库存进去，这里就会看到它。").font(.subheadline).foregroundStyle(.secondary) }
@@ -185,7 +184,7 @@ struct LibraryConnectionView: View {
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             // Nothing to connect makes creating the way forward, so it takes the primary style then.
             NavigationLink("新建知识库") { NewLibraryView(finishesOnboarding: finishesOnboarding) }.buttonStyle(model.libraries.isEmpty ? ActionButtonStyle() : ActionButtonStyle(prominent: false)).accessibilityIdentifier("connect-create-library")
-            Button("重新查找") { check() }.disabled(checking).accessibilityIdentifier("library-rescan")
+            Button("重新查找") { check() }.disabled(checking).frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("library-rescan")
         }.navigationTitle("连接知识库")
         .onAppear { check() }.onChange(of: phase) { _, value in if value == .active { check() } }
         .refreshable { await model.bootstrap() }
@@ -206,9 +205,8 @@ struct NewLibraryView: View {
     private var onThisPhone: Bool { model.container == nil }
     var body: some View {
         Screen {
-            Text("新建知识库").font(Theme.serif(30))
             Paper {
-                TextField("例如：生活记录", text: $name).accessibilityIdentifier("new-library-name").submitLabel(.done).onSubmit(create)
+                TextField("例如：生活记录", text: $name).accessibilityIdentifier("new-library-name").submitLabel(.done).onSubmit(create).frame(minHeight: 44)
                 Text(MobileL10n.text(onThisPhone ? "知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置」里把它迁到 iCloud。" : "知识库保存在 iCloud 共享位置。Mac 上的 The Way Here 打开「新建知识库」，就能看到并打开它。")).font(.subheadline).foregroundStyle(.secondary)
             }
             if onThisPhone { Paper {
@@ -241,7 +239,7 @@ struct LibrariesView: View {
             if let failure { Text(MobileL10n.text(failure)).foregroundStyle(.red) }
             ForEach(model.libraries) { located in
                 Button { switching = located.id; failure = nil; Task { do { try await model.activate(located); switching = nil; dismiss() } catch { switching = nil; failure = MobileL10n.format("切换失败，仍在原知识库：%@", [error.localizedDescription]) } } } label: {
-                    HStack { VStack(alignment: .leading) { Text(located.base.name); Text(located.library.location == .device ? MobileL10n.format("%@ · 仅这台 iPhone", [located.library.directory]) : located.library.directory).font(.caption).foregroundStyle(.secondary) }; Spacer(); if switching == located.id { ProgressView() } else if model.active?.id == located.id { Image(systemName: "checkmark") } }
+                    HStack { VStack(alignment: .leading) { Text(located.base.name).foregroundStyle(Theme.ink); Text(located.library.location == .device ? MobileL10n.format("%@ · 仅这台 iPhone", [located.library.directory]) : located.library.directory).font(.caption).foregroundStyle(Theme.ink.opacity(0.6)) }; Spacer(); if switching == located.id { ProgressView() } else if model.active?.id == located.id { Image(systemName: "checkmark") } }
                 }.disabled(switching != nil || model.refreshing)
             }
             if model.container == nil { Text("尚未连接 iCloud。请在系统设置里登录，并为 The Way Here 开启 iCloud Drive。").font(.footnote).foregroundStyle(Theme.orange) }

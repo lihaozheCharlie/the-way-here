@@ -37,22 +37,21 @@ struct RecordsView: View {
     var body: some View {
         List {
             ShellSyncSummary()
+            Button { model.presented = .writing } label: { HStack { Image(systemName: "square.and.pencil").foregroundStyle(Theme.blue); Text("写一段").foregroundStyle(Theme.ink); Spacer() }.frame(minHeight: 44).contentShape(Rectangle()) }
             NavigationLink { FolderBrowserView() } label: { Label("按文件夹浏览", systemImage: "folder") }
             NavigationLink { LettersView() } label: { HStack { Label("近况回信", systemImage: "envelope"); Spacer(); if !model.letters.isEmpty { Text(MobileL10n.format("%@ 封", [String(model.letters.count)])).font(.subheadline).foregroundStyle(.secondary) } } }
                 .accessibilityIdentifier("letters-entry")
-            if records.isEmpty && drafts.isEmpty { EmptyMessage(title: "还没有记录", detail: "点中间按钮说一段，或点右上角写一段。") }
+            if records.isEmpty && drafts.isEmpty { EmptyMessage(title: "还没有记录", detail: "点中间按钮说一段，或点上面的「写一段」。") }
             ForEach(months, id: \.self) { month in Section(LocalizedStringKey(month)) {
                 ForEach(records.filter { self.month($0) == month }) { record in
                     NavigationLink { RecordView(record: record) } label: { RecordRow(record: record) }
-                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
                         .accessibilityIdentifier("record-" + record.filename)
                         .swipeActions { Button("删除", role: .destructive) { deleting = record } }
                         .contextMenu { Button("删除", role: .destructive) { deleting = record } }
                 }
             } }
             if !drafts.isEmpty { Section("草稿") { ForEach(drafts) { draft in NavigationLink { CaptureHistoryDetail(draft: draft) } label: { VStack(alignment: .leading, spacing: 6) { Label(String(draft.text.prefix(80)), systemImage: draft.kind == "voice" ? "mic" : "doc.text"); Text("草稿").font(.caption).foregroundStyle(.secondary) } } } } }
-        }.listStyle(.plain).background(Theme.canvas).navigationTitle(MobileL10n.text("生活记录")).refreshable { await model.refresh() }
-        .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { Button("新建记录", systemImage: "square.and.pencil") { model.presented = .writing }.accessibilityLabel("新建记录") } }
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Theme.canvas).navigationTitle(MobileL10n.text("生活记录")).refreshable { await model.refresh() }
         .confirmationDialog("移到最近删除？保留 30 天。", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) { Button("移到最近删除", role: .destructive) { guard let deleting else { return }; model.perform { try await model.delete(deleting) } } }
         
     }
@@ -84,7 +83,7 @@ struct FolderBrowserView: View {
             }
             ForEach(records) { record in NavigationLink { RecordView(record: record) } label: { RecordRow(record: record) }.accessibilityIdentifier("record-" + record.filename) }
             if folders.isEmpty && records.isEmpty { EmptyMessage(title: "这里还没有内容", detail: "点右上角新建文件夹，或回到此刻记一段。", symbol: "folder") }
-        }.navigationTitle(current.isEmpty ? MobileL10n.text("文件夹") : URL(fileURLWithPath: current).lastPathComponent).navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(MobileL10n.text("文件夹")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu { Button("新建文件夹") { name = ""; create = true }; Button("新记录") { model.perform { if !current.isEmpty { model.folder = current }; model.presented = .writing } } } label: { Label("新建", systemImage: "plus") }
             Menu { Toggle("按名称排序", isOn: $alphabetical); if !current.isEmpty { Button("返回上一层") { current = current.split(separator: "/").dropLast().joined(separator: "/") } } } label: { Label("排序与显示", systemImage: "ellipsis") }
@@ -101,6 +100,7 @@ struct RecordView: View {
     @State private var content: Record?
     @State private var failure: String?
     @State private var fontSize: Double = 17
+    @StateObject private var speaker = ReadAloudSpeaker()
     @State private var editor = false
     @State private var deleting = false
     /// The list's latest view of this record, so an edit made here or on the Mac reloads the text.
@@ -113,8 +113,10 @@ struct RecordView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Text(latest.title).font(.custom("Songti SC", size: 24, relativeTo: .title2)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                        Text(record.modifiedAt, style: .date).font(.caption).foregroundStyle(.secondary)
-                        Label(origin, systemImage: record.isConflictCopy ? "exclamationmark.triangle" : record.fromPhone ? "iphone" : "macbook").font(.caption).foregroundStyle(record.isConflictCopy ? .red : Theme.blue)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(origin, systemImage: record.isConflictCopy ? "exclamationmark.triangle" : record.fromPhone ? "iphone" : "macbook").font(.caption).foregroundStyle(record.isConflictCopy ? .red : Theme.blue)
+                            Text(record.modifiedAt, style: .date).font(.caption).foregroundStyle(.secondary)
+                        }
                         ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
                             Text((try? AttributedString(markdown: paragraph, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(paragraph)).font(Theme.serif(fontSize)).lineSpacing(fontSize * 0.8).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                         }
@@ -133,15 +135,21 @@ struct RecordView: View {
         .toolbar {
             if content != nil, !record.isConflictCopy { Button("编辑") { editor = true }.accessibilityIdentifier("record-edit") }
             Menu {
+                if content != nil {
+                    Button { fontSize = max(15, fontSize - 1) } label: { Label("缩小字号", systemImage: "textformat.size.smaller") }.disabled(fontSize <= 15)
+                    Button { fontSize = min(28, fontSize + 1) } label: { Label("放大字号", systemImage: "textformat.size.larger") }.disabled(fontSize >= 28)
+                    Button { speaker.toggle(content?.spokenText ?? "") } label: { Label(MobileL10n.text(speaker.speaking ? "停止朗读" : "朗读"), systemImage: "speaker.wave.2") }
+                    Divider()
+                }
                 Text(record.path)
                 ShareLink(item: content?.markdown ?? "") { Label("导出 Markdown", systemImage: "square.and.arrow.up") }
                 Button("复制全文") { UIPasteboard.general.string = content?.markdown }
                 Button("删除", role: .destructive) { deleting = true }
             } label: { Label("更多", systemImage: "ellipsis") }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if content != nil { BottomActionBar { ReadingBar(fontSize: $fontSize, spoken: content?.spokenText ?? "") } } }
         .sheet(isPresented: $editor, onDismiss: { Task { await model.refresh() } }) { if let content { NavigationStack { RecordEditorView(record: record, opened: content) }.environmentObject(model).modifier(ShellErrorAlert()) } }
         .confirmationDialog("移到最近删除？保留 30 天。", isPresented: $deleting) { Button("移到最近删除", role: .destructive) { model.perform { try await model.delete(record); dismiss() } } }
+        .onDisappear { speaker.stop() }
         .task(id: latest.modifiedAt) { await load() }
         
     }
@@ -165,26 +173,6 @@ struct RecordView: View {
     func stop() { if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }; speaking = false }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { Task { @MainActor in self.speaking = false } }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { Task { @MainActor in self.speaking = false } }
-}
-
-/// Type size and read-aloud, the same for everything read here: records and letters.
-struct ReadingBar: View {
-    @Binding var fontSize: Double
-    var spoken: String
-    @StateObject private var speaker = ReadAloudSpeaker()
-    var body: some View { ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) { typeSizeButtons; Spacer(minLength: 8); speakButton.fixedSize() }
-        VStack(spacing: 8) { HStack(spacing: 8) { typeSizeButtons }; speakButton.frame(maxWidth: .infinity) }
-    }.onDisappear { speaker.stop() } }
-    private var typeSizeButtons: some View {
-        HStack(spacing: 8) {
-            Button { fontSize = max(15, fontSize - 1) } label: { Label("缩小字号", systemImage: "textformat.size.smaller").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
-            Button { fontSize = min(28, fontSize + 1) } label: { Label("放大字号", systemImage: "textformat.size.larger").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
-        }
-    }
-    private var speakButton: some View {
-        Button(speaker.speaking ? MobileL10n.text("停止朗读") : MobileL10n.text("朗读"), systemImage: "speaker.wave.2") { speaker.toggle(spoken) }.frame(minHeight: 44)
-    }
 }
 
 struct RecordEditorView: View {
@@ -222,7 +210,7 @@ struct RecordEditorView: View {
             Button { append("\n- ") } label: { Label("列表", systemImage: "list.bullet").frame(minWidth: 44, minHeight: 44) }
             Button { append("\n> ") } label: { Label("引用", systemImage: "text.quote").frame(minWidth: 44, minHeight: 44) }
             Button { if let previous = undoStack.popLast() { markdown = previous.markdown; lastEditField = nil } } label: { Label("撤销", systemImage: "arrow.uturn.backward").frame(minWidth: 44, minHeight: 44) }.disabled(undoStack.isEmpty).accessibilityIdentifier("record-editor-undo")
-        }.labelStyle(.iconOnly).buttonStyle(.plain).controlSize(.regular).frame(minHeight: 44) }
+        }.labelStyle(.iconOnly).controlSize(.regular).frame(minHeight: 44) }
     } }
     .onAppear { markdown = opened.editableBody; hash = opened.hash; saved = opened.markdown }
     .task(id: content) { do { try await Task.sleep(for: .seconds(2)); try Task.checkCancellation(); if !hash.isEmpty && content != saved && conflict == nil { _ = try await save() } } catch is CancellationError {} catch { model.error = error.localizedDescription } }
@@ -372,6 +360,6 @@ struct SearchResultRow: View {
     var snippet: AttributedString
     var body: some View { HStack(alignment: .top) {
         Image(systemName: record.fromPhone ? "iphone" : "doc.text").foregroundStyle(Theme.blue)
-        VStack(alignment: .leading, spacing: 6) { Text(title); Text(snippet).font(.caption).lineLimit(3).foregroundStyle(.secondary); Text(record.modifiedAt, style: .date).font(.caption2).foregroundStyle(.secondary) }
+        VStack(alignment: .leading, spacing: 6) { Text(title).font(.body.weight(.medium)).foregroundStyle(Theme.ink); Text(snippet).font(.subheadline).lineLimit(2).foregroundStyle(.secondary); Text(record.modifiedAt, style: .date).font(.caption).foregroundStyle(.secondary) }
     } }
 }

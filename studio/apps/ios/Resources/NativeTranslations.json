@@ -338,7 +338,6 @@
   "搜索历史记录": "Search history",
   "收起": "Collapse",
   "文件交给 iCloud 后由系统继续上传。容量与账号在系统设置 → Apple 账号 → iCloud 中查看。": "Once a file is handed to iCloud, the system finishes uploading it. Storage and account details are in System Settings → Apple Account → iCloud.",
-  "新建记录": "New record",
   "新记录": "New record",
   "暂停": "Pause",
   "暂停录音": "Pause recording",
@@ -411,12 +410,12 @@
   "迁到 iCloud 并在 Mac 上构建知识库后，回信会出现在这里。": "Letters appear here after the knowledge base is moved to iCloud and built on the Mac.",
   "记录只保存在这台 iPhone 上。迁到 iCloud 后才会与 Mac 上的 The Way Here 共享。这个 App 不连接任何模型服务，也没有自己的服务器。": "Records are saved on this iPhone only. After you move the knowledge base to iCloud, it is shared with The Way Here on the Mac. This app connects to no model service and has no server of its own.",
   "知识库只保存在这台 iPhone 上。开启 iCloud 后，可以在「设置」里把它迁到 iCloud。": "The knowledge base is kept on this iPhone only. After you turn on iCloud, move it to iCloud under Settings.",
-  "点中间按钮说一段，或点右上角写一段。": "Tap the middle button to speak, or the button at the top right to write.",
   "删除这条草稿？只删除这台 iPhone 上的草稿。": "Delete this draft? This removes the draft on this iPhone only.",
   "记录文件已不在本机上次看到的位置，它可能已在 Mac 上被移动或删除。": "The record file is no longer where this device last saw it. It may have been moved or deleted on the Mac.",
   "折叠文件夹": "Collapse folder",
   "草稿未保存": "Draft not saved",
   "返回上一步": "Back one step",
   "核对后的合并内容": "Merged text to review",
-  "要结束这次录音吗？": "End this recording?"
+  "要结束这次录音吗？": "End this recording?",
+  "点中间按钮说一段，或点上面的「写一段」。": "Tap the middle button to speak, or Write above."
 }

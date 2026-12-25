@@ -13,33 +13,35 @@ struct NowView: View {
     private var draftStored: Bool { model.drafts.contains { $0.id == model.draftId && $0.text == model.draftText && $0.status != "discarded" } }
     var body: some View {
         GeometryReader { geometry in
-            let compact = geometry.size.height < 620 || typeSize >= .xxxLarge || !model.draftText.isEmpty || model.records.isEmpty
+            let compact = geometry.size.height < 620 || typeSize >= .xxxLarge || !model.draftText.isEmpty
             ScrollViewReader { scroll in Screen {
                 ShellSyncSummary()
                 if !result.isEmpty { Paper { HStack { Label(MobileL10n.text(result), systemImage: "checkmark.circle"); Spacer(); Button("收起", systemImage: "xmark") { result = "" }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }; Button("查看记录") { model.selectedTab = 1 } }.id("capture-result") }
                 if !editing && result.isEmpty {
                     if compact { Label(model.draftText.isEmpty ? MobileL10n.text("第 1 天 · 从此刻开始") : MobileL10n.text(draftStored ? "草稿已保留" : "草稿未保存"), systemImage: "heart").font(.caption).foregroundStyle(Theme.blue) }
-                    else { Paper {
+                    else { VStack(alignment: .leading, spacing: 6) {
                         Text("此刻有什么，\n都可以说说").font(Theme.serif(25)).fixedSize(horizontal: false, vertical: true)
                         Text(MobileL10n.text(model.active?.library.location == .device ? "说下来或写下来。这个知识库现在只在这台 iPhone 上，迁到 iCloud 后才会送到 Mac。" : "说下来或写下来。原文经 iCloud 送到 Mac，整理和构建都在那里完成。")).font(.subheadline).foregroundStyle(.secondary)
-                    } }
+                    }.padding(.horizontal, 2) }
                 }
                 Paper {
                     TextEditor(text: $model.draftText).focused($editing).frame(height: inputHeight).font(.body).accessibilityLabel("此刻发生了什么").overlay(alignment: .topLeading) { if model.draftText.isEmpty { Text("此刻发生了什么？写下来，或说一段……").foregroundStyle(.secondary).padding(.top, 8).padding(.leading, 4).allowsHitTesting(false).accessibilityHidden(true) } }
-                    if model.records.isEmpty && emptyDraft { ForEach(["今天最让我在意的是…", "刚才发生了一件小事…", "我想记住这个瞬间…"], id: \.self) { opening in Button(LocalizedStringKey(opening)) { model.draftText = MobileL10n.text(opening); editing = true }.font(.footnote).frame(minHeight: 44) } }
+                    if model.records.isEmpty && emptyDraft { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(["今天最让我在意的是…", "刚才发生了一件小事…", "我想记住这个瞬间…"], id: \.self) { opening in Button { model.draftText = MobileL10n.text(opening); editing = true } label: { Text(LocalizedStringKey(opening)).font(.footnote).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8).background(Theme.pale, in: Capsule()).foregroundStyle(Theme.blue).frame(minHeight: 44) }.buttonStyle(.plain) } } }.frame(height: 44) }
                     HStack { Button("说一段", systemImage: "mic") { model.presented = .recording }.buttonStyle(.bordered); Spacer(); Button("暂存") { editing = false; model.perform { try await model.saveDraft(); model.message = "草稿已保留" } }.frame(minHeight: 44).disabled(emptyDraft); Button("展开", systemImage: "arrow.up.left.and.arrow.down.right") { model.presented = .writing }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
                 }
                 Text("只保存原文，不调用模型。").font(.caption).foregroundStyle(.secondary)
                 if !model.drafts.isEmpty { Button { model.presented = .history } label: { Label(MobileL10n.format("草稿 %@ · 已保存 %@", [String(model.drafts.filter { model.captureStatus($0) == "draft" }.count), String(model.drafts.filter { model.captureStatus($0) == "saved" }.count)]), systemImage: "clock.arrow.circlepath").frame(minHeight: 44) } }
                 if !model.records.isEmpty {
                     Text("最近记录").font(.headline)
-                    ForEach(Array(model.records.prefix(3))) { record in NavigationLink { RecordView(record: record) } label: { Paper { RecordRow(record: record, showDisclosure: true) } } }
+                    ForEach(Array(model.records.prefix(3))) { record in NavigationLink { RecordView(record: record) } label: { Paper { RecordRow(record: record, showDisclosure: true) } }.buttonStyle(.plain) }
                 }
             }.accessibilityElement(children: .contain)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 BottomActionBar {
-                    Button { model.presented = .folder } label: { Label(MobileL10n.format("保存到 生活记录 / %@", [model.folder]), systemImage: "folder").font(.footnote).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
-                    Button("只存原文") { model.perform { try await model.saveOriginal(); result = "已保存原文" } }.buttonStyle(PrimaryButton()).disabled(emptyDraft || model.savingOriginal).accessibilityIdentifier("capture-save-original")
+                    HStack(spacing: 12) {
+                        Button { model.presented = .folder } label: { Label(model.folder, systemImage: "folder").font(.subheadline.weight(.medium)).lineLimit(1) }.buttonStyle(.bordered).controlSize(.large).frame(minHeight: 44).accessibilityLabel(MobileL10n.format("保存到 生活记录 / %@", [model.folder]))
+                        Button("只存原文") { model.perform { try await model.saveOriginal(); result = "已保存原文" } }.buttonStyle(PrimaryButton()).disabled(emptyDraft || model.savingOriginal).accessibilityIdentifier("capture-save-original")
+                    }
                 }
             }
             .onChange(of: result) { _, value in
@@ -65,7 +67,7 @@ struct WritingView: View {
                 Button("语音", systemImage: "mic") { model.presented = .recording }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                 Button("保存位置", systemImage: "folder") { pickingFolder = true }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                 Spacer()
-                Button("只存原文") { model.perform { try await model.saveOriginal(); dismiss() } }.frame(minHeight: 44).disabled(model.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.savingOriginal).accessibilityIdentifier("writing-save")
+                Button("只存原文") { model.perform { try await model.saveOriginal(); dismiss() } }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(model.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.savingOriginal).accessibilityIdentifier("writing-save")
             }
         } }
         .navigationTitle("写一段").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { model.perform { try await model.saveDraft(); dismiss() } } } }
@@ -174,7 +176,7 @@ struct HistoryView: View {
                 }.swipeActions { Button("删除", role: .destructive) { deleting = draft } }
             }
             if entries.isEmpty { EmptyMessage(title: "还没有记录", detail: "说一句话就可以开始。") }
-        }.navigationTitle("历史记录").searchable(text: $query, prompt: "搜索历史记录").refreshable { await model.refresh() }
+        }.navigationTitle("历史记录").navigationBarTitleDisplayMode(.inline).searchable(text: $query, prompt: "搜索历史记录").refreshable { await model.refresh() }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .confirmationDialog(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) { Button("删除", role: .destructive) { guard let deleting else { return }; model.perform { try await model.discardCapture(deleting) }; self.deleting = nil } }
             
@@ -202,6 +204,6 @@ struct FolderPickerView: View {
             if !recent.isEmpty { Section("最近使用") { ForEach(recent, id: \.self) { folder in Button(folder) { select(folder) } } } }
             Section("文件夹") { ForEach(folders.filter { folder in !folder.contains("/") || expanded.contains(String(folder.split(separator: "/").dropLast().joined(separator: "/"))) }, id: \.self) { folder in HStack { Button { select(folder) } label: { HStack { Label(String(folder.split(separator: "/").last ?? ""), systemImage: "folder"); Spacer(); if model.folder == folder { Image(systemName: "checkmark").foregroundStyle(Theme.blue) } }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 16) }; if folders.contains(where: { $0.hasPrefix(folder + "/") }) { Button { if expanded.contains(folder) { expanded.remove(folder) } else { expanded.insert(folder) } } label: { Image(systemName: expanded.contains(folder) ? "chevron.down" : "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel(expanded.contains(folder) ? "折叠文件夹" : "展开文件夹") } } } }
             Section("新建文件夹") { TextField("文件夹名称，支持多级目录", text: $newFolder); Button("创建并使用") { model.perform { let name = newFolder.trimmingCharacters(in: .whitespacesAndNewlines); guard !folders.contains(name) else { throw MobileError.invalidData("已有同名文件夹") }; try await model.store?.createFolder(name); select(name) } }.disabled(newFolder.trimmingCharacters(in: .whitespaces).isEmpty) }
-        }.navigationTitle("保存位置").toolbar { Button("完成") { dismiss() } }
+        }.navigationTitle("保存位置").navigationBarTitleDisplayMode(.inline).toolbar { Button("完成") { dismiss() } }
     }
 }
