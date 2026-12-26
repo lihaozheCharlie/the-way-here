@@ -25,39 +25,6 @@ it("reports failures and resolves their module from the task when older runs lac
   expect(notify.mock.calls[0]?.[0]?.title).toBe("【照片记忆】任务未完成");
 });
 
-it("notifies for both prediction and initial understanding scan completion", () => {
-  const notify = vi.fn();
-  const tracker = new AgentNotificationTracker(notify);
-  const startedAt = new Date().toISOString();
-  tracker.observePrediction({ knowledgeBaseId: "demo", job: "scan", startedAt, status: "running" });
-  tracker.observePrediction({ knowledgeBaseId: "demo", job: "scan", startedAt, status: "idle" });
-  tracker.observePrediction({ knowledgeBaseId: "demo", job: "scan", startedAt, status: "idle" });
-  tracker.observePrediction({ knowledgeBaseId: "demo", job: "prediction", startedAt, status: "running" });
-  tracker.observePrediction({ knowledgeBaseId: "demo", job: "prediction", startedAt, status: "failed" });
-  expect(notify.mock.calls.map(([message]) => message.title)).toEqual(["【看见未来】了解度扫描已完成", "【看见未来】预测未完成"]);
-  expect(notify.mock.calls.map(([message]) => message.route)).toEqual(["/predict-self", "/predict-self"]);
-});
-
-it("inserts a space before English prediction status words", () => {
-  const store = new Map<string, string>([["desktop.locale", "en"]]);
-  vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: () => undefined, removeItem: () => undefined });
-  try {
-    const notify = vi.fn();
-    const tracker = new AgentNotificationTracker(notify);
-    const startedAt = new Date().toISOString();
-    tracker.observePrediction({ knowledgeBaseId: "demo", job: "scan", startedAt, status: "running" });
-    tracker.observePrediction({ knowledgeBaseId: "demo", job: "scan", startedAt, status: "ready" });
-    tracker.observePrediction({ knowledgeBaseId: "demo", job: "prediction", startedAt, status: "running" });
-    tracker.observePrediction({ knowledgeBaseId: "demo", job: "prediction", startedAt, status: "failed" });
-    expect(notify.mock.calls.map(([message]) => message.title)).toEqual([
-      "[See ahead] Understanding scan finished",
-      "[See ahead] Prediction not finished",
-    ]);
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
-
 it("names the dream that woke up, and says it once", () => {
   const notify = vi.fn();
   const tracker = new AgentNotificationTracker(notify);

@@ -63,12 +63,16 @@ validation:
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
   await page.getByRole('checkbox', { name: '不再提醒我', exact: true }).check();
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
-  for (const route of ['/', '/questions', '/sources', '/knowledge', '/insights', '/timeline', '/letters', '/relationships', '/predict-self']) {
+  for (const route of ['/', '/questions', '/sources', '/knowledge', '/insights', '/timeline', '/letters', '/relationships']) {
     await page.goto(origin + route);
     await expect(page.locator('main h1').first()).toBeAttached();
     await expect(page.locator('main .loading')).toHaveCount(0);
     await expect(page.locator('.desktop-navigation a.active')).not.toHaveCount(0);
   }
+  // 侧栏的走查从「值得聊聊」出发：当前页高亮，点「梦境」后高亮跟着过去。
+  await page.goto(origin + '/questions');
+  await expect(page.locator('main h1').first()).toBeAttached();
+  await expect(page.locator('main .loading')).toHaveCount(0);
   await verifyDreamNavigation(page);
   await verifyDreamStageGroups(page);
   await page.goto(origin + '/sources');

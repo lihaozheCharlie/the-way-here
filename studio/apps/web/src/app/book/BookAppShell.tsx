@@ -16,7 +16,6 @@ import { useInspector } from "../../features/desktop/InspectorContext";
 import { AgentDock } from "../../features/collaboration/Collaboration";
 import { openDesktopWindow, type DesktopCommand } from "../../features/desktop/bridge";
 import { Dreams } from "../../features/dreams/BookDreams";
-import { Predictions } from "../../features/predictions/BookPredictions";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { VaultInfo } from "@the-way-here/shared";
@@ -271,7 +270,6 @@ export function BookAppShell({ revision }: { revision: number }) {
       else if (value === "capture") openCapture();
       else if (value === "settings") openPreferences();
       else if (value === "import") navigate("/sources?import=true");
-      else if (value === "predict-self") navigate("/predict-self");
       else if (value === "back") navigate(-1);
       else if (value === "forward") navigate(1);
       else if (value === "focus") {
@@ -357,7 +355,6 @@ export function BookAppShell({ revision }: { revision: number }) {
           {t("打开「${name}」中的梦境", { name: demoLibraryLabel(dreamLibrary.id, locale, dreamLibrary.name) })}
         </button> : <Link className="btn" to="/dreams">{t("返回梦境")}</Link>}
       </div></div></LegacyBookPage> : <Dreams key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} />} />
-    <Route path="/predict-self" element={vault ? <Predictions key={vault.knowledgeBaseId} knowledgeBaseId={vault.knowledgeBaseId} /> : vaultGate} />
     <Route path="/questions" element={<BookTalks key={vault?.knowledgeBaseId} revision={revision} libraryId={vault?.knowledgeBaseId ?? null} />} />
     <Route path="/sources" element={vault ? <BookRecords key={vault.knowledgeBaseId} revision={revision} /> : vaultGate} />
     <Route path="/sources/materials" element={<Navigate to="/sources" replace />} />
@@ -380,7 +377,6 @@ export function BookAppShell({ revision }: { revision: number }) {
     <Route path="/understanding/self" element={<Navigate to="/insights" replace />} />
     <Route path="/understanding/life" element={<Navigate to="/timeline" replace />} />
     <Route path="/understanding/people" element={<Navigate to="/relationships" replace />} />
-    <Route path="/understanding/ahead" element={<Navigate to="/predict-self" replace />} />
     <Route path="/settings" element={<Navigate to="/preferences" replace />} />
     <Route path="/models" element={<Navigate to="/preferences?tab=ai" replace />} />
     <Route path="/collaboration" element={<Navigate to="/conversation" replace />} />

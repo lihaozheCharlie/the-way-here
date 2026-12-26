@@ -2,7 +2,7 @@ import { readPreference } from "../../shared/preference-storage";
 import { useEffect, useState } from "react";
 import type { DreamRun, WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
-import { AgentNotificationTracker, dreamNotificationRoute, type AgentNotification, type PredictionNotificationEvent } from "./agent-notifications";
+import { AgentNotificationTracker, dreamNotificationRoute, type AgentNotification } from "./agent-notifications";
 
 /** Only the main window owns system notifications. Other windows still receive live UI updates. */
 export function useDesktopNotifications(pathname: string, knowledgeBaseId?: string) {
@@ -21,9 +21,6 @@ export function useDesktopNotifications(pathname: string, knowledgeBaseId?: stri
     const events = new EventSource("/api/events");
     const onRun = (event: Event) => {
       try { tracker.observeRun(JSON.parse((event as MessageEvent).data) as WikiRun); } catch { /* Ignore malformed events. */ }
-    };
-    const onPrediction = (event: Event) => {
-      try { tracker.observePrediction(JSON.parse((event as MessageEvent).data) as PredictionNotificationEvent); } catch { /* Ignore malformed events. */ }
     };
     const onDream = (event: Event) => {
       try {
@@ -47,7 +44,6 @@ export function useDesktopNotifications(pathname: string, knowledgeBaseId?: stri
     };
     if (desktop) {
       events.addEventListener("run", onRun);
-      events.addEventListener("prediction", onPrediction);
       // Remove a Dock count left by earlier versions. Completion notices have no unread count.
       void desktop.setBadge(0);
     }

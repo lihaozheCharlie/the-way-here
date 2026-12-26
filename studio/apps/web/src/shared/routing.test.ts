@@ -29,7 +29,6 @@ describe("page destinations", () => {
 
   it("names the life-path page and opens one thinking model", () => {
     expect(returnContextFor("/timeline").returnLabel).toBe("返回人生轨迹");
-    expect(returnContextFor("/predict-self").returnLabel).toBe("返回看见未来");
     expect(mentalModelHref("一、先确认责任链")).toBe(`/mental-models?${new URLSearchParams({ model: "一、先确认责任链" })}`);
   });
 });

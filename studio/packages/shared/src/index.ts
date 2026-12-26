@@ -92,11 +92,6 @@ export {
   type DeletedAgentConversation,
 } from "./runs.js";
 export type { PhotoLibraryAuthorization, PhotoLibraryFilters, PhotoLibraryImage, PhotoLibrarySearchInput, PhotoLibrarySearchResult, LibraryPhoto } from "./photo-library.js";
-export type { UnderstandingScore, PredictionView } from "./predictions.js";
-
-export type { LifeDimension, LifeEvidence, LifeScenario, LifePredictionReport, PredictionThoughtKind } from "./predictions.js";
-
-export { predictionPathwayLabels, type PredictionPathway } from "./predictions.js";
 export type { CaptureEntry, CaptureHistory } from "./capture.js";
 export type * from "./dreams.js";
 export { dreamTitle } from "./dreams.js";

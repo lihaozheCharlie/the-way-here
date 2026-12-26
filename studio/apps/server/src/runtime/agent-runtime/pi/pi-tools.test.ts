@@ -423,7 +423,7 @@ describe("Pi workspace tools", () => {
   });
 });
 
-it("offers only a bound frozen-evidence tool during prediction, including scans without profiles", async () => {
+it("offers only a bound frozen-evidence tool during a frozen-evidence task", async () => {
   const root = await workspaceFixture();
   const file = path.join(root,"evidence.json");
   const reader = path.resolve(import.meta.dirname,"../../../../../../../knowledge-engine/skills/common/retrieval/scripts/evidence_reader.py");

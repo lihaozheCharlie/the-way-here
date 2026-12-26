@@ -1,4 +1,4 @@
-export type DesktopCommand = "search" | "inspector" | "capture" | "settings" | "detach" | "focus" | "import" | "back" | "forward" | "predict-self" | "open-knowledge-base" | `knowledge-base:${number}`;
+export type DesktopCommand = "search" | "inspector" | "capture" | "settings" | "detach" | "focus" | "import" | "back" | "forward" | "open-knowledge-base" | `knowledge-base:${number}`;
 import type { PhotoLibraryAuthorization, PhotoLibraryFilters, PhotoLibraryImage, PhotoLibrarySearchInput, PhotoLibrarySearchResult } from "@the-way-here/shared";
 /** What opening a folder another device put a library into did. Null means the person cancelled. */
 export interface OpenedStorage { opened: Array<{ id: string; name: string }>; knowledgeBaseId: string }

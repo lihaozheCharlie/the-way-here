@@ -18,8 +18,7 @@ export function validateFrozenSourceReferences(text: string, pages: FrozenSource
     used.set(page.path, page);
   }
   if (!used.size) throw new Error("回信未列出可核对的冻结来源引用");
-  // Block quotes and explicitly quoted words must be continuous original text in a source actually cited.
-  // This is the same exact-substring boundary used by structured prediction evidence, without semantic inference.
+  // Block quotes and explicitly quoted words must be continuous original text in a source actually cited, without semantic inference.
   const withoutLinks = text.replace(/\[\[[\s\S]*?\]\]/g, "");
   const quotes = [...withoutLinks.matchAll(/^\s*>\s?(.+)$/gm)].map(match => match[1]!.trim())
     .concat([...withoutLinks.matchAll(/“([^”\n]+)”|「([^」\n]+)」|"([^"\n]+)"/g)].map(match => (match[1] || match[2] || match[3])!.trim()));

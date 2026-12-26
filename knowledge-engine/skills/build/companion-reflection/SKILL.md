@@ -5,7 +5,7 @@ description: "当用户想要回信，或日记摄取标记 companion=update 时
 
 # 构建：近况回信
 
-检索相关旧线索时依赖 [common-retrieval](../../common/retrieval/SKILL.md)，只扩展能实质改变本次理解的来源；本文保留中性证据卡、人物视角与朋友式回信流程，不套用预测检索预算。
+检索相关旧线索时依赖 [common-retrieval](../../common/retrieval/SKILL.md)，只扩展能实质改变本次理解的来源；本文保留中性证据卡、人物视角与朋友式回信流程。
 
 ## 分工
 

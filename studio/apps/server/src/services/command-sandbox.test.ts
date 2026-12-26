@@ -42,7 +42,7 @@ async function temporary(prefix: string): Promise<string> {
 
 async function workspace(root = ""): Promise<string> {
   root ||= await temporary("twh-shell-scope-");
-  for (const dir of ["demo/wiki", "demo/sources", "demo/predictions", "knowledge-engine/skills", "knowledge-engine/tools"]) {
+  for (const dir of ["demo/wiki", "demo/sources", "demo/dreams", "knowledge-engine/skills", "knowledge-engine/tools"]) {
     await mkdir(path.join(root, dir), { recursive: true });
   }
   await writeFile(path.join(root, "AGENTS.md"), "# 规则\n");
@@ -215,7 +215,7 @@ describe("commands in the macOS sandbox", () => {
     const root = await workspace();
     await writeFile(path.join(root, "demo/wiki/page.md"), "知识库页面");
     await writeFile(path.join(root, "AGENTS.md"), "工作区规则");
-    const result = await run(root, false, "ls; cat demo/wiki/page.md; cat AGENTS.md; cat demo/predictions/absent.md 2>&1 | head -1");
+    const result = await run(root, false, "ls; cat demo/wiki/page.md; cat AGENTS.md; cat demo/dreams/absent.md 2>&1 | head -1");
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain("knowledge-engine");
     expect(result.output).toContain("知识库页面");

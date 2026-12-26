@@ -223,7 +223,7 @@ function registerIPC() {
     app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
   }
   handle('desktop:storage-move', async () => {
-    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把当前知识库的原始文件、生成的 Wiki、梦境档案与预测结果复制到你选择的新位置，并让这台 Mac 改用新位置。对话历史、任务快照、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`, buttons: [t('选择位置'), t('取消')], cancelId: 1 });
+    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移动知识库内容位置'), detail: t('把当前知识库的原始文件、生成的 Wiki、梦境档案复制到你选择的新位置，并让这台 Mac 改用新位置。对话历史、任务快照、录音缓存与 AI 配置保留在本机。原目录将保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('若选择 iCloud Drive 中的文件夹，内容会同步到你的 iCloud 账户。')}`, buttons: [t('选择位置'), t('取消')], cancelId: 1 });
     if (confirmation.response !== 0) return false;
     if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
     try {
@@ -353,7 +353,7 @@ function installMenu() {
     {label:'The Way Here',submenu:[{role:'about'},...(app.isPackaged ? [{label:t('\u68c0\u67e5\u66f4\u65b0...'),click:() => void showUpdateCheck().catch(() => {})}] : []),action('偏好设置…','CmdOrCtrl+,','settings'),{label:t('隐私与数据使用'),click:() => openWindow('/privacy','reader')},{type:'separator'},{role:'services'},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
     {label:t('文件'),submenu:[{label:t('打开已有知识空间…'),click:() => void openExistingWorkspace()},{label:t('打开已有知识库文件夹…'),click:() => command('open-knowledge-base')}, {type:'separator'},action('随手记','CmdOrCtrl+N','capture'),action('导入生活记录…','CmdOrCtrl+O','import'),action('在独立窗口打开','CmdOrCtrl+Return','detach'),action('深入聊聊','CmdOrCtrl+Shift+F','focus'),{type:'separator'},{role:'close'}]},
     {label:t('编辑'),submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}, {type:'separator'}, {role:'startSpeaking'},{role:'stopSpeaking'}]},
-    {label:t('显示'),submenu:[action('搜索与命令','CmdOrCtrl+K','search'),action('AI 协作面板','CmdOrCtrl+Alt+I','inspector'),action('看见未来',undefined,'predict-self'),action('返回','CmdOrCtrl+[','back'),action('前进','CmdOrCtrl+]','forward'),{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'},...(!app.isPackaged ? [{role:'toggleDevTools'}] : [])]},
+    {label:t('显示'),submenu:[action('搜索与命令','CmdOrCtrl+K','search'),action('AI 协作面板','CmdOrCtrl+Alt+I','inspector'),action('返回','CmdOrCtrl+[','back'),action('前进','CmdOrCtrl+]','forward'),{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'},...(!app.isPackaged ? [{role:'toggleDevTools'}] : [])]},
     {label:t('知识库'),submenu:Array.from({length:9},(_,i) => ({label:t('打开知识库 ${n}', { n: i + 1 }),accelerator:`CmdOrCtrl+${i+1}`,click:() => command(`knowledge-base:${i+1}`)}))},
     {label:t('窗口'),submenu:[{role:'minimize'},{role:'zoom'},{role:'front'}, {label:t('主窗口'),click:showMain}]},
   ]));

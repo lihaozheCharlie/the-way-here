@@ -20,7 +20,7 @@ In English, the shell and the bundled demo are English — the demo shows as **T
 
 ![A set of photos, with people marked, turned into a story](docs/images/photo-memory.png)
 
-**Look back and understand yourself.** **Understanding** organizes your records into a picture of who you are, the arc of your life, and the people and places in it. Want its take on how you've been lately? Ask for a letter in **Recent letters**. **See ahead** looks forward from what Understanding already knows. Something unclear? Keep asking in the panel on the right.
+**Look back and understand yourself.** **Understanding** organizes your records into a picture of who you are, the arc of your life, and the people and places in it. Want its take on how you've been lately? Ask for a letter in **Recent letters**. Something unclear? Keep asking in the panel on the right.
 
 ![Reading a recent-days letter](docs/images/letter.png)
 

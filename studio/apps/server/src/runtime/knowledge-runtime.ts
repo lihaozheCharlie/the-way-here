@@ -16,8 +16,8 @@ export class ContentNotReadyError extends Error {
 
 export class KnowledgeRuntime {
   refreshSources?: (knowledgeBaseId?: string) => Promise<void>;
-  /** Called when dreams or predictions in the content changed, often because another
-   * device wrote them. Lets their owners reconcile before pages reload. */
+  /** Called when dreams in the content changed, often because another device
+   * wrote them. Lets their owner reconcile before pages reload. */
   onLibraryChanged?: (knowledgeBaseId: string) => void;
   private activeIndex: WikiIndex;
   private watcher?: FSWatcher;
@@ -193,8 +193,8 @@ export class KnowledgeRuntime {
         return changed === folder || changed.startsWith(`${folder}/`);
       })?.[0];
       if (library) {
-        // Dreams and predictions live in the content but not in the index. A change here
-        // is often another device's result arriving, so pages only need to reload.
+        // Dreams live in the content but not in the index. A change here is often
+        // another device's result arriving, so pages only need to reload.
         clearTimeout(this.libraryTimer);
         this.libraryTimer = setTimeout(() => {
           this.events.broadcast("library", { knowledgeBaseId: watchedIndex.config.knowledgeBaseId, part: library, at: new Date().toISOString() });
@@ -218,5 +218,5 @@ function libraryFolders(config: WikiIndex["config"]): Record<string, string> {
   const wiki = config.paths.wiki.replace(/\\/g, "/").replace(/\/$/, "");
   const library = path.posix.dirname(wiki);
   const at = (name: string) => library === "." || library === "/" ? name : `${library}/${name}`;
-  return { dreams: at("dreams"), predictions: at("predictions") };
+  return { dreams: at("dreams") };
 }

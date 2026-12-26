@@ -42,11 +42,6 @@ const subpages = [
     // 入梦点是目录：点一行直接翻到入梦准备。
     ['dprep', 'dpoints', [...toPoints, click('[data-catalog] [data-entry]', 'dprep')], true],
   ]],
-  // 看见未来在目录的「梦境」下面，不在梦境首页的页眉上：先回到目录，再点进去、点开一条路。
-  ['toc', [
-    ['futures', 'dream', [click('[data-to="/predict-self"]', 'futures')], false],
-    ['future', 'futures', [click('[data-to="/predict-self"]', 'futures'), firstEntry('future')], true],
-  ]],
 ];
 
 async function stopServer() {

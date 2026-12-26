@@ -25,7 +25,6 @@ describe("translate", () => {
   it("uses the writer overview copy and the terminology lock", () => {
     expect(translate("en", "此刻")).toBe("Now");
     expect(translate("en", "已有理解")).toBe("Understanding");
-    expect(translate("en", "看见未来")).toBe("See ahead");
     expect(translate("en", "近况回信")).toBe("Recent letters");
     expect(translate("en", "随手记")).toBe("Quick note");
     expect(translate("en", "找照片")).toBe("Find photos");
@@ -34,9 +33,6 @@ describe("translate", () => {
     expect(translate("en", "历史记录")).toBe("History");
     expect(translate("en", "已有理解总览")).toBe("Understanding overview");
     expect(translate("en", "暂时无法读取知识库，请刷新重试。")).toBe("Couldn’t read the library right now. Refresh and try again.");
-    expect(translate("en", "娱乐")).toBe("Play");
-    expect(translate("en", "3–12 个月 · 扛压期")).toBe("3–12 months · Pressure");
-    expect(translate("en", "3–5 年 · 分化期")).toBe("3–5 years · Divergence");
     expect(translate("en", "删除笔记本")).toBe("Delete library");
     expect(translate("en", "AI 设置")).toBe("AI settings");
     expect(translate("en", "任务已完成")).toBe("Task finished");
@@ -138,7 +134,7 @@ describe("translate", () => {
 
   it("fills placeholders and falls back to Chinese when English is missing", () => {
     expect(translate("en", "从 ${from}", { from: "2020-01-01" })).toBe("From 2020-01-01");
-    expect(translate("en", "${progress} / 100，目标 ${score.threshold} 分", { progress: 40, "score.threshold": 60 })).toBe("40 / 100, target 60");
+    expect(translate("en", "${question.evidenceCount} 条相关记录", { "question.evidenceCount": 3 })).toBe("3 related records");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(translate("en", "这段还没有英文")).toBe("这段还没有英文");
     if (import.meta.env.DEV) expect(warn).toHaveBeenCalledWith("[i18n] missing en: 这段还没有英文");

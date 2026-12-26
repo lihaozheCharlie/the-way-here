@@ -21,7 +21,7 @@ export async function prepareCodexFrozenScope(input: StartAgentExecution) {
   const bytes = await readFile(evidence.file);
   const payload = JSON.parse(bytes.toString("utf8"));
   if (payload.knowledgeBaseId !== evidence.knowledgeBaseId || payload.inputHash !== evidence.inputHash) throw new Error("冻结资料版本已经变化");
-  // Prediction directories may contain other state/hashes. Grant only a fresh single-corpus clone.
+  // The task directory holds other state and hashes. Grant only a fresh single-corpus clone.
   const root = await mkdtemp(path.join(path.dirname(evidence.file), ".codex-scope-"));
   try {
     const file = path.join(root, "evidence.json"), reader = path.join(root, "evidence_reader.py");

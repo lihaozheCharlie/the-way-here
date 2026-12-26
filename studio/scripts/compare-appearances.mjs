@@ -30,8 +30,8 @@ const viewport = (arg('--viewport', '1280x800')).split('x').map(Number);
 
 // /preferences 不在清单里，原因见文件头。
 const routesByAppearance = {
-  default: ['/', '/questions', '/sources', '/sources/materials', '/knowledge', '/insights', '/timeline', '/relationships', '/cards/personal-lines', '/cards/cycles', '/cards/systems', '/letters', '/mental-models', '/search?q=记录', '/predict-self', '/dreams', '/capture', '/privacy', '/conversation', '/page/{page}'],
-  book: ['/', '/toc', '/organize', '/questions', '/sources', '/sources/files', '/knowledge', '/insights', '/timeline', '/relationships', '/letters', '/search?q=记录', '/predict-self', '/dreams', '/dreams/points', '/capture', '/privacy', '/conversation', '/page/{page}'],
+  default: ['/', '/questions', '/sources', '/sources/materials', '/knowledge', '/insights', '/timeline', '/relationships', '/cards/personal-lines', '/cards/cycles', '/cards/systems', '/letters', '/mental-models', '/search?q=记录', '/dreams', '/capture', '/privacy', '/conversation', '/page/{page}'],
+  book: ['/', '/toc', '/organize', '/questions', '/sources', '/sources/files', '/knowledge', '/insights', '/timeline', '/relationships', '/letters', '/search?q=记录', '/dreams', '/dreams/points', '/capture', '/privacy', '/conversation', '/page/{page}'],
 };
 const only = arg('--only', '');
 const routes = (arg('--routes') ? arg('--routes').split(',') : routesByAppearance[appearance]).filter(route => route.includes(only));

@@ -133,9 +133,6 @@
 .book-stage .insp h5 { font-family: var(--hand); font-weight: 400; font-size: 19px; margin-top: 8px; }
 .book-stage .dtb h5 { margin-top: 8px; }
 .book-stage .dream-prep-fields { display: grid; gap: 10px; }
-/* 看见未来：设计稿没有这一页，沿用现有版式，但内容在一页手记里翻看。 */
-.book-stage .wr.fut-body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--book-thumb) 40%, transparent) transparent; padding-right: 8px; }
-.book-stage .prediction-head-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 /* 梦醒的通知：像设计稿的 toast，一条纸色横幅落在书页下沿正中，手写体写着哪个梦醒了。层级仍低于页签（70）。
    main 的 dreams.css 也给 .dream-notice 定了贴右下角的 inset、边框和圆角；这里逐项收回，不然 left 和 right 同时有值会把横幅拉宽。 */
 [data-appearance="book"] .dream-notice {

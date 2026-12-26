@@ -31,7 +31,6 @@ function sampleIds() {
       letters: (await get('/api/views/letters'))?.letters?.map(letter => letter.page.id) ?? [],
       people: (await get('/api/views/relationships'))?.groups?.flatMap(group => group.people.map(person => person.id)) ?? [],
       page: (await get('/api/pages?sources=false'))?.find(item => !item.title.includes('总览'))?.id,
-      future: (await get('/api/predictions?knowledgeBaseId=demo'))?.report?.scenarios?.[0]?.id,
     };
   })();
 }
@@ -115,10 +114,6 @@ try {
     { id: 'ddesc', page: 'ddesc', layout: 'write', to: '/dreams/describe' },
     { id: 'ddetail', page: 'ddetail', layout: 'sheet', to: `/dreams/${DREAM_ID}` },
     { id: 'dprog', page: 'dprog', layout: 'sheet', to: `/dreams/${DREAM_ID}/progress` },
-    // 看见未来的目录和两页纸：演示库自带一份预测报告（vault/demo/predictions/state.json）。
-    { id: 'futures', page: 'futures', layout: 'catalog', to: '/predict-self' },
-    { id: 'future', page: 'future', layout: 'sheet', to: data.future && `/predict-self?future=${encodeURIComponent(data.future)}` },
-    { id: 'fnow', page: 'future', layout: 'sheet', to: '/predict-self?future=now' },
     { id: 'search', page: 'search', layout: 'catalog', to: `/search?q=${encodeURIComponent(flags.locale === 'en' ? 'Hangzhou' : '杭州')}` },
     { id: 'read', page: 'read', layout: 'sheet', to: data.page && `/page/${data.page.split('/').map(encodeURIComponent).join('/')}` },
   ];

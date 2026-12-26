@@ -68,7 +68,6 @@ function returnLabelForPath(pathname: string): string {
   if (pathname === "/insights") return tr("返回理解自己");
   if (pathname === "/timeline") return tr("返回人生轨迹");
   if (pathname === "/letters") return tr("返回近况回信");
-  if (pathname === "/predict-self") return tr("返回看见未来");
   if (pathname === "/capture") return tr("返回随手记");
   if (pathname === "/relationships") return tr("返回人与世界");
   if (pathname === "/mental-models") return tr("返回思维模型");

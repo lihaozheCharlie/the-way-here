@@ -55,7 +55,6 @@ describe("locale switch", () => {
     expect(translate("en", "找照片")).toBe("Find photos");
     expect(translate("en", "已有理解")).toBe("Understanding");
     expect(translate("en", "近况回信")).toBe("Recent letters");
-    expect(translate("en", "看见未来")).toBe("See ahead");
     expect(demoTitleLabel("demo", "en", "阿宁")).toBe("Aning");
     expect(demoTitleLabel("personal", "en", "阿宁")).toBe("阿宁");
 

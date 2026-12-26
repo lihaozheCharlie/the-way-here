@@ -25,7 +25,6 @@ const entries: ReadonlyArray<{ page: BookPageId; note?: string; small?: boolean 
   { page: "dream", note: "描述一个想重新选择的时刻，梦从这里开始" },
   { page: "dpoints", small: true },
   { page: "dins", small: true },
-  { page: "futures", small: true },
 ];
 
 export function TableOfContents({ revision }: { revision: number }) {

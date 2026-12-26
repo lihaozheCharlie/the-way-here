@@ -2,7 +2,7 @@ import { tr } from "./i18n";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 
-export type IconName = "folder" | "pin" | "heart" | "link" | "info" | "image" | "now" | "compass" | "dream" | "route" | "people" | "library" | "source" | "controls" | "terminal" | "search" | "menu" | "more" | "edit" | "build" | "spark" | "arrow" | "up" | "stop" | "refresh" | "cloud-download" | "journal" | "message" | "receipt" | "history" | "plus" | "back" | "close" | "down" | "check" | "trash";
+export type IconName = "folder" | "pin" | "heart" | "link" | "info" | "image" | "now" | "dream" | "route" | "people" | "library" | "source" | "controls" | "terminal" | "search" | "menu" | "more" | "edit" | "build" | "spark" | "arrow" | "up" | "stop" | "refresh" | "cloud-download" | "journal" | "message" | "receipt" | "history" | "plus" | "back" | "close" | "down" | "check" | "trash";
 
 /** 手写体里的英文字母又扁又糊。中英混排时，把拉丁字母那一段放进 span.hand-latin（样式表让它用衬线体）；整句英文照旧用手写体。 */
 export function HandText({ text }: { text: string }) {
@@ -19,7 +19,6 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7h.01" /></>,
     image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8" cy="8" r="1.5" /><path d="m3 17 5-5 4 4 4-6 5 7" /></>,
     now: <><circle cx="12" cy="12" r="7" /><path d="M12 7v5l3 2" /></>,
-    compass: <><circle cx="12" cy="12" r="8" /><path d="m15.5 8.5-2.1 4.9-4.9 2.1 2.1-4.9 4.9-2.1Z" /></>,
     dream: <>
       <path d="M11.5 4a8 8 0 1 0 8.5 10 7 7 0 0 1-8.5-10Z" />
       <path d="M18 3.5A3.5 3.5 0 0 0 21.5 7 3.5 3.5 0 0 0 18 10.5 3.5 3.5 0 0 0 14.5 7 3.5 3.5 0 0 0 18 3.5Z" fill="currentColor" stroke="none" />

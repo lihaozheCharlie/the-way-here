@@ -191,11 +191,8 @@ it("answers bad input on every route without a server error, in an empty workspa
   });
 });
 
-it("keeps the reason of a request error a handler did not catch, and lets the library delete answer bad ids itself", async () => {
+it("lets the library delete answer bad ids itself", async () => {
   await withServer(async root => { await mkdir(path.join(root, "wiki")); await mkdir(path.join(root, "sources")); }, async server => {
-    const active = (await server.app.inject("/api/vault")).json().knowledgeBaseId as string;
-    const missing = await server.app.inject(`/api/predictions?knowledgeBaseId=${encodeURIComponent(active)}`);
-    expect({ status: missing.statusCode, body: missing.json() }).toEqual({ status: 409, body: { error: expect.stringContaining("找不到知识引擎的文件") } });
     // 工作区还没有配置文件时，删除回答的是它自己的 409；有配置时是 404。两种都带原因，都不是 500。
     for (const [id, statuses] of [["missing-id", [404, 409]], ["%00", [400]], ["..%2F..%2Fsecret", [400]]] as const) {
       const deleted = await server.app.inject({ method: "DELETE", url: `/api/vault/${id}` });

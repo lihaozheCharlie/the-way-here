@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { buildEvidenceProfiles, type RetrievalPolicy } from "./evidence-retrieval.js";
 import type { EvidencePage } from "./evidence-metadata.js";
 
-/** A task-local corpus: no prediction policy, inferred facts, or access to another library. */
+/** A task-local corpus: no inferred facts or access to another library. */
 export function createEvidenceSnapshot(knowledgeBaseId: string, input: EvidencePage[], policy: RetrievalPolicy) {
   const sorted = [...input].sort((a,b)=>a.id.localeCompare(b.id));
   const profiles = buildEvidenceProfiles(sorted,policy);

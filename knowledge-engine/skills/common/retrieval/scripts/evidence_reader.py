@@ -20,8 +20,7 @@ def retrieve(data, action, page_id=None, terms=(), start=1, limit=20, offset=0, 
     def hidden(pid):
         return excluded(pid, exclude, knowledge_base)
     pages = {p['pageId']: p for p in data['pages'] if not hidden(p['pageId'])}
-    search = data.get('lifeSearch') or {}
-    profiles = {p['pageId']: p for p in (data.get('retrieval') or search).get('profiles', []) if not hidden(p['pageId'])}
+    profiles = {p['pageId']: p for p in (data.get('retrieval') or {}).get('profiles', []) if not hidden(p['pageId'])}
     catalogue = {p['pageId']: p for p in data.get('catalogue', []) if not hidden(p['pageId'])}
 
     def record_date(profile):
@@ -74,8 +73,7 @@ def retrieve(data, action, page_id=None, terms=(), start=1, limit=20, offset=0, 
         result['signals'] = [{'id': signal['id'], 'lines': signal['lines'][:5], 'total': len(signal['lines'])} for signal in p.get('signals', [])]
         return result
     if action == 'overview':
-        return {'scanned': search.get('scanned'), 'candidates': search.get('candidates'), 'lanes': search.get('lanes'),
-                'catalogue': [brief(pid) or {'pageId': pid} for pid in list(pages)[offset:offset + limit]], 'total': len(pages)}
+        return {'catalogue': [brief(pid) or {'pageId': pid} for pid in list(pages)[offset:offset + limit]], 'total': len(pages)}
     if action == 'search':
         if not terms:
             raise ValueError('search requires --terms')

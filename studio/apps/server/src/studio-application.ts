@@ -4,8 +4,6 @@ import { PhoneCaptures } from "./runtime/phone-captures.js";
 import { registerPhoneCaptureRoutes } from "./routes/phone-capture-routes.js";
 import { DreamService } from "./runtime/dreams/dream-service.js";
 import { registerDreamRoutes } from "./routes/dream-routes.js";
-import { PredictionService } from "./runtime/prediction-service.js";
-import { registerPredictionRoutes } from "./routes/prediction-routes.js";
 import { registerAgentSettingsRoutes } from "./routes/agent-settings-routes.js";
 import { registerStorageRoutes } from "./routes/storage-routes.js";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
@@ -32,7 +30,6 @@ export class StudioApplication {
     private readonly runs: RunCoordinator,
     private readonly sourceConnections: SourceConnections,
     private readonly phoneCaptures: PhoneCaptures,
-    private readonly predictions: PredictionService,
     private readonly dreams: DreamService,
   ) {}
 
@@ -56,8 +53,6 @@ export class StudioApplication {
     });
     const runtimes = await AgentRuntimeRegistry.create(knowledge.index.config.agents, knowledge.vaultRoot);
     const runs = new RunCoordinator(knowledge, runtimes, app.log);
-    const predictions = new PredictionService(knowledge, runtimes, app.log);
-    registerPredictionRoutes(app, knowledge, predictions);
     const dreams = new DreamService(knowledge, runtimes, app.log, undefined, id => runs.list(id));
     registerDreamRoutes(app, knowledge, dreams);
     // A deletion another device made arrives as a change in the content.
@@ -66,7 +61,7 @@ export class StudioApplication {
     registerContentRoutes(app, knowledge, {
       runtimeCatalog: () => runtimes.catalog(),
       agentAvailable: async () => (await runtimes.selected()).available,
-      hasActiveKnowledgeBaseRun: async (id) => await runs.hasActiveKnowledgeBaseRun(id) || await predictions.hasActive(id) || await dreams.hasActive(id),
+      hasActiveKnowledgeBaseRun: async (id) => await runs.hasActiveKnowledgeBaseRun(id) || await dreams.hasActive(id),
     });
     registerImportRoutes(app, imports, runs);
     registerRunRoutes(app, runs);
@@ -77,18 +72,17 @@ export class StudioApplication {
     registerAgentSettingsRoutes(app, runtimes, knowledge.events);
     registerStorageRoutes(app, knowledge, {
       hasAnyActiveRuns: () => runs.hasAnyActiveRuns(),
-      hasActiveKnowledgeBase: async (knowledgeBaseId) => await runs.hasActiveKnowledgeBaseRun(knowledgeBaseId) || await predictions.hasActive(knowledgeBaseId) || await dreams.hasActive(knowledgeBaseId),
+      hasActiveKnowledgeBase: async (knowledgeBaseId) => await runs.hasActiveKnowledgeBaseRun(knowledgeBaseId) || await dreams.hasActive(knowledgeBaseId),
     });
     registerPhotoMemoryRoutes(app, knowledge, runs);
 
     // A folder another device opens must describe its libraries even after an upgrade.
     await knowledge.refreshManifests();
-    await predictions.reconcile();
     await dreams.reconcile();
     await runs.reconcile();
     await sourceConnections.start();
     await phoneCaptures.start();
-    return new StudioApplication(app, knowledge, runs, sourceConnections, phoneCaptures, predictions, dreams);
+    return new StudioApplication(app, knowledge, runs, sourceConnections, phoneCaptures, dreams);
   }
 
   connectEvents(request: import("fastify").FastifyRequest, reply: import("fastify").FastifyReply): void {
@@ -103,7 +97,6 @@ export class StudioApplication {
     await this.sourceConnections.close();
     await this.phoneCaptures.close();
     await this.dreams.close();
-    this.predictions.close();
     this.runs.close();
     await this.knowledge.close();
     await this.app.close();

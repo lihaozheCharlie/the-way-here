@@ -14,7 +14,7 @@ Pi 工具可通过来源引用修改原文，也可使用已登记目录中的�
 
 任务进入终态（completed、failed、interrupted）后，差异已经存进 `run.json`，产品不再读取 `runs/<id>/before/` 下的快照副本；但它们是知识库在每次写入前留下的唯一本机副本，所以每个知识库保留最近 10 次（`SNAPSHOT_RETENTION`），更早的在任务进入终态时和启动时 `reconcile()` 里清掉。未结束的任务不受影响，停在 `validating` 的写入任务重启后仍能重新收集差异。
 
-新安装桌面端把匿名演示库放在应用工作区的 `app/demo`，初始化时同步转换演示 Markdown、导入清单、照片侧文件和预测记录中的捆绑路径。既有演示配置保留其路径；不迁移用户资料。移除本地文件夹只停止访问，不删除原文件。所有正文均移除阅读 / 编辑切换按钮，通过单击、F2 或 Enter 进入编辑；点击编辑区外或切页保存并返回阅读状态。
+新安装桌面端把匿名演示库放在应用工作区的 `app/demo`，初始化时同步转换演示 Markdown、导入清单和照片侧文件中的捆绑路径。既有演示配置保留其路径；不迁移用户资料。移除本地文件夹只停止访问，不删除原文件。所有正文均移除阅读 / 编辑切换按钮，通过单击、F2 或 Enter 进入编辑；点击编辑区外或切页保存并返回阅读状态。
 
 ## 来源目录树与共享文档导航（2026-10）
 
@@ -69,7 +69,7 @@ apps/web
 
 各页面通过 `PageAgentContext` 发布上下文，卸载时释放；`AgentDock` 由 Shell 或独立对话窗口挂载，旧浮动入口、模态遮罩、Tab 陷阱和内嵌设置弹层已删除；关闭 Inspector 只隐藏而不销毁会话。页面浏览、切换记录或切换知识库只更新可见对话，不发送任务中断请求；构建及其他已启动任务在后台继续使用启动时绑定的知识库与配置快照。用户仍可通过对话内的停止按钮主动中断任务。独立深聊窗口通过当前 Run ID 恢复对话；独立阅读窗口使用 ReadOnlyDocument。内容、侧栏和 Inspector 分别滚动，Markdown 目录与编辑位置改为跟随内容滚动容器。
 
-语音遵循录音、原话、整理、确认四步；共享控件依赖可注入的语音插槽，避免 shared 反向依赖 feature。偏好设置复用原有 AI 全局配置服务。桌面主窗口订阅 Run 和预测任务事件，并在 SSE 重连时对 Run 列表补齐状态；旧任务初始静默，完成或失败后将模块标签与任务入口交给 Electron 主进程，由主进程在所有产品窗口均未聚焦时才显示系统通知。通知偏好保存在本机，Dock 不显示任务数量；值得聊聊不再有独立消息提醒。更多操作与验收见 [DESKTOP.md](DESKTOP.md)。
+语音遵循录音、原话、整理、确认四步；共享控件依赖可注入的语音插槽，避免 shared 反向依赖 feature。偏好设置复用原有 AI 全局配置服务。桌面主窗口订阅 Run 与梦境事件，并在 SSE 重连时对 Run 列表补齐状态；旧任务初始静默，完成或失败后将模块标签与任务入口交给 Electron 主进程，由主进程在所有产品窗口均未聚焦时才显示系统通知。通知偏好保存在本机，Dock 不显示任务数量；值得聊聊不再有独立消息提醒。更多操作与验收见 [DESKTOP.md](DESKTOP.md)。
 
 以下章节记录保留的领域与数据能力。
 
@@ -116,13 +116,13 @@ Studio 不把知识构建规则重新写进 TypeScript。它提供编排、展�
 
 ### 内容根（contentRoot）
 
-用户内容（`paths.wiki`、`paths.sources` 及由 wiki 目录推导的 `predictions/`）相对**内容根**解析；未配置时内容根即工作区根，行为与旧版完全一致。配置声明 `storage.contentRoot`（绝对路径，支持 `~`）后，知识库内容可放在工作区之外——例如 iCloud Drive 中的同步目录；单个知识库可用 `knowledgeBases.<id>.storage.contentRoot` 覆盖，字面量 `workspace` 把该库锚回工作区（随包演示库始终如此）。应用资源（`paths.skills/tools/agentInstructions`、knowledge-engine、`the-way-here.config.yaml`）永远留在工作区内。
+用户内容（`paths.wiki`、`paths.sources`）相对**内容根**解析；未配置时内容根即工作区根，行为与旧版完全一致。配置声明 `storage.contentRoot`（绝对路径，支持 `~`）后，知识库内容可放在工作区之外——例如 iCloud Drive 中的同步目录；单个知识库可用 `knowledgeBases.<id>.storage.contentRoot` 覆盖，字面量 `workspace` 把该库锚回工作区（随包演示库始终如此）。应用资源（`paths.skills/tools/agentInstructions`、knowledge-engine、`the-way-here.config.yaml`）永远留在工作区内。
 
 - 解析入口：`wiki-core/src/content-base.ts` 的 `contentBase` / `resolveContentPath` / `isInsideContentBase`；加载器在 `wiki-core/src/config.ts` 校验内容根存在、可写、不与工作区互相嵌套。
-- 安全边界：写入模块的目录校验从“必须在工作区内”改为“必须在已注册的内容根内”（page-writer、source-access、import-store、photo-memory-store、capture-record-store、source-mover、prediction-store、pi-tools 的 WorkspaceAccess、run-manager 快照等）；外部来源连接仍要求在工作区与内容根之外。
+- 安全边界：写入模块的目录校验从“必须在工作区内”改为“必须在已注册的内容根内”（page-writer、source-access、import-store、photo-memory-store、capture-record-store、source-mover、pi-tools 的 WorkspaceAccess、run-manager 快照等）；外部来源连接仍要求在工作区与内容根之外。
 - 质量门：`validation-runner` 向 Python 工具注入 `THE_WAY_HERE_CONTENT_ROOT`；`knowledge-engine/tools/vault_context.py` 按同一规则解析内容根，配置未声明时才接受环境变量。命令行用法与输出不变。
 - 总览：`GET /api/storage/overview` 只返回当前知识库的内容目录、应用状态目录与缓存目录，不枚举同级知识库；展示路径把家目录缩写为 `~`，完整路径随响应返回。冲突副本按结构识别：同一目录里存在 `名称 2.md` 而 `名称.md` 也在，或文件名带 `的副本`、`conflicted copy`；未下载占位文件（`.x.icloud`）单独计数。
-- 迁移：`GET /api/storage/migration-plan` 与 `POST /api/storage/migrate`（确认标志 + 忙碌检查）。只移动设置页显示的当前知识库：复制（`errorOnExist`，保留文件与目录原有修改时间以保持索引和搜索排序，复制后按项数校验，跳过 `predictions/.runtime/`）→ 原子写入该库的 `knowledgeBases.<id>.storage.contentRoot` → 重启运行时。原目录保留为恢复副本；演示库不迁移；复制中途失败则删除已复制副本且不改配置。桌面入口在设置 → 「存储位置」→「移动内容位置…」（`desktop:storage-move`）。
+- 迁移：`GET /api/storage/migration-plan` 与 `POST /api/storage/migrate`（确认标志 + 忙碌检查）。只移动设置页显示的当前知识库：复制（`errorOnExist`，保留文件与目录原有修改时间以保持索引和搜索排序，复制后按项数校验）→ 原子写入该库的 `knowledgeBases.<id>.storage.contentRoot` → 重启运行时。原目录保留为恢复副本；演示库不迁移；复制中途失败则删除已复制副本且不改配置。桌面入口在设置 → 「存储位置」→「移动内容位置…」（`desktop:storage-move`）。
 - 内容位置清单：内容根里的隐藏文件 `.the-way-here.json` 记录放进该文件夹的知识库（ID、名称、目录与 `paths` 下其他留在内容根内的声明路径如 `rules`，以及校验命令等不依赖本机路径的配置；不含内容位置和外部目录连接）。移动、新建、重命名、删除知识库后以及启动时补齐清单；没有清单的旧文件夹在升级后第一次启动即补写。清单按设备合并：本机只增删自己登记过的条目，其他 Mac 写入的条目原样保留；本机最后一个条目移走后清单随空文件删除，留下的恢复副本不会被误当成共享库打开。另一台 Mac 通过「新建笔记本 → 打开已有笔记本」读清单，按相同 ID 与路径登记并切换（`GET /api/storage/open-plan`、`POST /api/vault/open`、`desktop:storage-open`）。本机已有同 ID 的空库时替换它，有内容时拒绝；清单由更新版本的应用写入时拒绝打开。
 - 清单之上没有跨机器锁：按“同一时间一台 Mac 构建”使用。写锁仍只是进程内按知识库隔离的表。
 - 删除语义：内容在工作区之外的知识库，「删除」只从这台 Mac 的注册表移除并清掉本机梦境工作副本，不删除文件夹里的文件；其他 Mac 仍可使用，之后也能重新打开同一文件夹。
@@ -133,16 +133,15 @@ Studio 不把知识构建规则重新写进 TypeScript。它提供编排、展�
 除 Wiki 与来源外，以下状态放在知识库目录里，随内容根被其他设备看到：
 
 - `dreams/`：梦境收藏与已完成的梦境档案（`collection.json`、`<runId>/state.json` 与保留的阶段结果）。进行中、失败或可续跑的梦境留在本机状态目录 `dreams/<库哈希>/`，其中冻结证据和运行会话不进入内容层，续跑只在产生它的设备上可用。删除以 `collection.json` 的 `deletedRuns` 为墓碑，其他设备启动或收到内容变化后清理本地文件。旧版本把收藏和已完成梦境放在状态目录，升级后第一次启动复制进内容层，旧文件保留。
-- `predictions/state.json`：可移植的预测结果。进行中的任务不写进这个文件；运行状态留在本机 `<状态目录>/prediction-runtime/<库哈希>/`（`state.json`、`evidence.json`、阶段文件、检索记录）。旧版本的 `predictions/.runtime/` 在启动时搬回本机目录。另一台设备只看到上一次已定稿的结果，不会把本机没有的进行中任务判为失败。
 - `.the-way-here/companionship.json`：陪伴起点。旧版本在状态目录的 `companionship/<库哈希>.json` 首次读取时迁移过来。
 
-内容根里的 `dreams/` 与 `predictions/` 不参与 Wiki 索引。文件监听除 wiki 与 sources 外也监听这两个目录（忽略隐藏占位文件），变化时广播 `library` 事件并让梦境服务执行墓碑清理；梦境页与预测页据此刷新，显示另一台设备写入的结果。
+内容根里的 `dreams/` 不参与 Wiki 索引。文件监听除 wiki 与 sources 外也监听这个目录（忽略隐藏占位文件），变化时广播 `library` 事件并让梦境服务执行墓碑清理；梦境页据此刷新，显示另一台设备写入的结果。
 
 ### 内容不完整时
 
 同步目录里的文件可能还没下载到本机。`WikiIndex` 逐文件容错：读不了的文件记入 `unavailable`，保留上次索引到的内容，不因单个文件失败整次重建；文件在列举与读取之间消失按已删除处理。`GET /api/vault` 返回 `unavailableFiles` 数量，界面提示还有文件未下载。
 
-写入类任务开始前检查内容完整：`RunCoordinator` 的写入与可写自动回合、预测的扫描与生成、梦境的准备都会调用 `assertContentReady`，有未下载文件时以 409 拒绝并提示等下载完成——否则 Agent 会把还没下载的页面当成不存在。只读对话与阅读不受影响。
+写入类任务开始前检查内容完整：`RunCoordinator` 的写入与可写自动回合、梦境的准备都会调用 `assertContentReady`，有未下载文件时以 409 拒绝并提示等下载完成——否则 Agent 会把还没下载的页面当成不存在。只读对话与阅读不受影响。
 
 ## 一键启动与本地缓存
 
@@ -161,7 +160,7 @@ Studio 不把知识构建规则重新写进 TypeScript。它提供编排、展�
 5. `AgentRuntimeRegistry` 按用户选择与配置解析 Codex 或 Pi，适配器把两者事件统一为消息、工具、审批、诊断和回合完成事件；审批请求停在界面等待用户决定。
 6. 普通 `auto` 回合无文件变化时直接完成，写入建议随后异步更新原回合；可选构建仍生成独立写入 Run。允许写入的 `auto` 回合与 `write` 使用同一知识库写锁和启动快照；发现实际变更后运行质量检查、收集差异并刷新绑定库，不再触发写入建议。升级前无快照的自动回合沿用原完成路径。不同知识库可以独立运行；重启时会从对应运行时的会话记录恢复状态。Agent 文本增量通过轻量 `agent` SSE 事件直达对话，不逐字持久化或广播完整 Run；运行中的当前片段保存在服务端内存中供 SSE 重连补齐，最终回答仍以持久化 Run 为准。等待区只显示当前阶段，技术任务详情不在对话中展示。
 
-普通 Wiki 检索由 Agent 先将问题改写成少量具体短语，再调用知识库绑定的检索入口。Pi 工具直接复用本轮 `WikiIndex`；Codex 使用同一检索整理逻辑的本地命令。结果只返回少量候选页面与片段，回答重要判断时再回读页面或来源。冻结预测继续使用它自己的证据工具，不接入当前库检索。
+普通 Wiki 检索由 Agent 先将问题改写成少量具体短语，再调用知识库绑定的检索入口。Pi 工具直接复用本轮 `WikiIndex`；Codex 使用同一检索整理逻辑的本地命令。结果只返回少量候选页面与片段，回答重要判断时再回读页面或来源。梦境的冻结证据任务继续使用它自己的证据工具，不接入当前库检索。
 
 生活记录以 Markdown 文件名作为唯一标题，索引与界面都不再从正文 H1 推导来源标题。新建记录生成空正文；旧记录开头已有的 H1 在阅读和编辑时作为兼容标题隐藏，保存正文时原样保留，因此不会静默批量改写既有文件。
 
@@ -390,55 +389,17 @@ SSE 连接绑定响应的关闭/错误事件，心跳和连接共同释放；单
 - 随手记为 420px 置顶工具窗口，注册全局 `CmdOrCtrl+Shift+N`，保持主窗口快捷键 `CmdOrCtrl+N`。正文和标题以知识库 ID 隔离本地暂存，300ms 延迟与离页兜底写入，保存成功清空；录音非模态，结束后将原话插入光标处，用户点击保存后才创建记录。
 - AI 整理提示与每日话头是本机呈现偏好，跨窗口同步；不会切换运行时、关闭正在执行的任务或改变知识库内容规则。
 - 桌面验证使用临时匿名演示知识库；测试关闭真实 AI 执行，以现有运行时、工具、审批和 Run 测试验证协议。
-## 看见未来：输出结构
-
-LifePredictionReport 不含版本号，按实际结构校验。读取时忽略遗留 version/gaps 元数据；不兼容的内容结构不展示。删除旧双树、presentationVersion、旧维度/阶段兼容、旧评分算法和截断摘录器。根只包含current、四维现状、evidence、scenarios；四维固定health/work/play/love，财务压力与保障归健康。
-
-情景保留标题、走法、概率口径/条件/依据、置信度、overview、week、choice、四维、引用、条件/反例/未知、四阶段和行动。删除gain/cost重复字段、lenses/environment、factors/forks、顶层tensions/changes。行动只生成在actions中，由维度标签显示；notes只保存前提/风险。走法为inertia/willed/wildcard，显示顺从惯性/追随意愿/随机事件。概率区分overall/conditional，后者在节点标注“假设成立时”，每条有明确条件；情景概率不相加。gainShare仅20/35/50/65/80/null，表示五档主观权衡，不是健康或幸福评分。
-
-运行先冻结绑定知识库的完整资料、标题/别名与已解析出入链。预测检索 v2 排除元数据关键词噪声，按 common/retrieval 的 source-policy.json 生成来源、时间和词语线索，再由预测 life-search.json 提供主题词与预算，形成预测多路入口；这些都是导航提示，个人意义判断只由 Skill 负责。索引日志与回信不进入普通主题候选，但保留全文可查；读书材料单设认同线索入口。候选兼顾来源与综合页、词语相关性和时间，近期与历史改变入口独立，保留所有命中。
-
-时间线索分记录日期、文件名日期、元数据范围、综合覆盖时间和带行号的正文日期/年份/相对时间；文件名支持点号、连字符、斜线、中英文逗号与年月日。冲突保留，不把正文最新日期或修改时间当个人现状。段落中的事件时间、撤回、作者身份与同源证据合并由预测 Skill 判断。
-
-运行目录保存冻结的只读 evidence_reader.py，提供 overview/search/read/neighbors，校验知识库 ID 和 hash，支持分页、原始行号和短检索目的。工具只读，输出供模型审阅，服务端在私有运行目录 retrieval.jsonl 保留工具调用摘要与成功状态（摘要上限8000字符、总文件约1.6MB封顶），不保存内部推理，不增加公开报告字段；图扩展仅返回快照内节点。Pi 运行时仅暴露绑定文件和版本的 read_knowledge_evidence 专用工具，通过同一冻结脚本执行，不给模型任意命令或实时库读取入口；扫描与修复也支持该入口。Skill 从入口逐步读取段落/全文、追溯来源和后续反例，并根据覆盖与信息增量停止。无向量检索、不传旧预测，不改写原始笔记。
-
-扫描调用 consume-scan-understanding，预测调用 consume-predict-self；两者独立入口、参考文件和注册触发词。扫描不运行预测专用的生活关键词检索。扫描hash使用冻结资料、扫描SKILL.md、understanding.md、assessment完整配置及共享检索 Skill/工具说明/来源配置/只读脚本；预测hash使用检索版本、冻结资料、预测 SKILL.md、output.md、life-search.json、预测 retrieval.md、共享检索 Skill/工具说明/来源配置/只读脚本及当前想法/输入类型。保存前核对对应hash，变化则失败，不自动重跑。扫描和预测独立手动触发，更新预测规则不使扫描因无关规则过期。了解度仍用assessment v2。
-
-解析器拒绝未知字段，返回精确路径错误。只有全部错误均为超长文本或有对应来源的引文不匹配时，允许一次局部修复：只接受指定文本叶子的path/value补丁，禁止修改概率、其他字段或整份报告。修复后重新验证所有字段及原文，不截断、不补造概率，失败不再次修复。修复复用知识库、快照、模型和原始20分钟截止时间，重启可以恢复待修复候选。字段边界不能证明模型改写忠实，仍需语义评测。
-
-页面按当前结构渲染：当前状态→未来树，详情三步为五年生活、经历依据、整体节奏。四维在详情下方各自展开，行动按维度呈现。随机事件彩蛋只在用户点击结果时出现，离开该结果收起。失败显示黄色提示并保留上次成功且符合当前结构的报告；没有可用报告时提示生成新报告。
-
-匿名固定输入在Skill的evaluation-inputs.json，studio/scripts/evaluate-predictions.ts复用正式解析器，统计首次/最终成功率、耗时、长度、未知数量和情景签名。工具不启动模型，未运行案例单列，代码测试不等于模型语义评测。
-
-预测报告移除顶层 version、gaps 及“尚待了解”生成与展示；版本号不参与生成、加载或展示判断。结构校验通过的旧报告可继续读取，来源引文在生成时对冻结资料验证，加载历史报告时不以实时资料重判引文。非空情景必须含 wildcard，否则服务端拒绝保存；具体暴露条件、外部触发和生活落点由预测 Skill 判断，服务端不复制人生规则。资料不足可返回空情景，页面显示固定操作提示。了解度扫描契约不变。
-
-### 看见未来的知识库内存储
-
-预测存储由配置中绑定知识库的 `paths.wiki` 父目录确定，本工作区为 `vault/<id>/predictions/`。`state.json` 保存可移植的报告、了解度、补充想法与输入版本；`.runtime/` 保存冻结证据、会话、执行配置及修复中间数据，Git 始终忽略。运行态与结果以 revision 配对，避免跨版本混合；前端仍只通过 API 读取。预测目录不参与 Wiki 或来源索引。
-
-新文件缺失时，按工作区和知识库 ID 从旧应用数据目录自动迁移，保留旧文件作为恢复副本；新文件优先，损坏时不静默回退旧数据。知识库 ID 与文件身份必须一致，目标目录和文件不允许符号链接。匿名 `vault/demo/predictions/state.json` 随仓库分发，其他 `vault/<id>/` 继续默认忽略。克隆后无需调用模型即可查看演示结果。
-
-
 ## 共享知识检索
 
-`knowledge-engine/skills/common/retrieval` 是共享检索规则、来源提示配置与工具入口的唯一负责人；`consume/query` 组织回答，`consume/predict-self` 保留四维词表、预测入口预算和未来推演，扫描与构建保留各自目标。各调用者按需引用共享规则，不经由 query 间接调用，不设 common/predict-self。共享层不要求预测页数配额或反例轮次用于简单事实查询。
+`knowledge-engine/skills/common/retrieval` 是共享检索规则、来源提示配置与工具入口的唯一负责人；`consume/query` 组织回答，`consume/dreaming` 与各构建保留各自目标。各调用者按需引用共享规则，不经由 query 间接调用。共享层不要求固定页数配额或反例轮次用于简单事实查询。
 
-`wiki-core` 提供 evidence-metadata、evidence-retrieval 与 evidence-snapshot，负责来源线索、日期线索、正文/标题/别名召回、冻结图和通用快照；`life-views` 的 prediction-life-search 只编排预测专用分组、候选及 lanes。公共配置作为参数注入，代码不内嵌人生判断。通用读取脚本接受顶层 retrieval.profiles，兼容已有 lifeSearch.profiles；普通快照没有 lifeSearch，也无需预测配置。
+`wiki-core` 提供 evidence-metadata、evidence-retrieval 与 evidence-snapshot，负责来源线索、日期线索、正文/标题/别名召回、冻结图和通用快照。公共配置作为参数注入，代码不内嵌人生判断。通用读取脚本读取顶层 retrieval.profiles。
 
 普通查询/构建可用现有只读工具，或从项目根运行 common-retrieval/scripts/snapshot.mts，显式设置 THE_WAY_HERE_KNOWLEDGE_BASE。它把当前库资料和同一套 profiles 写入本任务系统临时目录，提供绑定 hash 的渐进读取；无需启动服务、不写原始材料。写入后的刷新由调用者显式发起，任务结束清理自己创建的临时目录。
 
 Codex 普通任务（非冻结）的提示词会附一条本地检索命令 `apps/server` 的 `search-wiki.js`：绑定工作空间根与知识库 ID，接受 1—3 个 `--query`，每条命中带正文片段。命令支持可重复的 `--exclude <路径片段>`（最多 8 个），在排名前按页面 ID 或相对路径排除页面，被排除页面的标题和片段都不返回，也不占用结果名额。需要避开某类页面的 Skill 用它守住读取边界，例如写信不读旧回信时排除整个回信目录；排除哪个目录由 Skill 的任务规则给出，Studio 不内嵌这类判断。
 
-运行时 knowledgeEvidence 是可选、由服务端提供的冻结文件/脚本/库ID/hash绑定；Pi 在该模式仅提供 read_knowledge_evidence，禁用实时文件工具。预测、扫描及局部修复均使用此通道；其他普通任务维持原有工具。共享规则改变会使预测与扫描都过期；预测策略改变仅使预测过期。
-
-
-## 预测分步生成与经历总结
-
-预测不再要求模型一次返回完整大报告。新任务先生成 outline（现状、已核验引文、最多5条情景的去向/概率/依据/前提），然后逐个生成 detail（id、普通一周、取舍、未来四维、四阶段、可逆行动）。outline 和 detail 分别校验；detail 不允许输出或更改标题、概率、证据ID等既定判断。程序最终合并并复用完整报告校验器，全部成功才替换公开报告，失败继续显示旧版。
-
-各阶段复用同一知识库、冻结输入hash、模型与推理设置，且共享原始20分钟截止时间。私有运行态保存 pipeline 的当前阶段、已验证 outline 和已完成情景；`.runtime/outline.json`、`scenario-1.json` 等带库ID与输入hash保存可审阅阶段产物，旧hash产物不会被下一次任务当作输入。重启可恢复进行中的阶段或两阶段之间的待启动状态；无 pipeline 的旧运行记录仍走原单次报告解析。每阶段至多一次指定文本叶子的修复，修复不能重算概率或替换整份输出。阶段协议 stages.md 纳入预测hash，不影响扫描hash。
-
-PredictionView.progress 返回阅读友好的阶段进度。界面“经历依据”首先展示 probabilityReason：2—3句串联少量关键个人经历、具体去向、阻力与概率；条件概率和未知概率保持明确。原始引文集中在下方一个“查看原文”折叠区，保留完整记录链接；逐条审计式 interpretation 仍留在报告中供核查，不再占据页面主要阅读位置。旧报告直接使用原有 probabilityReason，不伪造或自动重算总结。
+运行时 knowledgeEvidence 是可选、由服务端提供的冻结文件/脚本/库ID/hash绑定；Pi 在该模式仅提供 read_knowledge_evidence，禁用实时文件工具。梦境使用此通道；其他普通任务维持原有工具。
 
 
 ### Pi 写回与话题会话恢复
@@ -459,9 +420,7 @@ Agent 对话与模型设置使用独立的 `agent-conversation.css` 表面样式
 
 ### main 功能与桌面客户端整合
 
-看见未来通过共享 navigation 同时进入侧边栏与命令搜索，页面只发布 PageAgentContext，由桌面 Inspector 承载唯一对话。AgentDock 保留桌面草稿、语音和独立窗口，统一使用 main 的话题恢复、续聊模型选择和 AgentAnswer 更新卡片。生活记录保留连接目录、可收起栏目和编辑器，同时采用记录日期排序、新建文件夹及重命名后的导入关联同步；重命名回调绑定请求开始时的知识库索引。
-
-桌面包分发匿名预测 state.json；执行状态 `predictions/.runtime/` 本就留在本机状态目录，不随包分发。托管空间升级仅补齐默认演示路径中缺失的预测结果，不覆盖现有结果或自定义 demo 路径。
+页面只发布 PageAgentContext，由桌面 Inspector 承载唯一对话。AgentDock 保留桌面草稿、语音和独立窗口，统一使用 main 的话题恢复、续聊模型选择和 AgentAnswer 更新卡片。生活记录保留连接目录、可收起栏目和编辑器，同时采用记录日期排序、新建文件夹及重命名后的导入关联同步；重命名回调绑定请求开始时的知识库索引。
 
 
 ### 此刻：整理为当天日记
@@ -502,7 +461,7 @@ Agent 对话与模型设置使用独立的 `agent-conversation.css` 表面样式
 
 AgentSettingsStore 维护按运行时/厂商绑定的显式共享许可，Registry 包装所有 AI runtime start/steer/allow/recover。撤回阻止新请求并中断活动任务；更换接收方使记录失效。Codex 自己的服务配置变更目前不能自动识别，需用户撤回重授。开发和打包桌面应用统一启用私有密钥通道，由主进程 safeStorage 处理加密，utilityProcess parentPort 传输加密请求，设置文件保存加密 envelope；解密失败不回退明文。开发服务器保持原文件存储。桌面初始化失败通过 `runtime-startup-error` 私有消息回传脱敏原因，主进程保留具体的设置读取提示；AI 设置失败不提供更换知识空间入口，且不覆盖已有设置。
 
-确定性 Python 工具从签名 Resources 执行，桌面 bootstrap 从相同 bundle 加载 vault_context 代码，仅把其 __file__ 数据上下文绑定到冻结工作区；不修改共享知识引擎或复制领域逻辑。验证、预测证据读取都走 bundle 路径，用户可写副本用于内容和规则展示。发布元信息经打包资源注入服务，web 只读取 /api/distribution。
+确定性 Python 工具从签名 Resources 执行，桌面 bootstrap 从相同 bundle 加载 vault_context 代码，仅把其 __file__ 数据上下文绑定到冻结工作区；不修改共享知识引擎或复制领域逻辑。验证、冻结证据读取都走 bundle 路径，用户可写副本用于内容和规则展示。发布元信息经打包资源注入服务，web 只读取 /api/distribution。
 
 冻结资料任务的 Codex app-server 启用 experimental dynamicTools，关闭原生 shell、统一执行、外部插件、MCP、网页搜索及其他宿主能力，回合只读并绑定受限读取的权限配置。文件权限由客户端 CodexDynamicTools 执行：复用 createPiTools 的知识库绑定、路径检查、读取哈希及乐观写入，不以模型提示替代权限。动态工具目录在会话内稳定，实际工具集逐 Run 绑定；调用必须匹配当前 threadId/turnId，参数需运行时校验。停止、结束或撤回许可后取消绑定并拒绝后续调用。恢复时没有对应 Run 工具上下文的活动回合中断，要求用户重新发起；不恢复无归属的工具执行。
 
@@ -598,7 +557,7 @@ Mac 认领 iPhone 建的知识库时不经选择框。`GET /api/storage/shared-l
 
 手机端的界面文案只有一张英文表：`scripts/prepare-ios-resources.ts` 扫描源码里的全部中文字面量，缺英文即失败，所以它属于 `ios:verify` 的一环。
 
-容器声明保留：桌面 `electron-builder.yml` 的 `NSUbiquitousContainers` 与 iOS entitlements 声明同一 iCloud 容器，`icloud-container-config.test.mjs` 校验两端一致，并确认桌面移动动作、服务端与 `IPHONE_ICLOUD_CONTAINER` 常量指向同一容器；桌面仍不携带 iCloud 签名能力。Codex 冻结资料读取边界继续适用于预测与做梦任务，见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
+容器声明保留：桌面 `electron-builder.yml` 的 `NSUbiquitousContainers` 与 iOS entitlements 声明同一 iCloud 容器，`icloud-container-config.test.mjs` 校验两端一致，并确认桌面移动动作、服务端与 `IPHONE_ICLOUD_CONTAINER` 常量指向同一容器；桌面仍不携带 iCloud 签名能力。Codex 冻结资料读取边界继续适用于做梦任务，见 [IOS-CODEX-FROZEN-SCOPE.md](IOS-CODEX-FROZEN-SCOPE.md)。
 
 桌面发布包关闭 Electron 的 RunAsNode、NODE_OPTIONS 和 Node 调试参数，并要求 ASAR 完整性校验与仅从 ASAR 加载。搜索工具使用独立的官方 Node 22 LTS 可执行文件，不借桌面主进程执行命令；打包脚本按架构固定版本、SHA256 和官方校验和，并保留许可证。独立 Node 没有辅助程序身份。最终安装验收只连接隔离配置下的 Chromium 渲染进程，不再依赖主进程调试；原生菜单另由原生界面验收。
 
@@ -610,7 +569,7 @@ Mac 认领 iPhone 建的知识库时不经选择框。`GET /api/storage/shared-l
 
 ## 梦境
 
-「梦境」和「看见未来」是并列的侧栏入口。用户可以按人生阶段浏览入梦点、从 Wiki 和已归档对话重新发现决策、或者自己描述一个时刻。来源解析负责定位和确认日期，Lead、Analyzer 与 Organizer 使用归一化后的入梦点。
+「梦境」是独立的侧栏入口。用户可以按人生阶段浏览入梦点、从 Wiki 和已归档对话重新发现决策、或者自己描述一个时刻。来源解析负责定位和确认日期，Lead、Analyzer 与 Organizer 使用归一化后的入梦点。
 
 入梦点和人生轨迹共用 `buildLifeMap` 的阶段地图与关键事件归属。入梦点按地图从早到晚展示，使用阶段页面 ID 分组。只有未归入阶段的入梦点归到「其他时刻」。
 

@@ -7,8 +7,8 @@ const pages: EvidencePage[] = [
   {id:"diary/2026.9.20",isSource:true,markdown:"2020年曾想搬家，今年已放弃这个想法。"},
   {id:"sources/books/传记",isSource:true,markdown:"我认同作者关于休息的看法。"},
 ];
-describe("shared evidence retrieval independent of prediction",()=>{
-  it("supports ordinary title/alias questions and reading-note queries without forecast filters",()=>{
+describe("shared evidence retrieval",()=>{
+  it("supports ordinary title/alias questions and reading-note queries",()=>{
     const profiles = buildEvidenceProfiles(pages,policy);
     expect(searchEvidenceGroups(pages,profiles,[{id:"question",terms:["旧港"]}]).map(h=>h.pageId)).toEqual(["wiki/港城"]);
     expect(searchEvidenceGroups(pages,profiles,[{id:"book",terms:["休息"]}]).map(h=>h.pageId)).toEqual(["sources/books/传记"]);
@@ -22,7 +22,6 @@ describe("shared evidence retrieval independent of prediction",()=>{
   });
   it("creates stable task snapshots whose identity changes with library, text and shared rules",()=>{
     const first = createEvidenceSnapshot("demo",pages,policy);
-    expect(first).not.toHaveProperty("lifeSearch");
     expect(first.retrieval.profiles).toHaveLength(3);
     expect(createEvidenceSnapshot("demo",[...pages].reverse(),policy).inputHash).toBe(first.inputHash);
     expect(createEvidenceSnapshot("other",pages,policy).inputHash).not.toBe(first.inputHash);

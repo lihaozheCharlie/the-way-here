@@ -53,7 +53,6 @@ import "./styles/book/book-overlay.css";
 import "./styles/book/book-people.css";
 import "./styles/book/book-read.css";
 import "./styles/book/book-dream.css";
-import "./styles/book/book-future.css";
 import "./styles/book/book-files.css";
 import "./styles/book/book-companion.css";
 import "./styles/book/book-settings.css";

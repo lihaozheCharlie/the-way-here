@@ -29,7 +29,7 @@ source:
 
 | 模块 Skill | 职责 | 配方覆盖 |
 |---|---|---|
-| `knowledge-engine/skills/common/retrieval/SKILL.md` | 共享关键词召回、来源时间核验、渐进阅读与双链追溯；只提供证据，不负责消费结论或写入 | 独立快照/读取工具与来源提示配置；查询、预测、扫描和需要旧知识的构建模块按需依赖 |
+| `knowledge-engine/skills/common/retrieval/SKILL.md` | 共享关键词召回、来源时间核验、渐进阅读与双链追溯；只提供证据，不负责消费结论或写入 | 独立快照/读取工具与来源提示配置；查询、梦境和需要旧知识的构建模块按需依赖 |
 | `knowledge-engine/skills/common/quality-gate/SKILL.md` | 跨模块内容质量和区分读写模式的验证 | 标签/链接验证器、Skill 体系验证器和安全的生成索引检查 |
 | `knowledge-engine/skills/common/skill-system/SKILL.md` | Skill 设计、`AGENTS.md` 路由健康和模块演进 | `AGENTS.md`、`knowledge-engine/skills/common/skill-system/module-map.md`、`skill体系重构思路.md` 和 GBrain 的 Skill 思路 |
 | `knowledge-engine/skills/common/reasoning-lenses/SKILL.md` | 查询、回信和解释性构建共享的人物推理视角；唯一维护选角、主辅关系、站位与个性、说法与故事的用法、忠实度，只改变怎样理解证据，不负责归档或写入决策 | 动态人物发现（站位、说法、适合的材料）、证据核验、性格内核、带出处的口头禅与标志故事、直言方式与成文校准、成品定位和多视角语义回归 |
@@ -40,11 +40,6 @@ source:
 | 模块 Skill | 职责 | 配方覆盖 |
 |---|---|---|
 | `knowledge-engine/skills/consume/query/SKILL.md` | 严格只读、wiki 优先的查询与综合 | 查询流程 |
-
-| `knowledge-engine/skills/consume/predict-self/SKILL.md` | 冻结证据下的未来情景与校正，Studio 独立保存，不写回 Wiki | 四维生活情景、证据与 JSON 输出契约 |
-
-| `knowledge-engine/skills/consume/scan-understanding/SKILL.md` | 冻结 Wiki 下的了解程度评估，Studio 保存评分与解锁结果 | 四维评估流程、评分配置与 assessment v2 JSON 契约 |
-
 | `knowledge-engine/skills/consume/dreaming/SKILL.md` | 确认入梦点后的动态分支分析和事后复核，Studio 保存梦境档案 | Lead、Verify、Enrich、Organize、Refine 和 Organizer 阶段协议，chronology/person 梦境算子 |
 
 ## 设计说明
@@ -56,4 +51,4 @@ source:
 - 回信写信时不读取其他回信的正文；重复判断靠状态追踪、循环页和回信总览的中心记录排除。
 - 构建 Skill 采用扇出方式；一个来源可以更新多种对象。
 - 通用 Skill 提供可复用质量门，有实质修改后应串联使用。
-- 查询 Skill 通常先从相关综合 Wiki 回答；预测与扫描按自己的冻结资料契约检索，消费 Skill 自身不写入；若同一任务需要沉淀耐久信息，退出查询流程后路由到相应构建 Skill。
+- 查询 Skill 通常先从相关综合 Wiki 回答；梦境按自己的冻结资料契约检索，消费 Skill 自身不写入；若同一任务需要沉淀耐久信息，退出查询流程后路由到相应构建 Skill。

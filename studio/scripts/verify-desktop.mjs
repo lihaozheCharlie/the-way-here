@@ -67,7 +67,7 @@ validation:
   await page.getByRole('checkbox', { name: '不再提醒我', exact: true }).check();
   await page.getByRole('button', { name: '稍后配置', exact: true }).click();
   const stage = page.locator('.book-stage');
-  for (const [route, id] of [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/predict-self', 'futures'], ['/dreams', 'dream']]) {
+  for (const [route, id] of [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/dreams', 'dream']]) {
     await page.goto(`${origin}/toc`);
     await expect(stage).toHaveAttribute('data-book-page', 'toc');
     await page.evaluate(to => { history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, route);

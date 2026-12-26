@@ -5,18 +5,18 @@ import path from 'node:path';
 
 export async function verifyDreamNavigation(page) {
   const rows = page.locator('.desktop-navigation > .desktop-nav-row');
-  const future = rows.getByRole('link', { name: '看见未来', exact: true });
+  const talks = rows.getByRole('link', { name: '值得聊聊', exact: true });
   const dreams = rows.getByRole('link', { name: '梦境', exact: true });
-  await expect(future).toHaveClass(/\bactive\b/);
+  await expect(talks).toHaveClass(/\bactive\b/);
   await expect(dreams.locator('svg')).toBeVisible();
-  const futureBox = await future.boundingBox();
+  const talksBox = await talks.boundingBox();
   const dreamBox = await dreams.boundingBox();
-  expect(dreamBox.x).toBe(futureBox.x);
-  expect(dreamBox.width).toBe(futureBox.width);
-  expect(dreamBox.y).toBeGreaterThan(futureBox.y);
+  expect(dreamBox.x).toBe(talksBox.x);
+  expect(dreamBox.width).toBe(talksBox.width);
+  expect(dreamBox.y).toBeGreaterThan(talksBox.y);
   await dreams.click();
   await expect(dreams).toHaveAttribute('aria-current', 'page');
-  await expect(future).not.toHaveClass(/\bactive\b/);
+  await expect(talks).not.toHaveClass(/\bactive\b/);
   await expect(page.getByRole('heading', { name: '今晚，在哪里入梦？' })).toBeVisible();
 }
 
@@ -77,7 +77,7 @@ export async function verifyDreams({ page, origin, stateRoot, captures, sampleId
   await page.route(startRoute, intercept);
   await page.route(suggestionsRoute, suggest);
   try {
-    await page.goto(origin + '/predict-self');
+    await page.goto(origin + '/questions');
     await verifyDreamNavigation(page);
     await verifyDreamStageGroups(page);
     await expect(page.locator('.desktop-navigation > .desktop-nav-row a[aria-current="page"]')).toHaveText('梦境');

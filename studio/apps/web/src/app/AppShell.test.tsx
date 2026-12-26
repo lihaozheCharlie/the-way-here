@@ -19,7 +19,7 @@ const localStorageStub: Storage = {
   get length() { return storage.size; },
 };
 const vault = { knowledgeBaseId: "demo", knowledgeBases: [{ id: "demo", name: "演示 Wiki" }] } as VaultInfo;
-const gated = ["/capture", "/dreams", "/predict-self"];
+const gated = ["/capture", "/dreams"];
 
 function main(path: string) {
   const [pathname, search = ""] = path.split("?");

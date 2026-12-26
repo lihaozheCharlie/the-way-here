@@ -6,7 +6,7 @@ const sampleUrls = [
   "/knowledge", "/insights", "/insights?it=sys", "/insights?it=sys&item=a", "/cards/personal-lines", "/mental-models?model=a",
   "/timeline", "/timeline?stage=a", "/letters", "/letters?letter=a", "/relationships", "/relationships?person=a", "/page/wiki/a?from=people",
   "/dreams", "/dreams/points", "/dreams/describe", "/dreams/prepare", "/dreams/insights", "/dreams/run-1", "/dreams/run-1/progress", "/dreams/run-1/other",
-  "/organize", "/predict-self", "/search?q=a",
+  "/organize", "/search?q=a",
 ];
 
 describe("book registry", () => {

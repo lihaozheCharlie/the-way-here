@@ -4,9 +4,9 @@ import { homedir } from "node:os";
 import { toPosix } from "./page-paths.js";
 import type { VaultConfig } from "@the-way-here/shared";
 
-/** Absolute base for user content: `paths.wiki` / `paths.sources` and the
- * derived predictions directory resolve against it. Defaults to the workspace
- * root so existing workspaces behave exactly as before. */
+/** Absolute base for user content: `paths.wiki` / `paths.sources` resolve
+ * against it. Defaults to the workspace root so existing workspaces behave
+ * exactly as before. */
 export function contentBase(vaultRoot: string, config: VaultConfig): string {
   const configured = config.storage?.contentRoot;
   return configured ? path.resolve(configured) : path.resolve(vaultRoot);

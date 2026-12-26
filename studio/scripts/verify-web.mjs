@@ -121,7 +121,7 @@ validation:
   await expect(page.locator('.model-onboarding-dialog')).toHaveCount(0);
   record('AI onboarding can be postponed without blocking local browsing');
 
-  const routes = [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/predict-self', 'futures'], ['/dreams', 'dream']];
+  const routes = [['/', 'now'], ['/questions', 'talks'], ['/sources', 'logs'], ['/knowledge', 'know'], ['/insights', 'insight'], ['/timeline', 'timeline'], ['/letters', 'letters'], ['/relationships', 'people'], ['/dreams', 'dream']];
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: width === 1024 ? 768 : 900 });
     for (const [route, id] of routes) {

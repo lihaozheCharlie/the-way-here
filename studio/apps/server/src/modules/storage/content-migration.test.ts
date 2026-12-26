@@ -15,7 +15,7 @@ const temporary = async (prefix: string) => keep(await mkdtemp(path.join(os.tmpd
 /** A workspace holding `personal`, `personal-2` and the bundled demo. */
 async function fixture() {
   const root = await temporary("twh-content-migration-");
-  for (const directory of ["app/personal/wiki", "app/personal/sources/日记", "app/personal/predictions/.runtime", "app/personal-2/wiki", "app/personal-2/sources", "app/demo/wiki", "app/demo/sources"]) {
+  for (const directory of ["app/personal/wiki", "app/personal/sources/日记", "app/personal-2/wiki", "app/personal-2/sources", "app/demo/wiki", "app/demo/sources"]) {
     await mkdir(path.join(root, directory), { recursive: true });
   }
   await writeFile(path.join(root, "the-way-here.config.yaml"), `version: 3
@@ -40,8 +40,6 @@ knowledgeBases:
 `);
   await writeFile(path.join(root, "app/personal/sources/日记/2026-01-02.md"), "# 2026-01-02\n\n记录一句\n");
   await writeFile(path.join(root, "app/personal/wiki/00 总入口.md"), "# 入口\n");
-  await writeFile(path.join(root, "app/personal/predictions/state.json"), "{}\n");
-  await writeFile(path.join(root, "app/personal/predictions/.runtime/evidence.json"), "{}\n");
   await writeFile(path.join(root, "app/personal-2/wiki/second.md"), "# 第二个\n");
   await writeFile(path.join(root, "app/demo/wiki/log.md"), "# demo\n");
   return root;
@@ -58,9 +56,8 @@ describe("content migration", () => {
     expect(plan.knowledgeBaseId).toBe("personal");
     expect(plan.entries.map((entry) => entry.knowledgeBaseId)).toEqual(["personal"]);
     expect(plan.entries[0]!.relativePath).toBe("app/personal");
-    // Device-local runtime files are not part of what gets copied: four folders,
-    // two Markdown files and the prediction result.
-    expect(plan.entries[0]!.fileCount).toBe(7);
+    // Everything under the library moves: three folders and two Markdown files.
+    expect(plan.entries[0]!.fileCount).toBe(5);
     expect(plan.stays).toEqual([]);
     expect(plan.warnings).toEqual([]);
     const demo = await planContentMigration(root, destination, "demo");
@@ -90,8 +87,6 @@ describe("content migration", () => {
     expect(moved.storage?.contentRoot).toBe(path.resolve(destination));
     expect(moved.paths.wiki).toBe("app/personal/wiki");
     await expect(stat(path.join(destination, "app/personal/wiki/00 总入口.md"))).resolves.toBeTruthy();
-    await expect(stat(path.join(destination, "app/personal/predictions/state.json"))).resolves.toBeTruthy();
-    await expect(stat(path.join(destination, "app/personal/predictions/.runtime"))).rejects.toMatchObject({ code: "ENOENT" });
 
     // Siblings and the bundled demo keep resolving against the workspace.
     const sibling = await loadVaultConfig(root, "personal-2");

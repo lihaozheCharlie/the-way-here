@@ -35,26 +35,10 @@ async function ensureWebDemo(root, resources) {
   const target = path.join(root, configName);
   const document = YAML.parseDocument(await readFile(target, 'utf8'));
   if (document.errors.length || !YAML.isMap(document.contents) || !YAML.isMap(document.get('knowledgeBases'))) throw new Error('知识空间配置无法读取，请保留原文件并恢复之前的配置。');
-  if (document.hasIn(['knowledgeBases', 'demo'])) {
-    // Only seed missing bundled reports in the managed demo; preserve custom libraries/results.
-    const demoWiki = document.getIn(['knowledgeBases', 'demo', 'paths', 'wiki']);
-    if (['vault/demo/wiki', 'app/demo/wiki'].includes(demoWiki)) {
-      const report = path.join(root, path.dirname(demoWiki), 'predictions/state.json');
-      try { await access(report); }
-      catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-        const bundled = path.join(resources, 'demo/predictions/state.json');
-        try { await access(bundled); }
-        catch (missing) { if (missing.code === 'ENOENT') return; throw missing; }
-        await mkdir(path.dirname(report), { recursive:true });
-        await cp(bundled, report, { force:false });
-      }
-    }
-    return;
-  }
+  if (document.hasIn(['knowledgeBases', 'demo'])) return;
   const demoRoot = path.join(root, 'app/demo');
   await cp(path.join(resources, 'demo'), demoRoot, { recursive:true, force:false, errorOnExist: false });
-  // Bundle paths appear in Markdown, import manifests, photo sidecars and prediction reports.
+  // Bundle paths appear in Markdown, import manifests and photo sidecars.
   async function relocate(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const filename = path.join(directory, entry.name);

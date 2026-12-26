@@ -5,7 +5,7 @@ import { demoEnglishDocument, demoEnglishHeading, demoExcerptFromMarkdown, demoF
 import { demoLibraryLabel } from "./demo-overlay";
 import { demoSeedExcerpts } from "./demo-excerpt-data";
 import { demoJsonStrings } from "./demo-json-data";
-import { demoJsonText, overlayDemoJson } from "./demo-json";
+import { demoJsonText } from "./demo-json";
 
 const vault = new URL("../../../../../../vault/demo/", import.meta.url);
 
@@ -64,25 +64,10 @@ describe("demo markdown overlay", () => {
 });
 
 describe("demo json overlay", () => {
-  it("replaces seeded prediction and photo strings by path and jsonpath", () => {
+  it("replaces seeded photo strings by path and jsonpath", () => {
     const fields = Object.values(demoJsonStrings).flatMap((rows) => Object.values(rows));
-    expect(fields).toHaveLength(280);
+    expect(fields).toHaveLength(7);
     expect(fields.some((row) => /[\u4e00-\u9fff]/.test(row.en))).toBe(false);
-    const state = JSON.parse(readVault("predictions/state.json")) as {
-      report: { current: string; scenarios: Array<{ title: string }> };
-      assessment: { facets: Array<{ label: string; reason: string }> };
-      thoughts: string;
-    };
-    const report = overlayDemoJson("demo", "en", "vault/demo/predictions/state.json", state.report, "$.report");
-    const assessment = overlayDemoJson("demo", "en", "predictions/state.json", state.assessment, "$.assessment");
-    expect(report.current).toContain("Hangzhou");
-    expect(report.current).not.toMatch(/[\u4e00-\u9fff]/);
-    expect(report.scenarios[0]!.title).toBe("Stay at a Hangzhou internet big-tech");
-    expect(assessment.facets[2]!.label).toBe("Play");
-    expect(demoJsonText("demo", "en", "predictions/state.json", "$.thoughts", state.thoughts)).toContain("None of these paths has happened yet.");
-    expect(overlayDemoJson("demo", "en", "predictions/state.json", { ...state.report, current: "我改过的现状" }, "$.report").current).toBe("我改过的现状");
-    expect(overlayDemoJson("personal", "en", "predictions/state.json", state.report, "$.report").current).toBe(state.report.current);
-    expect(overlayDemoJson("demo", "zh", "predictions/state.json", state.report, "$.report")).toBe(state.report);
 
     const memoryPath = "sources/.photo-memories/demo-hangzhou-photo-2022/memory.json";
     const generationPath = "sources/.photo-memories/demo-hangzhou-photo-2022/generation.json";
@@ -95,5 +80,9 @@ describe("demo json overlay", () => {
     expect(demoJsonText("demo", "en", memoryPath, "$.reportPath", memory.reportPath)).not.toBe(memory.reportPath);
     expect(demoJsonText("demo", "en", generationPath, "$.identitySource", generation.identitySource)).toContain("alias");
     expect(demoJsonText("demo", "en", memoryPath, "$.title", "一张改过的标题")).toBe("一张改过的标题");
+    // 只在英文界面、只对演示库生效；路径带不带库前缀都查得到同一行。
+    expect(demoJsonText("personal", "en", memoryPath, "$.title", memory.title)).toBe(memory.title);
+    expect(demoJsonText("demo", "zh", memoryPath, "$.title", memory.title)).toBe(memory.title);
+    expect(demoJsonText("demo", "en", "vault/demo/" + memoryPath, "$.title", memory.title)).toContain("fictional demo");
   });
 });

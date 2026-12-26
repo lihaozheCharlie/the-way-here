@@ -32,25 +32,17 @@ export interface MigrationPlan {
 
 type BusyChecker = (knowledgeBaseId: string) => Promise<boolean>;
 
-/** Content that belongs to the device that produced it. It is never copied into a
- * location that other devices open. */
-export function isDeviceLocalContent(relativePath: string): boolean {
-  return /(^|\/)predictions\/\.runtime($|\/)/.test(relativePath.split(path.sep).join("/"));
-}
-
-async function countFiles(root: string, skip: (relativePath: string) => boolean = () => false): Promise<number> {
+async function countFiles(root: string): Promise<number> {
   let count = 0;
-  const queue = [{ directory: root, relative: "" }];
+  const queue = [root];
   while (queue.length) {
-    const { directory, relative } = queue.pop()!;
+    const directory = queue.pop()!;
     let entries;
     try { entries = await readdir(directory, { withFileTypes: true }); }
     catch (error: any) { if (error?.code === "ENOENT") continue; throw error; }
     for (const entry of entries) {
-      const child = relative ? `${relative}/${entry.name}` : entry.name;
-      if (skip(child)) continue;
       count += 1;
-      if (entry.isDirectory() && !entry.isSymbolicLink()) queue.push({ directory: path.join(directory, entry.name), relative: child });
+      if (entry.isDirectory() && !entry.isSymbolicLink()) queue.push(path.join(directory, entry.name));
     }
   }
   return count;
@@ -58,13 +50,10 @@ async function countFiles(root: string, skip: (relativePath: string) => boolean 
 
 /** `cp` copies bytes and modes but stamps every copy with the current time. The index, the
  * page list and search order by modification time, so a moved library keeps its own. */
-async function copyTimes(from: string, to: string, skip: (relativePath: string) => boolean, relative = ""): Promise<void> {
+async function copyTimes(from: string, to: string): Promise<void> {
   const info = await lstat(from);
   if (info.isDirectory()) {
-    await Promise.all((await readdir(from)).map(async (name) => {
-      const child = relative ? `${relative}/${name}` : name;
-      if (!skip(child)) await copyTimes(path.join(from, name), path.join(to, name), skip, child);
-    }));
+    await Promise.all((await readdir(from)).map((name) => copyTimes(path.join(from, name), path.join(to, name))));
   }
   // Links carry their own times; following one could touch a file outside the library.
   await lutimes(to, info.atimeMs / 1000, info.mtimeMs / 1000);
@@ -123,7 +112,7 @@ async function planFor(vaultRoot: string, destination: string, knowledgeBaseId: 
     toPath: path.join(destination, relativePath),
     fileCount: 0,
   };
-  try { entry.fileCount = await countFiles(entry.fromPath, isDeviceLocalContent); }
+  try { entry.fileCount = await countFiles(entry.fromPath); }
   catch (error: any) { if (error?.code === "ENOENT") plan.warnings.push(`知识库 ${config.name} 的内容目录尚不存在，将只登记配置`); else throw error; }
   plan.entries.push(entry);
   return plan;
@@ -153,13 +142,10 @@ export async function applyContentMigration(
     for (const entry of plan.entries) {
       try { await access(entry.fromPath); } catch (error: any) { if (error?.code === "ENOENT") continue; throw error; }
       // Exclusive copy: an occupied destination aborts before the config flips.
-      await cp(entry.fromPath, entry.toPath, {
-        recursive: true, force: false, errorOnExist: true,
-        filter: (source) => !isDeviceLocalContent(path.relative(entry.fromPath, source)),
-      });
+      await cp(entry.fromPath, entry.toPath, { recursive: true, force: false, errorOnExist: true });
       copied.push({ toPath: entry.toPath });
-      await copyTimes(entry.fromPath, entry.toPath, isDeviceLocalContent);
-      const before = await countFiles(entry.fromPath, isDeviceLocalContent);
+      await copyTimes(entry.fromPath, entry.toPath);
+      const before = await countFiles(entry.fromPath);
       const after = await countFiles(entry.toPath);
       if (after !== before) throw new MigrationRequestError(500, `复制校验失败（源 ${before} 项，目标 ${after} 项），已保留原目录`);
     }
