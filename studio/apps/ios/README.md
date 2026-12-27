@@ -12,6 +12,7 @@ The Way Here 的 iPhone 端是一个薄客户端：原生 iOS 17+，只有「此
 - 手机编辑已有记录时校验内容哈希。文件已被 Mac 改过，手机的修改另存为 `…conflicted copy-iPhone-<id>.md`，沿用 Mac 能识别的冲突副本命名。
 - 「记录」里能读到 Mac 构建时写好的**近况回信**：Wiki 里 `12 ` 开头目录下的 `YYYY-MM-DD 标题.md`，识别规则与桌面索引相同（`packages/wiki-core/src/page-paths.ts`），不含「总览」页。回信在手机上只读，可调字号、朗读、导出，不能编辑或删除；Wiki 的其余页面不在手机上显示。回信同样没有副本，未下载的在列表里只有名字，打开时再下载。
 - 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到。在 Mac 上用「偏好设置 → 存储 → iPhone」里的「移到 iPhone 共享位置…」把知识库放进去；同一页「存储位置」里的「移动内容位置…」只是换一个普通文件夹，即使选的是 iCloud Drive 里的文件夹，手机也看不到。
+- 刚移过去的知识库要等 iCloud 同步，通常几分钟。Mac 的「存储 → iPhone」一组读 iCloud 的上传进度（`desktop:icloud-sync-status` 调原生辅助程序 `icloud-sync-status` 数每个文件的上传标记，有没传完的每 4 秒重读）；手机的「连接知识库」页没找到时每 5 秒自己重查，只说「还没有出现在 iCloud 里」，不说找不到。
 - 草稿历史与最近删除只存在这台手机，不进 iCloud。
 
 ## 验证

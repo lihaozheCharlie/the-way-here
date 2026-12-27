@@ -62,6 +62,19 @@ enum UITestFixtures {
         """),
     ]
 
+    /// iCloud brings over what another device saved only after a while. The library is made as usual, held outside
+    /// the stand-in container, and moved into it `after` seconds; the app has to keep looking meanwhile.
+    static func arriveLate(at root: URL, into container: URL, after seconds: TimeInterval = 15) throws {
+        try install(at: root)
+        let holding = root.appendingPathComponent("Holding/" + libraryDirectory, isDirectory: true)
+        try FileManager.default.createDirectory(at: holding.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: root.appendingPathComponent("Documents/" + libraryDirectory), to: holding)
+        Task.detached {
+            try? await Task.sleep(for: .seconds(seconds))
+            try? FileManager.default.moveItem(at: holding, to: container.appendingPathComponent(libraryDirectory, isDirectory: true))
+        }
+    }
+
     /// Creates the library once per fixture, so later launches of the same test see what they saved.
     static func install(at root: URL) throws {
         let library = root.appendingPathComponent("Documents/" + libraryDirectory)

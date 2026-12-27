@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('desktop', {
   moveStorageToPhone: () => ipcRenderer.invoke('desktop:storage-move-iphone'),
   openStorage: () => ipcRenderer.invoke('desktop:storage-open'),
   openSharedStorage: (destination) => ipcRenderer.invoke('desktop:storage-open-shared', { destination }),
+  icloudSyncStatus: (input) => ipcRenderer.invoke('desktop:icloud-sync-status', input),
   pauseSpeech: (paused) => ipcRenderer.invoke('desktop:speech-pause', paused),
   startSpeech: () => ipcRenderer.invoke('desktop:speech-start'),
   revealSpeechRecording: () => ipcRenderer.invoke('desktop:speech-reveal'),

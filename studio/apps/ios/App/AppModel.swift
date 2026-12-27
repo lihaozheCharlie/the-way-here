@@ -59,6 +59,7 @@ import WidgetKit
     private var pendingURL: URL?
     private var backgroundAt: Date?
     private var bootstrapping = false
+    private var lateArrivalScheduled = false
     private var refreshTask: Task<Bool, Never>?
     private let monitor = NWPathMonitor()
 
@@ -91,8 +92,17 @@ import WidgetKit
         bootstrapping = true; defer { bootstrapping = false }
         do {
             if let fixtureRoot {
-                try UITestFixtures.install(at: fixtureRoot)
-                container = ProcessInfo.processInfo.environment["TWH_UI_TEST_CLOUD"] == "off" ? nil : fixtureRoot.appendingPathComponent("Documents")
+                let cloud = ProcessInfo.processInfo.environment["TWH_UI_TEST_CLOUD"]
+                if cloud == "late" {
+                    // iCloud delivers what the Mac just moved after a while: the stand-in container starts out empty.
+                    let late = fixtureRoot.appendingPathComponent("LateDocuments", isDirectory: true)
+                    try FileManager.default.createDirectory(at: late, withIntermediateDirectories: true)
+                    if !lateArrivalScheduled { lateArrivalScheduled = true; try UITestFixtures.arriveLate(at: fixtureRoot, into: late) }
+                    container = late
+                } else {
+                    try UITestFixtures.install(at: fixtureRoot)
+                    container = cloud == "off" ? nil : fixtureRoot.appendingPathComponent("Documents")
+                }
             } else {
                 // Container discovery may block on the OS; keep it off the main actor.
                 let found = await Task.detached(priority: .userInitiated) { LibraryLocation.iCloud.root }.value

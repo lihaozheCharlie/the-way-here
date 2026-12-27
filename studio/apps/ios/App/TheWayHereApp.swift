@@ -165,7 +165,7 @@ struct LibraryConnectionView: View {
     @State private var checking = false
     private var status: (title: String, symbol: String) {
         if model.container == nil { return (MobileL10n.text("尚未登录 iCloud 或未开启 iCloud Drive"), "icloud.slash") }
-        return model.libraries.isEmpty ? (MobileL10n.text("尚未找到知识库"), "icloud") : (MobileL10n.text("找到你的知识库"), "icloud")
+        return model.libraries.isEmpty ? (MobileL10n.text("尚未出现在 iCloud 里"), "icloud") : (MobileL10n.text("找到你的知识库"), "icloud")
     }
     var body: some View {
         Screen {
@@ -178,8 +178,8 @@ struct LibraryConnectionView: View {
             }
             if model.container == nil { Button("打开系统设置登录 iCloud") { openSystemSettings() }.buttonStyle(.bordered) }
             if model.container != nil && model.libraries.isEmpty { Paper {
-                Text("还没有找到知识库").font(.headline)
-                Text("在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。").font(.subheadline).foregroundStyle(.secondary)
+                Text("还没有出现在 iCloud 里").font(.headline)
+                Text("这里会自动重新查找。刚在 Mac 上移过去的话，要等 iCloud 同步，通常几分钟。还没移的话，在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。").font(.subheadline).foregroundStyle(.secondary)
             } }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             // Nothing to connect makes creating the way forward, so it takes the primary style then.
@@ -187,9 +187,18 @@ struct LibraryConnectionView: View {
             Button("重新查找") { check() }.disabled(checking).frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("library-rescan")
         }.navigationTitle("连接知识库")
         .onAppear { check() }.onChange(of: phase) { _, value in if value == .active { check() } }
+        // iCloud brings over what the Mac just moved after a while, so "nothing yet" is not final. Keep looking while this page is open.
+        .task {
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(5)) } catch { break }
+                guard model.container != nil, model.libraries.isEmpty else { break }
+                if !checking { await lookup() }
+            }
+        }
         .refreshable { await model.bootstrap() }
     }
-    private func check() { Task { checking = true; await model.bootstrap(); checking = false } }
+    private func check() { Task { await lookup() } }
+    private func lookup() async { checking = true; await model.bootstrap(); checking = false }
     private func finish() { if finishesOnboarding { model.finishOnboarding() } else { dismiss() } }
 }
 
@@ -243,12 +252,20 @@ struct LibrariesView: View {
                 }.disabled(switching != nil || model.refreshing)
             }
             if model.container == nil { Text("尚未连接 iCloud。请在系统设置里登录，并为 The Way Here 开启 iCloud Drive。").font(.footnote).foregroundStyle(Theme.orange) }
-            if model.container != nil && model.libraries.isEmpty { Text("还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
+            if model.container != nil && model.libraries.isEmpty { Text("尚未出现在 iCloud 里，这里会自动重新查找。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             NavigationLink("新建知识库") { NewLibraryView(onCreated: { dismiss() }) }.accessibilityIdentifier("libraries-create")
             NavigationLink("连接说明") { LibraryConnectionView() }
             Button("重新查找") { model.perform { try await model.discover() } }
         }.navigationTitle("选择知识库").toolbar { Button("完成") { dismiss() } }.presentationDetents([.medium, .large]).accessibilityElement(children: .contain)
+            // Same wait as the connect page: a library iCloud is still delivering appears without tapping "重新查找".
+            .task {
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(5)) } catch { break }
+                    guard model.container != nil, model.libraries.isEmpty else { break }
+                    if switching == nil { await model.bootstrap() }
+                }
+            }
     }
 }
 

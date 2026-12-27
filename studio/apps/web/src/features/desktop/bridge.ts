@@ -58,7 +58,10 @@ export interface DesktopBridge {
   moveStorageToPhone?: () => Promise<boolean>;
   openStorage?: () => Promise<OpenedStorage | null>;
   openSharedStorage?: (destination: string) => Promise<OpenedStorage | null>;
+  icloudSyncStatus?: (input: { directory: string }) => Promise<IcloudSyncStatus>;
 }
+/** What iCloud has uploaded from the iPhone shared location. `available` is false off macOS. */
+export interface IcloudSyncStatus { available: boolean; total?: number; uploaded?: number; uploading?: number; pending?: number; notSynced?: number; unreadable?: number }
 declare global { interface Window { desktop?: DesktopBridge } }
 export function openDesktopWindow(route: string, kind: "reader" | "focus" | "settings" | "capture" = "reader") {
   if (window.desktop) return window.desktop.openWindow(route, kind);

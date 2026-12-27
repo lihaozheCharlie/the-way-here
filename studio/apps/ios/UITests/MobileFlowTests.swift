@@ -4,6 +4,7 @@ import XCTest
 final class MobileFlowTests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false }
     /// `cloud: "off"` takes the iCloud stand-in away, so the app keeps a new knowledge base on the phone.
+    /// `cloud: "late"` leaves the stand-in empty and delivers the library into it a little later, as iCloud does.
     private func launch(_ fixture: String = "flow-" + UUID().uuidString.lowercased(), lock: Bool = false, speech: Bool = false, language: String = "zh-Hans", onboarded: Bool = true, cloud: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--uitest", "-onboarding.complete", onboarded ? "YES" : "NO", "-privacy.lock", lock ? "YES" : "NO", "-language.interface", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language == "en" ? "en_US" : "zh_CN"]
@@ -372,5 +373,16 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         app.buttons["选择知识库"].tap()
         XCTAssertTrue(app.staticTexts["Pocket notes"].waitForExistence(timeout: 10)); XCTAssertFalse(app.staticTexts["Pocket notes · 仅这台 iPhone"].exists)
+    }
+
+    /// iCloud brings over what the Mac just moved only after a while. The page says it is waiting, keeps looking
+    /// by itself, and shows the library when it lands; nobody taps "重新查找".
+    func testALibraryICloudDeliversLateAppearsWhileTheConnectPageKeepsLooking() {
+        let app = launch("late-" + UUID().uuidString.lowercased(), onboarded: false, cloud: "late")
+        let connect = app.buttons["welcome-connect-library"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 20)); connect.tap()
+        let use = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "使用 ")).firstMatch
+        XCTAssertTrue(app.staticTexts["还没有出现在 iCloud 里"].waitForExistence(timeout: 20)); XCTAssertFalse(use.exists)
+        XCTAssertTrue(use.waitForExistence(timeout: 60))
     }
 }

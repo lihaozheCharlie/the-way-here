@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { localRoute, allowedExternal, trustedSender } from './policy.mjs';
 import { isRevealAllowed } from './reveal-path.mjs';
 import { sharedLocationDestination } from './shared-location.mjs';
+import { icloudSyncStatus, NotInSharedLocationError } from './icloud-sync.mjs';
 import { t, getLocale, setLocale, readPersistedLocale, persistLocale, getAppearance, setAppearance } from './locale.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const studio = path.resolve(here, '../../..');
@@ -204,7 +205,7 @@ function registerIPC() {
     if (error) throw new Error(error);
   });
   /** Move the open library's content into a folder that already exists, then restart into it. */
-  async function moveContentTo(destination) {
+  async function moveContentTo(destination, note = '') {
     const planResponse = await runtimeClient.request(new Request(origin + `/api/storage/migration-plan?destination=${encodeURIComponent(destination)}`));
     const plan = await planResponse.json();
     if (!planResponse.ok) throw new Error(plan.error || t('无法生成迁移计划'));
@@ -216,9 +217,9 @@ function registerIPC() {
     const result = await migrateResponse.json();
     if (!migrateResponse.ok) throw new Error(result.error || t('迁移未完成，原目录保持不变'));
     // 这句话指着界面上的两个按钮，两种外观叫法不一样。
-    await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: appearanceOf() === 'book'
+    await dialog.showMessageBox({ type: 'info', message: t('迁移完成'), detail: (appearanceOf() === 'book'
       ? t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建笔记本时选择“打开已有笔记本”，再选同一个文件夹，即可一起维护它。', { destination })
-      : t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination }) });
+      : t('内容已复制到 ${destination}，应用将重启以启用新位置。原目录保留为恢复副本。在另一台 Mac 上新建知识库时选择“打开已有知识库”，再选同一个文件夹，即可一起维护它。', { destination })) + (note ? '\n\n' + t(note) : '') });
     await saveWorkspace(app.getPath('userData'), workspace);
     app.relaunch({ args: process.argv.slice(1) }); app.quit(); return true;
   }
@@ -238,7 +239,7 @@ function registerIPC() {
   handle('desktop:storage-move-iphone', async () => {
     if (process.platform !== 'darwin') throw new Error(t('只有在 macOS 上才能与 iPhone 共享知识库。'));
     const destination = path.join(iphoneSharedDocuments(), 'The Way Here');
-    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移到 iPhone 共享位置'), detail: t('把当前知识库的内容移到 iCloud 云盘中 The Way Here 的共享文件夹，iPhone 上的 The Way Here 就能记录和阅读同一份知识库。这台 Mac 改用新位置；原目录保留为恢复副本，确认无误后可自行清理。') + `\n\n${t('目标位置：${destination}', { destination })}`, buttons: [t('继续'), t('取消')], cancelId: 1 });
+    const confirmation = await dialog.showMessageBox({ type: 'question', message: t('移到 iPhone 共享位置'), detail: t('把当前知识库的内容移到 iCloud 云盘中 The Way Here 的共享文件夹，iPhone 上的 The Way Here 就能记录和阅读同一份知识库。这台 Mac 改用新位置；原目录保留为恢复副本，确认无误后可自行清理。') + '\n\n' + t('移动后 iCloud 还要花几分钟把内容同步到 iPhone，文件多时更久；传完之前 iPhone 上看不到。') + `\n\n${t('目标位置：${destination}', { destination })}`, buttons: [t('继续'), t('取消')], cancelId: 1 });
     if (confirmation.response !== 0) return false;
     if (!await safeToInstallUpdate()) throw new Error(t('请先保存内容并完成正在进行的任务。'));
     try {
@@ -246,9 +247,18 @@ function registerIPC() {
       const existed = await access(destination).then(() => true, () => false);
       if (!existed) await mkdir(destination, { recursive: true });
       let moved = false;
-      try { moved = await moveContentTo(destination); return moved; }
+      try { moved = await moveContentTo(destination, 'iPhone 要等 iCloud 同步完才能看到，通常几分钟。进度显示在“偏好设置 → 存储 → iPhone”。'); return moved; }
       finally { if (!moved && !existed) await rmdir(destination).catch(() => undefined); }
     } finally { updateReadiness.resume(windows); }
+  });
+  // iCloud uploads what was moved at its own pace. The storage page shows how far along that is,
+  // so "the iPhone cannot see it yet" reads as waiting rather than as a failure.
+  handle('desktop:icloud-sync-status', async (input) => {
+    if (process.platform !== 'darwin') return { available: false };
+    const binary = app.isPackaged ? path.join(process.resourcesPath, 'native/icloud-sync-status') : path.join(studio, 'apps/desktop/dist/icloud-sync-status');
+    try { return { available: true, ...await icloudSyncStatus(binary, iphoneSharedDocuments(), input?.directory) }; }
+    // The module checks the path itself; the page cannot point this at any other folder.
+    catch (error) { if (error instanceof NotInSharedLocationError) throw new Error(t('这个知识库不在 iPhone 共享位置里。')); throw error; }
   });
   /** Null means the person cancelled the confirmation. */
   async function openContentFrom(destination) {

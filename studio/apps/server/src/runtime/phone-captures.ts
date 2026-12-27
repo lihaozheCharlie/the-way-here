@@ -21,7 +21,7 @@ const SETTLE_MS = 15_000;
 const RETRY_MS = 60_000;
 
 type Record = { batch: SourceImportBatch; file: SourceImportBatch["files"][number] };
-type Status = { knowledgeBaseId: string; autoBuild: boolean; shared: boolean; waiting: number };
+type Status = { knowledgeBaseId: string; autoBuild: boolean; shared: boolean; waiting: number; contentRoot?: string };
 
 /** The iCloud container the iPhone app reads, as this Mac sees it. The iPhone shares libraries nowhere else. */
 export const iphoneSharedContainer = () => path.join(os.homedir(), "Library", "Mobile Documents", IPHONE_ICLOUD_CONTAINER.replaceAll(".", "~"));
@@ -48,11 +48,15 @@ export class PhoneCaptures {
     const bound = bindContentWorkspace(this.knowledge);
     const files = (await new ImportStore(bound).list()).flatMap((batch) => batch.files);
     const container = iphoneSharedContainer();
+    const contentRoot = contentBase(bound.vaultRoot, bound.index.config);
+    // The iPhone reads only this container, so its records reach it from nowhere else.
+    const shared = process.platform === "darwin" && !path.relative(container, contentRoot).startsWith("..");
     return {
       knowledgeBaseId: bound.index.config.knowledgeBaseId,
       autoBuild: bound.index.config.phoneCaptureAutoBuild !== false,
-      // The iPhone reads only this container, so its records reach it from nowhere else.
-      shared: process.platform === "darwin" && !path.relative(container, contentBase(bound.vaultRoot, bound.index.config)).startsWith(".."),
+      shared,
+      // The desktop reads iCloud's upload progress from this folder.
+      ...(shared ? { contentRoot } : {}),
       waiting: files.filter((file) => isPhoneCapture(file.storedPath) && file.buildKind === "direct" && file.buildStatus === "ready").length,
     };
   }

@@ -551,6 +551,8 @@ iPhone 端于 2026-12 精简为薄客户端（iOS 17+，原生），范围以 [a
 
 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到，所以桌面在「偏好设置 → 存储 → iPhone」里提供「移到 iPhone 共享位置…」把内容直接移进该容器；「存储位置」里通用的「移动内容位置…」停在普通 iCloud Drive，不适合用于 iPhone。
 
+iCloud 把刚移进去的内容同步到 iPhone 需要几分钟，这一组因此还显示上传进度。`GET /api/phone-captures` 在知识库位于共享位置时带上 `contentRoot`；页面用 `desktop:icloud-sync-status` 读进度，主进程只接受共享位置 `Documents/` 的直接子文件夹，调用原生辅助程序 `icloud-sync-status`（`apps/desktop/native/IcloudSyncStatus.swift`，并行读每个文件的 `isUbiquitousItem`、`ubiquitousItemIsUploaded`、`ubiquitousItemIsUploading`，不需要 iCloud 权限），得到 `total / uploaded / uploading / pending / notSynced / unreadable`。还有没传完的项时页面每 4 秒重读；一个文件都不归 iCloud 管时提示这台 Mac 没有在同步 iCloud 云盘。手机端「连接知识库」页没有知识库时每 5 秒自己重查，界面测试用 `TWH_UI_TEST_CLOUD=late` 让夹具的知识库晚到。
+
 共享位置是这个容器的 `Documents/` 文件夹，在 Mac 上是 `~/Library/Mobile Documents/iCloud~com~thewayhere~shared/Documents`。它下面每个带 `.the-way-here.json` 的直接子文件夹都是一个内容根。桌面写入 `The Way Here/`，里面可以有多个知识库。iPhone 上新建的每个知识库各占一个以知识库命名的子文件夹，清单只有一条登记：id 形如 `iphone-1a2b3c4d`，路径是 `app/<id>/wiki` 和 `app/<id>/sources`，没有 `updatedAt` 和 `description`。
 
 Mac 认领 iPhone 建的知识库时不经选择框。`GET /api/storage/shared-libraries`（`listSharedLocationKnowledgeBases`）列出共享位置里 `the-way-here.config.yaml` 尚未登记的知识库，「新建知识库」对话框把它们列在「iPhone 共享位置里的知识库」下，每条一个「打开」。打开经 `desktop:storage-open-shared` 把文件夹交给主进程。主进程只接受 `Documents/` 的直接子文件夹，其余路径一律拒绝，然后沿用打开已有知识库的步骤：`/api/storage/open-plan`、确认、`POST /api/vault/open`。打开不会改写 iPhone 写的清单；在这台 Mac 上重命名该知识库后，清单随名称更新并带上 `updatedAt`。

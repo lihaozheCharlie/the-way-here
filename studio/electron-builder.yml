@@ -38,6 +38,8 @@ extraResources:
     to: native/speech-capture
   - from: apps/desktop/dist/photo-library
     to: native/photo-library
+  - from: apps/desktop/dist/icloud-sync-status
+    to: native/icloud-sync-status
   - from: apps/desktop/native/run-knowledge-tool.py
     to: native/run-knowledge-tool.py
 mac:

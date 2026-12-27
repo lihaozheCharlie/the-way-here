@@ -11,7 +11,7 @@ await prepareDesktopLocales(studio);
 if(process.platform !== 'darwin') throw new Error('Native desktop packaging requires macOS.');
 const architecture = process.arch === 'arm64' ? 'arm64' : process.arch === 'x64' ? 'x86_64' : undefined;
 if (!architecture) throw new Error(`Unsupported desktop architecture: ${process.arch}`);
-for (const [source, binary] of [['SpeechCapture.swift', 'speech-capture'], ['PhotoLibrary.swift', 'photo-library']]) {
+for (const [source, binary] of [['SpeechCapture.swift', 'speech-capture'], ['PhotoLibrary.swift', 'photo-library'], ['IcloudSyncStatus.swift', 'icloud-sync-status']]) {
   const result = spawnSync('xcrun', ['swiftc', '-module-cache-path', path.join(studio, '.runtime/native-module-cache'), '-target', `${architecture}-apple-macosx13.0`, path.join(studio, 'apps/desktop/native', source), '-o', path.join(destination, binary)], { stdio: 'inherit' });
   if (result.status) process.exit(result.status);
 }
