@@ -94,7 +94,7 @@ export function CreateKnowledgeBaseDialog({ onClose, onSubmit, onOpenExisting, o
       <form onSubmit={submit}>
         <header>
           <div className="kb-dialog-symbol"><Icon name="library" size={22} /></div>
-          <div><h2 id="kb-dialog-title">{t("新建知识库")}</h2><p id="kb-dialog-description">{t("给这个空间起个名字，之后可以在偏好设置里重命名。")}</p></div>
+          <div><h2 id="kb-dialog-title">{t("新建知识库")}</h2><p id="kb-dialog-description">{t("给这个空间起个名字。")}</p></div>
           <button type="button" className="icon-button" onClick={onClose} disabled={busy} aria-label={t("关闭")}><Icon name="close" size={18} /></button>
         </header>
         <div className="kb-dialog-body">

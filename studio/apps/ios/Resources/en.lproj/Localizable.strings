@@ -105,7 +105,7 @@
 "名称" = "Name";
 "回信暂时无法读取" = "Letters can’t be read right now";
 "回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。" = "Letters are written on the Mac when it builds your knowledge base, and appear here once they sync to this iPhone.";
-"在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。" = "On the Mac, open The Way Here → Preferences → iPhone → Move to iPhone shared location. Keep the Mac online, then look again here once it has synced.";
+"在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。" = "On the Mac, open The Way Here → Preferences → Storage → iPhone → Move to iPhone shared location. Keep the Mac online, then look again here once it has synced.";
 "在 The Way Here 记一笔" = "Record a note in The Way Here";
 "在快捷指令 App 中添加 The Way Here 动作，也可以用 Siri 运行命名后的快捷指令。" = "Add The Way Here actions in the Shortcuts app, or run a named shortcut with Siri.";
 "在本机新建" = "Create on this iPhone";
@@ -367,7 +367,7 @@
 "还没有回信" = "No letters yet";
 "还没有开启 iCloud" = "iCloud is off";
 "还没有找到知识库" = "No knowledge base found yet";
-"还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。" = "No knowledge base found yet. On the Mac, open The Way Here → Preferences → iPhone → Move to iPhone shared location.";
+"还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。" = "No knowledge base found yet. On the Mac, open The Way Here → Preferences → Storage → iPhone → Move to iPhone shared location.";
 "还没有记录" = "No records yet";
 "这一步没有完成" = "This step did not finish";
 "这个文件夹里已经没有知识库清单，它可能已被移动。请在 Mac 上确认位置。" = "This folder no longer holds a knowledge base manifest. It may have been moved. Confirm the location on the Mac.";

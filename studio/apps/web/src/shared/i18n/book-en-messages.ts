@@ -1106,7 +1106,7 @@ export const bookEnMessages: Record<string, string> = {
   "结合最近更新的内容，现在最值得继续聊什么？": "Given what’s newly updated, what’s most worth talking about next?",
   "结束录音": "Stop recording",
   "结束日期（可选）": "End date (optional)",
-  "给这个笔记本起个名字，之后可以在偏好设置里重命名。": "Name this library. You can rename it later in Preferences.",
+  "给这个笔记本起个名字。": "Name this library.",
   "继续录音": "Resume recording",
   "继续聊聊": "Keep talking",
   "继续补充": "Keep adding",

@@ -5,13 +5,13 @@ The Way Here 的 iPhone 端是一个薄客户端：原生 iOS 17+，只有「此
 ## 两端如何协作
 
 - **共享位置**是 iCloud 容器 `iCloud.com.thewayhere.shared` 的 `Documents/`。其中每个直接子文件夹只要含 `.the-way-here.json` 就是一个内容根，两端用同一条规则找到它。
-- Mac 用「偏好设置 → 通用 → iPhone → 移到 iPhone 共享位置…」把当前知识库写进 `Documents/The Way Here/`，一个内容根可含多个知识库。iPhone 新建的知识库各占一个以知识库名命名的文件夹，内部布局与 Mac 新建的一致（`app/<id>/sources`、`app/<id>/wiki`）；id 形如 `iphone-xxxxxxxx`，不会与 Mac 的 `personal`、`personal-2` 相撞。Mac 在「新建知识库」里列出共享位置里这台 Mac 尚未打开的知识库，点「打开」即登记。
+- Mac 用「偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置…」把当前知识库写进 `Documents/The Way Here/`，一个内容根可含多个知识库。iPhone 新建的知识库各占一个以知识库名命名的文件夹，内部布局与 Mac 新建的一致（`app/<id>/sources`、`app/<id>/wiki`）；id 形如 `iphone-xxxxxxxx`，不会与 Mac 的 `personal`、`personal-2` 相撞。Mac 在「新建知识库」里列出共享位置里这台 Mac 尚未打开的知识库，点「打开」即登记。
 - 没有开启 iCloud 时，手机提示并允许在本机新建。这类知识库存在 App Group 的 `Libraries/` 下，Mac 看不到；开启 iCloud 后可在「设置 → 知识库」迁入共享位置：先复制、清单最后写入，新位置打开成功后才删除本机副本。
 - 手机把记录直接写进共享容器里的 `sources`。文件是唯一副本：没有本地副本、任务队列或三方合并，iCloud 负责把它送到 Mac。还没下载到手机的记录在列表里只有标题，打开时再下载。
 - 手机保存的每个文件都叫 `原文 YYYY-MM-DD iPhone-xxxxxxxx.md`，正文与 Mac 的「只存原文」一致。这个名字是跨设备契约：Mac 端的 `PhoneCaptures`（`apps/server/src/runtime/phone-captures.ts`）只凭文件名认出 iPhone 记录，登记进导入历史，并在知识库空闲时自动构建。构建过的记录不会再次自动构建，失败的留在待构建里由用户重试。
 - 手机编辑已有记录时校验内容哈希。文件已被 Mac 改过，手机的修改另存为 `…conflicted copy-iPhone-<id>.md`，沿用 Mac 能识别的冲突副本命名。
 - 「记录」里能读到 Mac 构建时写好的**近况回信**：Wiki 里 `12 ` 开头目录下的 `YYYY-MM-DD 标题.md`，识别规则与桌面索引相同（`packages/wiki-core/src/page-paths.ts`），不含「总览」页。回信在手机上只读，可调字号、朗读、导出，不能编辑或删除；Wiki 的其余页面不在手机上显示。回信同样没有副本，未下载的在列表里只有名字，打开时再下载。
-- 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到。在 Mac 上用「偏好设置 → 通用 → iPhone → 移到 iPhone 共享位置…」把知识库放进去，不要用「存储位置」里通用的「移动内容位置…」。
+- 手机只读得到容器 `iCloud.com.thewayhere.shared`，普通 iCloud Drive 里同名的文件夹它看不到。在 Mac 上用「偏好设置 → 存储 → iPhone」里的「移到 iPhone 共享位置…」把知识库放进去；同一页「存储位置」里的「移动内容位置…」只是换一个普通文件夹，即使选的是 iCloud Drive 里的文件夹，手机也看不到。
 - 草稿历史与最近删除只存在这台手机，不进 iCloud。
 
 ## 验证

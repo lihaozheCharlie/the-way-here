@@ -179,7 +179,7 @@ struct LibraryConnectionView: View {
             if model.container == nil { Button("打开系统设置登录 iCloud") { openSystemSettings() }.buttonStyle(.bordered) }
             if model.container != nil && model.libraries.isEmpty { Paper {
                 Text("还没有找到知识库").font(.headline)
-                Text("在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。").font(.subheadline).foregroundStyle(.secondary)
+                Text("在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。").font(.subheadline).foregroundStyle(.secondary)
             } }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             // Nothing to connect makes creating the way forward, so it takes the primary style then.
@@ -243,7 +243,7 @@ struct LibrariesView: View {
                 }.disabled(switching != nil || model.refreshing)
             }
             if model.container == nil { Text("尚未连接 iCloud。请在系统设置里登录，并为 The Way Here 开启 iCloud Drive。").font(.footnote).foregroundStyle(Theme.orange) }
-            if model.container != nil && model.libraries.isEmpty { Text("还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
+            if model.container != nil && model.libraries.isEmpty { Text("还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
             if !model.unreadableLibraries.isEmpty { Text(MobileL10n.format("有 %@ 个文件夹的知识库清单无法读取，请在 Mac 上检查。", [String(model.unreadableLibraries.count)])).font(.footnote).foregroundStyle(Theme.orange) }
             NavigationLink("新建知识库") { NewLibraryView(onCreated: { dismiss() }) }.accessibilityIdentifier("libraries-create")
             NavigationLink("连接说明") { LibraryConnectionView() }

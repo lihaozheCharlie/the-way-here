@@ -105,7 +105,7 @@
 "名称" = "名称";
 "回信暂时无法读取" = "回信暂时无法读取";
 "回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。" = "回信由 Mac 在构建知识库时写成，同步到这台 iPhone 后出现在这里。";
-"在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。" = "在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。";
+"在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。" = "在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。保持 Mac 联网，同步完成后回到这里重新查找。";
 "在 The Way Here 记一笔" = "在 The Way Here 记一笔";
 "在快捷指令 App 中添加 The Way Here 动作，也可以用 Siri 运行命名后的快捷指令。" = "在快捷指令 App 中添加 The Way Here 动作，也可以用 Siri 运行命名后的快捷指令。";
 "在本机新建" = "在本机新建";
@@ -367,7 +367,7 @@
 "还没有回信" = "还没有回信";
 "还没有开启 iCloud" = "还没有开启 iCloud";
 "还没有找到知识库" = "还没有找到知识库";
-"还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。" = "还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → iPhone → 移到 iPhone 共享位置。";
+"还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。" = "还没有找到知识库。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。";
 "还没有记录" = "还没有记录";
 "这一步没有完成" = "这一步没有完成";
 "这个文件夹里已经没有知识库清单，它可能已被移动。请在 Mac 上确认位置。" = "这个文件夹里已经没有知识库清单，它可能已被移动。请在 Mac 上确认位置。";
