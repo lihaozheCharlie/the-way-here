@@ -7,17 +7,22 @@ import type { FastifyBaseLogger } from "fastify";
 import { RunStore } from "@the-way-here/run-manager";
 import type {
   AgentApprovalDecision,
+  AgentOutputTarget,
+  AgentQuote,
   DeletedAgentConversation,
   AgentRuntimeId,
   SourceRunContext,
   WikiRun,
 } from "@the-way-here/shared";
-import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, parseAgentRuntimePreference, parseReasoningEffort, parseRunMode } from "../services/run-policy.js";
+import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, parseAgentQuote, parseAgentRuntimePreference, parseReasoningEffort, parseRunMode } from "../services/run-policy.js";
 import { runValidationCommands } from "../services/validation-runner.js";
 import type { AgentExecutionRef, AgentRuntimeEnvelope, AgentRuntimeProvider, ResolvedAgentSelection } from "./agent-runtime/types.js";
 import { ContentNotReadyError, type KnowledgeRuntime } from "./knowledge-runtime.js";
 
 const LOG_ROTATION_COMMAND = ["python3", "knowledge-engine/tools/rotate_wiki_log.py"];
+
+/** 校验后的任务输入：改写目标和对话引用已经是解析过的形状。 */
+type NormalizedRunInput = StartRunInput & { outputTarget?: AgentOutputTarget; contextQuote?: AgentQuote };
 
 export class RunCoordinator {
   private readonly runs: RunStore;
@@ -106,6 +111,9 @@ export class RunCoordinator {
     if (contextTopicId && contextTopicId.length > 500) throw new RunRequestError(400, "话题 ID 过长");
     const contextPageId = input.contextPageId?.trim();
     if (contextPageId && !resolvedKnowledge.index.get(contextPageId)) throw new RunRequestError(404, "绑定的上下文文件不存在");
+    const contextQuote = input.contextQuote === undefined ? undefined : parseAgentQuote(input.contextQuote);
+    if (input.contextQuote !== undefined && !contextQuote) throw new RunRequestError(400, "对话引用无效");
+    if (contextQuote && contextQuote.pageId !== contextPageId) throw new RunRequestError(400, "对话引用必须绑定它所在的页面");
     const outputTarget = input.outputTarget === undefined ? undefined : parseAgentOutputTarget(input.outputTarget);
     if (input.outputTarget !== undefined && !outputTarget) throw new RunRequestError(400, "结果保存目标无效");
     if (canWriteRun({ mode, outputTarget })) {
@@ -120,7 +128,7 @@ export class RunCoordinator {
     await this.outputs.assertTarget(taskConfig, resolvedKnowledge.index, mode, outputTarget);
     const sourceModule = input.sourceModule?.trim() || undefined;
     if (sourceModule && sourceModule.length > 100) throw new RunRequestError(400, "来源模块名称过长");
-    const normalizedInput = { ...input, outputTarget, contextPageId, contextTopicId, sourceModule };
+    const normalizedInput: NormalizedRunInput = { ...input, outputTarget, contextPageId, contextTopicId, contextQuote, sourceModule };
     if (!prompt && mode !== "validate") throw new RunRequestError(400, "请输入任务内容");
     const requestedEffort = input.effort ? parseReasoningEffort(input.effort) : undefined;
     if (input.effort && !requestedEffort) throw new RunRequestError(400, "思考深度无效");
@@ -150,6 +158,11 @@ export class RunCoordinator {
     normalizedInput.contextPageId = contextPageId || previous?.contextPageId;
     if (previous?.contextTopicId && contextTopicId && previous.contextTopicId !== contextTopicId) throw new RunRequestError(400, "同一会话不能切换话题");
     normalizedInput.contextTopicId = previous?.contextTopicId || contextTopicId;
+    // 同一段对话一直围绕开始时带着的那一块内容；后面的轮次可以换聚焦的一句，但不能换成另一块。
+    const carried = previous?.contextQuote;
+    const sameQuote = contextQuote && carried && contextQuote.title === carried.title && contextQuote.content === carried.content;
+    if (carried && contextQuote && !sameQuote) throw new RunRequestError(400, "同一段对话不能换成另一块内容，请新开话题");
+    normalizedInput.contextQuote = contextQuote || carried;
     if (previous && previous.knowledgeBaseId !== taskConfig.knowledgeBaseId) throw new RunRequestError(400, "不能跨知识库继续同一段对话");
     if (previous?.outputTarget?.kind === "photo-memory" && mode !== "read") throw new RunRequestError(400, "照片对话保持只读，请另开构建任务");
     const prepared = await this.outputs.prepare(taskConfig, resolvedKnowledge.index, mode, normalizedInput,
@@ -273,6 +286,18 @@ export class RunCoordinator {
     return this.runs.resolveApproval(id, requestId);
   }
 
+  /** 采纳、保留或撤销一轮改写提议。决定记在那次运行上，页面据此显示痕迹；页面本身由界面通过保存接口改写。 */
+  async decideRevision(id: string, decision: unknown): Promise<WikiRun> {
+    if (decision !== "adopted" && decision !== "kept" && decision !== "undone") throw new RunRequestError(400, "采纳决定无效");
+    const found = (await this.list()).find((run) => run.id === id);
+    if (!found) throw new RunRequestError(404, "对话不存在或不属于当前知识库");
+    if (found.outputTarget?.kind !== "page-revision") throw new RunRequestError(400, "这段对话没有改写提议");
+    if (!isTerminalRunStatus(found.status)) throw new RunRequestError(409, "等这一轮回答结束后再决定");
+    const run = await this.runs.update(id, { result: { ...found.result, revision: { decision, at: new Date().toISOString() } } });
+    this.knowledge.events.broadcast("run", run);
+    return run;
+  }
+
   async reconcile(): Promise<void> {
     const persisted: WikiRun[] = [];
     for (const stored of await this.runs.list()) {
@@ -312,7 +337,7 @@ export class RunCoordinator {
   }
 
   private async createRun(
-    input: StartRunInput,
+    input: NormalizedRunInput,
     mode: WikiRun["mode"],
     prompt: string,
     config: WikiRun["configSnapshot"],
@@ -327,7 +352,7 @@ export class RunCoordinator {
         mode,
         config.knowledgeBaseId,
         config,
-        { displayPrompt: input.displayPrompt?.trim() || prompt, sourceModule: input.sourceModule, outputTarget: input.outputTarget, sourceContext: input.sourceContext, contextPageId: input.contextPageId, contextTopicId: input.contextTopicId, suggestionForRunId, conversationBuildRunIds, chatOnly: input.chatOnly, ...agent },
+        { displayPrompt: input.displayPrompt?.trim() || prompt, sourceModule: input.sourceModule, outputTarget: input.outputTarget, sourceContext: input.sourceContext, contextPageId: input.contextPageId, contextTopicId: input.contextTopicId, contextQuote: input.contextQuote, suggestionForRunId, conversationBuildRunIds, chatOnly: input.chatOnly, ...agent },
       );
     } catch (error: any) {
       throw new RunRequestError(409, error.message || "无法创建任务");

@@ -87,7 +87,11 @@ export {
   type JourneyReportOutputTarget,
   type PhotoMemoryOutputTarget,
   type CaptureOutputTarget,
+  type PageRevisionOutputTarget,
   type AgentOutputTarget,
+  type AgentQuoteSegment,
+  type AgentQuoteSegmentKind,
+  type AgentQuote,
   type WikiRun,
   type DeletedAgentConversation,
 } from "./runs.js";

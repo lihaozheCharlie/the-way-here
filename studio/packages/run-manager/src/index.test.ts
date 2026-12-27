@@ -83,6 +83,14 @@ describe("RunStore", () => {
     await expect(store.get(run.id)).resolves.toMatchObject({ outputTarget });
   });
 
+  it("persists the quoted block carried by an Agent conversation", async () => {
+    const { store } = await storeFixture();
+    const contextQuote = { kind: "line" as const, pageId: "wiki/01 主线/早年的线", crumb: "理解自己 › 早年的线", title: "早年的线", content: "【这一句判断】先把事做完。", excerpt: "先把事做完。", segments: [{ key: "take", kind: "take" as const, label: "这一句判断", text: "先把事做完。" }] };
+    const run = await store.create("聊聊这一条", "为什么", "read", "personal", config("personal"), { contextPageId: contextQuote.pageId, contextQuote });
+
+    await expect(store.get(run.id)).resolves.toMatchObject({ contextPageId: contextQuote.pageId, contextQuote });
+  });
+
   it("persists the page bound to an Agent conversation", async () => {
     const { store } = await storeFixture();
     const run = await store.create("聊聊这份记录", "继续理解", "read", "personal", config("personal"), { contextPageId: "sources/日记/今天" });

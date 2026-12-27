@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import type { SectionedPageView, StructuredCard, WikiPage, WikiPageSummary } from "@the-way-here/shared";
+import type { SectionedPageView, StructuredCard, WikiPage, WikiPageSummary, WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { markdownWithoutFrontmatter } from "../../shared/document-model";
 import { apiPageHref } from "../../shared/routing";
@@ -10,6 +10,9 @@ import { PageAgentContext } from "../desktop/InspectorContext";
 import { ReadOnlyPageDialog } from "../knowledge/ReadOnlyPageDialog";
 import { Empty, Loading } from "../../shared/ui";
 import { openContextAgent, type AgentContext } from "../collaboration/model";
+import { pageTraces, quoteRequest, useQuoteFocus, type PageTrace } from "../collaboration/quote";
+import { undoRevision } from "../collaboration/revision-actions";
+import { insightQuote } from "./insights-quote";
 import {
   buildInsightModel, INSIGHT_KINDS, insightAtPage, insightClueDetails, insightEvidence, insightFlow, insightGist, insightLineDetails, insightLineRule, insightRule, insightStages, insightSummary, insightTake, kindName, kindQuestion, markSegments, nestedInsights, pageIdFromHref, presentInsightCards, ruleLabel, sourceNote, spanPosition, type Insight, type InsightDetail, type InsightKind, type InsightModel,
 } from "./insights-model";
@@ -84,6 +87,25 @@ function useWholePages(ids: string[], revision: number): Map<string, WikiPage> |
 
 const calm = (): ScrollBehavior => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
+/** 有改写痕迹的页面：取回整页 Markdown，才知道那几句现在还在不在页面上。 */
+function useTracePages(ids: string[], revision: number): Map<string, string> {
+  const key = ids.join("\n");
+  const [loaded, setLoaded] = useState<Map<string, string>>(() => new Map());
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    const controller = new AbortController();
+    void Promise.all(key.split("\n").map((id) => api<WikiPage>(apiPageHref(id), { signal: controller.signal }).then((page) => [id, page.markdown] as const).catch(() => null)))
+      .then((results) => {
+        if (!active) return;
+        const fetched = results.filter((item): item is readonly [string, string] => item !== null);
+        if (fetched.length) setLoaded((prev) => new Map([...prev, ...fetched]));
+      });
+    return () => { active = false; controller.abort(); };
+  }, [key, revision]);
+  return loaded;
+}
+
 const icons: Record<InsightKind, ReactNode> = {
   line: <><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.2 2.2 4.8-5" /></>,
   cycle: <><path d="M17 4h4v4" /><path d="M20 8a8 8 0 0 0-14-2M7 20H3v-4" /><path d="M4 16a8 8 0 0 0 14 2" /></>,
@@ -132,6 +154,7 @@ function Prose({ body, className = "", onLink }: { body: string; className?: str
 }
 
 const noAncestors: ReadonlySet<string> = new Set();
+const noTraces: ReadonlyMap<string, PageTrace> = new Map();
 
 const categoryLabels: Partial<Record<WikiPageSummary["category"], string>> = {
   "life-stages": "阶段", events: "事件", entities: "人物或地点", systems: "现实系统", "personal-lines": "个人主线", cycles: "反复循环", "mental-models": "思维模型", sources: "记录", "relationship-roles": "人与关系",
@@ -155,6 +178,13 @@ type ClueScopeProps = {
   onLink: LinkHandler;
   onReveal: (insight: Insight) => void;
 };
+
+function TraceBadge({ trace, onUndo, onExplain }: { trace: PageTrace; onUndo: (trace: PageTrace) => void; onExplain: (trace: PageTrace) => void }) {
+  return <span className={`insights-trace is-${trace.type}`}>
+    {trace.type === "rev" ? tr("已按你的说法修正") : tr("你存疑")}
+    {trace.type === "rev" ? <button type="button" onClick={() => onUndo(trace)}>{tr("撤销")}</button> : <><button type="button" onClick={() => onExplain(trace)}>{tr("去说明")}</button><button type="button" onClick={() => onUndo(trace)}>{tr("清除")}</button></>}
+  </span>;
+}
 
 const ClueGroup = memo(function ClueGroup({ clues, scope, ancestors, model, openClues, onToggleClue, onLink, onReveal }: ClueScopeProps & { clues: Insight[]; scope: string; ancestors: ReadonlySet<string> }) {
   const keyOf = (clue: Insight) => `${scope}:${clue.id}`;
@@ -220,11 +250,13 @@ function DetailList({ details, onLink }: { details: InsightDetail[]; onLink: Lin
   </section>)}</>;
 }
 
-const LineCard = memo(function LineCard({ line, index, model, open, clues, next, feedback, pagesById, openClues, onToggleLine, onToggleClue, onLink, onReveal, onFeedback, onNext, registerSection }: {
+const LineCard = memo(function LineCard({ line, index, model, open, clues, next, feedback, pagesById, openClues, onToggleLine, onToggleClue, onLink, onReveal, onFeedback, onNext, registerSection, focusKey, traceMap, onAsk, onTraceUndo, onTraceExplain }: {
   line: Insight; index: number; model: InsightModel; open: boolean; clues: Insight[]; next?: Insight; feedback?: Feedback;
   pagesById: Map<string, WikiPageSummary>; openClues: ReadonlySet<string>; onToggleLine: (id: string) => void; onToggleClue: (key: string) => void;
   onLink: LinkHandler; onReveal: (insight: Insight) => void; onFeedback: (line: Insight, choice: Feedback) => void; onNext: (index: number) => void;
   registerSection: (key: string, node: HTMLElement | null) => void;
+  focusKey?: string; traceMap: ReadonlyMap<string, PageTrace>;
+  onAsk: (line: Insight) => void; onTraceUndo: (trace: PageTrace) => void; onTraceExplain: (trace: PageTrace) => void;
 }) {
   const ref = useCallback((node: HTMLElement | null) => registerSection(`line-${line.id}`, node), [line.id, registerSection]);
   const take = insightTake(line);
@@ -233,6 +265,10 @@ const LineCard = memo(function LineCard({ line, index, model, open, clues, next,
   const rule = insightLineRule(line, clues);
   const evidence = insightEvidence(line);
   const bodyId = `insight-line-body-${line.id}`;
+  const traceFor = (key: string) => {
+    const trace = traceMap.get(key);
+    return trace ? <TraceBadge trace={trace} onUndo={onTraceUndo} onExplain={onTraceExplain} /> : null;
+  };
   const jump = (href: string) => {
     const target = insightAtPage(model, pageIdFromHref(href));
     if (target) onReveal(target); else onLink(href);
@@ -247,24 +283,30 @@ const LineCard = memo(function LineCard({ line, index, model, open, clues, next,
       <h2 className="insights-line-title">
         <button type="button" className="insights-line-open" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={() => onToggleLine(line.id)}>{line.title}</button>
       </h2>
-      <p className="insights-line-take"><Marked text={take} /></p>
+      <p className={`insights-line-take${focusKey === "take" ? " is-quote-focus" : ""}`} data-quote-key="take"><Marked text={take} />{traceFor("take")}</p>
       <div className="insights-line-hint">
         <span className="insights-line-toggle">{open ? tr("收起") : tr("展开来龙去脉")}<Chevron /></span>
         <span className="insights-dots" aria-hidden="true">{clues.map((clue) => <i key={clue.id} className={`insights-dot insights-kind-${clue.kind}`} />)}</span>
         <span>{tr("牵着 ${clues} 条线索 · ${evidence} 条依据", { clues: clues.length, evidence: evidence.length })}</span>
+        {traceMap.size ? <span className="insights-notes-count">{tr("批注 ${count}", { count: traceMap.size })}</span> : null}
       </div>
+      <button type="button" className="insights-ask" onClick={() => onAsk(line)} aria-label={tr("和 Agent 聊聊这条主线")}>
+        <svg className="insights-ask-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.2 4.1L17 9l-3.8 1.9L12 15l-1.2-4.1L7 9l3.8-1.9L12 3Z" /><path d="m18.5 15 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7.7-2.3Z" /></svg>
+        {tr("聊聊这条")}
+      </button>
     </div>
     {open ? <div className="insights-line-body" id={bodyId}>
       {stages.length ? <section className="insights-line-block">
         <h3 className="insights-block-label">{tr("它是怎么走过来的")}</h3>
         <ol className="insights-steps">
-          {stages.map((stage, at) => <li key={at}><b>{stage.label}</b><span>{stage.text}</span></li>)}
+          {stages.map((stage, at) => <li key={at} data-quote-key={`stage-${at}`} className={focusKey === `stage-${at}` ? "is-quote-focus" : ""}><b>{stage.label}</b><span>{stage.text}</span>{traceFor(`stage-${at}`)}</li>)}
         </ol>
       </section> : null}
       {rule ? <section className="insights-line-block">
-        <div className="insights-rule">
+        <div className={`insights-rule${focusKey === "rule" ? " is-quote-focus" : ""}`} data-quote-key="rule">
           <div className="insights-rule-title">{tr("所以，现在的做法")}</div>
           <Prose body={rule.body} onLink={jump} />
+          {traceFor("rule")}
         </div>
       </section> : null}
       {clues.length ? <section className="insights-line-block">
@@ -318,6 +360,31 @@ function InsightPage({ model, revision, overview, pages }: { model: InsightModel
   const sections = useRef(new Map<string, HTMLElement>());
   const rootRef = useRef<HTMLDivElement>(null);
   const pagesById = useMemo(() => new Map((pages ?? []).map((page) => [page.id, page] as const)), [pages]);
+  const runs = useApi<WikiRun[]>("/api/runs", revision);
+  const quotesByLine = useMemo(() => new Map(model.lines.map((line) => [line.id, insightQuote(line, model)] as const)), [model]);
+  const pageIds = useMemo(() => [...new Set(model.all.map((item) => item.pageId))], [model]);
+  const quoteFocus = useQuoteFocus(pageIds);
+  const focusLine = quoteFocus ? model.lines.find((line) => line.pageId === quoteFocus.pageId) : undefined;
+  const readLine = model.lines.find((line) => active === `line-${line.id}`);
+  const revisionRuns = useMemo(() => (runs.data ?? []).filter((run) => run.outputTarget?.kind === "page-revision" && run.result?.revision && (run.result.revision.decision === "adopted" || run.result.revision.decision === "kept")), [runs.data]);
+  const revisionPageIds = useMemo(() => [...new Set(revisionRuns.flatMap((run) => [run.outputTarget?.kind === "page-revision" ? [run.outputTarget.pageId] : [], (run.contextQuote?.segments ?? []).flatMap((segment) => segment.pageId ? [segment.pageId] : [])]).flat())], [revisionRuns]);
+  const traceMarkdown = useTracePages(revisionPageIds, revision);
+  const traceMaps = useMemo(() => {
+    const result = new Map<string, Map<string, PageTrace>>();
+    for (const line of model.lines) {
+      const quote = quotesByLine.get(line.id);
+      const elsewhere = (quote?.segments ?? []).flatMap((segment) => segment.pageId && segment.pageId !== line.pageId ? [traceMarkdown.get(segment.pageId)].filter((value): value is string => Boolean(value)) : []);
+      const byKey = new Map<string, PageTrace>();
+      for (const trace of pageTraces(runs.data, line.pageId, traceMarkdown.get(line.pageId), quote?.segments, elsewhere)) {
+        if (trace.key) byKey.set(trace.key, trace);
+      }
+      result.set(line.id, byKey);
+    }
+    return result;
+  }, [model.lines, quotesByLine, runs.data, traceMarkdown]);
+  const allTraces = useMemo(() => model.lines.flatMap((line) => [...(traceMaps.get(line.id)?.values() ?? [])].map((trace) => ({ trace, line }))), [model.lines, traceMaps]);
+  const [traceNotice, setTraceNotice] = useState("");
+  const [pendingQuoteScroll, setPendingQuoteScroll] = useState<{ lineId: string; key: string; nonce: number } | null>(null);
   const gist = insightGist(overview, model.lines);
   const total = model.all.length;
   const latest = model.all.map((item) => item.updatedAt ?? "").sort().at(-1);
@@ -374,9 +441,53 @@ function InsightPage({ model, revision, overview, pages }: { model: InsightModel
   const chooseFeedback = useCallback((line: Insight, choice: Feedback) => {
     setFeedback((prev) => ({ ...prev, [line.id]: choice }));
     if (choice !== "like") {
-      openContextAgent({ prompt: tr("我觉得关于“${title}”的理解不完全符合我。请先让我说明哪里不准确，再一起找反例。", { title: line.title }), mode: "write" });
+      const quote = quotesByLine.get(line.id);
+      if (quote) openContextAgent(quoteRequest(quote, { intent: "fix" }));
+      else openContextAgent({ prompt: tr("我觉得关于“${title}”的理解不完全符合我。请先让我说明哪里不准确，再一起找反例。", { title: line.title }), mode: "write" });
+    }
+  }, [quotesByLine]);
+  const askLine = useCallback((line: Insight) => {
+    const quote = quotesByLine.get(line.id);
+    if (quote) openContextAgent(quoteRequest(quote, { intent: "chat" }));
+  }, [quotesByLine]);
+  const explainTrace = useCallback((line: Insight, trace: PageTrace) => {
+    const quote = quotesByLine.get(line.id);
+    if (quote) openContextAgent(quoteRequest(quote, { intent: "fix", focusKey: trace.key }));
+  }, [quotesByLine]);
+  const undo = useCallback(async (trace: PageTrace) => {
+    setTraceNotice("");
+    try {
+      const result = await undoRevision(trace.run);
+      if (result.failed.length) setTraceNotice(tr("页面上的原文已经变了，这次修改没能撤回。"));
+    } catch {
+      setTraceNotice(tr("没能撤回这次修改，请稍后重试。"));
     }
   }, []);
+  const goToTrace = useCallback((lineId: string, trace: PageTrace) => {
+    openLine(lineId);
+    if (trace.key) setPendingQuoteScroll({ lineId, key: trace.key, nonce: Date.now() });
+  }, [openLine]);
+
+  useEffect(() => {
+    if (!quoteFocus?.key) return;
+    const line = model.lines.find((item) => item.pageId === quoteFocus.pageId);
+    if (!line) return;
+    openLine(line.id);
+    const segment = quotesByLine.get(line.id)?.segments.find((item) => item.key === quoteFocus.key);
+    if (segment?.pageId) {
+      const clue = (model.lineClues.get(line.id) ?? []).find((item) => item.pageId === segment.pageId);
+      if (clue) setOpenClues((prev) => prev.has(`${line.id}:${clue.id}`) ? prev : new Set(prev).add(`${line.id}:${clue.id}`));
+    }
+    setPendingQuoteScroll({ lineId: line.id, key: quoteFocus.key, nonce: Date.now() });
+  }, [quoteFocus?.pageId, quoteFocus?.key, model.lines, model.lineClues, quotesByLine, openLine]);
+
+  useEffect(() => {
+    if (!pendingQuoteScroll) return;
+    const line = sections.current.get(`line-${pendingQuoteScroll.lineId}`);
+    const target = line?.querySelector?.(`[data-quote-key="${pendingQuoteScroll.key}"]`);
+    target?.scrollIntoView({ block: "center", behavior: calm() });
+    setPendingQuoteScroll(null);
+  }, [pendingQuoteScroll, openLines, openClues]);
 
   useEffect(() => {
     if (!pendingReveal) return;
@@ -441,6 +552,7 @@ function InsightPage({ model, revision, overview, pages }: { model: InsightModel
     title: tr("个人主线、反复循环、现实系统与思维模型"),
     summary: tr("从当前问题出发，结合已有的长期命题、循环、系统和判断工具。"),
     defaultMode: "read",
+    focus: readLine ? quotesByLine.get(readLine.id) : undefined,
     suggestions: [
       tr("结合我的个人主线、反复循环和近期状态，现在最值得理解的一个问题是什么？"),
       tr("最近发生的事更像哪一种旧模式？请给出证据和竞争解释。"),
@@ -472,7 +584,7 @@ function InsightPage({ model, revision, overview, pages }: { model: InsightModel
           <h2>{tr("${count} 条主线", { count: model.lines.length })}<small>{tr("${total} 条判断里的骨架，其余 ${rest} 条挂在主线下面", { total, rest: Math.max(0, total - model.lines.length) })}</small></h2>
           {model.lines.length ? <button type="button" className="insights-link" onClick={toggleAll}>{allOpen ? tr("全部收起") : tr("全部展开")}</button> : null}
         </div>
-        {model.lines.length ? model.lines.map((line, index) => <LineCard key={line.id} line={line} index={index} model={model} open={openLines.has(line.id)} clues={model.lineClues.get(line.id) ?? []} next={model.lines[index + 1]} feedback={feedback[line.id]} pagesById={pagesById} openClues={openClues} onToggleLine={toggleLine} onToggleClue={toggleClue} onLink={handleLink} onReveal={reveal} onFeedback={chooseFeedback} onNext={goNext} registerSection={registerSection} />) : <Empty>{tr("还没有形成个人主线。")}</Empty>}
+        {model.lines.length ? model.lines.map((line, index) => <LineCard key={line.id} line={line} index={index} model={model} open={openLines.has(line.id)} clues={model.lineClues.get(line.id) ?? []} next={model.lines[index + 1]} feedback={feedback[line.id]} pagesById={pagesById} openClues={openClues} onToggleLine={toggleLine} onToggleClue={toggleClue} onLink={handleLink} onReveal={reveal} onFeedback={chooseFeedback} onNext={goNext} registerSection={registerSection} focusKey={focusLine?.id === line.id ? quoteFocus?.key : undefined} traceMap={traceMaps.get(line.id) ?? noTraces} onAsk={askLine} onTraceUndo={undo} onTraceExplain={(trace) => explainTrace(line, trace)} />) : <Empty>{tr("还没有形成个人主线。")}</Empty>}
         {model.leftover.length ? <section className="insights-leftover" aria-labelledby="insights-leftover-title">
           <div className="insights-section-head">
             <h2 id="insights-leftover-title">{tr("没有被主线牵到的")}<small>{tr("${count} 条", { count: model.leftover.length })}</small></h2>
@@ -505,6 +617,16 @@ function InsightPage({ model, revision, overview, pages }: { model: InsightModel
             </li>)}
           </ul>
         </section>
+        {allTraces.length ? <section className="insights-panel insights-annos" aria-labelledby="insights-annos-title">
+          <h2 id="insights-annos-title">{tr("我的批注")}<span>{tr("${count} 条", { count: allTraces.length })}</span></h2>
+          <div className="insights-anno-list">
+            {allTraces.map(({ trace, line }) => <button type="button" key={`${trace.runId}:${trace.key || trace.line || ""}`} onClick={() => goToTrace(line.id, trace)}>
+              <i className={`insights-anno-dot is-${trace.type}`} aria-hidden="true" />
+              <span><em>{trace.type === "rev" ? tr("已修正") : tr("存疑")}</em>{line.title}：{trace.excerpt}</span>
+            </button>)}
+          </div>
+          {traceNotice ? <p className="insights-anno-notice" role="status">{traceNotice}</p> : null}
+        </section> : null}
       </aside>
     </div>
     {preview ? <ReadOnlyPageDialog key={preview} pageId={preview} revision={revision} onClose={() => setPreview(null)} /> : null}

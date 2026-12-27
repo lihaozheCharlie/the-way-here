@@ -15,6 +15,8 @@ import { ModelOnboarding } from "../features/desktop/ModelOnboarding";
 import { QuickCapture } from "../features/desktop/QuickCapture";
 import { useInspector } from "../features/desktop/InspectorContext";
 import { AgentDock } from "../features/collaboration/Collaboration";
+import { openContextAgent } from "../features/collaboration/model";
+import { quoteRequest } from "../features/collaboration/quote";
 import { openDesktopWindow, type DesktopCommand } from "../features/desktop/bridge";
 import { Dreams } from "../features/dreams/Dreams";
 import React, { useEffect, useRef, useState } from "react";
@@ -180,7 +182,13 @@ export function AppShell({ revision }: { revision: number }) {
   };
   const toggleInspector = () => {
     if (suspendedInspectorMenu === activeMenu) { setSuspendedInspectorMenu(undefined); return; }
-    updateInspector(!menuInspectorOpen);
+    if (menuInspectorOpen) { updateInspector(false); return; }
+    const focus = inspector.context.focus;
+    if (focus) {
+      openContextAgent(quoteRequest(focus, { intent: "chat", baseVersionId: inspector.context.focusBaseVersionId }));
+      return;
+    }
+    updateInspector(true);
   };
   useEffect(() => setSuspendedInspectorMenu(undefined), [activeMenu]);
   useEffect(() => {
@@ -356,7 +364,7 @@ export function AppShell({ revision }: { revision: number }) {
         <div className="desktop-window-space" aria-hidden="true" />
         <span className="desktop-window-title">{windowTitle}</span>
         {!utilityWindow ? <><button className="desktop-icon" aria-label={t("搜索与命令")} title={t("搜索与命令 ⌘K")} onClick={searchWindow.show}><Icon name="search" size={17} /></button>
-        {!localConversation && !detached ? <button ref={agentToggleRef} className={`desktop-icon agent-toggle${inspectorOpen ? " selected" : ""}`} aria-label={inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")} aria-expanded={inspectorOpen} onClick={toggleInspector}><Icon name="spark" size={17} /><span className="agent-toggle-tooltip" role="tooltip">{inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")}</span></button> : null}</> : null}
+        {!localConversation && !detached ? <button ref={agentToggleRef} className={`desktop-icon agent-toggle agent-toggle-label${inspectorOpen ? " selected" : ""}`} aria-label={inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")} aria-pressed={inspectorOpen} onClick={toggleInspector}><Icon name="spark" size={15} /><span className="agent-toggle-text">{t("聊聊")}</span></button> : null}</> : null}
       </header>
       <aside className="desktop-sidebar" aria-label={t("侧边栏")}>
         <div className="desktop-identity"><img className="desktop-app-mark" src="/brand/app-icon.svg?v=app-icon-5" width={28} height={28} alt="" aria-hidden="true" /><b>The Way Here</b></div>

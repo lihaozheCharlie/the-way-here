@@ -130,6 +130,18 @@ describe("letter reader", () => {
     expect(html).toContain("原始回信正文。");
   });
 
+  it("offers talking about the letter and keeps an adopted correction as a new version", () => {
+    expect(render()).toContain("聊聊这封信");
+    const fix = { ...version, id: "fix-1", outputTarget: { kind: "page-revision" as const, pageId: page.id, label: page.title, baseVersionId: "original" }, result: { finalAnswer: '<page-revision>{"edits":[{"original":"原始回信正文。","revised":"按你的说法改过的正文。"}]}</page-revision>', revision: { decision: "adopted" as const, at: "2026-02-21T10:00:00Z" } } };
+    runs = [fix];
+    const html = render();
+    expect(html).toContain("按你的说法改过的正文。");
+    expect(html).toContain("已按你的说法修正");
+    expect(html).toContain("撤销");
+    expect(html).not.toContain("原始回信正文。");
+    expect(render("?letter=letter-new&version=original")).toContain("原始回信正文。");
+  });
+
   it("keeps overflow themes accessible and reread explanations closed initially", () => {
     const html = render();
     expect(html).toContain('aria-label="另外 2 个主题"');

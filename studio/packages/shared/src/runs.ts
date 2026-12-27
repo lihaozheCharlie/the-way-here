@@ -38,6 +38,8 @@ export interface AgentRunResult {
   outputSaveStartedAt?: string;
   outputSavedAt?: string;
   outputPageId?: string;
+  /** 用户对这一轮改写提议的决定；只出现在带 page-revision 目标的对话上。 */
+  revision?: { decision: "adopted" | "kept" | "undone"; at: string };
 }
 
 export interface LetterVersionOutputTarget {
@@ -87,7 +89,43 @@ export interface CaptureOutputTarget {
   entityLinks?: Array<{ pageId: string; title: string; matchedNames: string[]; relationshipContext?: string; titleIsAmbiguous?: boolean }>;
 }
 
-export type AgentOutputTarget = LetterVersionOutputTarget | JourneyReportOutputTarget | PhotoMemoryOutputTarget | CaptureOutputTarget;
+/** 对话只提出改写提议，不写入任何文件；用户采纳后由界面决定落到哪里。 */
+export interface PageRevisionOutputTarget {
+  kind: "page-revision";
+  pageId: string;
+  label: string;
+  /** 近况回信：纠正所基于的版本（"original" 或生成该版本的对话 ID）。原信不被改写，采纳后成为新版本。 */
+  baseVersionId?: string;
+}
+
+export type AgentOutputTarget = LetterVersionOutputTarget | JourneyReportOutputTarget | PhotoMemoryOutputTarget | CaptureOutputTarget | PageRevisionOutputTarget;
+
+export type AgentQuoteSegmentKind = "take" | "stage" | "rule" | "paragraph" | "section";
+
+/** 用户点「聊聊」时正在读的那一块里可以单独聚焦的一句或一段。 */
+export interface AgentQuoteSegment {
+  key: string;
+  kind: AgentQuoteSegmentKind;
+  label: string;
+  text: string;
+  /** 这一句所在的页面与整块不同时写在这里，比如主线的做法取自它牵着的线索。 */
+  pageId?: string;
+}
+
+/** 用户点「聊聊」时正在读的那一块：只带这一块的内容，不带整页。 */
+export interface AgentQuote {
+  kind: "line" | "letter" | "person";
+  /** 这一块内容所在的页面。 */
+  pageId: string;
+  crumb: string;
+  title: string;
+  /** 整块内容，作为对话的背景资料。 */
+  content: string;
+  excerpt: string;
+  segments: AgentQuoteSegment[];
+  /** 进入对话时聚焦的那一句；没有就是整块。 */
+  focusKey?: string;
+}
 
 export interface WikiRun {
   id: string;
@@ -110,6 +148,8 @@ export interface WikiRun {
   sourceContext?: SourceRunContext;
   contextPageId?: string;
   contextTopicId?: string;
+  /** 这段对话带着在读的那一块内容；同一会话的后续轮次沿用第一轮的。 */
+  contextQuote?: AgentQuote;
   recoveredFromLegacyWorkspace?: boolean;
   mode: "auto" | "read" | "write" | "validate";
   /** Internal read-only pass made after an automatic conversation reply. */

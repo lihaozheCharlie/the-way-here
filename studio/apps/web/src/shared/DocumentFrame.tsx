@@ -69,7 +69,7 @@ export function DocumentFrame({ showOutline, markdown, headingPrefix, children, 
 }
 
 // Snapshots share the document layout without acquiring file-save behavior.
-export function ReadOnlyDocument({ id, markdown, toolbar, page, headerContent, headerActions, showMetadata = true, showOutline = true, relations, afterContent }: { id: string; markdown: string; toolbar?: ReactNode; page?: WikiPage; showMetadata?: boolean; headerContent?: ReactNode; headerActions?: ReactNode; showOutline?: boolean; relations?: ReactNode; readOnlyReason?: string; afterContent?: ReactNode }) {
+export function ReadOnlyDocument({ id, markdown, toolbar, page, headerContent, headerActions, showMetadata = true, showOutline = true, relations, afterContent, beforeContent }: { id: string; markdown: string; toolbar?: ReactNode; page?: WikiPage; showMetadata?: boolean; headerContent?: ReactNode; headerActions?: ReactNode; showOutline?: boolean; relations?: ReactNode; readOnlyReason?: string; afterContent?: ReactNode; beforeContent?: ReactNode }) {
   const headingPrefix = documentHeadingPrefix(id);
   const demo = useDemoLabels();
   const { t, locale } = useI18n();
@@ -84,6 +84,7 @@ export function ReadOnlyDocument({ id, markdown, toolbar, page, headerContent, h
     {headerContent && <div className="document-header-content">{headerContent}</div>}
     {toolbar && <div className="editable-document-toolbar">{toolbar}</div>}
     {showMetadata && page && Object.keys(pageNoteProperties(page)).length ? <div className="editable-document-properties"><NoteProperties properties={pageNoteProperties(page)} compact /></div> : null}
+    {beforeContent ? <div className="document-context-content">{beforeContent}</div> : null}
     <div className="editable-document-body"><MarkdownBody headingPrefix={headingPrefix}>{body}</MarkdownBody></div>
     {afterContent && <div className="document-context-content">{afterContent}</div>}
   </DocumentFrame>;

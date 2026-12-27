@@ -1,7 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { VaultConfig } from "@the-way-here/shared";
-import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, parseAgentRuntimePreference, parseReasoningEffort, parseRunMode } from "./run-policy.js";
+import { addOutputTargetInstructions, buildRunPrompt, parseAgentOutputTarget, parseAgentQuote, parseAgentRuntimePreference, parseReasoningEffort, parseRunMode } from "./run-policy.js";
 
 const config: VaultConfig = {
   version: 3,
@@ -65,6 +65,34 @@ describe("run policy", () => {
     expect(prompt).toContain("先给草稿或不要保存时，不得写入");
     expect(prompt).not.toContain("即使用户提出整理或写入，也先回应");
     expect(prompt).toContain("回复后由独立判断任务处理");
+  });
+
+  it("accepts page-revision proposals only as read-only targets and asks for a marked edit", () => {
+    const target = parseAgentOutputTarget({ kind: "page-revision", pageId: "wiki/01 主线/早年的线", label: "早年的线" });
+    expect(target).toEqual({ kind: "page-revision", pageId: "wiki/01 主线/早年的线", label: "早年的线" });
+    expect(parseAgentOutputTarget({ kind: "page-revision", pageId: "wiki/12 回信/今天", label: "信", baseVersionId: "original" })).toEqual({ kind: "page-revision", pageId: "wiki/12 回信/今天", label: "信", baseVersionId: "original" });
+    expect(parseAgentOutputTarget({ kind: "page-revision", pageId: "", label: "早年的线" })).toBeUndefined();
+    expect(parseAgentOutputTarget({ kind: "page-revision", pageId: "wiki/x", label: "x", baseVersionId: "" })).toBeUndefined();
+    const prompt = addOutputTargetInstructions("用户想纠正", target);
+    expect(prompt).toContain("这段对话带着用户正在读的一块内容");
+    expect(prompt).toContain("不得修改任何文件");
+    expect(prompt).toContain("<page-revision>");
+    expect(prompt).toContain('"original"');
+    expect(prompt).toContain("逐字一致");
+  });
+
+  it("validates the quoted block a conversation carries", () => {
+    const quote = { kind: "line", pageId: "wiki/01 主线/早年的线", crumb: "理解自己 › 早年的线", title: "早年的线", content: "【这一句判断】先把事做完。", excerpt: "先把事做完。", segments: [{ key: "take", kind: "take", label: "这一句判断", text: "先把事做完。" }] };
+    expect(parseAgentQuote(quote)).toEqual(quote);
+    expect(parseAgentQuote({ ...quote, focusKey: "take" })).toEqual({ ...quote, focusKey: "take" });
+    expect(parseAgentQuote({ ...quote, kind: "page" })).toBeUndefined();
+    expect(parseAgentQuote({ ...quote, pageId: "" })).toBeUndefined();
+    expect(parseAgentQuote({ ...quote, title: "" })).toBeUndefined();
+    expect(parseAgentQuote({ ...quote, content: "x".repeat(24_001) })).toBeUndefined();
+    expect(parseAgentQuote({ ...quote, segments: "none" })).toBeUndefined();
+    expect(parseAgentQuote({ ...quote, segments: [{ key: "take", kind: "weird", label: "x", text: "y" }, { key: "rule", kind: "rule", label: "做法", text: "先问清楚。" }] })).toEqual({ ...quote, segments: [{ key: "rule", kind: "rule", label: "做法", text: "先问清楚。" }] });
+    expect(parseAgentQuote({ ...quote, focusKey: 3 })).toBeUndefined();
+    expect(parseAgentQuote({ ...quote, excerpt: undefined })).toEqual({ ...quote, excerpt: "【这一句判断】先把事做完。" });
   });
 
   it("accepts only complete letter-version output targets", () => {

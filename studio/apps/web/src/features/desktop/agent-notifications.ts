@@ -15,6 +15,7 @@ function moduleForRun(run: WikiRun): string {
     case "letter-version": return tr("近况回信");
     case "photo-memory": return tr("照片记忆");
     case "journey-report": return tr("账单记忆");
+    case "page-revision": return tr("已有理解");
   }
   if (run.sourceContext) return tr("生活记录");
   if (run.contextTopicId) return tr("值得聊聊");

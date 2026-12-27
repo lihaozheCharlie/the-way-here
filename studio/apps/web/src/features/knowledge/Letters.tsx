@@ -2,10 +2,13 @@ import { FileMenu } from "../../shared/FileMenu";
 import { LetterHistory } from "./LetterHistory";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { LetterLens, LetterViewItem, LettersView, LifeMapView, ReasoningLens, WikiPageSummary, WikiRun } from "@the-way-here/shared";
+import type { LetterLens, LetterViewItem, LettersView, LifeMapView, ReasoningLens, WikiPage, WikiPageSummary, WikiRun } from "@the-way-here/shared";
+import { apiPageHref } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { letterRunVersions, openContextAgent, type AgentContext } from "../collaboration/model";
+import { letterQuote, pageTraces, quoteRequest, type PageTrace } from "../collaboration/quote";
+import { undoRevision } from "../collaboration/revision-actions";
 import { FileBrowserWorkspace, FileBrowserPane, FileBrowserItem } from "../../shared/FileBrowser";
 import { DocumentPreview } from "../../shared/DocumentPreview";
 import { PageLink } from "../../shared/routing";
@@ -93,16 +96,33 @@ export function Letters({ revision }: { revision: number }) {
   const [view, setView] = useState<"chronology" | "themes">("chronology");
   const [thread, setThread] = useState("");
   const [indexOpen, setIndexOpen] = useState(true);
+  const [traceNotice, setTraceNotice] = useState("");
+  const selectedThread = data?.threads.find((item) => item.id === thread);
+  const filtered = (data?.letters ?? []).filter((letter) => (view === "chronology" ? year === "" || letter.letterDate.startsWith(year) : thread === "" || selectedThread?.letters.includes(letter.page.id))).sort((a, b) => b.letterDate.localeCompare(a.letterDate));
+  const selected = filtered.find((letter) => letter.page.id === params.get("letter")) || filtered[0];
+  const letterPage = useApi<WikiPage>(selected ? apiPageHref(selected.page.id) : "", revision);
   if (loading || runsLoading) return <Loading label={t("正在整理回信")} />;
   if (error || !data) return <Empty>{error ? t(error) : t("回信暂时无法读取，请刷新重试。")}</Empty>;
-  const selectedThread = data.threads.find((item) => item.id === thread);
-  const filtered = data.letters.filter((letter) => (view === "chronology" ? year === "" || letter.letterDate.startsWith(year) : thread === "" || selectedThread?.letters.includes(letter.page.id))).sort((a, b) => b.letterDate.localeCompare(a.letterDate));
-  const selected = filtered.find((letter) => letter.page.id === params.get("letter")) || filtered[0];
-  const generatedVersions = selected ? letterRunVersions(runList || [], selected.page.id) : [];
+  const generatedVersions = selected ? letterRunVersions(runList || [], selected.page.id, letterPage.data?.markdown) : [];
   const versions = selected ? [{ id: "original", label: tr("原始回信"), lensName: "", markdown: "", createdAt: selected.letterDate, runId: "" }, ...generatedVersions] : [];
   const latestVersion = versions.at(-1);
   const activeVersion = versions.find((version) => version.id === params.get("version")) || latestVersion;
   const historical = Boolean(activeVersion && latestVersion && activeVersion.id !== latestVersion.id);
+  const letterTitle = selected ? (demo.heading(selected.page.relativePath, selected.page.excerpt) || demo.title(selected.page.title)) : "";
+  const displayedMarkdown = activeVersion && activeVersion.id !== "original" ? activeVersion.markdown : letterPage.data?.markdown;
+  const baseVersionId = activeVersion && activeVersion.id !== "original" ? activeVersion.id : "original";
+  const letterQuoteValue = selected && displayedMarkdown ? letterQuote({ pageId: selected.page.id, title: letterTitle, crumb: `${tr("近况回信")} › ${letterTitle}`, markdown: displayedMarkdown }) : undefined;
+  const traces = selected && displayedMarkdown ? pageTraces(runList || [], selected.page.id, displayedMarkdown, letterQuoteValue?.segments) : [];
+  async function undoLetterTrace(trace: PageTrace) {
+    setTraceNotice("");
+    try {
+      const result = await undoRevision(trace.run);
+      if (result.failed.length) { setTraceNotice(t("页面上的原文已经变了，这次修改没能撤回。")); return; }
+      if (activeVersion?.id === trace.runId) selectVersion();
+    } catch {
+      setTraceNotice(t("没能撤回这次修改，请稍后重试。"));
+    }
+  }
   // The trigger names the lens of whatever is on screen: a generated version's own lens, otherwise the letter's recorded lens.
   const activeLens: LetterLens | undefined = activeVersion && activeVersion.id !== "original"
     ? { id: lenses?.find((lens) => lens.displayName === activeVersion.lensName)?.id, name: activeVersion.lensName }
@@ -148,9 +168,16 @@ export function Letters({ revision }: { revision: number }) {
         {selected ? <DocumentPreview key={`${selected.page.id}:${activeVersion?.id}`} pageId={selected.page.id} revision={revision} showMetadata={false} onRenamed={page => selectLetter(page.id, true)}
           snapshot={activeVersion && activeVersion.id !== "original" ? { id: `letter-version-${activeVersion.id}`, markdown: activeVersion.markdown } : undefined}
           headerActions={<div className="letter-version-actions">
+            {letterQuoteValue ? <button type="button" className="letter-ask-agent" onClick={() => openContextAgent(quoteRequest(letterQuoteValue, { intent: "chat", baseVersionId }))}><Icon name="spark" size={14} />{t("聊聊这封信")}</button> : null}
             {generatedVersions.length > 0 && <LetterHistory key={selected.page.id} versions={versions} activeId={activeVersion?.id} onSelect={selectVersion} />}
             <LetterLensPicker key={selected.page.id} lenses={lenses || []} current={activeLens} onSelect={(lens) => { const request = perspectiveLetterRequest(selected, lens); selectVersion(); openContextAgent({ mode: "read", contextOverride: request.context, outputTarget: { kind: "letter-version", pageId: selected.page.id, lensId: lens.id, lensName: lens.displayName, label: tr("${lens.displayName}视角回信", { "lens.displayName": lens.displayName }) }, prompt: request.prompt }); }} />
           </div>}
+          beforeContent={traces.length ? <div className="letter-fix-traces" role="status">
+            {traces.map((trace) => trace.type === "rev"
+              ? <div key={`${trace.runId}:${trace.excerpt}`} className="letter-fix-trace is-rev"><span>{t("已按你的说法修正")}</span><button type="button" onClick={() => void undoLetterTrace(trace)}>{t("撤销")}</button></div>
+              : <div key={`${trace.runId}:${trace.excerpt}`} className="letter-fix-trace is-doubt"><span>{t("你存疑")}：{trace.excerpt}</span><button type="button" onClick={() => letterQuoteValue && openContextAgent(quoteRequest(letterQuoteValue, { intent: "fix", focusKey: trace.key, baseVersionId }))}>{t("去说明")}</button><button type="button" onClick={() => void undoLetterTrace(trace)}>{t("清除")}</button></div>)}
+            {traceNotice ? <p role="status">{traceNotice}</p> : null}
+          </div> : undefined}
           controls={<><div className="letter-provenance" aria-label={t("这封信的来历")}>
           <span>{t("写于 ")}<time dateTime={selected.letterDate.slice(0, 10)}>{selected.letterDate.slice(0, 10)}</time></span>
           {selected.evidenceFrom && <span>{t("依据 … 的材料").replace("…", `${selected.evidenceFrom}${selected.evidenceTo && selected.evidenceTo !== selected.evidenceFrom ? tr(" 至 ${selected.evidenceTo}", { "selected.evidenceTo": selected.evidenceTo }) : ""}`)}</span>}
@@ -161,7 +188,7 @@ export function Letters({ revision }: { revision: number }) {
           footer={activeVersion && activeVersion.id !== "original" ? <button className="letter-generation-link" type="button" onClick={() => openContextAgent({ runId: activeVersion.runId })}>{t("查看生成对话")} <Icon name="arrow" size={14} /></button> : undefined}
         /> : <div className="source-preview-empty"><Empty>{t("当前范围暂无回信，可以切换筛选查看。")}</Empty></div>}
       </FileBrowserWorkspace>
-      <PageAgentContext context={{ scope: view === "themes" ? tr("近况回信 · ${selectedThread?.title || \"全部主题\"}", { "selectedThread?.title || \"全部主题\"": selectedThread ? demo.title(selectedThread.title) : "全部主题" }) : tr("近况回信 · ${year}", { "year": year || "全部" }), title: selected ? (demo.heading(selected.page.relativePath, selected.page.excerpt) || demo.title(selected.page.title)) : tr("${year === \"全部\" ? \"最近\" : year + \" 年\"}的近况回信", { "year === \"全部\" ? \"最近\" : year + \" 年\"": year ? year + " 年" : "最近" }), pageId: selected?.page.id, summary: selected ? demo.excerpt(selected.page.relativePath, selected.page.excerpt) : tr("从选定年份的日记和已有知识生成回信。"), defaultMode: "write", suggestions: [year ? tr("从 ${year} 年日记中抽样几篇，结合已有知识写一封新的近况回信。", { "year": year }) : tr("从 2025 年日记中抽样几篇，结合已有知识写一封新的近况回信。"), selected ? tr("根据更多原始证据重新写这封回信，保留朋友式回应，不做绩效复盘。") : tr("请先帮我选择最值得回看的一个时间切片，再写回信。")] }} />
+      <PageAgentContext context={{ scope: view === "themes" ? tr("近况回信 · ${selectedThread?.title || \"全部主题\"}", { "selectedThread?.title || \"全部主题\"": selectedThread ? demo.title(selectedThread.title) : "全部主题" }) : tr("近况回信 · ${year}", { "year": year || "全部" }), title: selected ? (demo.heading(selected.page.relativePath, selected.page.excerpt) || demo.title(selected.page.title)) : tr("${year === \"全部\" ? \"最近\" : year + \" 年\"}的近况回信", { "year === \"全部\" ? \"最近\" : year + \" 年\"": year ? year + " 年" : "最近" }), pageId: selected?.page.id, summary: selected ? demo.excerpt(selected.page.relativePath, selected.page.excerpt) : tr("从选定年份的日记和已有知识生成回信。"), defaultMode: "write", focus: letterQuoteValue, focusBaseVersionId: letterQuoteValue ? baseVersionId : undefined, suggestions: [year ? tr("从 ${year} 年日记中抽样几篇，结合已有知识写一封新的近况回信。", { "year": year }) : tr("从 2025 年日记中抽样几篇，结合已有知识写一封新的近况回信。"), selected ? tr("根据更多原始证据重新写这封回信，保留朋友式回应，不做绩效复盘。") : tr("请先帮我选择最值得回看的一个时间切片，再写回信。")] }} />
     </div>
   );
 }

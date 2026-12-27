@@ -125,3 +125,15 @@
   .relationships-role-node:focus-visible circle,
   .relationships-role-node.is-selected circle { transform: none; }
 }
+
+/* 聊聊 TA：详情右上角入口、纠正痕迹 */
+.relationships-ask { position:absolute; z-index:2; top:16px; right:54px; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:4px 12px 4px 10px; border:0; border-radius:var(--radius-pill); background:var(--accent-soft); color:var(--accent); font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.relationships-ask:hover { background:var(--accent); color:var(--paper); }
+.relationships-person-detail > header { padding-right:156px; }
+.relationships-fix-traces { display:grid; gap:6px; margin:0 22px 14px; }
+.relationships-fix-trace { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:var(--radius-control); font-size:12.5px; line-height:1.6; }
+.relationships-fix-trace.is-rev { background:var(--accent-soft); color:var(--accent-ink); }
+.relationships-fix-trace.is-doubt { background:var(--watch-soft); color:var(--watch-ink); }
+.relationships-fix-trace span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.relationships-fix-trace button { flex:none; padding:0; border:0; background:none; color:inherit; font:inherit; font-weight:600; text-decoration:underline; cursor:pointer; }
+.relationships-fix-traces p { margin:0; color:var(--watch-ink); font-size:12px; }

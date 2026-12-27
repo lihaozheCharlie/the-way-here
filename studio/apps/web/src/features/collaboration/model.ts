@@ -1,6 +1,7 @@
 import { tr } from "../../shared/i18n";
 import type { AgentSelection } from "./AgentSettings";
-import { JOURNEY_REPORT_OUTPUT_END, JOURNEY_REPORT_OUTPUT_START, type AgentOutputTarget, type AgentRuntimeEvent, type SourceRunContext, type WikiRun } from "@the-way-here/shared";
+import { applyRevisionEdits, parseRevisionEdits, stripRevisionBlock } from "./revision";
+import { JOURNEY_REPORT_OUTPUT_END, JOURNEY_REPORT_OUTPUT_START, type AgentOutputTarget, type AgentQuote, type AgentRuntimeEvent, type SourceRunContext, type WikiRun } from "@the-way-here/shared";
 
 export type AgentContext = {
   scope: string;
@@ -11,6 +12,10 @@ export type AgentContext = {
   defaultMode?: "read" | "write";
   defaultOutputTarget?: AgentOutputTarget;
   defaultSourceContext?: SourceRunContext;
+  /** 用户在这一页正读到的那一块：点顶栏「聊聊」时带上它，而不是整页。 */
+  focus?: AgentQuote;
+  /** 这一块若是回信的某个生成版本，纠正要基于它另出新版本；原信是 "original"。 */
+  focusBaseVersionId?: string;
 };
 
 export type AgentAttachedContext = {
@@ -33,6 +38,10 @@ export type OpenContextAgentRequest = {
   sourceContext?: SourceRunContext;
   /** Context for this explicit request, instead of the page currently open behind the dock. */
   contextOverride?: AgentContext;
+  /** 从页面上的「聊聊」入口来：只带这一块内容对话，始终只读，纠正以改写提议的形式给出。 */
+  quote?: AgentQuote;
+  /** 这一轮是想聊聊，还是想纠正。 */
+  intent?: "chat" | "fix";
 };
 
 export type AgentAutoSubmission = {
@@ -117,7 +126,7 @@ export function pendingSubmissionFor(draft: string, pending?: AgentAutoSubmissio
 }
 
 export function resolveComposerMode(requested?: WikiRun["mode"], outputTarget?: AgentOutputTarget, lockMode = false): WikiRun["mode"] {
-  if (outputTarget?.kind === "journey-report" || outputTarget?.kind === "photo-memory") return "read";
+  if (outputTarget?.kind === "journey-report" || outputTarget?.kind === "photo-memory" || outputTarget?.kind === "page-revision") return "read";
   if (lockMode && requested) return requested;
   return requested === "validate" ? "validate" : "auto";
 }
@@ -137,8 +146,8 @@ export type LetterRunVersion = {
   createdAt: string;
 };
 
-export function letterRunVersions(runs: WikiRun[], pageId: string): LetterRunVersion[] {
-  return runs.flatMap((run) => {
+export function letterRunVersions(runs: WikiRun[], pageId: string, originalMarkdown?: string): LetterRunVersion[] {
+  const versions = runs.flatMap((run) => {
     const target = run.outputTarget;
     const markdown = run.status === "completed" ? runFinalAnswer(run) : undefined;
     if (target?.kind !== "letter-version" || target.pageId !== pageId || !markdown) return [];
@@ -150,7 +159,24 @@ export function letterRunVersions(runs: WikiRun[], pageId: string): LetterRunVer
       markdown,
       createdAt: run.result?.completedAt || run.updatedAt || run.createdAt,
     }];
-  }).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  });
+  // 用户在对话里纠正并采纳的段落不改原信：在它所基于的那个版本上换掉那几段，另成一个版本。
+  const byId = new Map(versions.map((version) => [version.id, version] as const));
+  const corrections = runs
+    .filter((run) => run.outputTarget?.kind === "page-revision" && run.outputTarget.pageId === pageId && run.result?.revision?.decision === "adopted")
+    .sort((a, b) => (a.result?.revision?.at || "").localeCompare(b.result?.revision?.at || ""));
+  for (const run of corrections) {
+    const target = run.outputTarget as Extract<AgentOutputTarget, { kind: "page-revision" }>;
+    const edits = parseRevisionEdits(run.result?.finalAnswer);
+    const base = target.baseVersionId === undefined || target.baseVersionId === "original" ? originalMarkdown : byId.get(target.baseVersionId)?.markdown;
+    if (!edits || base === undefined) continue;
+    const applied = applyRevisionEdits(base, edits);
+    if (applied.failed.length) continue;
+    const version: LetterRunVersion = { id: run.id, runId: run.id, label: tr("按你的说法修正"), lensName: "", markdown: applied.markdown, createdAt: run.result?.revision?.at || run.updatedAt };
+    byId.set(version.id, version);
+    versions.push(version);
+  }
+  return versions.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export function groupAgentThreads(runs: WikiRun[]): AgentThread[] {
@@ -252,6 +278,7 @@ export function runFinalAnswer(run: WikiRun): string | undefined {
 }
 
 export function visibleAgentAnswer(answer: string, target?: AgentOutputTarget): string {
+  if (target?.kind === "page-revision") return stripRevisionBlock(answer).trim();
   const marker = target?.kind === "photo-memory" ? "<photo-memory>" : target?.kind === "journey-report" ? JOURNEY_REPORT_OUTPUT_START : undefined;
   if (!marker) return answer.trim();
   const endMarker = target?.kind === "photo-memory" ? "</photo-memory>" : JOURNEY_REPORT_OUTPUT_END;

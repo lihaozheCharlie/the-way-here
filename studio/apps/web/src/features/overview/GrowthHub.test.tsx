@@ -415,9 +415,33 @@ describe("the understanding-self page", () => {
     expect(part.getAttribute("aria-pressed")).toBe("true");
     expect(like.getAttribute("aria-pressed")).toBe("false");
     expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatchObject({ detail: { prompt: expect.stringContaining("早年的线"), mode: "write" } });
+    expect(opened[0]).toMatchObject({ detail: { mode: "read", intent: "fix", quote: { kind: "line", title: "早年的线" }, outputTarget: { kind: "page-revision", pageId: "wiki/01 主线/早年的线" } } });
     await click(button("不像", line));
     expect(opened).toHaveLength(2);
+  });
+
+  it("lets the reader talk about one thread with just that thread as background", async () => {
+    await mount();
+    const opened = dom.on("open-context-agent");
+    const line = await openLine("早年的线");
+    await click(button("聊聊这条", line));
+    expect(opened).toHaveLength(1);
+    const { detail } = opened[0] as { detail: any };
+    expect(detail).toMatchObject({ mode: "read", intent: "chat", outputTarget: { kind: "page-revision", pageId: "wiki/01 主线/早年的线", label: "早年的线" }, quote: { kind: "line", title: "早年的线", pageId: "wiki/01 主线/早年的线" } });
+    expect(detail.quote.content).toContain("先把事做完。");
+    expect(detail.quote.content).toContain("先问清楚 再动手");
+    expect(detail.quote.content).not.toContain("后来的线");
+    expect(detail.quote.segments.map((segment: { key: string }) => segment.key)).toEqual(["take", "stage-0", "rule"]);
+  });
+
+  it("carries the thread being read when nothing else is clicked", async () => {
+    await mount();
+    expect(spy.agent?.focus).toBeUndefined();
+    const toc = byClass("insights-toc")[0]!;
+    await click(buttonWith("早年的线", toc));
+    expect(spy.agent?.focus).toMatchObject({ kind: "line", title: "早年的线" });
+    expect(spy.agent?.focus?.content).toContain("先把事做完。");
+    expect(spy.agent?.focus?.content).not.toContain("后来的线");
   });
 
   it("jumps from the table of contents and marks the section that is being read", async () => {

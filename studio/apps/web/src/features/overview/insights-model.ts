@@ -726,6 +726,37 @@ export function insightEvidence(insight: Insight): InsightSource[] {
   return insight.evidenceSources.length ? insight.evidenceSources : insight.sources;
 }
 
+export type InsightQuoteParts = { take: string; stages: Array<{ label: string; text: string }>; rule?: { label: string; text: string; pageId: string } };
+
+/** 卡片上读得到的几块（结论、来龙去脉、做法），给「聊聊」带上。文字取小节原文，改写的原文才和页面对得上；主线自己没有做法时，退到它牵着的线索里的第一条做法。 */
+export function insightQuoteParts(insight: Insight, clues: Insight[] = []): InsightQuoteParts {
+  const take = plainInsightText(insightTake(insight));
+  const filled = filledShape(insight);
+  const stages: Array<{ label: string; text: string }> = [];
+  if (filled) {
+    filled.journey.forEach((block, index) => {
+      const text = plainInsightText(block);
+      if (text) stages.push({ label: filled.journey.length > 1 ? String(index + 1).padStart(2, "0") : tr("来路"), text });
+    });
+  } else {
+    const ownRule = ruleSectionOf(insight);
+    for (const section of insight.sections) {
+      if (section === insight.lead || section === ownRule) continue;
+      if (section.role === "links" || section.role === "evidence" || section.role === "action" || section.role === "verdict") continue;
+      const text = plainInsightText(withoutRelations(section.body).trim());
+      if (text) stages.push({ label: section.heading || tr("来路"), text });
+    }
+  }
+  const ruleLabelFor = (kind: InsightKind) => kind === "line" ? tr("现在的做法") : ruleLabel(kind);
+  const own = insightRule(insight);
+  const fallback = own ? undefined : clues.map((clue) => ({ clue, rule: insightRule(clue) })).find((item) => item.rule);
+  // 主线卡上的做法框始终叫「现在的做法」；取自线索时也照主线的叫法。
+  const rule = own ? { label: ruleLabelFor(insight.kind), text: plainInsightText(own.body), pageId: insight.pageId }
+    : fallback?.rule ? { label: ruleLabelFor(insight.kind), text: plainInsightText(fallback.rule.body), pageId: fallback.clue.pageId }
+      : undefined;
+  return { take, stages, ...(rule?.text ? { rule } : {}) };
+}
+
 /** 页面在链接旁边写的一句话，当作依据条目的说明。 */
 export function sourceNote(insight: Insight, source: InsightSource): string {
   for (const section of insight.sections) {

@@ -24,6 +24,9 @@ export class RunOutputs {
       if (outputTarget.kind === "letter-version") {
         const targetPage = index.get(outputTarget.pageId);
         if (!targetPage || targetPage.category !== "letters") throw new RunRequestError(404, "要保存版本的回信不存在");
+      } else if (outputTarget.kind === "page-revision") {
+        if (mode !== "read") throw new RunRequestError(400, "改写提议的对话必须保持只读，采纳前不写入任何文件");
+        if (!index.get(outputTarget.pageId)) throw new RunRequestError(404, "要改写的页面不存在");
       } else if (outputTarget.kind === "journey-report") {
         if (mode !== "read") throw new RunRequestError(400, "消费旅程对话必须使用只读模式");
         try {

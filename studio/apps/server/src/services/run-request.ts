@@ -16,6 +16,8 @@ export type StartRunInput = {
   sourceContext?: SourceRunContext;
   contextPageId?: string;
   contextTopicId?: string;
+  /** 用户点「聊聊」时在读的那一块；外部输入，由 parseAgentQuote 校验。 */
+  contextQuote?: unknown;
 };
 
 /** A stale tab may still name the library it was opened on. Suggestion jobs keep the frozen run library. */

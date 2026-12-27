@@ -3,7 +3,7 @@ import { isTerminalRunStatus } from "@the-way-here/shared";
 import { TextArea, VoiceInputForTextArea } from "../../shared/form-controls";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { ColumnRefs } from "../../shared/book/paging";
-import type { AgentApprovalDecision, AgentOutputTarget, DeletedAgentConversation, SourceRunContext, VaultInfo, WikiRun } from "@the-way-here/shared";
+import type { AgentApprovalDecision, AgentOutputTarget, AgentQuote, DeletedAgentConversation, SourceRunContext, VaultInfo, WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
 import { ConfirmDeleteDialog } from "../../shared/ConfirmDeleteDialog";
@@ -17,6 +17,9 @@ import { AgentComposerSettings as BookAgentComposerSettings } from "./BookAgentS
 import { AgentAnswer, AgentMarkdown } from "./AgentAnswer";
 import { JOURNEY_WRAP_UP_DISPLAY_PROMPT, JOURNEY_WRAP_UP_PROMPT, agentContextIdentity, attachedContextPrompt, boundAgentThreadForPage, boundAgentThreadForTopic, collaborationModes, contextPrompt, groupAgentThreads, isJourneyWrapUpRun, pendingSubmissionFor, plainPreview, resolveAgentAutoSubmission, resolveComposerMode, resolveRunContext, continuationModelSelection, runCommentary, runDisplayPrompt, runFinalAnswer, shouldSubmitAgentInput, visibleAgentAnswer, type AgentAttachedContext, type AgentAutoSubmission, type AgentContext, type AgentThread, type OpenContextAgentRequest } from "./model";
 import { runActivity } from "./run-activity";
+import { focusQuoteOnPage, quoteChips, quoteFollowUpPrefix, quotePrompt, type AgentIntent } from "./quote";
+import { adoptRevision, keepRevision, undoRevision } from "./revision-actions";
+import { revisionEditsOf, textDiff, type RevisionEdit } from "./revision";
 import { useAgentStream } from "./use-agent-stream";
 import { useI18n, currentLocale, demoLibraryLabel, translate, uiDateLocale } from "../../shared/i18n";
 
@@ -47,6 +50,106 @@ function ModePicker({ mode, onChange }: { mode: ConversationMode; onChange: (mod
 function modelChipLabel(agent: AgentSettingsController): string {
   const model = agent.runtimeId === "codex" ? agent.codexModels.find((entry) => entry.id === agent.model)?.displayName || agent.model : agent.selectedThirdPartyModel.displayName;
   return `${model} · ${reasoningLabel(agent.effort)}`;
+}
+
+/** 「聊聊」时输入框左下的模式：问问题，还是指出哪里不对。 */
+function QuoteIntentPicker({ intent, onChange }: { intent: AgentIntent; onChange: (intent: AgentIntent) => void }) {
+  const { t } = useI18n();
+  const pickerRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) pickerRef.current.open = false;
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, []);
+  return <details ref={pickerRef} className={`agent-mode-picker agent-intent-picker intent-${intent}`} onKeyDown={(event) => { if (event.key === "Escape") { pickerRef.current!.open = false; event.stopPropagation(); } }}>
+    <summary aria-label={t("对话模式：${mode}", { mode: intent === "fix" ? t("纠正观点") : t("聊天模式") })}><Icon name="spark" size={13} /><span>{intent === "fix" ? t("纠正观点") : t("聊天模式")}</span><Icon name="down" size={12} /></summary>
+    <div className="agent-mode-menu" role="group" aria-label={t("选择对话模式")}>
+      <button type="button" className={intent === "chat" ? "is-selected" : ""} aria-pressed={intent === "chat"} onClick={() => { onChange("chat"); pickerRef.current!.open = false; }}><span>{t("聊天模式")}</span>{intent === "chat" && <Icon name="check" size={13} />}</button>
+      <button type="button" className={intent === "fix" ? "is-selected" : ""} aria-pressed={intent === "fix"} onClick={() => { onChange("fix"); pickerRef.current!.open = false; }}><span><b>{t("纠正观点")}</b><small>{t("说出你的看法，Agent 帮你改写")}</small></span>{intent === "fix" && <Icon name="check" size={13} />}</button>
+    </div>
+  </details>;
+}
+
+const PICK_LABEL = { line: "换一句聊", letter: "换一段聊", person: "换一块聊" };
+const PICK_QUESTION = { line: "想聊这条里的哪一句？", letter: "想聊这封信的哪一段？", person: "想聊 TA 的哪一块？" };
+const WIDEN_LABEL = { line: "聊整条", letter: "聊整封信", person: "聊整个人" };
+const WHOLE_LABEL = { line: "整条主线", letter: "整封信", person: "这个人" };
+
+/** 面板顶部的引用框：只带正在读的那一块；可以换一句，也可以放宽到整块。 */
+function QuoteBox({ quote, focusKey, onFocusChange }: { quote: AgentQuote; focusKey?: string; onFocusChange: (key?: string) => void }) {
+  const { t } = useI18n();
+  const [picking, setPicking] = useState(false);
+  useEffect(() => { setPicking(false); }, [quote.pageId, quote.title, quote.content]);
+  const focus = quote.segments.find((segment) => segment.key === focusKey);
+  return <div className="agent-quote" data-quote-kind={quote.kind}>
+    <div className="agent-quote-meta">
+      <span>{t("正在聊 · ${what}", { what: focus ? focus.label : t(WHOLE_LABEL[quote.kind]) })}</span>
+      <span className="agent-quote-tools">
+        {focus ? <button type="button" onClick={() => onFocusChange(undefined)}>{t(WIDEN_LABEL[quote.kind])}</button> : null}
+        {quote.segments.length > 1 ? <button type="button" aria-expanded={picking} onClick={() => setPicking((value) => !value)}>{picking ? t("收起") : t(PICK_LABEL[quote.kind])}</button> : null}
+      </span>
+    </div>
+    <blockquote>{focus ? focus.text : <><b>{quote.title}</b>{quote.excerpt ? <><br />{quote.excerpt}</> : null}</>}</blockquote>
+    {picking ? <div className="agent-quote-picker">
+      <div className="agent-quote-picker-label">{t(PICK_QUESTION[quote.kind])}</div>
+      {quote.segments.map((segment) => <button type="button" key={segment.key} className={segment.key === focusKey ? "is-selected" : ""} onClick={() => { onFocusChange(segment.key); setPicking(false); }}>
+        <b>{segment.label}</b><span>{segment.text}</span>
+      </button>)}
+    </div> : null}
+  </div>;
+}
+
+/** 一轮纠正提议的卡片：原文、改为、理由；采纳之前不改任何内容。 */
+function RevisionCard({ run, edits, onRework, onChanged, onError }: { run: WikiRun; edits: RevisionEdit[]; onRework?: () => void; onChanged: () => void; onError: (message: string) => void }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const decision = run.result?.revision?.decision;
+  const letter = Boolean(run.outputTarget?.kind === "page-revision" && run.outputTarget.baseVersionId);
+  async function act(kind: "adopt" | "keep" | "undo") {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    onError("");
+    try {
+      const result = kind === "adopt" ? await adoptRevision(run) : kind === "keep" ? (await keepRevision(run), { failed: [] }) : await undoRevision(run);
+      if (result.failed.length) { setNotice(t("页面上的原文已经变了，这一段没改成。可以重新聊聊这一句。")); return; }
+      onChanged();
+    } catch (reason: any) {
+      onError(reason?.message || String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className={`agent-revision${decision === "adopted" ? " is-adopted" : decision === "kept" ? " is-kept" : ""}`} data-revision-run={run.id}>
+    {edits.map((edit, index) => {
+      const line = textDiff(edit.original, edit.revised);
+      return <div className="agent-revision-edit" key={index}>
+        <div className="agent-revision-row is-old"><small>{t("原文")}</small><span>{line.prefix}<del>{line.removed}</del>{line.suffix}</span></div>
+        <div className="agent-revision-row is-new"><small>{t("改为")}</small><span>{line.prefix}<ins>{line.added}</ins>{line.suffix}</span></div>
+        {edit.reason ? <p className="agent-revision-why">{edit.reason}</p> : null}
+      </div>;
+    })}
+    <div className="agent-revision-actions">
+      {decision === "adopted" ? <>
+        <span className="agent-revision-done">{t(letter ? "已改好，并存成这封信的新版本，原信保留在「历史版本」里。" : "已改好，页面上这句话已经更新。")}</span>
+        <button type="button" disabled={busy} onClick={() => void act("undo")}>{t("撤销这次修改")}</button>
+      </> : decision === "kept" ? <>
+        <span className="agent-revision-done is-muted">{t("好，原文先保留。我把它标成「存疑」。")}</span>
+        <button type="button" disabled={busy} onClick={() => void act("adopt")}>{t("还是采纳修改")}</button>
+        <button type="button" disabled={busy} onClick={() => void act("undo")}>{t("清除存疑")}</button>
+      </> : <>
+        {decision === "undone" ? <span className="agent-revision-done is-muted">{t("已撤销这次修改。")}</span> : null}
+        <button type="button" className="primary-action" disabled={busy} onClick={() => void act("adopt")}>{t("采纳修改")}</button>
+        <button type="button" disabled={busy} onClick={() => void act("keep")}>{t("保持原样")}</button>
+        {onRework && decision !== "undone" ? <button type="button" disabled={busy} onClick={onRework}>{t("再改改")}</button> : null}
+      </>}
+      {busy ? <span className="agent-revision-status" role="status">{t("正在处理…")}</span> : null}
+      {notice ? <span className="agent-revision-status" role="status">{notice}</span> : null}
+    </div>
+  </div>;
 }
 
 /** 对话里的模型按钮和它的设置面板跟着外观走：默认外观是 main 的对话框，手记是活页纸；读设置、保存是同一份逻辑。 */
@@ -103,6 +206,9 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   const [outputTarget, setOutputTarget] = useState<AgentOutputTarget | undefined>(() => context.defaultOutputTarget);
   const [sourceContext, setSourceContext] = useState<SourceRunContext | undefined>(() => context.defaultSourceContext);
   const [runContextOverride, setRunContextOverride] = useState<AgentContext>();
+  const [quote, setQuote] = useState<AgentQuote>();
+  const [quoteFocus, setQuoteFocus] = useState<string>();
+  const [agentIntent, setAgentIntent] = useState<AgentIntent>("chat");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -125,6 +231,10 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setError("");
     if (request.runId) {
       setAttachedContext(undefined);
+      const target = (runList || []).find((run) => run.id === request.runId);
+      setQuote(target?.contextQuote);
+      setQuoteFocus(target?.contextQuote?.focusKey);
+      setAgentIntent("chat");
       setRunId(request.runId);
       setView("history");
       return;
@@ -137,6 +247,10 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     const autoSubmission = request.view === "history" ? undefined : resolveAgentAutoSubmission(resolvedRequest, context.defaultMode);
     setDraft(request.prompt !== undefined ? autoSubmission?.displayPrompt || request.prompt : "");
     setAttachedContext(request.attachedContext);
+    setQuote(request.quote);
+    setQuoteFocus(request.quote?.focusKey);
+    setAgentIntent(request.intent || "chat");
+    if (request.quote) focusQuoteOnPage(request.quote.pageId, request.quote.focusKey);
     setMode(resolveComposerMode(request.mode || context.defaultMode, requestedOutputTarget, request.lockMode));
     setConversationMode(request.mode === "write" ? "write" : request.mode === "read" ? "read" : "auto");
     setOutputTarget(requestedOutputTarget);
@@ -162,7 +276,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
         setTopicRestore("error");
       });
     }
-  }, [context.defaultMode, context.defaultOutputTarget, context.defaultSourceContext, contextIdentity, drop, park, vault]);
+  }, [context.defaultMode, context.defaultOutputTarget, context.defaultSourceContext, contextIdentity, drop, park, runList, vault]);
 
   useEffect(() => {
     const openDock = (event: Event) => applyRequest((event as CustomEvent<OpenContextAgentRequest>).detail || {});
@@ -189,6 +303,9 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
       setRunId("");
       setAttachedContext(undefined);
       setRunContextOverride(undefined);
+      setQuote(undefined);
+      setQuoteFocus(undefined);
+      setAgentIntent("chat");
       restoredContextRef.current = "";
     }
     previousKnowledgeBaseRef.current = vault?.knowledgeBaseId;
@@ -204,13 +321,18 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     restoredContextRef.current = contextIdentity;
     setDraft("");
     setAttachedContext(undefined);
-    setRunId(initialRunId || boundRunId);
+    const restoredId = initialRunId || boundRunId;
+    const restored = (runList || []).find((item) => item.id === restoredId);
+    setQuote(restored?.contextQuote);
+    setQuoteFocus(restored?.contextQuote?.focusKey);
+    setAgentIntent("chat");
+    setRunId(restoredId);
     setMode(resolveComposerMode(context.defaultMode, context.defaultOutputTarget));
     setConversationMode("auto");
     setOutputTarget(context.defaultOutputTarget);
     setSourceContext(context.defaultSourceContext);
     setRunContextOverride(undefined);
-    setView(initialRunId || boundRunId ? "history" : "compose");
+    setView(restoredId ? "history" : "compose");
     // Restore the bound conversation quietly; only an explicit action opens the dock.
     setError("");
   }, [boundRunId, context.defaultMode, context.defaultOutputTarget, context.defaultSourceContext, contextIdentity, runsLoading]);
@@ -223,6 +345,9 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setView("compose");
     setDraft("");
     setAttachedContext(undefined);
+    setQuote(undefined);
+    setQuoteFocus(undefined);
+    setAgentIntent("chat");
     setMode(resolveComposerMode(context.defaultMode, context.defaultOutputTarget));
     setConversationMode("auto");
     setOutputTarget(context.defaultOutputTarget);
@@ -230,6 +355,20 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setRunContextOverride(undefined);
     setError("");
     drop();
+  }
+
+  function openRun(id: string) {
+    const target = (runList || []).find((item) => item.id === id);
+    setQuote(target?.contextQuote);
+    setQuoteFocus(target?.contextQuote?.focusKey);
+    setAgentIntent("chat");
+    setRunId(id);
+  }
+
+  function changeQuoteFocus(key?: string) {
+    setQuoteFocus(key);
+    const shown = quote ?? (runId ? selectedRun?.contextQuote : undefined);
+    if (shown) focusQuoteOnPage(shown.pageId, key);
   }
 
   function showHistory(returnToRunId = "") {
@@ -256,7 +395,7 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setRunListRevision((value) => value + 1);
   }
 
-  async function startRun(requestText: string, requestedMode = mode, requestedOutputTarget = outputTarget, displayPrompt = requestText, requestedSourceContext = sourceContext, requestedContext = runContextOverride, framing: "conversation" | "task" = "conversation") {
+  async function startRun(requestText: string, requestedMode = mode, requestedOutputTarget = outputTarget, displayPrompt = requestText, requestedSourceContext = sourceContext, requestedContext = runContextOverride, framing: "conversation" | "task" = "conversation", quoted?: { quote: AgentQuote; focusKey?: string; intent: AgentIntent }) {
     const request = requestText.trim();
     if (requestedMode !== "validate" && !request) {
       setError(tr("先写下你想从哪里开始。"));
@@ -267,24 +406,29 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     setSubmitting(true);
     setError("");
     try {
-      const selection = requestedMode === "validate" ? undefined : await agent.save();
-      const normalizedRequest = requestedMode === "validate" ? request || tr("运行当前知识库的质量检查。") : request;
-      const runContext = resolveRunContext(context, requestedContext, attachedContext);
+      const effectiveMode = quoted ? "read" : requestedMode;
+      const selection = effectiveMode === "validate" ? undefined : await agent.save();
+      const normalizedRequest = effectiveMode === "validate" ? request || tr("运行当前知识库的质量检查。") : request;
+      const runContext: AgentContext = quoted
+        ? { scope: quoted.quote.crumb.split(" › ")[0] || tr("已有理解"), title: quoted.quote.title, pageId: quoted.quote.pageId, summary: quoted.quote.excerpt, suggestions: [], defaultMode: "read" }
+        : resolveRunContext(context, requestedContext, attachedContext);
+      const prompt = quoted ? quotePrompt(quoted.quote, quoted.focusKey, quoted.intent, normalizedRequest) : conversationMode === "chat" ? normalizedRequest : contextPrompt(runContext, attachedContext ? attachedContextPrompt(attachedContext, normalizedRequest, framing) : normalizedRequest);
       const run = await api<WikiRun>("/api/runs", {
         method: "POST",
         body: JSON.stringify({
-          mode: requestedMode === "auto" && conversationMode !== "auto" ? conversationMode === "chat" ? "read" : conversationMode : requestedMode,
-          chatOnly: requestedMode === "auto" && conversationMode === "chat",
-          prompt: requestedMode === "validate" ? normalizedRequest : conversationMode === "chat" ? normalizedRequest : contextPrompt(runContext, attachedContext ? attachedContextPrompt(attachedContext, normalizedRequest, framing) : normalizedRequest),
+          mode: effectiveMode === "auto" && conversationMode !== "auto" ? conversationMode === "chat" ? "read" : conversationMode : effectiveMode,
+          chatOnly: !quoted && effectiveMode === "auto" && conversationMode === "chat",
+          prompt: effectiveMode === "validate" ? normalizedRequest : prompt,
           displayPrompt: displayPrompt.trim() || normalizedRequest,
           runtimeId: selection?.runtimeId,
           model: selection?.model,
           effort: selection?.effort,
-          title: requestedMode === "validate" ? tr("知识健康检查") : tr("处理：${runContext.title}", { "runContext.title": runContext.title }),
-          sourceModule: requestedMode === "validate" ? tr("系统检查") : runContext.scope.split(" · ")[0],
-          outputTarget: requestedOutputTarget,
-          sourceContext: requestedSourceContext,
-          contextPageId: runContext.pageId,
+          title: effectiveMode === "validate" ? tr("知识健康检查") : tr("处理：${runContext.title}", { "runContext.title": runContext.title }),
+          sourceModule: effectiveMode === "validate" ? tr("系统检查") : runContext.scope.split(" · ")[0],
+          outputTarget: quoted ? (requestedOutputTarget || { kind: "page-revision", pageId: quoted.quote.pageId, label: quoted.quote.title }) : requestedOutputTarget,
+          sourceContext: quoted ? undefined : requestedSourceContext,
+          contextPageId: quoted?.quote.pageId || runContext.pageId,
+          contextQuote: quoted?.quote,
           contextTopicId: attachedContext?.topicId,
           knowledgeBaseId: vault?.knowledgeBaseId,
         }),
@@ -302,6 +446,16 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     }
   }
 
+  async function sendQuoteChip(chip: string) {
+    if (!quote) return;
+    if (agentIntent === "fix") {
+      setDraft(chip);
+      textareaRef.current?.focus();
+      return;
+    }
+    await startRun(chip, "read", outputTarget, chip, sourceContext, runContextOverride, "conversation", { quote, focusKey: quoteFocus, intent: agentIntent });
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     // The composer shows a pending task's short label; sending it untouched must submit the task itself, not the label.
@@ -311,22 +465,29 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
       await startRun(pending.prompt, pending.mode, pending.outputTarget, pending.displayPrompt, pending.sourceContext, pending.contextOverride, "task");
       return;
     }
+    if (quote) {
+      await startRun(draft, "read", outputTarget, draft, sourceContext, runContextOverride, "conversation", { quote, focusKey: quoteFocus, intent: agentIntent });
+      return;
+    }
     await startRun(draft);
   }
 
   const selectedRun = runList?.find((candidate) => candidate.id === runId);
   const { t, locale } = useI18n();
   const [appearance] = useAppearance();
-  const panelTitle = !runId && view === "history" ? t("聊过的事") : t("一起往下想");
+  const activeQuote = quote ?? (runId ? selectedRun?.contextQuote : undefined);
+  const historyList = !runId && view === "history";
+  const panelTitle = historyList ? t("聊过的事") : t("一起往下想");
   const conversationTitle = attachedContext?.title || (selectedRun?.contextTopicId ? runList?.filter((item) => item.contextTopicId === selectedRun.contextTopicId).at(-1)?.title.replace(/^处理：/, "") : undefined);
-  const lookingAt = !runId && view === "history" ? panelTitle : conversationTitle || context.scope;
+  const lookingAt = historyList ? panelTitle : conversationTitle || context.scope;
   const closeDock = () => embedded ? startNewQuestion() : new URLSearchParams(window.location.search).has("detached") ? window.close() : window.dispatchEvent(new Event("hide-inspector"));
   const submitDisabled = submitting || (mode !== "validate" && !draft.trim()) || vaultLoading || (mode !== "validate" && agent.loading) || !vault?.agentAvailable;
   const offline = !vaultLoading && !vault?.agentAvailable;
   // 手记在没连上 AI 时开头就说清楚并给一条路，不问「想从哪里开始？」，输入框也不请人打字；默认外观照 main 的来。
   const offlineReadOnly = appearance === "book" && offline;
   const offlineHero = offlineReadOnly && !attachedContext && mode !== "validate" && !outputTarget;
-  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" readOnly={offlineReadOnly} value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : offlineReadOnly ? t("连上 AI 助手后，就能在这里说话") : t("想从哪里开始？")} rows={1} />;
+  const quotePlaceholder = agentIntent === "fix" ? t("哪里不对？按你的话说就行") : t("问问这里，比如：它是怎么得出的？");
+  const promptInput = mode === "validate" ? <span>{t("运行标签、链接与结构检查")}</span> : <TextArea voice={false} ref={textareaRef} id={`context-prompt-${context.pageId || context.scope}`} name="context-prompt" autoComplete="off" readOnly={offlineReadOnly} value={draft} onChange={(event) => { setDraft(event.target.value); if (error) setError(""); }} onKeyDown={submitAgentFormOnEnter} placeholder={quote ? quotePlaceholder : attachedContext ? composePlaceholder || t("我已经带上了这页的上下文，说说你想聊、补充或整理什么") : offlineReadOnly ? t("连上 AI 助手后，就能在这里说话") : t("想从哪里开始？")} rows={1} />;
   const sendButton = <button type="submit" className="context-agent-send" disabled={submitDisabled} aria-label={submitting ? t("正在开始") : t(collaborationModes[mode].action)} title={submitting ? t("正在开始…") : t(collaborationModes[mode].action)}><Icon name="up" size={16} /></button>;
 
   return <>
@@ -334,9 +495,11 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
       <aside className={`context-agent-panel${embedded ? " is-embedded" : ""}`} data-run-id={runId} role="complementary" aria-labelledby="context-agent-title">
         <header className="context-agent-header">
           <div className="context-agent-title">
-            {!runId && view === "history" ? <button type="button" className="context-agent-icon-button" aria-label={t("返回对话")} onClick={leaveHistory}><Icon name="back" size={17} /></button> : <span className="context-agent-spark"><Icon name="spark" size={14} /></span>}
-            <h2 id="context-agent-title">{companionName ?? panelTitle}</h2>
-            {companionName ? <small className="context-agent-looking">{t("正在看：${title}", { title: lookingAt })}</small> : null}
+            {historyList ? <button type="button" className="context-agent-icon-button" aria-label={t("返回对话")} onClick={leaveHistory}><Icon name="back" size={17} /></button> : <span className="context-agent-spark"><Icon name="spark" size={14} /></span>}
+            <div className="context-agent-title-copy">
+              <h2 id="context-agent-title">{companionName ?? panelTitle}</h2>
+              {companionName ? <small className="context-agent-looking">{t("正在看：${title}", { title: lookingAt })}</small> : activeQuote && !historyList ? <small className="context-agent-crumb">{activeQuote.crumb}</small> : null}
+            </div>
           </div>
           <div className="context-agent-header-actions">
             {(runId || view === "compose") && <button type="button" className="context-agent-icon-button" aria-label={t("聊过的事，${count} 个话题", { count: threads.length })} title={t("聊过的事")} onClick={() => showHistory(runId)}><Icon name="history" size={17} /></button>}
@@ -344,23 +507,30 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
             {!embedded && <button type="button" className="context-agent-icon-button" title={t("收起对话 · Esc")} aria-label={t("关闭对话窗口")} onClick={closeDock}><Icon name="close" size={17} /></button>}
           </div>
         </header>
-        {topicRestore === "loading" ? <Loading label={tr("正在找回这个话题的聊天记录")} /> : topicRestore === "error" ? <p role="alert">{error ? tr(error) : ""}{tr("。请关闭后重新打开这个话题。")}</p> : runId ? <ContextualRunPanel agent={agent} runId={runId} revision={revision} runList={runList || []} onRunId={setRunId} onNew={startNewQuestion} onClose={closeDock} replyPlaceholder={composePlaceholder} topicTitle={conversationTitle} paged={paged} lined={embedded} /> : view === "history" ? <AgentHistory threads={threads} loading={runsLoading} error={runsError} knowledgeBaseName={vault?.name ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : undefined} onOpen={setRunId} onNew={startNewQuestion} onDelete={deleteConversation} /> : <form className="context-agent-compose" onSubmit={submit}>
+        {activeQuote && !historyList ? <QuoteBox quote={activeQuote} focusKey={quoteFocus} onFocusChange={changeQuoteFocus} /> : null}
+        {topicRestore === "loading" ? <Loading label={tr("正在找回这个话题的聊天记录")} /> : topicRestore === "error" ? <p role="alert">{error ? tr(error) : ""}{tr("。请关闭后重新打开这个话题。")}</p> : runId ? <ContextualRunPanel agent={agent} runId={runId} revision={revision} runList={runList || []} onRunId={setRunId} onNew={startNewQuestion} onClose={closeDock} replyPlaceholder={composePlaceholder} topicTitle={conversationTitle} paged={paged} lined={embedded} quote={activeQuote} intent={agentIntent} onIntentChange={setAgentIntent} quoteFocus={quoteFocus} /> : view === "history" ? <AgentHistory threads={threads} loading={runsLoading} error={runsError} knowledgeBaseName={vault?.name ? demoLibraryLabel(vault.knowledgeBaseId, locale, vault.name) : undefined} onOpen={openRun} onNew={startNewQuestion} onDelete={deleteConversation} /> : <form className="context-agent-compose" onSubmit={submit}>
           <div className={`context-agent-compose-body${draft ? " has-draft" : ""}`}>
             {outputTarget?.kind === "letter-version" && <div className="context-output-target"><Icon name="library" size={15} /><div><b>{tr("将保留为「${label}」", { label: outputTarget.label })}</b><span>{tr("完成后会成为这封回信的最新版本，原始回信仍可随时切换查看。")}</span></div></div>}
             {(outputTarget?.kind === "journey-report" || outputTarget?.kind === "photo-memory") && <div className="context-output-target is-journey"><Icon name="receipt" size={15} /><div><b>{tr("只更新「${label}」", { label: outputTarget.label })}</b><span>{tr("会查阅已有 Wiki 帮你理解线索，但这段对话不会构建或修改 Wiki。")}</span></div></div>}
             {attachedContext && <><div className="agent-topic-strip"><span title={attachedContext.title}>{attachedContext.title}</span><button type="button" className="agent-wiki-build-button is-few" aria-disabled="true" title={tr("再聊几轮，我就能把它整理成理解")}>{tr("构建 Wiki")}</button></div><div className="agent-topic-opener"><b>{attachedContext.title}</b><p>{tr("不用急着给答案，想到哪说到哪。")}</p></div></>}
-            {!attachedContext && mode !== "validate" && !outputTarget && <div className="agent-new-topic">
+            {quote ? <div className="agent-quote-opener">
+              {agentIntent === "fix" ? <><b>{tr("哪里不对？")}</b><p>{tr("按你的话说就行。我会改写成一句话给你确认，不会直接改。")}</p></> : <><b>{tr("想聊这里的哪一点？")}</b><p>{tr("点下面的问题，或者直接说你的想法。")}</p></>}
+            </div> : null}
+            {!attachedContext && !quote && mode !== "validate" && !outputTarget && <div className="agent-new-topic">
               <span className="context-agent-spark"><Icon name="spark" size={20} /></span>
               {offlineHero ? <><h3>{t("还没连上 AI 助手")}</h3><button type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-preferences", { detail: "ai" }))}>{t("去配置")}</button></> : <><h3>{tr("想从哪里开始？")}</h3><p>{tr("说说你现在最想说的，不用组织语言。也可以从我留意到的话题接着聊。")}</p></>}
             </div>}
             {mode === "validate" ? <div className="context-validate-summary"><span className="context-agent-empty-glyph"><Icon name="check" size={20} /></span><b>{tr("检查当前知识库")}</b><p>{tr("运行既有标签、链接与结构检查，不生成新的知识内容。")}</p></div> : null}
           </div>
           <div className="context-agent-composer">
+            {quote ? <div className="agent-follow-up-chips agent-quote-chips" aria-label={tr("想聊哪一点")}>
+              {quoteChips(quote, quoteFocus, agentIntent).map((chip) => <button key={chip} type="button" disabled={submitting || (agentIntent === "chat" && !!draft.trim()) || !vault?.agentAvailable} onClick={() => void sendQuoteChip(chip)}>{chip}</button>)}
+            </div> : null}
             <div className={`text-field-shell context-composer-shell agent-composer-stacked${mode === "validate" ? " validate" : ""}`}>
               {embedded ? <div className="agent-composer-line">{promptInput}{sendButton}</div> : promptInput}
-              <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{mode !== "validate" && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right">{mode !== "validate" && <AppearanceAgentComposerSettings id={`context-ai-${context.pageId || context.scope}`} agent={agent} label={modelChipLabel(agent)} />}{mode !== "validate" && <VoiceInputForTextArea textareaRef={textareaRef} />}{embedded ? null : sendButton}</div></div>
+              <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{mode !== "validate" && (quote ? <QuoteIntentPicker intent={agentIntent} onChange={setAgentIntent} /> : <ModePicker mode={conversationMode} onChange={setConversationMode} />)}</div><div className="agent-composer-toolbar-right">{mode !== "validate" && <AppearanceAgentComposerSettings id={`context-ai-${context.pageId || context.scope}`} agent={agent} label={modelChipLabel(agent)} />}{mode !== "validate" && <VoiceInputForTextArea textareaRef={textareaRef} />}{embedded ? null : sendButton}</div></div>
             </div>
-            {(mode !== "auto" || outputTarget?.kind === "photo-memory" || outputTarget?.kind === "journey-report") && <p className="context-agent-boundary">{outputTarget?.kind === "photo-memory" ? t("只保存对话或故事草稿；回到讲故事后收进理解") : outputTarget?.kind === "journey-report" ? t("Wiki 仅检索；本轮只更新消费旅程报告") : t(collaborationModes[mode].boundary)}</p>}
+            {quote ? <p className="context-agent-boundary">{agentIntent === "fix" ? t("Agent 只会提出改法，你点「采纳」才会改写页面。") : t("对话只在你的空间里，不会改动任何内容。")}</p> : (mode !== "auto" || outputTarget?.kind === "photo-memory" || outputTarget?.kind === "journey-report") && <p className="context-agent-boundary">{outputTarget?.kind === "photo-memory" ? t("只保存对话或故事草稿；回到讲故事后收进理解") : outputTarget?.kind === "journey-report" ? t("Wiki 仅检索；本轮只更新消费旅程报告") : t(collaborationModes[mode].boundary)}</p>}
             {error && <p className="context-agent-error" role="alert">{tr(error)}</p>}
             {offline && !offlineHero && <p className="context-agent-offline">{t("暂时无法开始对话；请在偏好设置中连接 AI 助手。")}</p>}
           </div>
@@ -400,12 +570,17 @@ function ThreadColumns({ paged, children }: { paged?: PagedThread; children: Rea
   return root && cols ? <div className="pgs tk" ref={root}><div className="cols" ref={cols}>{children}</div></div> : <>{children}</>;
 }
 
-export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, onNew, onClose, topicTitle, replyPlaceholder, paged, lined }: {
+export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, onNew, onClose, topicTitle, replyPlaceholder, paged, lined, quote, intent, onIntentChange, quoteFocus }: {
   topicTitle?: string; replyPlaceholder?: string; agent: AgentSettingsController; runId: string; revision: number; runList: WikiRun[]; onRunId: (id: string) => void; onNew: () => void; onClose: () => void;
   /** 对话分栏翻页，翻页由页面自己管。 */
   paged?: PagedThread;
   /** 写话的一行坐在横线上，「发出去」在横线右端；模式、模型、麦克风挪到横线下面。 */
   lined?: boolean;
+  /** 这段对话带着的一块内容；有它时才能换一句聚焦、在聊与纠正之间切换。 */
+  quote?: AgentQuote;
+  intent?: AgentIntent;
+  onIntentChange?: (intent: AgentIntent) => void;
+  quoteFocus?: string;
 }) {
   const [actionRevision, setActionRevision] = useState(0);
   const { data: run, loading, error } = useApi<WikiRun>(`/api/runs/${runId}`, revision + actionRevision);
@@ -468,8 +643,11 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
   const hasFailed = activeRun.status === "failed" || activeRun.status === "interrupted";
   const isJourneyConversation = activeRun.outputTarget?.kind === "journey-report" || activeRun.sourceContext?.flow === "dialogue";
   const isPhotoConversation = activeRun.outputTarget?.kind === "photo-memory";
+  const isRevisionConversation = activeRun.outputTarget?.kind === "page-revision";
   const legacyJourneyConversation = isJourneyConversation && activeRun.outputTarget?.kind !== "journey-report" && !isPhotoConversation;
   const journeyWrappedUp = isJourneyWrapUpRun(activeRun);
+  const activeQuote = quote ?? activeRun.contextQuote;
+  const activeIntent = intent || "chat";
   const draft = stream.draft;
   const visibleDraft = draft ? visibleAgentAnswer(draft.text, activeRun.outputTarget) : "";
   const storedThreadRuns = activeRun.runtimeSessionId ? runList.filter((candidate) => candidate.runtimeSessionId === activeRun.runtimeSessionId && candidate.runtimeId === activeRun.runtimeId) : [];
@@ -540,7 +718,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
         }) });
         onRunId(next.id);
       }
-      if (clearDraft) setReply(current => current === requestText ? "" : current);
+      if (clearDraft) setReply(current => current === requestText || current === displayPrompt ? "" : current);
     } catch (reason: any) {
       setActionError(reason.message);
     } finally {
@@ -550,6 +728,12 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
 
   async function followUp(event: React.FormEvent) {
     event.preventDefault();
+    if (activeQuote) {
+      const text = reply.trim();
+      if (!text) return;
+      await sendFollowUp(`${quoteFollowUpPrefix(activeQuote, quoteFocus, activeIntent)}\n\n${text}`, text);
+      return;
+    }
     await sendFollowUp(reply);
   }
 
@@ -579,11 +763,11 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
     }
   }
 
-  const replyInput = <TextArea voice={false} ref={replyTextareaRef} id={`context-run-reply-${run.id}`} name="context-run-reply" autoComplete="off" value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={submitAgentFormOnEnter} placeholder={activeRun.status === "validating" ? tr("检查完成后即可继续聊聊…") : active && legacyJourneyConversation ? tr("本轮结束后即可按新流程继续…") : active ? tr("补充说明，按 Enter 发送…") : isJourneyConversation ? tr("补充人物、动机、当时的感受，或告诉我哪里需要修正…") : replyPlaceholder || tr("接着说，或者提出新的要求")} rows={1} disabled={active && legacyJourneyConversation} />;
+  const replyInput = <TextArea voice={false} ref={replyTextareaRef} id={`context-run-reply-${run.id}`} name="context-run-reply" autoComplete="off" value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={submitAgentFormOnEnter} placeholder={activeRun.status === "validating" ? tr("检查完成后即可继续聊聊…") : active && legacyJourneyConversation ? tr("本轮结束后即可按新流程继续…") : active ? tr("补充说明，按 Enter 发送…") : isJourneyConversation ? tr("补充人物、动机、当时的感受，或告诉我哪里需要修正…") : activeQuote ? (activeIntent === "fix" ? tr("哪里不对？按你的话说就行") : tr("接着问这里，或者说说你的想法…")) : replyPlaceholder || tr("接着说，或者提出新的要求")} rows={1} disabled={active && legacyJourneyConversation} />;
   const replyAction = active ? <button type="button" className="context-agent-send is-stop" onClick={interrupt} disabled={stopping || activeRun.status === "validating"} aria-label={stopping ? tr("正在停止") : tr("停止任务")} title={stopping ? tr("正在停止…") : activeRun.status === "validating" ? tr("正在检查，暂时无法停止") : tr("停止任务")} aria-busy={stopping}><Icon name="stop" size={16} /></button>
     : <button type="submit" className="context-agent-send" disabled={sending || agent.loading || agent.saving || !reply.trim()} aria-label={sending ? tr("正在发送") : tr("继续聊聊")} title={sending ? tr("正在发送…") : tr("继续聊聊")}><Icon name="up" size={16} /></button>;
 
-  const topicStrip = activeRun.mode !== "validate" && !isJourneyConversation && <div className="agent-topic-strip"><span title={topicTitle || activeRun.title}>{topicTitle || tr("自由聊聊")}</span>{!isJourneyConversation && <button type="button" className={`agent-wiki-build-button${buildInProgress ? " is-building" : showBuildDone ? " is-done" : " is-ready"}`} aria-disabled={buildInProgress || (active && !showBuildDone)} aria-label={tr("将对话收入 Wiki")} onClick={() => { if (showBuildDone) { const completed = builds.find(item => item.status === "completed"); if (completed) onRunId(completed.id); } else if (!buildInProgress && !active) buildWindow.show(); }}><svg className="agent-wiki-build-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg><span className="agent-build-label">{buildInProgress ? tr("构建中…") : showBuildDone ? tr("已整理") : tr("构建 Wiki")}</span><span className="agent-wiki-build-spinner" aria-hidden="true" /><Icon name="check" size={16} /><span className={`agent-wiki-build-dot${threadRuns.length === 3 && !active ? " is-highlighted" : ""}`} aria-hidden="true" /><span className="agent-wiki-build-tooltip" role="tooltip">{buildTooltip}</span></button>}</div>;
+  const topicStrip = activeRun.mode !== "validate" && !isJourneyConversation && !isRevisionConversation && <div className="agent-topic-strip"><span title={topicTitle || activeRun.title}>{topicTitle || tr("自由聊聊")}</span>{!isJourneyConversation && <button type="button" className={`agent-wiki-build-button${buildInProgress ? " is-building" : showBuildDone ? " is-done" : " is-ready"}`} aria-disabled={buildInProgress || (active && !showBuildDone)} aria-label={tr("将对话收入 Wiki")} onClick={() => { if (showBuildDone) { const completed = builds.find(item => item.status === "completed"); if (completed) onRunId(completed.id); } else if (!buildInProgress && !active) buildWindow.show(); }}><svg className="agent-wiki-build-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg><span className="agent-build-label">{buildInProgress ? tr("构建中…") : showBuildDone ? tr("已整理") : tr("构建 Wiki")}</span><span className="agent-wiki-build-spinner" aria-hidden="true" /><Icon name="check" size={16} /><span className={`agent-wiki-build-dot${threadRuns.length === 3 && !active ? " is-highlighted" : ""}`} aria-hidden="true" /><span className="agent-wiki-build-tooltip" role="tooltip">{buildTooltip}</span></button>}</div>;
   return <div className="context-run" data-active={active}>
     {paged ? null : topicStrip}
     <div ref={statusRef} tabIndex={-1} className="context-run-body" onScroll={(event) => { const body = event.currentTarget; followStreamRef.current = body.scrollHeight - body.scrollTop - body.clientHeight < 80; setShowLatest(!followStreamRef.current); }}>
@@ -596,6 +780,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
       const answer = finalAnswer || (threadRun.status === "interrupted" ? visibleAgentAnswer(threadRun.liveDraft?.text || (threadRun.id === activeRun.id ? draft?.text : "") || "", threadRun.outputTarget) : undefined);
       const isCurrent = threadRun.id === activeRun.id;
       const inProgress = isCurrent && active;
+      const edits = inProgress ? undefined : revisionEditsOf(threadRun);
       const commentary = runCommentary(threadRun, finalAnswer);
       const progress = inProgress ? runActivity(threadRun, { replying: !!visibleDraft, final: !!answer || stream.final, stopping }) : undefined;
       const notes = commentary.length > 0 && <div className="context-run-commentary">{commentary.map(({ id, text }) => <div key={id}><AgentMarkdown text={text} /></div>)}</div>;
@@ -608,10 +793,11 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
         </details>)}
         {answer ? <AgentAnswer answer={answer} run={threadRun} revision={revision} inlineEvidence actions={<>
           <button type="button" onClick={() => { void navigator.clipboard.writeText(answer).catch(() => setActionError(tr("无法复制回答"))); }}>{tr("复制")}</button>
-          {isCurrent && !active && !isJourneyConversation && <button type="button" disabled={sending} onClick={() => void sendFollowUp(threadRun.prompt, runDisplayPrompt(threadRun), false)}>{tr("重新生成")}</button>}
+          {isCurrent && !active && !isJourneyConversation && !edits && <button type="button" disabled={sending} onClick={() => void sendFollowUp(threadRun.prompt, runDisplayPrompt(threadRun), false)}>{tr("重新生成")}</button>}
           <time>{new Date(threadRun.createdAt).toLocaleString(uiDateLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
         </>} /> : inProgress ? visibleDraft && <AgentAnswer answer={visibleDraft} run={threadRun} revision={revision} inlineEvidence streaming />
-          : threadRun.status === "interrupted" ? null : <div className="context-run-missing"><b>{threadRun.error ? tr("这次没有顺利完成") : tr("这轮没有留下可读回答")}</b><p>{threadRun.error ? tr(threadRun.error) : tr("可以在下方继续聊，或者把范围说得更具体一些。")}</p></div>}
+          : threadRun.status === "interrupted" ? null : edits ? null : <div className="context-run-missing"><b>{threadRun.error ? tr("这次没有顺利完成") : tr("这轮没有留下可读回答")}</b><p>{threadRun.error ? tr(threadRun.error) : tr("可以在下方继续聊，或者把范围说得更具体一些。")}</p></div>}
+        {edits ? <RevisionCard run={threadRun} edits={edits} onRework={isCurrent ? () => { setReply(tr("再调整一下：")); replyTextareaRef.current?.focus(); } : undefined} onChanged={() => { setActionRevision((value) => value + 1); if (isCurrent) setReply(""); }} onError={setActionError} /> : null}
         {progress && <>
           <div className="context-run-progress" role="status">
             <span className={threadRun.status === "waiting-approval" ? "" : "context-run-progress-icon"}><Icon name={progress.icon} size={16} /></span>
@@ -640,6 +826,12 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
     {!active && !hasFailed && !isJourneyConversation && activeRun.contextTopicId && runFinalAnswer(activeRun) && <div className="agent-follow-up-chips" aria-label={tr("继续聊聊")}>
       {["从最近一次说起", "我想再补一个细节"].map(prompt => <button key={prompt} type="button" disabled={sending || !!reply.trim()} onClick={() => { setReply(tr(prompt)); replyTextareaRef.current?.focus(); }}>{tr(prompt)}</button>)}
     </div>}
+    {activeQuote && !active && !hasFailed && !isJourneyConversation && !journeyWrappedUp ? <div className="agent-follow-up-chips agent-quote-chips" aria-label={tr("接着聊这里")}>
+      {quoteChips(activeQuote, quoteFocus, activeIntent).map((chip) => <button key={chip} type="button" disabled={sending || (activeIntent === "chat" && !!reply.trim())} onClick={() => {
+        if (activeIntent === "fix") { setReply(chip); replyTextareaRef.current?.focus(); return; }
+        void sendFollowUp(`${quoteFollowUpPrefix(activeQuote, quoteFocus, activeIntent)}\n\n${chip}`, chip);
+      }}>{chip}</button>)}
+    </div> : null}
     {showLatest && <button type="button" className="agent-to-latest" onClick={() => { const body = statusRef.current; if (body) body.scrollTop = body.scrollHeight; followStreamRef.current = true; setShowLatest(false); }}>{tr("回到最新")}</button>}
     {buildNotice && <div className="agent-build-toast" role="status"><span>{buildNotice}</span>{submittedResult && isTerminalRunStatus(submittedResult.status) && <button type="button" onClick={() => onRunId(submittedResult.id)}>{tr("查看改动")}</button>}<button type="button" aria-label={tr("关闭通知")} onClick={() => setBuildNotice("")}><Icon name="close" size={13} /></button></div>}
     {activeRun.mode !== "validate" && journeyWrappedUp && !active && !continuingAfterWrapUp ? <section className="context-journey-complete" aria-live="polite">
@@ -650,8 +842,9 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
       <label className="sr-only" htmlFor={`context-run-reply-${run.id}`}>{active ? tr("再补充一句") : tr("沿着这件事继续聊")}</label>
       <div className="text-field-shell context-composer-shell agent-composer-stacked">
         {lined ? <div className="agent-composer-line">{replyInput}{replyAction}</div> : replyInput}
-        <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{!isJourneyConversation && <ModePicker mode={conversationMode} onChange={setConversationMode} />}</div><div className="agent-composer-toolbar-right"><AppearanceAgentComposerSettings id={`context-reply-ai-${run.id}`} agent={agent} runtimeId={activeRun.runtimeId} label={modelChipLabel(agent)} />{!(active && legacyJourneyConversation) && <VoiceInputForTextArea textareaRef={replyTextareaRef} />}{lined ? null : replyAction}</div></div>
+        <div className="agent-composer-toolbar"><div className="agent-composer-toolbar-left">{!isJourneyConversation && (activeQuote ? <QuoteIntentPicker intent={activeIntent} onChange={(next) => onIntentChange?.(next)} /> : <ModePicker mode={conversationMode} onChange={setConversationMode} />)}</div><div className="agent-composer-toolbar-right"><AppearanceAgentComposerSettings id={`context-reply-ai-${run.id}`} agent={agent} runtimeId={activeRun.runtimeId} label={modelChipLabel(agent)} />{!(active && legacyJourneyConversation) && <VoiceInputForTextArea textareaRef={replyTextareaRef} />}{lined ? null : replyAction}</div></div>
       </div>
+      {activeQuote && !isJourneyConversation ? <p className="context-agent-boundary">{activeIntent === "fix" ? tr("Agent 只会提出改法，你点「采纳」才会改写页面。") : tr("对话只在你的空间里，不会改动任何内容。")}</p> : null}
     </form>}
     {buildWindow.open && <button type="button" className="agent-build-scrim" aria-label={tr("关闭弹窗")} tabIndex={-1} onClick={buildWindow.hide} />}
     <dialog ref={buildDialogRef} className="agent-build-dialog" aria-labelledby="agent-build-dialog-title" onCancel={event => { event.preventDefault(); buildWindow.hide(); }}><div className="agent-build-dialog-heading"><Icon name="library" size={20} /><button type="button" aria-label={tr("关闭弹窗")} onClick={() => buildWindow.hide()}><Icon name="close" size={17} /></button></div><h2 id="agent-build-dialog-title">{tr("将对话收入 Wiki")}</h2><p>{tr("将这段对话中你亲自讲述的内容收入 Wiki，并更新有充分依据的页面。Agent 的建议不会当作你的经历写入。")}</p><div className="agent-build-dialog-scope"><b>{tr("本次整理范围")}</b><span>{tr("当前对话 ·") + " "}{threadRuns.length} {tr("轮")}</span><span>{tr("知识库 ·") + " "}{activeRun.knowledgeBaseId}</span></div><footer><button type="button" onClick={() => buildWindow.hide()}>{tr("继续聊天")}</button><button type="button" className="primary-action" onClick={() => void startBackgroundBuild()}>{tr("开始后台构建")}</button></footer></dialog>
