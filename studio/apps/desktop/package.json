@@ -1,6 +1,6 @@
 {
   "name": "@the-way-here/desktop",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "private": true,
   "productName": "The Way Here",
   "type": "module",
