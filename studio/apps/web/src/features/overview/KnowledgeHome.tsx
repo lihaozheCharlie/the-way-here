@@ -10,13 +10,12 @@ import { companionshipDays } from "./companionship";
 import {
   OVERVIEW_DENSITIES,
   OVERVIEW_DIMENSIONS,
-  overviewDensityCounts,
   selectOverview,
   type OverviewDensity,
   type OverviewDimensionFilter,
 } from "./overview-filter";
 import { layoutOverview, overviewBubbleLines, OVERVIEW_HEIGHT, OVERVIEW_WIDTH, type OverviewLayout } from "./overview-layout";
-import { OverviewSheet, type MapGroup, type SheetEntry, type SheetFeedback } from "./OverviewSheet";
+import { OverviewSheet, type SheetEntry, type SheetFeedback } from "./OverviewSheet";
 
 const KIND_LABEL: Record<OverviewItem["kind"], string> = {
   line: "主线", event: "经历", cycle: "反复循环", system: "现实系统", model: "思维模型", people: "人与关系", ask: "我拿不准",
@@ -24,12 +23,6 @@ const KIND_LABEL: Record<OverviewItem["kind"], string> = {
 const DIMENSION_LABEL: Record<OverviewDimension, string> = {
   line: "主线与经历", cycle: "反复出现", system: "现实系统", model: "想法与做法", people: "身边的人", ask: "我拿不准",
 };
-
-function MapIcon({ size = 15 }: { size?: number }) {
-  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2Z" /><path d="M9 4v14M15 6v14" />
-  </svg>;
-}
 
 function englishShortLabel(title: string): string {
   let value = title.trim();
@@ -79,27 +72,22 @@ export function KnowledgeHome({ revision }: { revision: number }) {
   const { data: dreams } = useApi<{ knowledgeBaseId: string; collection: DreamCollection }>(vault ? "/api/dreams/workspace?knowledgeBaseId=" + encodeURIComponent(vault.knowledgeBaseId) : "", revision);
   const [density, setDensity] = useState<OverviewDensity>("normal");
   const [dimension, setDimension] = useState<OverviewDimensionFilter>("all");
-  const [ruleOpen, setRuleOpen] = useState(false);
   const [peek, setPeek] = useState<PeekState>();
   const [hoverId, setHoverId] = useState<string>();
   const [stack, setStack] = useState<SheetEntry[]>([]);
   const [wide, setWide] = useState(false);
   const [visited, setVisited] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Record<string, SheetFeedback>>({});
-  const [overallFeedback, setOverallFeedback] = useState<SheetFeedback>();
   const [toast, setToast] = useState("");
   const peekTimer = useRef<number | undefined>(undefined);
   const returnFocus = useRef<HTMLElement | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const ruleRef = useRef<HTMLDivElement>(null);
-  const ruleButtonRef = useRef<HTMLButtonElement>(null);
 
   const closeSheet = useCallback(() => {
     setStack([]);
     setWide(false);
     window.setTimeout(() => returnFocus.current?.focus?.({ preventScroll: true }), 0);
   }, []);
-  useDismissLayer(ruleOpen, () => setRuleOpen(false), { element: ruleRef, outside: true, ignore: ruleButtonRef });
   useDismissLayer(stack.length > 0, closeSheet, { priority: 2 });
   useEffect(() => () => {
     if (peekTimer.current) window.clearTimeout(peekTimer.current);
@@ -142,7 +130,6 @@ export function KnowledgeHome({ revision }: { revision: number }) {
   const effectiveDimension: OverviewDimensionFilter = dimension === "all" || availableDimensions.includes(dimension) ? dimension : "all";
 
   const selection = useMemo(() => overview ? selectOverview(overview, density, effectiveDimension) : undefined, [overview, density, effectiveDimension]);
-  const densityCounts = useMemo<Record<OverviewDensity, number> | undefined>(() => overview ? overviewDensityCounts(overview) : undefined, [overview]);
   const stageDisplays = useMemo(() => new Map((overview?.stages ?? []).map((stage) => [stage.id, displayStage(stage)] as const)), [overview, displayStage]);
   const layout = useMemo<OverviewLayout | undefined>(() => {
     if (!overview || !selection) return undefined;
@@ -156,32 +143,7 @@ export function KnowledgeHome({ revision }: { revision: number }) {
 
   const { ref: roadRef, scale } = useRoadScale(Boolean(overview) && !loading && !error);
 
-  const mapGroups = useMemo<MapGroup[]>(() => {
-    const count = (category: string) => vault?.categories?.[category] ?? (category === "sources" ? overview?.meta.sourceCount ?? 0 : 0);
-    return [
-      { label: t("结论与回应"), description: t("我对你说的话"), entries: [
-        { label: t("个人主线"), count: count("personal-lines"), to: "/insights" },
-        { label: t("近况回信"), count: count("letters"), to: "/letters" },
-      ] },
-      { label: t("模式"), description: t("反复发生的、正在照看的、你自己总结的"), entries: [
-        { label: t("反复循环"), count: count("cycles"), to: "/insights" },
-        { label: t("现实系统"), count: count("systems"), to: "/insights" },
-        { label: t("思维模型"), count: count("mental-models"), to: "/insights" },
-      ] },
-      { label: t("经历与人"), description: t("具体发生过什么，和谁一起"), entries: [
-        { label: t("人生阶段"), count: count("life-stages"), to: "/timeline" },
-        { label: t("关键事件"), count: count("events"), to: "/timeline" },
-        { label: t("人物关系图谱"), count: count("relationship-roles"), to: "/relationships" },
-        { label: t("人物与城市"), count: count("entities"), to: "/relationships" },
-      ] },
-      { label: t("你的原话"), description: t("你自己写下的，我从不改动"), entries: [
-        { label: t("生活记录"), count: count("sources"), to: "/sources" },
-      ] },
-    ];
-  }, [vault, overview, t]);
-
   const openRoot = useCallback((entry: SheetEntry, trigger?: HTMLElement | null) => {
-    setRuleOpen(false);
     hidePeek();
     if (trigger) returnFocus.current = trigger;
     setStack([entry]);
@@ -233,22 +195,14 @@ export function KnowledgeHome({ revision }: { revision: number }) {
   const metaLine = vault
     ? t("来自 ${sources} 份生活记录 · 一起走了 ${days} 天", { sources: overview.meta.sourceCount, days })
     : t("来自 ${sources} 份生活记录", { sources: overview.meta.sourceCount });
-  const countLine = effectiveDimension === "all"
-    ? t("路上放了 ${shown} / ${total} 条", { shown: selection.counts.shown, total: selection.counts.total })
-    : t("这一类放了 ${shown} / ${total} 条", { shown: selection.counts.shown, total: selection.counts.total });
   const stagePins = new Map(layout.stages.map((pin) => [pin.id, pin] as const));
   const stageByItem = new Map(overview.stages.map((stage) => [stage.id, stage] as const));
   const askLabel = t("我拿不准");
-  const feedbackChoices: ReadonlyArray<readonly [SheetFeedback, string]> = [["like", "像"], ["part", "有一部分不对"], ["dislike", "不像"]];
   const dreamInsight = dreams && vault && dreams.knowledgeBaseId === vault.knowledgeBaseId ? dreams.collection.insights.at(-1) : undefined;
 
   const chooseFeedback = (itemId: string, choice: SheetFeedback) => {
     setFeedback((prev) => ({ ...prev, [itemId]: choice }));
     notify(choice === "like" ? t("好，我会把它记作已确认。") : choice === "part" ? t("已记下。可以和 TA 聊聊哪里不对。") : t("已记下。可以和 TA 聊聊哪里不像。"));
-  };
-  const chooseOverall = (choice: SheetFeedback) => {
-    setOverallFeedback(choice);
-    notify(choice === "like" ? t("好，谢谢你告诉我。") : t("已记下。可以点「聊聊」说说哪里不像。"));
   };
 
   return <div className={`overview-page${stack.length ? " has-sheet" : ""}${stack.length > 0 || scale < 0.58 ? " is-compact" : ""}${wide ? " is-wide" : ""}`} data-overview-density={density} data-overview-dimension={effectiveDimension}>
@@ -271,24 +225,6 @@ export function KnowledgeHome({ revision }: { revision: number }) {
               {t(mode === "focus" ? "精选" : mode === "normal" ? "常规" : "全部")}
             </button>)}
           </div>
-          <div className="overview-why">
-            <span>{countLine}</span>
-            <button ref={ruleButtonRef} type="button" id="overview-rule-button" aria-expanded={ruleOpen} aria-controls="overview-rule" onClick={() => setRuleOpen((value) => !value)}>{t("怎么选的？")}</button>
-          </div>
-          {ruleOpen ? <div className="overview-rule" id="overview-rule" ref={ruleRef} role="dialog" aria-label={t("路上放哪些")}>
-            <h3>{t("路上放哪些？")}</h3>
-            <p>{t("每条理解都有个分量，分量高的先上路。分量看这几件事：")}</p>
-            <div className="overview-rule-factors">
-              <span>{t("依据多少")}</span><span>{t("最近更新")}</span><span>{t("跨了几段")}</span><span>{t("被别的页面引用")}</span><span>{t("事件重要度")}</span>
-            </div>
-            <ul className="overview-rule-tiers">
-              <li><b>{t("精选")}</b><span>{t("分量较高的一批，每段至少留 2 条")}</span><em>{t("${count} 条", { count: densityCounts?.focus ?? 0 })}</em></li>
-              <li><b>{t("常规")}</b><span>{t("按路的长短留一批，每段至少留 2 条")}</span><em>{t("${count} 条", { count: densityCounts?.normal ?? 0 })}</em></li>
-              <li><b>{t("全部")}</b><span>{t("所有理解都上路，分量轻的化成小点")}</span><em>{t("${count} 条", { count: densityCounts?.all ?? 0 })}</em></li>
-            </ul>
-            <p>{t("没上路的不会消失：折进路牌，写着「还有 N 条」，点开路牌能看到这一段的全部。")}</p>
-            <p>{t("点颜色只看那一类；分量和位置会按这一类重新排，不会空掉。")}</p>
-          </div> : null}
         </div>
       </header>
 
@@ -394,16 +330,6 @@ export function KnowledgeHome({ revision }: { revision: number }) {
           </button>)}
         </div>
       </div>
-
-      <div className="overview-bar">
-        <button type="button" className="overview-map-trigger" onClick={(event) => openRoot({ kind: "map" }, event.currentTarget)}><MapIcon size={15} />{t("这些理解在知识库里是怎么放的")}</button>
-        <span className="overview-spacer" />
-        <span className="overview-read-count">{t("读过 ${count} 处", { count: visited.length })}</span>
-        <div className="overview-overall" role="group" aria-label={t("整体像你吗")}>
-          <span>{t("整体像你吗？")}</span>
-          {feedbackChoices.map(([choice, label]) => <button key={choice} type="button" className={`overview-pill${overallFeedback === choice ? " is-on" : ""}`} aria-pressed={overallFeedback === choice} onClick={() => chooseOverall(choice)}>{t(label)}</button>)}
-        </div>
-      </div>
     </div>
 
     <OverviewSheet
@@ -413,7 +339,6 @@ export function KnowledgeHome({ revision }: { revision: number }) {
       wide={wide}
       visited={visited}
       feedback={feedback}
-      mapGroups={mapGroups}
       kindLabel={kindLabel}
       displayItem={displayItem}
       displayStage={displayStage}

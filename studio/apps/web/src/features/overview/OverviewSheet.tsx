@@ -11,16 +11,9 @@ import { openContextAgent } from "../collaboration/model";
 export type SheetEntry =
   | { kind: "item"; itemId: string }
   | { kind: "page"; pageId: string; title: string }
-  | { kind: "stage"; stageId: string }
-  | { kind: "map" };
+  | { kind: "stage"; stageId: string };
 
 export type SheetFeedback = "like" | "part" | "dislike";
-
-export type MapGroup = {
-  label: string;
-  description: string;
-  entries: Array<{ label: string; count: number; to: string }>;
-};
 
 type ItemDisplay = { title: string; short: string; summary: string };
 type StageDisplay = { title: string; short: string; range: string; summary: string };
@@ -32,7 +25,6 @@ type SheetProps = {
   wide: boolean;
   visited: string[];
   feedback: Record<string, SheetFeedback>;
-  mapGroups: MapGroup[];
   kindLabel: (kind: OverviewItem["kind"]) => string;
   displayItem: (item: OverviewItem) => ItemDisplay;
   displayStage: (stage: OverviewStage) => StageDisplay;
@@ -246,32 +238,10 @@ function PageSheet({ entry, revision, onOpen }: { entry: { kind: "page"; pageId:
   </div>;
 }
 
-function MapSheet({ groups, onClose }: { groups: MapGroup[]; onClose: () => void }) {
-  const { t } = useI18n();
-  const shown = groups.filter((group) => group.entries.some((entry) => entry.count > 0));
-  return <div className="overview-sheet-scroll" key="map">
-    <div className="overview-sheet-grid">
-      <div>
-        <div className="overview-sheet-meta"><span className="overview-kind-tag is-kind-line">{t("知识库")}</span><time>wiki/ · sources/</time></div>
-        <h2 className="overview-sheet-title" tabIndex={-1}>{t("整个知识库的结构")}</h2>
-        <div className="overview-sheet-mine"><b>{t("怎么读这张图")}</b><p>{t("从上往下是结论，从下往上是证据。每个文件夹，都是我回答你的一类问题。")}</p></div>
-        {shown.length ? shown.map((group, index) => <section className="overview-map-layer" key={group.label}>
-          <h4>{t("第 ${index} 层 · ${label}", { index: index + 1, label: group.label })} <small>{group.description}</small></h4>
-          {group.entries.filter((entry) => entry.count > 0).map((entry) => <Link key={entry.label} to={entry.to} className="overview-map-row" onClick={onClose}>
-            <span><b>{entry.label}</b><small>{t("${count} 条", { count: entry.count })}</small></span>
-            <Icon name="arrow" size={14} />
-          </Link>)}
-        </section>) : <p className="overview-sheet-note">{t("知识库里还没有整理出的理解。")}</p>}
-      </div>
-      <aside className="overview-sheet-aside" />
-    </div>
-  </div>;
-}
-
 export function OverviewSheet(props: SheetProps) {
   const { t } = useI18n();
   const demo = useDemoLabels();
-  const { overview, stack, wide, visited, feedback, mapGroups, displayItem, displayStage, kindLabel, onFeedback, onBack, onClose, onToggleWide, onOpen } = props;
+  const { overview, stack, wide, visited, feedback, displayItem, displayStage, kindLabel, onFeedback, onBack, onClose, onToggleWide, onOpen } = props;
   const sheetRef = useRef<HTMLElement>(null);
   const top = stack.at(-1);
   useEffect(() => {
@@ -286,7 +256,7 @@ export function OverviewSheet(props: SheetProps) {
   const item = top.kind === "item" ? overview.items.find((candidate) => candidate.id === top.itemId) : undefined;
   const stage = top.kind === "stage" ? overview.stages.find((candidate) => candidate.id === top.stageId) : undefined;
   const stageForItem = item ? overview.stages.find((candidate) => candidate.id === item.stageId) : undefined;
-  const crumbTitle = top.kind === "item" ? (item ? displayItem(item).short : "") : top.kind === "stage" ? (stage ? displayStage(stage).short : "") : top.kind === "page" ? demo.title(top.title) : t("知识库结构");
+  const crumbTitle = top.kind === "item" ? (item ? displayItem(item).short : "") : top.kind === "stage" ? (stage ? displayStage(stage).short : "") : demo.title(top.title);
   const stageCrumb = stageForItem ? displayStage(stageForItem) : undefined;
   return <aside ref={sheetRef} className={`overview-sheet${wide ? " is-wide" : ""}`} aria-label={t("阅读侧页")} role="dialog">
     <div className="overview-sheet-head">
@@ -302,7 +272,6 @@ export function OverviewSheet(props: SheetProps) {
     {top.kind === "item" && item ? <ItemSheet item={item} overview={overview} revision={props.revision} feedback={feedback[item.id]} visited={visited} displayItem={displayItem} displayStage={displayStage} kindLabel={kindLabel} onFeedback={onFeedback} onOpen={onOpen} onClose={onClose} />
       : top.kind === "stage" && stage ? <StageSheet stage={stage} overview={overview} displayStage={displayStage} displayItem={displayItem} kindLabel={kindLabel} onOpen={onOpen} />
       : top.kind === "page" ? <PageSheet entry={top} revision={props.revision} onOpen={onOpen} />
-      : top.kind === "map" ? <MapSheet groups={mapGroups} onClose={onClose} />
       : <div className="overview-sheet-scroll"><p className="overview-sheet-note">{t("这一条已经不在当前的知识库里了。")}</p></div>}
   </aside>;
 }

@@ -126,17 +126,13 @@ validation:
   expect(await page.locator('.overview-bubble').count()).toBeGreaterThanOrEqual(normalCount);
   await densitySeg.getByRole('button', { name: '常规', exact: true }).click();
   await page.waitForTimeout(450);
-  await page.locator('#overview-rule-button').click();
-  await expect(page.locator('#overview-rule')).toBeVisible();
-  await expect(page.locator('#overview-rule')).toContainText('路上放哪些');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#overview-rule')).toHaveCount(0);
+  await expect(page.locator('.overview-why')).toHaveCount(0);
+  await expect(page.locator('.overview-bar')).toHaveCount(0);
   await page.locator('.overview-fchip[data-dimension="cycle"]').click();
   await page.waitForTimeout(450);
   const filteredKinds = await page.locator('.overview-bubble').evaluateAll((bubbles) => bubbles.map((bubble) => bubble.getAttribute('data-kind')));
   expect(filteredKinds.length).toBeGreaterThan(0);
   expect(new Set(filteredKinds)).toEqual(new Set(['cycle']));
-  await expect(page.locator('.overview-why')).toContainText('这一类放了');
   await page.locator('.overview-fchip[data-dimension="all"]').click();
   await page.waitForTimeout(450);
   await page.locator('.overview-bubble[data-kind="cycle"]').first().hover();
@@ -151,7 +147,6 @@ validation:
   await expect(page.locator('.overview-sheet-title')).toBeVisible();
   await expect(page.locator('.overview-sheet-crumbs')).toContainText('总览');
   await expect(page.locator('.overview-sheet-prose')).toBeVisible();
-  await expect(page.locator('.overview-read-count')).toContainText('读过 1 处');
   await page.locator('.overview-sheet-foot').getByRole('button', { name: '像', exact: true }).click();
   await expect(page.locator('.overview-sheet-foot').getByRole('button', { name: '像', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.overview-toast')).toContainText('已确认');
@@ -172,16 +167,12 @@ validation:
   await page.locator('.floating-agent-panel.is-open [aria-label="关闭对话窗口"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.overview-sheet')).toHaveCount(0);
+  await expect(page.locator('.overview-bubble.is-visited').first()).toBeVisible();
   await page.locator('.overview-pin').first().click();
   await expect(page.locator('.overview-stage-row').first()).toBeVisible();
   await page.locator('.overview-sheet-icon[aria-label="关闭，回到总览"]').click();
-  await page.locator('.overview-map-trigger').click();
-  await expect(page.locator('.overview-sheet')).toContainText('整个知识库的结构');
-  await page.locator('.overview-sheet-icon[aria-label="关闭，回到总览"]').click();
-  await page.locator('.overview-overall').getByRole('button', { name: '有一部分不对', exact: true }).click();
-  await expect(page.locator('.overview-toast')).toContainText('已记下');
   await page.screenshot({ path: path.join(captures, '1440-knowledge-overview-interactive.png'), animations: 'disabled' });
-  record('overview road filters by density and kind, previews on hover, reads in the side sheet and maps the library');
+  record('overview road filters by density and kind, previews on hover and reads in the side sheet');
 
   await verifyDreams({ page, origin, stateRoot, captures, sampleId });
   record('dream points, preparation, wake, paths, versions, favorites and insights work in the browser');

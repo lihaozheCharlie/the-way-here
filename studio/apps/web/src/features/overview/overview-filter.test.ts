@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeOverviewView, OverviewItem, OverviewStage } from "@the-way-here/shared";
-import { assignOverviewTiers, overviewDensityCounts, selectOverview } from "./overview-filter";
+import { assignOverviewTiers, selectOverview } from "./overview-filter";
 
 function stage(id: string, order: number): OverviewStage {
   return { id, pageId: id, title: id, short: id, range: "", summary: "", current: order === 2, lane: 0, order };
@@ -44,7 +44,6 @@ describe("overview selection", () => {
     const all = selectOverview(view, "all");
     expect(all.visibleItems).toHaveLength(items.length);
     expect(all.counts).toEqual({ shown: 13, total: 13 });
-    expect(overviewDensityCounts(view)).toMatchObject({ normal: normal.counts.shown, all: 13 });
   });
 
   it("filters by dimension and recalculates the selection without empty roads", () => {

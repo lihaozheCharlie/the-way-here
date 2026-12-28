@@ -128,20 +128,3 @@ export function selectOverview(view: KnowledgeOverviewView, density: OverviewDen
   }
   return selection;
 }
-
-/** 「怎么选的？」里三档各有多少条，按全部类别计算。 */
-export function overviewDensityCounts(view: KnowledgeOverviewView): Record<OverviewDensity, number> {
-  const tiers = assignOverviewTiers(view.items, view.stages.length);
-  const pool = poolFor(view, "all");
-  const result = {} as Record<OverviewDensity, number>;
-  for (const density of OVERVIEW_DENSITIES) result[density] = selectWithin(view, pool, density, tiers).counts.shown;
-  return result;
-}
-
-/** 某个阶段在指定密度下还能看到多少条，给路牌上的“还有 N 条”用。 */
-export function overviewStageTotals(view: KnowledgeOverviewView, dimension: OverviewDimensionFilter = "all"): Map<string, number> {
-  const pool = poolFor(view, dimension);
-  const totals = new Map<string, number>();
-  for (const item of pool.items) totals.set(item.stageId, (totals.get(item.stageId) || 0) + 1);
-  return totals;
-}
