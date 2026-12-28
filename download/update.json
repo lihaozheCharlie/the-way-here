@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.18",
+  "version": "0.1.19",
   "notes": {
-    "zh": "0.1.18\n\n「理解自己」改成一条可以顺着读的路径\n- 打开「理解自己」，先读一句话结论，下面是几条主线，每条只显示标题和一句结论；循环、系统、模型这些线索收在主线下面，不再铺满整页。\n- 点开一条主线，就在原地读它的来龙去脉、唯一高亮的「现在的做法」和它牵着的线索；证据和更多细节按需展开，不用跳来跳去。\n- 点开线索会在主线下面就地缩进展开，还能顺着「接着往里读」继续往里看；正文里点到别的判断会直接展开到那一条，点到其他页面先打开预览，不离开这一页。\n- 右侧栏有本页目录、已读进度和四种线索图例，窗口窄了会自动收起；顶部可以全部展开或收起，也能从第一条开始读，或者一条一条往下看。\n- 每条主线读完可以回一句「像」「有一部分不对」或「不像」，后两种会直接打开助手，让你把不对的地方说清楚。",
-    "en": "0.1.18\n\n\"Understand yourself\" is now one path you can read straight through\n- Open \"Understand yourself\" and start with a one-sentence takeaway. Below it are your main threads, each showing only its title and a one-line conclusion; loops, systems and models are tucked under the threads instead of filling the page.\n- Open a thread to read its story, the single highlighted \"what you do now\" and the clues it carries, right where you are. Evidence and more details stay folded until you ask, with no jumping between pages.\n- Open a clue and it expands nested under its thread, and \"Keep reading inward\" takes you deeper. Links in the text to another judgment expand it in place, while links to other pages open a preview without leaving the page.\n- A side column keeps the page outline, reading progress and a legend for the four kinds of clues, and folds away on narrow windows. At the top you can expand or collapse everything, start with the first thread, or go one by one.\n- After each thread, tell it whether it sounds like you: \"Yes\", \"Partly off\" or \"Not really\"; the last two open a chat with the assistant so you can correct what is off."
+    "zh": "0.1.19\n\n在「理解自己」「近况回信」「人与世界」里直接和助手聊、直接改\n- 三条主线卡、每一封近况回信、每个展开的人物都有「聊聊这条／这封信／TA」按钮；顶栏的助手入口也带上了「聊聊」文字，会带上你正在读的那一条。\n- 点哪个入口，助手就只带着那一块内容进对话：那一条主线的结论、来龙去脉和做法，那一封信的正文，或那个人物页，不会把整页都塞进去。面板顶部会写出正在聊哪一块，也能「换一句聊」「换一段聊」「换一块聊」，挑中哪句，页面上对应的文字会亮起来。\n- 对话里可以选「聊天模式」或「纠正观点」。纠正时助手只给出改写建议，把原文和改法并排放在卡片里，点「采纳修改」才会真的改；也可以「保持原样」或「再改改」。\n- 采纳后，主线卡和人物页当场改写；回信不会动原信，而是按你的说法生成一个新版本，原信留在「历史版本」里。改过的句子旁会留下「已按你的说法修正 · 撤销」，标过存疑的可以「去说明」；「理解自己」右侧栏会把这些汇总成「我的批注」。\n\niPhone 共享位置的同步进度\n- Mac 把知识库移到 iPhone 共享位置后，偏好设置 → 存储 里会显示 iCloud 的上传进度（已上传多少项）；传完会明确写「已全部上传」。\n- iPhone 打开「连接知识库」时，如果知识库还在同步路上，不用再点「重新查找」，页面会自己每隔几秒重查，出现在列表里就能直接打开。\n\n「看见未来」下线\n- 侧栏和界面里不再有「看见未来」，只为它服务的了解度和预测也会一并移除，其他页面位置相应前移，已写下的日记和理解不受影响。\n\n其他\n- 修正指向「偏好设置 → 存储」的提示文字，新建知识库的对话框也不再承诺一个界面里没有的重命名入口；官网帮助与隐私页同步更新。",
+    "en": "0.1.19\n\nTalk with the assistant and make corrections right inside \"Understand yourself\", \"Recent letters\" and \"People & world\"\n- Every main thread card, letter and opened person now has a \"Talk about this\" button; the assistant button in the title bar also reads \"Talk\" and carries whichever thread, letter or person you are currently reading.\n- Each entry sends only that one block into the conversation: the thread's conclusion, story and current practice, the letter's text, or the person's page — never the whole page. The top of the panel shows what you are talking about, and lets you \"Pick another line\", \"Pick another paragraph\" or \"Pick another part\"; the matching text lights up on the page.\n- In the conversation you can switch between \"Chat\" and \"Correct a view\". When correcting, the assistant only proposes a rewrite beside the original; nothing changes until you click \"Adopt revision\". You can also keep the original or ask for another pass.\n- After adopting, thread and person pages are updated in place; letters keep the original and save a new version so the original stays under \"Past versions\". Corrected lines keep a \"Revised from your words · Undo\" marker, doubtful lines can be explained, and \"Understand yourself\" gathers them in \"My notes\" in the side column.\n\niCloud upload progress for the iPhone shared location\n- After moving a library to the iPhone shared location on your Mac, Preferences → Storage shows iCloud upload progress (how many items are uploaded) and says \"All uploaded\" when it finishes.\n- On iPhone, the \"Connect library\" screen now rechecks every few seconds while a library is still syncing, so it appears without tapping \"Search again\".\n\n\"See the future\" removed\n- The \"See the future\" page and the understanding scan that only served it are gone from the sidebar and the app; other pages shift up accordingly, and your diary and understanding are untouched.\n\nAlso\n- Fixed hints that pointed to the wrong settings page for Storage, removed a rename promise from the new-library dialog, and updated the support and privacy pages on the website."
   },
   "downloads": {
     "arm64": {
-      "url": "https://github.com/lihaozheCharlie/the-way-here/releases/download/mac-v0.1.18/The-Way-Here-0.1.18-arm64.dmg",
-      "size": 277988757,
-      "sha256": "c1f3b27845a6b858730f46acfcdcbb4b0eb4b5320f7c2dd86eea6fbc7e87e621",
+      "url": "https://github.com/lihaozheCharlie/the-way-here/releases/download/mac-v0.1.19/The-Way-Here-0.1.19-arm64.dmg",
+      "size": 277924701,
+      "sha256": "3617ef4990f019de58d5ca7e79783eb1bb01f91ee0a69161f2a6263119c4f3e7",
       "minimumSystemVersion": "13.0",
       "installer": {
-        "filename": "The-Way-Here-0.1.18-arm64.zip",
-        "size": 283360821,
-        "sha512": "7aX6dhGyw/VBfoV8EfA4q+vXHhL0w4SaWPTrFWOWGbDgkpEJ2oAvifITbjScQhFgUYGqPZ7+XlMPTie2n9/OzQ=="
+        "filename": "The-Way-Here-0.1.19-arm64.zip",
+        "size": 283295253,
+        "sha512": "i+yFxjqJa2Qb7Uut0vyEyvlG6dUTrkzXyYTkPPa76Eir+k/rugX7bCzbzFg8wIV9jdyutB06tZGzPerYBB0dWw=="
       }
     }
   }
