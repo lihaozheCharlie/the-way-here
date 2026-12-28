@@ -60,7 +60,7 @@ export function Reader({ revision }: { revision: number }) {
           navigate(`${pageHref(renamed.id)}${location.search}`, { replace: true, state: returnContext });
         }} />}
       </article>
-      <PageAgentContext context={{ scope: `${t(page.isSource ? "原始材料" : "知识页面")} · ${t(graphCategoryNames[page.category] || page.category)}`, title: demo.title(page.title), pageId: page.id, summary: page.excerpt, defaultMode: page.isSource ? "read" : "write", suggestions: page.isSource ? [tr("这份原始记录可以支持哪些已有判断？请区分直接证据和推断。"), tr("这份记录与哪些人生阶段、人物或反复循环有关？")] : [tr("我想补充一段与当前页面有关的新经历，请按现有规则更新。"), tr("请检查当前页面是否缺少来源、反例、关联或状态追踪。")] }} />
+      <PageAgentContext context={{ scope: `${t(page.isSource ? "原始材料" : "知识页面")} · ${t(graphCategoryNames[page.category] || page.category)}`, title: demo.title(page.title), pageId: page.id, summary: page.excerpt, defaultMode: page.isSource || page.category === "letters" ? "read" : "write", suggestions: page.isSource || page.category === "letters" ? [] : [tr("我想补充一段与当前页面有关的新经历，请按现有规则更新。"), tr("请检查当前页面是否缺少来源、反例、关联或状态追踪。")] }} />
     </div>
   );
 }

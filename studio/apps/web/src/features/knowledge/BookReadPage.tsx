@@ -38,6 +38,7 @@ export function BookReadPage({ revision }: { revision: number }) {
   // 原始材料的完整地址带着 read，编辑时也要带着，不然又回到单篇记录。
   const here = `${location.pathname}${location.search}`;
   const editHref = page ? (page.isSource ? `${pageHref(page.id)}?from=source&read=1&edit=1` : `${pageHref(page.id)}?edit=1`) : "";
+  const letterPage = page?.category === "letters";
   const sources = (page?.sources ?? []).filter((path) => /\.md$/i.test(path)).map((path) => ({ id: path.replace(/\.md$/i, ""), label: recordTitle(path.split("/").at(-1)!.replace(/\.md$/i, "")) }));
   const incoming = page?.incomingLinks ?? [];
 
@@ -48,7 +49,8 @@ export function BookReadPage({ revision }: { revision: number }) {
   return <>
     <BookPage page="read" title={page ? demo.title(page.title) : t("阅读")} sub={page ? `${category}${date ? `\u3000${date}` : ""}` : undefined} back={back} pager={pager}
       // 整理出来的页面在这里改名、打开原始目录或删除；列表上不再摆文件菜单，这些都归到页面上。
-      tools={page ? <>
+      // 近况回信由 Mac 构建写入，和其他页面的改写走回信自己的修正与版本，这里只读。
+      tools={page && !letterPage ? <>
         <Link to={editHref} state={{ returnTo: here, returnLabel: t("回到这一页") }}>{t("编辑这一页")} ›</Link>
         {page.isSource ? null : <FileMenu page={page} onDeleted={() => go(back.to)} />}
       </> : undefined}>
@@ -73,7 +75,7 @@ export function BookReadPage({ revision }: { revision: number }) {
       title: page ? demo.title(page.title) : t("阅读"),
       pageId: page?.id,
       summary: page ? demo.excerpt(page.relativePath, page.excerpt) : "",
-      defaultMode: page?.isSource ? "read" : "write",
+      defaultMode: page?.isSource || page?.category === "letters" ? "read" : "write",
       suggestions: [],
     }} />
   </>;

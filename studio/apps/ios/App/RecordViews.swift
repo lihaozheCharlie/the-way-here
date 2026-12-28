@@ -39,9 +39,7 @@ struct RecordsView: View {
             ShellSyncSummary()
             Button { model.presented = .writing } label: { HStack { Image(systemName: "square.and.pencil").foregroundStyle(Theme.blue); Text("写一段").foregroundStyle(Theme.ink); Spacer() }.frame(minHeight: 44).contentShape(Rectangle()) }
             NavigationLink { FolderBrowserView() } label: { Label("按文件夹浏览", systemImage: "folder") }
-            NavigationLink { LettersView() } label: { HStack { Label("近况回信", systemImage: "envelope"); Spacer(); if !model.letters.isEmpty { Text(MobileL10n.format("%@ 封", [String(model.letters.count)])).font(.subheadline).foregroundStyle(.secondary) } } }
-                .accessibilityIdentifier("letters-entry")
-            if records.isEmpty && drafts.isEmpty { EmptyMessage(title: "还没有记录", detail: "点中间按钮说一段，或点上面的「写一段」。") }
+            if records.isEmpty && drafts.isEmpty { EmptyMessage(title: "还没有记录", detail: "点上面的「写一段」，或到「此刻」记一段。") }
             ForEach(months, id: \.self) { month in Section(LocalizedStringKey(month)) {
                 ForEach(records.filter { self.month($0) == month }) { record in
                     NavigationLink { RecordView(record: record) } label: { RecordRow(record: record) }

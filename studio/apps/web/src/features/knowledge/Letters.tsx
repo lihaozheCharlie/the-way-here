@@ -1,4 +1,3 @@
-import { FileMenu } from "../../shared/FileMenu";
 import { LetterHistory } from "./LetterHistory";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -162,10 +161,10 @@ export function Letters({ revision }: { revision: number }) {
           {pendingRequests.map(run => <button key={run.id} type="button" className="letter-request-pending" onClick={() => openContextAgent({ runId: run.id })}><span className="letter-request-spinner" aria-hidden="true" /><b>{t("正在写信：${title}", { title: run.displayPrompt?.slice(REQUEST_LABEL.length) ?? "" })}</b><small>{t("查看写信进度")}</small></button>)}
           {filtered.map(letter => {
             const requested = [...requestedPaths].some(path => path.endsWith(letter.page.relativePath.replaceAll("\\", "/")) || path.endsWith(letter.page.id.replaceAll("\\", "/")));
-            return <FileBrowserItem key={letter.page.id} page={letter.page} active={selected?.page.id === letter.page.id} onSelect={() => selectLetter(letter.page.id)} actions={<FileMenu page={letter.page} onRenamed={page => selectLetter(page.id, true)} onDeleted={() => selectLetter(undefined, true)} />}>{requested && <span className="letter-request-tag">{t("由你请求")}</span>}</FileBrowserItem>;
+            return <FileBrowserItem key={letter.page.id} page={letter.page} active={selected?.page.id === letter.page.id} onSelect={() => selectLetter(letter.page.id)}>{requested && <span className="letter-request-tag">{t("由你请求")}</span>}</FileBrowserItem>;
           })}
         </FileBrowserPane>
-        {selected ? <DocumentPreview key={`${selected.page.id}:${activeVersion?.id}`} pageId={selected.page.id} revision={revision} showMetadata={false} onRenamed={page => selectLetter(page.id, true)}
+        {selected ? <DocumentPreview key={`${selected.page.id}:${activeVersion?.id}`} pageId={selected.page.id} revision={revision} showMetadata={false}
           snapshot={activeVersion && activeVersion.id !== "original" ? { id: `letter-version-${activeVersion.id}`, markdown: activeVersion.markdown } : undefined}
           headerActions={<div className="letter-version-actions">
             {letterQuoteValue ? <button type="button" className="letter-ask-agent" onClick={() => openContextAgent(quoteRequest(letterQuoteValue, { intent: "chat", baseVersionId }))}><Icon name="spark" size={14} />{t("聊聊这封信")}</button> : null}

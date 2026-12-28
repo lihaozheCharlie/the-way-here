@@ -21,7 +21,8 @@ final class PhoneLayoutAcceptanceTests: XCTestCase {
         let app = launch(large: true)
         let save = app.buttons["capture-save-original"], input = app.textViews["此刻发生了什么"]
         visible(save, in: app); visible(input, in: app)
-        visible(app.buttons["central-capture-button"], in: app); visible(app.buttons["tab-now"], in: app); visible(app.buttons["tab-records"], in: app)
+        XCTAssertEqual(save.label, "保存")
+        visible(app.buttons["tab-now"], in: app); visible(app.buttons["tab-records"], in: app); visible(app.buttons["tab-letters"], in: app)
         shot("layout-now-xxxl-first-viewport", app)
         input.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
@@ -30,9 +31,7 @@ final class PhoneLayoutAcceptanceTests: XCTestCase {
     }
     func testWritingEntryKeepsSaveAboveTheKeyboard() {
         let app = launch(large: false)
-        let trigger = app.buttons["central-capture-button"]; visible(trigger, in: app); trigger.press(forDuration: 0.6)
-        let write = app.buttons.matching(NSPredicate(format: "label == %@", "写一段")).firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 10)); write.tap()
+        let write = app.buttons["展开"]; visible(write, in: app); write.tap()
         XCTAssertTrue(app.textViews["记录正文"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         for label in ["语音", "保存位置"] { visible(app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch, in: app) }

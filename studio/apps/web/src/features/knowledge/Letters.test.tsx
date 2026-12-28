@@ -223,14 +223,14 @@ describe("letter reader", () => {
     expect(render("?letter=letter-old")).not.toContain('class="letter-more-themes"');
   });
 
-  it("uses the standard editor order instead of a letter-only compact layout", () => {
+  it("uses the standard document order instead of a letter-only compact layout", () => {
     const html = render();
     expect(html).not.toContain("editable-document-properties-disclosure");
     expect(html).toMatch(/class="editable-document [^"]*document-surface[^"]*has-outline/);
     expect(html.indexOf('class="editable-document-identity')).toBeLessThan(html.indexOf('class="editable-document-body'));
     expect(html).not.toContain('class="document-meta-row"');
     expect(html).not.toContain('class="editable-document-properties"');
-    expect(html).toContain("正文，单击后编辑");
+    expect(html).not.toContain("正文，单击后编辑");
     expect(html).not.toContain("展开全部属性");
     expect(html).not.toContain('aria-label="文档模式"');
     expect(html).not.toContain('class="document-mode-switch"');
@@ -238,14 +238,25 @@ describe("letter reader", () => {
     expect(html).not.toContain('class="document-mode-bar"');
   });
 
-  it("uses the file identity and editor shared with life records", () => {
+  it("uses the file list and read-only document layout shared with life records", () => {
     const html = render();
     expect(html).toContain('class="source-preview"');
     expect(html).toContain('class="source-file-row active file-browser-item"');
-    expect(html).toContain('class="document-file-name"');
+    expect(html).toContain('class="document-readonly-title"');
+    expect(html).not.toContain('class="document-file-name"');
+    expect(html).not.toContain("更多文件操作");
     expect(html).not.toContain('letter-index');
     expect(html).not.toContain('letter-reading');
     expect(html).not.toContain('embedded-page');
+  });
+
+  it("keeps every letter read-only in this view", () => {
+    const html = render();
+    expect(html).not.toContain("document-file-name");
+    expect(html).not.toContain("正文，单击后编辑");
+    expect(html).not.toContain("editable-document-activate");
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain("更多文件操作");
   });
 
   it("uses the shared document layout and outline for immutable generated versions", () => {

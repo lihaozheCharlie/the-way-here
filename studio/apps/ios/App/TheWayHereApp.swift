@@ -15,8 +15,9 @@ import UIKit
                 if model.invalidAcceptanceConfiguration { InvalidAcceptanceConfigurationView() }
                 else if model.locked { AppLockGate() }
                 else if model.onboarding { WelcomeView() }
-                else if model.active == nil { NavigationStack { LibraryConnectionView() }.modifier(RootToolbar()) }
-                else { MobileShell() }
+                else if model.active != nil { MobileShell() }
+                else if !model.bootstrapped { LaunchLoadingView() }
+                else { NavigationStack { LibraryConnectionView() }.modifier(RootToolbar()) }
             }
             // Inside the environment below: the alert reads the model from it.
             .modifier(ShellErrorAlert(suppressed: model.presented != nil))
@@ -50,60 +51,49 @@ import UIKit
     }
 }
 
-/// Two entries only: capture here, read what the knowledge base holds.
+/// Three entries: capture here, browse records, read the recent letters.
 struct MobileShell: View {
     @EnvironmentObject private var model: AppModel
-    @State private var captureMenu = false
-    @State private var captureSelection: CaptureQuickAction?
-    @State private var captureFrames: [CaptureQuickAction: CGRect] = [:]
     @State private var keyboardVisible = false
-    private let tabs = [("此刻", "clock"), ("记录", "book")]
+    private let tabs = [("此刻", "clock"), ("记录", "book"), ("近况回信", "envelope")]
+    private let identifiers = ["tab-now", "tab-records", "tab-letters"]
     var body: some View {
         VStack(spacing: 0) {
             if showGlobalStatus { ShellSyncSummary(compact: true).padding(.horizontal).background(Theme.canvas) }
             TabView(selection: $model.selectedTab) {
                 NavigationStack { NowView().modifier(RootToolbar()).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar) }.toolbar(.hidden, for: .tabBar).tag(0)
                 NavigationStack { RecordsView().modifier(RootToolbar()).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar) }.toolbar(.hidden, for: .tabBar).tag(1)
+                NavigationStack { LettersView().modifier(RootToolbar()).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar) }.toolbar(.hidden, for: .tabBar).tag(2)
             }
             .toolbar(.hidden, for: .tabBar)
             .id(model.active?.id)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if !keyboardVisible { HStack(spacing: 0) {
-                tab(0)
-                CaptureTriggerButton(disabled: recordingActive, tap: { choose(.speak) }, begin: { guard !recordingActive else { return }; captureSelection = nil; captureMenu = true }, hover: updateSelection, end: { point in
-                    guard let point else { captureMenu = false; return }; updateSelection(point)
-                    if let action = captureSelection { choose(action) }
-                }).frame(width: 56, height: 56).frame(maxWidth: .infinity)
-                tab(1)
-            }.padding(.top, 6).padding(.bottom, 2).background(.bar).overlay(alignment: .top) { Divider() } }
+            if !keyboardVisible { HStack(spacing: 0) { tab(0); tab(1); tab(2) }.padding(.top, 6).padding(.bottom, 2).background(.bar).overlay(alignment: .top) { Divider() } }
         }.background(Theme.canvas)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true; captureMenu = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .onAppear { model.processPendingURL() }
-        .onChange(of: model.active?.id) { _, _ in captureMenu = false }
-        .overlay { if captureMenu { CaptureQuickMenu(selected: captureSelection, choose: choose, close: { captureMenu = false }).onPreferenceChange(CaptureActionFrames.self) { captureFrames = $0 }.transition(.opacity) } }
         .overlay(alignment: .bottom) { if let undo = model.recordingUndo { HStack { Text("语音已加入草稿"); Button("撤销") { model.perform { try await model.undoRecording() } } }.font(.footnote).padding(12).background(.regularMaterial, in: Capsule()).padding(.bottom, 70).task(id: undo.expires) { try? await Task.sleep(for: .seconds(3)); if model.recordingUndo?.expires == undo.expires { model.recordingUndo = nil } } } }
         .overlay(alignment: .top) { if let message = model.message { Text(MobileL10n.text(message)).font(.footnote).padding(12).background(Theme.pale, in: Capsule()).padding(.horizontal).padding(.top, 52).onTapGesture { model.message = nil }.task(id: message) { try? await Task.sleep(for: .seconds(4)); if model.message == message { model.message = nil } } } }
     }
-    private var recordingActive: Bool { model.presented == .recording || LiveCapture.activity != nil }
     private var showGlobalStatus: Bool { !model.online || model.quotaExceeded }
-    private func updateSelection(_ point: CGPoint) { let next = captureFrames.first { $0.value.insetBy(dx: -8, dy: -8).contains(point) }?.key; if next != captureSelection { UISelectionFeedbackGenerator().selectionChanged(); captureSelection = next } }
-    private func choose(_ action: CaptureQuickAction) {
-        captureMenu = false; captureSelection = nil; guard !recordingActive else { return }
-        switch action {
-        case .speak: model.presented = .recording
-        case .write:
-            let library = model.active?.id
-            model.perform { try await model.saveDraft(); guard model.active?.id == library else { return }; model.draftText = ""; model.draftId = UUID().uuidString.lowercased(); model.presented = .writing }
-        }
-    }
     private func tab(_ index: Int) -> some View {
         Button { model.selectedTab = index } label: { VStack(spacing: 4) {
             Image(systemName: tabs[index].1).font(.title3)
             Text(LocalizedStringKey(tabs[index].0)).font(.caption2)
         }.foregroundStyle(model.selectedTab == index ? Theme.blue : .secondary).frame(maxWidth: .infinity, minHeight: 48) }
-        .accessibilityLabel(MobileL10n.text(tabs[index].0)).accessibilityIdentifier(index == 0 ? "tab-now" : "tab-records")
+        .accessibilityLabel(MobileL10n.text(tabs[index].0)).accessibilityIdentifier(identifiers[index])
         .accessibilityAddTraits(model.selectedTab == index ? .isSelected : [])
+    }
+}
+
+/// Shown while the saved library is restored, so a connected phone never flashes the connect page.
+struct LaunchLoadingView: View {
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "waveform.path").font(.system(size: 48)).foregroundStyle(Theme.blue)
+            ProgressView()
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas).accessibilityIdentifier("launch-restoring")
     }
 }
 

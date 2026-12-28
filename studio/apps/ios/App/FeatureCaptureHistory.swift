@@ -21,7 +21,7 @@ struct CaptureHistoryDetail: View {
             }
             if model.captureStatus(draft) == "draft" {
                 Button("继续编辑") { model.perform { try await model.restoreCapture(draft, edit: true) } }.buttonStyle(PrimaryButton())
-                Button("只存原文") { model.perform { try await model.restoreCapture(draft, edit: false); try await model.saveOriginal() } }.buttonStyle(SecondaryButton())
+                Button("保存") { model.perform { try await model.restoreCapture(draft, edit: false); try await model.saveOriginal() } }.buttonStyle(SecondaryButton())
             } else if let saved {
                 NavigationLink("查看记录") { RecordView(record: saved) }
             } else {

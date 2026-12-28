@@ -43,6 +43,8 @@ import WidgetKit
     @Published var onboarding = !UserDefaults.standard.bool(forKey: "onboarding.complete")
     /// iCloud's Documents folder, the shared location the Mac reads as well. Nil while iCloud is unavailable here.
     @Published var container: URL?
+    /// True once the first launch lookup finished, so the app does not flash the connection page while the saved library opens.
+    @Published private(set) var bootstrapped = false
     @Published var pendingUploads = 0
     @Published var quotaExceeded = false
     @Published private(set) var savingOriginal = false
@@ -93,7 +95,7 @@ import WidgetKit
     func bootstrap() async {
         guard !invalidAcceptanceConfiguration else { error = "Acceptance configuration is invalid. Real libraries were not opened."; return }
         guard !locked, !bootstrapping else { return }
-        bootstrapping = true; defer { bootstrapping = false }
+        bootstrapping = true; defer { bootstrapping = false; bootstrapped = true }
         do {
             if let fixtureRoot {
                 let cloud = ProcessInfo.processInfo.environment["TWH_UI_TEST_CLOUD"]
@@ -225,7 +227,6 @@ import WidgetKit
         }
         UserDefaults.standard.set(located.base.id, forKey: "active.knowledgeBase")
         UserDefaults.standard.set(located.library.directory, forKey: "active.library")
-        if let latest = drafts.first(where: { isCapture($0) && captureStatus($0) == "draft" && !$0.text.isEmpty }) { draftText = latest.text; draftId = latest.id; folder = latest.folder }
         return true
     }
 
@@ -305,6 +306,30 @@ import WidgetKit
         try await history.save(draft)
         UserDefaults.standard.set(folder, forKey: "folder.\(active.base.id)")
         if self.active?.id == active.base.id { draftText = ""; draftId = UUID().uuidString.lowercased(); message = "原文已保存"; await refresh() }
+    }
+
+    /// Writes the editor text and every kept draft into the knowledge base together, so notes
+    /// gathered during the day can be saved in one go at night.
+    @discardableResult func saveAllDrafts() async throws -> Int {
+        guard let store, let history, let active else { throw MobileError.unavailable("请先打开一个知识库。") }
+        guard !savingOriginal else { return 0 }
+        savingOriginal = true; defer { savingOriginal = false }
+        if !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { try await saveDraft() }
+        let pending = drafts.filter { isCapture($0) && captureStatus($0) == "draft" && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.knowledgeBaseId == active.base.id }
+        guard !pending.isEmpty else { return 0 }
+        for item in pending {
+            let target = item.folder.trimmingCharacters(in: .whitespaces).isEmpty ? "随手记" : item.folder
+            let path = try await store.saveOriginal(text: item.text, folder: target)
+            var saved = item
+            saved.folder = target; saved.status = "saved"; saved.savedPath = path; saved.updatedAt = MobileProtocol.timestamp()
+            try await history.save(saved)
+            drafts = [saved] + drafts.filter { $0.id != saved.id }
+        }
+        if self.active?.id == active.base.id {
+            draftText = ""; draftId = UUID().uuidString.lowercased(); folder = UserDefaults.standard.string(forKey: "folder.\(active.base.id)") ?? "随手记"
+            await refresh()
+        }
+        return pending.count
     }
 
     func restoreCapture(_ draft: Draft, edit: Bool) async throws {

@@ -38,18 +38,38 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText(text)
         app.buttons["暂存"].tap()
         XCTAssertTrue(app.staticTexts["草稿已保留"].waitForExistence(timeout: 10))
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 10))
         app.terminate(); app.launch()
-        XCTAssertTrue(input.waitForExistence(timeout: 20)); contains(input, text)
+        XCTAssertTrue(input.waitForExistence(timeout: 20))
+        XCTAssertTrue(kept.waitForExistence(timeout: 20))
         app.buttons["tab-records"].tap()
         let record = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "record-", text)).firstMatch
         XCTAssertFalse(record.waitForExistence(timeout: 5))
     }
+    func testSeveralTemporaryNotesAreSavedTogetherAtTheEndOfTheDay() {
+        let app = launch(), first = "Morning note for later", second = "Evening note for later"
+        let input = app.textViews["此刻发生了什么"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20)); input.tap(); input.typeText(first)
+        app.buttons["暂存"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", first)).firstMatch.waitForExistence(timeout: 10))
+        input.tap(); input.typeText(second)
+        app.buttons["暂存"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", second)).firstMatch.waitForExistence(timeout: 10))
+        let saveAll = app.buttons["save-all-drafts"]
+        XCTAssertTrue(saveAll.waitForExistence(timeout: 10)); XCTAssertEqual(saveAll.label, "全部保存（2）")
+        saveAll.tap()
+        XCTAssertTrue(app.staticTexts["已保存 2 条记录"].waitForExistence(timeout: 15))
+        app.buttons["tab-records"].tap()
+        for text in [first, second] {
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "record-原文 ", text)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 20), text)
+        }
+    }
     func testWritingEntrySavesIntoTheChosenFolder() {
         let app = launch(), text = "Written from the writing entry"
-        let trigger = app.buttons["central-capture-button"]
-        XCTAssertTrue(trigger.waitForExistence(timeout: 20)); trigger.press(forDuration: 0.6)
-        let write = app.buttons.matching(NSPredicate(format: "label == %@", "写一段")).firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 10)); write.tap()
+        let expand = app.buttons["展开"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 20)); expand.tap()
         let editor = app.textViews["记录正文"]
         XCTAssertTrue(editor.waitForExistence(timeout: 15)); editor.typeText(text)
         app.buttons["writing-save"].tap()
@@ -117,10 +137,9 @@ final class MobileFlowTests: XCTestCase {
         let app = launch()
         app.buttons["tab-records"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["record-2026-11-20.md"].firstMatch.waitForExistence(timeout: 20))
-        // Letters are wiki pages, so the records never list them.
+        // Letters are wiki pages, so the records never list them, and they have their own tab.
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "record-2026-12-10 ")).firstMatch.exists)
-        let entry = app.descendants(matching: .any)["letters-entry"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 20)); entry.tap()
+        app.buttons["tab-letters"].tap()
         XCTAssertTrue(app.navigationBars["近况回信"].waitForExistence(timeout: 10))
         let row = app.descendants(matching: .any)["letter-2026-12-10 匿名视角：走完那段路再回头.md"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -136,8 +155,8 @@ final class MobileFlowTests: XCTestCase {
         app.buttons["复制全文"].tap()
         back(app, to: "近况回信")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        back(app, to: "生活记录")
-        XCTAssertTrue(entry.waitForExistence(timeout: 10))
+        app.buttons["tab-records"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["record-2026-11-20.md"].firstMatch.waitForExistence(timeout: 10))
     }
     func testAKnowledgeBaseWithoutLettersSaysWhereTheyComeFrom() {
         let app = launch("no-letters-" + UUID().uuidString.lowercased(), onboarded: false)
@@ -147,9 +166,7 @@ final class MobileFlowTests: XCTestCase {
         let make = app.buttons["new-library-create"]
         XCTAssertTrue(make.waitForExistence(timeout: 5)); make.tap()
         XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
-        app.buttons["tab-records"].tap()
-        let entry = app.descendants(matching: .any)["letters-entry"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 20)); entry.tap()
+        app.buttons["tab-letters"].tap()
         XCTAssertTrue(app.navigationBars["近况回信"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["还没有回信"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Mac 在构建知识库时写成")).firstMatch.exists)
@@ -172,7 +189,7 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(gate.waitForExistence(timeout: 20))
         // Nothing of the library is exposed while locked, whoever is doing the verifying.
         XCTAssertFalse(app.buttons["tab-now"].exists)
-        XCTAssertFalse(app.buttons["central-capture-button"].exists)
+        XCTAssertFalse(app.buttons["tab-letters"].exists)
         XCTAssertFalse(app.textViews["此刻发生了什么"].exists)
         // The first attempt is made on arrival. Where the system can refuse it at once, a
         // simulator without a passcode, the button comes back; where the system keeps its own
@@ -187,8 +204,8 @@ final class MobileFlowTests: XCTestCase {
     }
     func testSpeakEntryFillsTheDraftWithSimulatedSpeech() {
         let app = launch(speech: true)
-        let trigger = app.buttons["central-capture-button"]
-        XCTAssertTrue(trigger.waitForExistence(timeout: 20)); trigger.tap()
+        let speak = app.buttons["说一段"]
+        XCTAssertTrue(speak.waitForExistence(timeout: 20)); speak.tap()
         let transcript = app.textViews["实时识别文字，可修改"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 15)); contains(transcript, "simulated for acceptance")
         app.buttons.matching(NSPredicate(format: "label == %@", "完成")).firstMatch.tap()
@@ -242,7 +259,8 @@ final class MobileFlowTests: XCTestCase {
         app.buttons["选择知识库"].tap()
         XCTAssertTrue(app.staticTexts["生活记录"].waitForExistence(timeout: 10))
         app.buttons["完成"].firstMatch.tap()
-        app.buttons["central-capture-button"].tap()
+        let speak = app.buttons["说一段"]
+        XCTAssertTrue(speak.waitForExistence(timeout: 10)); speak.tap()
         let transcript = app.textViews["实时识别文字，可修改"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 15)); contains(transcript, "simulated for acceptance")
         app.buttons.matching(NSPredicate(format: "label == %@", "完成")).firstMatch.tap()
@@ -294,7 +312,8 @@ final class MobileFlowTests: XCTestCase {
     }
     func testCancellingARecordingAsksBeforeDiscarding() {
         let app = launch(speech: true)
-        XCTAssertTrue(app.buttons["central-capture-button"].waitForExistence(timeout: 20)); app.buttons["central-capture-button"].tap()
+        let speak = app.buttons["说一段"]
+        XCTAssertTrue(speak.waitForExistence(timeout: 20)); speak.tap()
         XCTAssertTrue(app.textViews["实时识别文字，可修改"].waitForExistence(timeout: 15))
         app.buttons["取消"].tap()
         let discard = app.buttons["丢弃这次录音"]
@@ -317,10 +336,8 @@ final class MobileFlowTests: XCTestCase {
     }
     func testClearingAndRetypingADraftKeepsItRecoverable() {
         let app = launch()
-        XCTAssertTrue(app.buttons["central-capture-button"].waitForExistence(timeout: 20))
-        app.buttons["central-capture-button"].press(forDuration: 0.6)
-        let write = app.buttons.matching(NSPredicate(format: "label == %@", "写一段")).firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 10)); write.tap()
+        let expand = app.buttons["展开"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 20)); expand.tap()
         let editor = app.textViews["记录正文"]
         XCTAssertTrue(editor.waitForExistence(timeout: 15)); editor.tap(); editor.typeText("First draft")
         XCTAssertTrue(app.staticTexts["草稿已保存"].waitForExistence(timeout: 10))
@@ -387,6 +404,7 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
         app.terminate(); app = launch(fixture)
         XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.navigationBars["连接知识库"].exists)
         XCTAssertFalse(app.buttons["welcome-connect-library"].exists)
     }
 

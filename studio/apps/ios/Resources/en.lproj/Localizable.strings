@@ -1,7 +1,6 @@
 "%@ · 仅这台 iPhone" = "%@ · On this iPhone only";
 "%@ 份记录" = "%@ records";
 "%@ 字" = "%@ characters";
-"%@ 封" = "%@ letters";
 "%@ 年" = "%@";
 "%@ 条记录还在本机，联网后自动上传" = "%@ records are still on this iPhone and will upload when online";
 "%@视角" = "%@ lens";
@@ -47,6 +46,7 @@
 "例如：生活记录" = "For example: Daily life";
 "依据 %@ 的材料" = "Based on records from %@";
 "依据 %@ 至 %@ 的材料" = "Based on records from %@ to %@";
+"保存" = "Save";
 "保存中…" = "Saving…";
 "保存位置" = "Save location";
 "保存到" = "Save to";
@@ -60,9 +60,9 @@
 "停止朗读" = "Stop reading";
 "允许系统通知" = "Allow notifications";
 "全部" = "All";
+"全部保存（%@）" = "Save all (%@)";
 "关于与帮助" = "About and help";
 "关闭生活记录保护" = "Turn off record protection";
-"关闭采集菜单" = "Close capture menu";
 "内容" = "Content";
 "写一段" = "Write";
 "写下一段自己的话" = "Write down a few words of your own";
@@ -99,7 +99,6 @@
 "只保存你分享的文字和链接，经 iCloud 直接送往 Mac，不经过模型。" = "Only the text and links you share are saved. They go straight to the Mac through iCloud, with no model involved.";
 "只保存原文，不调用模型。" = "Only the original is saved. No model is called.";
 "只在这台 iPhone · 可在设置里迁到 iCloud" = "On this iPhone only · Move to iCloud in Settings";
-"只存原文" = "Save original";
 "同步与 iCloud" = "Sync and iCloud";
 "同步冲突" = "Sync conflict";
 "名称" = "Name";
@@ -131,6 +130,7 @@
 "展开文件夹" = "Expand folder";
 "已交给 iCloud · 同步由系统继续" = "Handed to iCloud · The system finishes syncing";
 "已保存" = "Saved";
+"已保存 %@ 条记录" = "%@ records saved";
 "已保存原文" = "Original saved";
 "已允许通知" = "Notifications are allowed";
 "已存入生活记录" = "Saved to life records";
@@ -150,6 +150,7 @@
 "录音实时活动显示本机录音状态，点按返回 App。" = "The recording Live Activity shows on-device recording status. Tap to return to the app.";
 "录音控制" = "Recording control";
 "待上传 %@ 项" = "%@ waiting to upload";
+"待保存" = "To save";
 "快捷动作" = "Quick actions";
 "快捷指令与 Siri" = "Shortcuts and Siri";
 "恢复" = "Restore";
@@ -233,7 +234,6 @@
 "正在从 iCloud 下载…" = "Downloading from iCloud…";
 "正在切换…" = "Switching…";
 "正在创建…" = "Creating…";
-"正在录音，采集菜单暂不可用" = "Recording; the capture menu is unavailable";
 "正在搜索…" = "Searching…";
 "正在本机录音" = "Recording on device";
 "正在查找 Mac 共享的知识库…" = "Looking for the knowledge base the Mac shares…";
@@ -254,10 +254,8 @@
 "法律信息" = "Legal";
 "清除" = "Clear";
 "清除搜索历史" = "Clear search history";
-"滑到选项上松开，或点按选择" = "Slide to an option and release, or tap to choose";
-"点中间按钮说一段，或点上面的「写一段」。" = "Tap the middle button to speak, or Write above.";
+"点上面的「写一段」，或到「此刻」记一段。" = "Tap Write above, or open Now to add one.";
 "点右上角新建文件夹，或回到此刻记一段。" = "Tap New at the top right to create a folder, or go back to Now to capture something.";
-"点按录音，长按选择采集方式" = "Tap to record; touch and hold to choose how to capture";
 "版本 %@ · 构建 %@" = "Version %@ · Build %@";
 "状态可能已更新，打开 App 查看" = "The state may have changed. Open the app to check.";
 "生活记录" = "Life records";
@@ -392,7 +390,6 @@
 "退出编辑？" = "Leave the editor?";
 "选择其他知识库" = "Choose another knowledge base";
 "选择知识库" = "Choose knowledge base";
-"选择采集方式" = "Choose how to capture";
 "逐段合并" = "Merge paragraph by paragraph";
 "通知" = "Notifications";
 "通知未开启，可前往系统设置修改" = "Notifications are off. You can change this in Settings.";

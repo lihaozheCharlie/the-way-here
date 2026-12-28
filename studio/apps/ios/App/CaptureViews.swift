@@ -6,11 +6,24 @@ import AVFoundation
 struct NowView: View {
     @EnvironmentObject private var model: AppModel
     @State private var result = ""
+    @State private var deletingDraft: Draft?
     @FocusState private var editing: Bool
     @ScaledMetric(relativeTo: .body) private var inputHeight: CGFloat = 104
     @Environment(\.dynamicTypeSize) private var typeSize
     private var emptyDraft: Bool { model.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var draftStored: Bool { model.drafts.contains { $0.id == model.draftId && $0.text == model.draftText && $0.status != "discarded" } }
+    /// Drafts kept during the day, except the one already loaded in the editor above.
+    private var pendingDrafts: [Draft] {
+        model.drafts.filter { draft in
+            model.isCapture(draft) && model.captureStatus(draft) == "draft"
+                && !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && !(draft.id == model.draftId && !model.draftText.isEmpty)
+        }
+    }
+    private var saveAllCount: Int {
+        let stored = model.drafts.filter { model.isCapture($0) && model.captureStatus($0) == "draft" && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return stored.count + ((!emptyDraft && !stored.contains { $0.id == model.draftId }) ? 1 : 0)
+    }
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 620 || typeSize >= .xxxLarge || !model.draftText.isEmpty
@@ -27,9 +40,31 @@ struct NowView: View {
                 Paper {
                     TextEditor(text: $model.draftText).focused($editing).frame(height: inputHeight).font(.body).accessibilityLabel("此刻发生了什么").overlay(alignment: .topLeading) { if model.draftText.isEmpty { Text("此刻发生了什么？写下来，或说一段……").foregroundStyle(.secondary).padding(.top, 8).padding(.leading, 4).allowsHitTesting(false).accessibilityHidden(true) } }
                     if model.records.isEmpty && emptyDraft { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(["今天最让我在意的是…", "刚才发生了一件小事…", "我想记住这个瞬间…"], id: \.self) { opening in Button { model.draftText = MobileL10n.text(opening); editing = true } label: { Text(LocalizedStringKey(opening)).font(.footnote).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8).background(Theme.pale, in: Capsule()).foregroundStyle(Theme.blue).frame(minHeight: 44) }.buttonStyle(.plain) } } }.frame(height: 44) }
-                    HStack { Button("说一段", systemImage: "mic") { model.presented = .recording }.buttonStyle(.bordered); Spacer(); Button("暂存") { editing = false; model.perform { try await model.saveDraft(); model.message = "草稿已保留" } }.frame(minHeight: 44).disabled(emptyDraft); Button("展开", systemImage: "arrow.up.left.and.arrow.down.right") { model.presented = .writing }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
+                    HStack { Button("说一段", systemImage: "mic") { model.presented = .recording }.buttonStyle(.bordered); Spacer(); Button("暂存") { editing = false; model.perform { try await model.saveDraft(); model.draftText = ""; model.draftId = UUID().uuidString.lowercased(); model.message = "草稿已保留" } }.frame(minHeight: 44).disabled(emptyDraft); Button("展开", systemImage: "arrow.up.left.and.arrow.down.right") { model.presented = .writing }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44) }
                 }
                 Text("只保存原文，不调用模型。").font(.caption).foregroundStyle(.secondary)
+                if !pendingDrafts.isEmpty {
+                    HStack {
+                        Text("待保存").font(.headline)
+                        Spacer()
+                        Button(MobileL10n.format("全部保存（%@）", [String(saveAllCount)])) {
+                            editing = false
+                            model.perform {
+                                let count = try await model.saveAllDrafts()
+                                if count > 0 { result = MobileL10n.format("已保存 %@ 条记录", [String(count)]) }
+                            }
+                        }.buttonStyle(.bordered).frame(minHeight: 44).disabled(model.savingOriginal).accessibilityIdentifier("save-all-drafts")
+                    }
+                    ForEach(pendingDrafts) { draft in
+                        Button { model.perform { try await model.restoreCapture(draft, edit: false); editing = true } } label: {
+                            Paper {
+                                Text(String(draft.text.prefix(120))).font(Theme.serif(16)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading).lineLimit(3)
+                                HStack { Label(MobileProtocol.displayTime(draft.updatedAt), systemImage: "clock"); Spacer(); Label(draft.folder, systemImage: "folder") }.font(.caption).foregroundStyle(.secondary)
+                            }
+                        }.buttonStyle(.plain).contextMenu { Button("删除", role: .destructive) { deletingDraft = draft } }
+                            .accessibilityIdentifier("draft-" + draft.id)
+                    }
+                }
                 if !model.drafts.isEmpty { Button { model.presented = .history } label: { Label(MobileL10n.format("草稿 %@ · 已保存 %@", [String(model.drafts.filter { model.captureStatus($0) == "draft" }.count), String(model.drafts.filter { model.captureStatus($0) == "saved" }.count)]), systemImage: "clock.arrow.circlepath").frame(minHeight: 44) } }
                 if !model.records.isEmpty {
                     Text("最近记录").font(.headline)
@@ -40,10 +75,11 @@ struct NowView: View {
                 BottomActionBar {
                     HStack(spacing: 12) {
                         Button { model.presented = .folder } label: { Label(model.folder, systemImage: "folder").font(.subheadline.weight(.medium)).lineLimit(1) }.buttonStyle(.bordered).controlSize(.large).frame(minHeight: 44).accessibilityLabel(MobileL10n.format("保存到 生活记录 / %@", [model.folder]))
-                        Button("只存原文") { model.perform { try await model.saveOriginal(); result = "已保存原文" } }.buttonStyle(PrimaryButton()).disabled(emptyDraft || model.savingOriginal).accessibilityIdentifier("capture-save-original")
+                        Button("保存") { model.perform { try await model.saveOriginal(); result = "已保存原文" } }.buttonStyle(PrimaryButton()).disabled(emptyDraft || model.savingOriginal).accessibilityIdentifier("capture-save-original")
                     }
                 }
             }
+            .confirmationDialog("删除这条草稿？只删除这台 iPhone 上的草稿。", isPresented: Binding(get: { deletingDraft != nil }, set: { if !$0 { deletingDraft = nil } })) { Button("删除", role: .destructive) { guard let deletingDraft else { return }; model.perform { try await model.discardCapture(deletingDraft) }; self.deletingDraft = nil } }
             .onChange(of: result) { _, value in
                 guard !value.isEmpty else { return }; editing = false
                 withAnimation { scroll.scrollTo("capture-result", anchor: .top) }
@@ -67,7 +103,7 @@ struct WritingView: View {
                 Button("语音", systemImage: "mic") { model.presented = .recording }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                 Button("保存位置", systemImage: "folder") { pickingFolder = true }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                 Spacer()
-                Button("只存原文") { model.perform { try await model.saveOriginal(); dismiss() } }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(model.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.savingOriginal).accessibilityIdentifier("writing-save")
+                Button("保存") { model.perform { try await model.saveOriginal(); dismiss() } }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(model.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.savingOriginal).accessibilityIdentifier("writing-save")
             }
         } }
         .navigationTitle("写一段").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { model.perform { try await model.saveDraft(); dismiss() } } } }

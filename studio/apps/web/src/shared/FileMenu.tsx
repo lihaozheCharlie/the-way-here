@@ -72,9 +72,9 @@ export function FileMenu({ page: entry, extraActions = [], onRename, onDelete, o
   }
   const actions: FileAction[] = [
     ...extraActions,
-    { label: tr("重命名"), onSelect: () => { if (onRename) onRename(); else { setName(fileName); setDialog("rename"); } } },
+    ...(page.category === "letters" ? [] : [{ label: tr("重命名"), onSelect: () => { if (onRename) onRename(); else { setName(fileName); setDialog("rename"); } } }]),
     { label: tr("打开原始目录"), onSelect: () => void reveal() },
-    { label: tr("删除"), danger: true, onSelect: () => onDelete ? onDelete() : setDialog("delete") },
+    ...(page.category === "letters" ? [] : [{ label: tr("删除"), danger: true, onSelect: () => onDelete ? onDelete() : setDialog("delete") }]),
   ];
   return <>
     <button ref={trigger} type="button" className="file-menu-trigger" aria-label={tr("更多文件操作：${fileName}", { "fileName": shownName })} aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={(event) => { event.stopPropagation(); void toggleMenu(); }}><Icon name="more" size={16} /></button>
