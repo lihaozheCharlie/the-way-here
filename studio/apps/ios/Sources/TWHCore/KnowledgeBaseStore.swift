@@ -20,8 +20,11 @@ public actor KnowledgeBaseStore {
     public func url(_ relative: String) throws -> URL { try MobileProtocol.checkedURL(relative, under: root) }
 
     /// The manifest as it is on disk now, for noticing a change made on the Mac.
-    public func manifest() throws -> ContentManifest {
-        guard let value = try ContentManifest.read(from: root) else { throw MobileError.unavailable("这个文件夹里已经没有知识库清单，它可能已被移动。请在 Mac 上确认位置。") }
+    public func manifest() async throws -> ContentManifest {
+        let file = root.appendingPathComponent(ContentManifest.filename)
+        guard files.fileExists(atPath: file.path) else { throw MobileError.unavailable("这个文件夹里已经没有知识库清单，它可能已被移动。请在 Mac 上确认位置。") }
+        try await ensureDownloaded(file)
+        let value = try JSONDecoder().decode(ContentManifest.self, from: try readLocal(file))
         try value.validate()
         return value
     }
@@ -36,7 +39,8 @@ public actor KnowledgeBaseStore {
     private func isLocal(_ target: URL) -> Bool {
         guard files.fileExists(atPath: target.path) else { return false }
         let values = try? target.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
-        return values?.isUbiquitousItem != true || values?.ubiquitousItemDownloadingStatus == .current
+        let status = values?.ubiquitousItemDownloadingStatus
+        return values?.isUbiquitousItem != true || status == .current || status == .downloaded
     }
 
     /// A coordinated read does not wait for iCloud, so download first and give up rather than hang.

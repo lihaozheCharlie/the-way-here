@@ -92,9 +92,13 @@ public struct ContentManifest: Codable, Equatable, Sendable {
     public init(formatVersion: Int, defaultKnowledgeBase: String?, knowledgeBases: [String: Entry]) { self.formatVersion = formatVersion; self.defaultKnowledgeBase = defaultKnowledgeBase; self.knowledgeBases = knowledgeBases }
 
     /// Nil when the folder holds no manifest, so callers can tell "not a library" apart from a broken one.
+    /// A manifest iCloud has not downloaded yet is also nil: it is not ready to be read and must not block.
     public static func read(from root: URL) throws -> ContentManifest? {
         let file = root.appendingPathComponent(filename)
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        if let values = try? file.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+           values.isUbiquitousItem == true,
+           values.ubiquitousItemDownloadingStatus == .notDownloaded { return nil }
         return try JSONDecoder().decode(ContentManifest.self, from: Data(contentsOf: file))
     }
     public func validate() throws {

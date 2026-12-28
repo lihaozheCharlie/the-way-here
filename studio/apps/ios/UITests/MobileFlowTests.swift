@@ -375,6 +375,21 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pocket notes"].waitForExistence(timeout: 10)); XCTAssertFalse(app.staticTexts["Pocket notes · 仅这台 iPhone"].exists)
     }
 
+    /// Connecting from the welcome page opens the library, and the next launch goes straight back into it
+    /// instead of asking to connect again.
+    func testConnectingFromWelcomeOpensTheLibraryAndKeepsItAfterRelaunch() {
+        let fixture = "connect-" + UUID().uuidString.lowercased()
+        var app = launch(fixture, onboarded: false)
+        let connect = app.buttons["welcome-connect-library"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 20)); connect.tap()
+        let use = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "使用 ")).firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 20)); use.tap()
+        XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
+        app.terminate(); app = launch(fixture)
+        XCTAssertTrue(app.buttons["tab-now"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["welcome-connect-library"].exists)
+    }
+
     /// iCloud brings over what the Mac just moved only after a while. The page says it is waiting, keeps looking
     /// by itself, and shows the library when it lands; nobody taps "重新查找".
     func testALibraryICloudDeliversLateAppearsWhileTheConnectPageKeepsLooking() {

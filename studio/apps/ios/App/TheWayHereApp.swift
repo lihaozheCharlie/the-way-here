@@ -174,7 +174,15 @@ struct LibraryConnectionView: View {
                 else { Label(status.title, systemImage: status.symbol); Text("手机与 Mac 使用同一个 iCloud 容器。在 Mac 上把知识库存进去，这里就会看到它。").font(.subheadline).foregroundStyle(.secondary) }
             }
             ForEach(model.libraries) { located in
-                Button(MobileL10n.format("使用 %@", [located.base.name])) { model.perform { try await model.activate(located); finish() } }.buttonStyle(PrimaryButton()).accessibilityIdentifier("connect-" + located.base.id)
+                Button {
+                    model.perform { if try await model.activate(located) { finish() } }
+                } label: {
+                    if model.connecting == located.id {
+                        HStack(spacing: 8) { ProgressView().tint(.white); Text("正在连接知识库…") }
+                    } else {
+                        Text(MobileL10n.format("使用 %@", [located.base.name]))
+                    }
+                }.buttonStyle(PrimaryButton()).disabled(model.connecting != nil).accessibilityIdentifier("connect-" + located.base.id)
             }
             if model.container == nil { Button("打开系统设置登录 iCloud") { openSystemSettings() }.buttonStyle(.bordered) }
             if model.container != nil && model.libraries.isEmpty { Paper {
@@ -191,8 +199,8 @@ struct LibraryConnectionView: View {
         .task {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(5)) } catch { break }
-                guard model.container != nil, model.libraries.isEmpty else { break }
-                if !checking { await lookup() }
+                guard model.libraries.isEmpty else { break }
+                if !checking { await model.bootstrap() }
             }
         }
         .refreshable { await model.bootstrap() }
@@ -247,9 +255,9 @@ struct LibrariesView: View {
             if switching != nil { ProgressView("正在切换…") }
             if let failure { Text(MobileL10n.text(failure)).foregroundStyle(.red) }
             ForEach(model.libraries) { located in
-                Button { switching = located.id; failure = nil; Task { do { try await model.activate(located); switching = nil; dismiss() } catch { switching = nil; failure = MobileL10n.format("切换失败，仍在原知识库：%@", [error.localizedDescription]) } } } label: {
+                Button { switching = located.id; failure = nil; Task { do { if try await model.activate(located) { switching = nil; dismiss() } else { switching = nil } } catch { switching = nil; failure = MobileL10n.format("切换失败，仍在原知识库：%@", [error.localizedDescription]) } } } label: {
                     HStack { VStack(alignment: .leading) { Text(located.base.name).foregroundStyle(Theme.ink); Text(located.library.location == .device ? MobileL10n.format("%@ · 仅这台 iPhone", [located.library.directory]) : located.library.directory).font(.caption).foregroundStyle(Theme.ink.opacity(0.6)) }; Spacer(); if switching == located.id { ProgressView() } else if model.active?.id == located.id { Image(systemName: "checkmark") } }
-                }.disabled(switching != nil || model.refreshing)
+                }.disabled(switching != nil || model.refreshing || model.connecting != nil)
             }
             if model.container == nil { Text("尚未连接 iCloud。请在系统设置里登录，并为 The Way Here 开启 iCloud Drive。").font(.footnote).foregroundStyle(Theme.orange) }
             if model.container != nil && model.libraries.isEmpty { Text("尚未出现在 iCloud 里，这里会自动重新查找。在 Mac 上打开 The Way Here → 偏好设置 → 存储 → iPhone → 移到 iPhone 共享位置。").font(.footnote).foregroundStyle(.secondary) }
@@ -262,7 +270,7 @@ struct LibrariesView: View {
             .task {
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(5)) } catch { break }
-                    guard model.container != nil, model.libraries.isEmpty else { break }
+                    guard model.libraries.isEmpty else { break }
                     if switching == nil { await model.bootstrap() }
                 }
             }

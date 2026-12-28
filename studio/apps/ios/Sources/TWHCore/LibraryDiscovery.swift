@@ -37,16 +37,36 @@ public enum LibraryDiscovery {
         return try KnowledgeBaseStore(root: folder, base: base)
     }
 
-    /// A new device sees the container's files late. Ask iCloud for every manifest first,
-    /// so a folder that has not arrived yet is not mistaken for "nothing shared".
+    /// A device sees the container's files late, and iCloud may leave a manifest as a placeholder
+    /// that exists in listings but cannot be read. Ask for every manifest to be downloaded and
+    /// wait until its bytes are here, so an unreadable manifest is not mistaken for "nothing shared".
     public static func downloadManifests(under base: URL, timeout: TimeInterval = 8) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             CloudMetadata.beneath(base),
             NSPredicate(format: "%K == %@", NSMetadataItemFSNameKey, ContentManifest.filename),
         ])
-        let waiting = await CloudMetadata.items(matching: predicate, timeout: min(timeout, 4)).compactMap(\.path).map { URL(fileURLWithPath: $0) }
-        for file in waiting { try? FileManager.default.startDownloadingUbiquitousItem(at: file) }
-        let deadline = Date().addingTimeInterval(timeout)
-        while waiting.contains(where: { !FileManager.default.fileExists(atPath: $0.path) }) && Date() < deadline { try await Task.sleep(for: .milliseconds(200)) }
+        let queried = await CloudMetadata.items(matching: predicate, timeout: min(timeout, 4)).compactMap(\.path).map { URL(fileURLWithPath: $0) }
+        var files = Set(queried)
+        // iCloud metadata can be empty while the folder list is already here; look beside it too.
+        if let folders = try? FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) {
+            for folder in folders where !folder.lastPathComponent.hasPrefix(".") {
+                let candidate = folder.appendingPathComponent(ContentManifest.filename)
+                if FileManager.default.fileExists(atPath: candidate.path) { files.insert(candidate) }
+            }
+        }
+        for file in files where !isDownloaded(file) { try? FileManager.default.startDownloadingUbiquitousItem(at: file) }
+        while files.contains(where: { !isDownloaded($0) }) && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    /// A local file, or a ubiquitous one whose bytes are on this device. `fileExists` alone is
+    /// true for an iCloud placeholder that would fail or block to read.
+    public static func isDownloaded(_ file: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: file.path) else { return false }
+        guard let values = try? file.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+              values.isUbiquitousItem == true else { return true }
+        return values.ubiquitousItemDownloadingStatus == .current || values.ubiquitousItemDownloadingStatus == .downloaded
     }
 }

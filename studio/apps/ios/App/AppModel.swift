@@ -20,6 +20,8 @@ import WidgetKit
     /// Folders in the container whose manifest could not be read.
     @Published var unreadableLibraries: [String] = []
     @Published var active: Located?
+    /// The knowledge base being opened right now, so a tap shows progress and cannot start twice.
+    @Published private(set) var connecting: String?
     @Published var records: [RecordSummary] = []
     /// The recent letters the Mac wrote into the wiki, the only wiki pages this phone shows.
     @Published var letters: [LetterSummary] = []
@@ -60,7 +62,9 @@ import WidgetKit
     private var backgroundAt: Date?
     private var bootstrapping = false
     private var lateArrivalScheduled = false
-    private var refreshTask: Task<Bool, Never>?
+    private var activating = false
+    private var activationWaiters: [CheckedContinuation<Void, Never>] = []
+    private let refreshQueue = SerialTaskQueue()
     private let monitor = NWPathMonitor()
 
     init() {
@@ -105,7 +109,12 @@ import WidgetKit
                 }
             } else {
                 // Container discovery may block on the OS; keep it off the main actor.
-                let found = await Task.detached(priority: .userInitiated) { LibraryLocation.iCloud.root }.value
+                var found = await Task.detached(priority: .userInitiated) { LibraryLocation.iCloud.root }.value
+                if found == nil {
+                    // iCloud can need a moment right after launch; one retry keeps a slow start from looking disconnected.
+                    try? await Task.sleep(for: .milliseconds(400))
+                    found = await Task.detached(priority: .userInitiated) { LibraryLocation.iCloud.root }.value
+                }
                 container = found
                 if let found {
                     try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
@@ -117,11 +126,13 @@ import WidgetKit
             let wanted = libraries.first { $0.base.id == savedID && $0.library.directory == savedDirectory } ?? libraries.first { $0.base.id == savedID } ?? libraries.first
             if let wanted {
                 if active?.id == wanted.id && active?.library == wanted.library { await refresh() } else { try await activate(wanted) }
+            } else if let active, savedID == active.base.id, container == nil || unreadableLibraries.contains(active.library.directory) {
+                // iCloud has not delivered the manifest yet; keep the open library instead of dropping it.
             } else {
                 // Nothing the Mac shared yet, or the shared folder went away.
                 try await clearLibrary()
             }
-        } catch { self.error = error.localizedDescription }
+        } catch is CancellationError { } catch { self.error = error.localizedDescription }
     }
 
     /// Lets go of the open library. Drafts and trash stay on this phone; the lists go with it.
@@ -129,6 +140,7 @@ import WidgetKit
         if active != nil { try await saveDraft() }
         active = nil; store = nil; history = nil; trashStore = nil
         records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
+        draftText = ""; draftId = UUID().uuidString.lowercased(); folder = "随手记"
         presented = nil
         publishSystemEntries()
     }
@@ -175,17 +187,30 @@ import WidgetKit
         message = "已迁到 iCloud"
     }
 
-    func activate(_ located: Located) async throws {
-        // A pass still running belongs to the previous library; it must not refill these lists.
-        if let running = refreshTask { _ = await running.value }
+    @discardableResult func activate(_ located: Located) async throws -> Bool {
+        // Opening one library at a time: a second request waits for the first instead of racing it.
+        while activating { await withCheckedContinuation { activationWaiters.append($0) } }
+        activating = true
+        connecting = located.id
+        defer {
+            connecting = nil; activating = false
+            let waiting = activationWaiters; activationWaiters = []
+            waiting.forEach { $0.resume() }
+        }
+        error = nil
+        // Passes still running belong to the previous library; they must not refill these lists.
+        await refreshQueue.drain()
         let next = try KnowledgeBaseStore(root: located.library.root, base: located.base)
         let nextHistory = try historyStore(for: located.base.id), nextTrash = trashStore(for: located.base.id)
-        if !draftText.isEmpty || drafts.contains(where: { $0.id == draftId && $0.status != "discarded" }) { try await saveDraft() }
+        // A draft belongs to the library that is open now. Without one there is nowhere to save it,
+        // so opening the first library must not stop over leftover text.
+        if active != nil, history != nil, (!draftText.isEmpty || drafts.contains(where: { $0.id == draftId && $0.status != "discarded" })) { try await saveDraft() }
         let previous = (active: active, store: store, records: records, letters: letters, lettersFailure: lettersFailure, folders: sourceFolders, drafts: drafts, trash: trash, pendingUploads: pendingUploads, contents: contents, text: draftText, draftId: draftId, folder: folder)
         active = located; store = next; history = nextHistory; trashStore = nextTrash
         contents = [:]; records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; pendingUploads = 0
         draftText = ""; draftId = UUID().uuidString.lowercased(); folder = UserDefaults.standard.string(forKey: "folder.\(located.base.id)") ?? "随手记"
         guard await refresh() else {
+            let reason = error ?? "知识库没有打开成功，原来的内容与草稿已保留。"
             // A library that will not open must not replace the one already showing.
             if let shown = previous.active {
                 active = shown; store = previous.store; records = previous.records; letters = previous.letters; lettersFailure = previous.lettersFailure; sourceFolders = previous.folders; drafts = previous.drafts; trash = previous.trash; pendingUploads = previous.pendingUploads; contents = previous.contents
@@ -196,45 +221,50 @@ import WidgetKit
                 records = []; letters = []; lettersFailure = nil; sourceFolders = []; drafts = []; trash = []; contents = [:]; pendingUploads = 0
                 draftText = previous.text; draftId = previous.draftId; folder = previous.folder
             }
-            throw MobileError.unavailable("知识库没有打开成功，原来的内容与草稿已保留。")
+            throw MobileError.unavailable(reason)
         }
         UserDefaults.standard.set(located.base.id, forKey: "active.knowledgeBase")
         UserDefaults.standard.set(located.library.directory, forKey: "active.library")
         if let latest = drafts.first(where: { isCapture($0) && captureStatus($0) == "draft" && !$0.text.isEmpty }) { draftText = latest.text; draftId = latest.id; folder = latest.folder }
+        return true
     }
 
     @discardableResult func refresh() async -> Bool {
-        guard !locked, let active, let store else { return false }
-        // A pass already running began before this call. Let it finish, then run this one, so
-        // opening a library is never reported as failed because an older pass was still going.
-        while let running = refreshTask { _ = await running.value }
-        let task = Task { await self.pass(active: active, store: store) }
-        refreshTask = task
-        defer { refreshTask = nil }
-        return await task.value
+        guard !locked, active != nil, store != nil else { return false }
+        // A pass already running began before this call. Wait for it in order, then run this one.
+        return await refreshQueue.enqueue { [weak self] in
+            guard let self, !self.locked, let active = self.active, let store = self.store else { return false }
+            return await self.pass(active: active, store: store)
+        }
     }
     private func pass(active: Located, store: KnowledgeBaseStore) async -> Bool {
         refreshing = true; defer { refreshing = false }
         do {
+            let history = self.history, trashStore = self.trashStore
             try await trashStore?.purgeExpired()
             // The pass runs every few seconds; an unchanged list must not redraw what is being read.
             let listed = try await store.recordSummaries()
-            if listed != records { records = listed }
-            sourceFolders = try await store.folders(containing: records)
+            let folders = try await store.folders(containing: listed)
             // Letters are read-only and secondary: when they cannot be listed, the records above stay and the
             // pass still succeeds, so opening a library does not fail over them.
-            do {
-                let written = try await store.letterSummaries()
-                if written != letters { letters = written }
-                lettersFailure = nil
-            } catch is CancellationError {} catch { lettersFailure = error.localizedDescription }
-            drafts = (try await history?.drafts()) ?? []
-            trash = (try await trashStore?.entries()) ?? []
-            let status = try await store.uploadStatus(of: drafts.compactMap { $0.savedPath })
-            pendingUploads = status.pending; quotaExceeded = status.quotaExceeded
+            var lettersResult: Result<[LetterSummary], Error>?
+            do { lettersResult = .success(try await store.letterSummaries()) } catch is CancellationError {} catch { lettersResult = .failure(error) }
+            let currentDrafts = (try await history?.drafts()) ?? []
+            let currentTrash = (try await trashStore?.entries()) ?? []
+            let status = try await store.uploadStatus(of: currentDrafts.compactMap { $0.savedPath })
             // The Mac owns the registration: follow a renamed library, and let go when one is gone.
             let current = try await store.manifest()
-            guard self.active?.id == active.id else { return false }
+            guard self.active?.id == active.id, self.store?.root == store.root else { return false }
+            if listed != records { records = listed }
+            sourceFolders = folders
+            switch lettersResult {
+            case .success(let written): if written != letters { letters = written }; lettersFailure = nil
+            case .failure(let failure): lettersFailure = failure.localizedDescription
+            case nil: break
+            }
+            drafts = currentDrafts
+            trash = currentTrash
+            pendingUploads = status.pending; quotaExceeded = status.quotaExceeded
             guard let latest = current.bases.first(where: { $0.id == active.base.id }) else {
                 try await clearLibrary()
                 self.error = "这个知识库已不在 Mac 的清单里，它可能已被移走。请重新选择知识库。"
@@ -243,7 +273,10 @@ import WidgetKit
             if latest != active.base { self.active?.base = latest; self.store = try KnowledgeBaseStore(root: active.library.root, base: latest) }
             publishSystemEntries()
             return true
-        } catch is CancellationError { return false } catch { self.error = error.localizedDescription; return false }
+        } catch is CancellationError { return false } catch {
+            if self.active?.id == active.id, self.store?.root == store.root { self.error = error.localizedDescription }
+            return false
+        }
     }
 
     /// `kind` marks a draft as spoken; without it the draft keeps the kind it already had.
