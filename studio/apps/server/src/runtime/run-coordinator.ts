@@ -152,7 +152,12 @@ export class RunCoordinator {
     if (previous?.runtimeId && requestedRuntime && requestedRuntime !== "auto" && requestedRuntime !== previous.runtimeId) {
       throw new RunRequestError(400, "同一会话不能切换 Agent 运行时；请新建任务");
     }
-    normalizedInput.outputTarget = outputTarget || previous?.outputTarget;
+    let inheritedTarget = previous?.outputTarget;
+    // 回信的修正在同一段对话里继续纠正时，以上一轮已采纳的修正版本为基准，避免后一版丢掉前面的修改。
+    if (previous && inheritedTarget?.kind === "page-revision" && inheritedTarget.baseVersionId !== undefined && previous.result?.revision?.decision === "adopted") {
+      inheritedTarget = { ...inheritedTarget, baseVersionId: previous.id };
+    }
+    normalizedInput.outputTarget = outputTarget || inheritedTarget;
     normalizedInput.sourceModule = previous?.sourceModule || sourceModule;
     normalizedInput.sourceContext = input.sourceContext || previous?.sourceContext;
     normalizedInput.contextPageId = contextPageId || previous?.contextPageId;

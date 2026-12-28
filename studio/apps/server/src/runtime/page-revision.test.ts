@@ -83,6 +83,48 @@ describe("conversations about one quoted block", () => {
   });
 });
 
+describe("continuing a correction conversation", () => {
+  it("bases the next letter correction on the previous adopted correction in the same conversation", async () => {
+    const { coordinator, emit, knowledge } = await fixture();
+    const early = knowledge.index.list().find((page) => page.title === "早年的线")!;
+    const target = { kind: "page-revision" as const, pageId: early.id, label: "早年的线", baseVersionId: "original" };
+    const marker = (original: string, revised: string) => `<page-revision>${JSON.stringify({ edits: [{ original, revised }] })}</page-revision>`;
+    const first = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "用户请求", contextPageId: early.id, contextQuote: quoteFor(early.id, "早年的线"), outputTarget: target });
+    emit(first, { type: "turn.completed", outcome: "completed", finalAnswer: marker("先把事做完。", "先把手上的事做完。") });
+    await vi.waitFor(async () => expect((await coordinator.get(first.id))?.status).toBe("completed"));
+    await coordinator.decideRevision(first.id, "adopted");
+
+    const second = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "还有一处", sessionId: first.runtimeSessionId });
+    expect(second.outputTarget).toEqual({ ...target, baseVersionId: first.id });
+    emit(second, { type: "turn.completed", outcome: "completed", finalAnswer: marker("慢慢来。", "慢慢走，也能到。") });
+    await vi.waitFor(async () => expect((await coordinator.get(second.id))?.status).toBe("completed"));
+    await coordinator.decideRevision(second.id, "adopted");
+
+    const third = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "再一处", sessionId: first.runtimeSessionId });
+    expect(third.outputTarget).toEqual({ ...target, baseVersionId: second.id });
+  });
+
+  it("keeps the same base after a kept correction and for ordinary page corrections", async () => {
+    const { coordinator, emit, knowledge } = await fixture();
+    const early = knowledge.index.list().find((page) => page.title === "早年的线")!;
+    const target = { kind: "page-revision" as const, pageId: early.id, label: "早年的线", baseVersionId: "original" };
+    const first = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "用户请求", contextPageId: early.id, contextQuote: quoteFor(early.id, "早年的线"), outputTarget: target });
+    emit(first, { type: "turn.completed", outcome: "completed", finalAnswer: `<page-revision>${JSON.stringify({ edits: [{ original: "先把事做完。", revised: "先把手上的事做完。" }] })}</page-revision>` });
+    await vi.waitFor(async () => expect((await coordinator.get(first.id))?.status).toBe("completed"));
+    await coordinator.decideRevision(first.id, "kept");
+    const keptNext = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "继续", sessionId: first.runtimeSessionId });
+    expect(keptNext.outputTarget).toEqual(target);
+
+    const pageTarget = { kind: "page-revision" as const, pageId: early.id, label: "早年的线" };
+    const pageRun = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "用户请求", contextPageId: early.id, contextQuote: quoteFor(early.id, "早年的线"), outputTarget: pageTarget });
+    emit(pageRun, { type: "turn.completed", outcome: "completed", finalAnswer: `<page-revision>${JSON.stringify({ edits: [{ original: "先把事做完。", revised: "先把手上的事做完。" }] })}</page-revision>` });
+    await vi.waitFor(async () => expect((await coordinator.get(pageRun.id))?.status).toBe("completed"));
+    await coordinator.decideRevision(pageRun.id, "adopted");
+    const pageNext = await coordinator.start({ mode: "read", knowledgeBaseId: "demo", prompt: "继续", sessionId: pageRun.runtimeSessionId });
+    expect(pageNext.outputTarget).toEqual(pageTarget);
+  });
+});
+
 describe("revision decisions", () => {
   it("records adopted, kept and undone decisions on the proposal's run", async () => {
     const { coordinator, emit, knowledge } = await fixture();

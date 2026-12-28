@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentQuote, WikiRun } from "@the-way-here/shared";
 import { letterRunVersions, visibleAgentAnswer } from "./model";
-import { focusedSegment, letterQuote, pageTraces, personQuote, quoteChips, quoteExcerpt, quoteFollowUpPrefix, quotePrompt, quoteRequest, quoteScope } from "./quote";
+import { focusedSegment, letterQuote, pageTraces, personQuote, quoteChips, quoteExcerpt, quoteFollowUpPrefix, quotePrompt, quoteRequest, quoteScope, topbarAgentRequest } from "./quote";
 import { REVISION_END, REVISION_START } from "./revision";
 
 const lineQuote: AgentQuote = {
@@ -33,6 +33,12 @@ describe("opening a quote conversation", () => {
       quote: { ...lineQuote, focusKey: "take" },
     });
     expect(request).not.toHaveProperty("prompt");
+  });
+
+  it("uses the block in focus from the topbar and asks for a page-wide chat when there is none", () => {
+    const page = { scope: "理解自己", title: "个人主线", suggestions: [] };
+    expect(topbarAgentRequest(page)).toEqual({ dropQuote: true });
+    expect(topbarAgentRequest({ ...page, focus: lineQuote, focusBaseVersionId: "original" })).toMatchObject({ mode: "read", intent: "chat", quote: lineQuote, outputTarget: { kind: "page-revision", pageId: lineQuote.pageId, baseVersionId: "original" } });
   });
 
   it("records which letter version a correction is based on; the original letter is explicit", () => {

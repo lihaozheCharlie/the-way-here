@@ -208,6 +208,20 @@ validation:
   await page.locator('.insights-toc button').filter({ hasText: '一句话结论' }).click();
   await expect(page.locator('.insights-toc button').filter({ hasText: '一句话结论' })).toHaveAttribute('aria-current', 'location');
   expect(page.url()).toBe(insightsUrl);
+  // 顶栏「聊聊」在没有聚焦块时回到整页对话，不沿用上一次的引用对话。
+  await firstLine.locator('.insights-ask').click();
+  await expect(page.locator('.floating-agent-panel.is-open .agent-quote')).toContainText('正在聊 · 整条主线');
+  await page.locator('.floating-agent-panel.is-open [aria-label="关闭对话窗口"]').click();
+  await expect(page.locator('.floating-agent-panel.is-open')).toHaveCount(0);
+  await page.locator('.insights-toc button').filter({ hasText: '一句话结论' }).click();
+  await expect(page.locator('.insights-toc button').filter({ hasText: '一句话结论' })).toHaveAttribute('aria-current', 'location');
+  await page.waitForTimeout(300);
+  await page.locator('.agent-toggle').click();
+  await expect(page.locator('.floating-agent-panel.is-open')).toBeVisible();
+  await expect(page.locator('.floating-agent-panel .agent-quote')).toHaveCount(0);
+  await expect(page.locator('.context-agent-composer')).toBeVisible();
+  await page.locator('.floating-agent-panel.is-open [aria-label="关闭对话窗口"]').click();
+  await expect(page.locator('.floating-agent-panel.is-open')).toHaveCount(0);
   record('understanding yourself reads threads and clues in place: gist, the action highlighted, nested clues, folds and evidence preview');
 
   await go('/');

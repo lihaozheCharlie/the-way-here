@@ -2,7 +2,8 @@ import type { WikiPage, WikiRun } from "@the-way-here/shared";
 import { api } from "../../api";
 import { apiPageHref } from "../../shared/routing";
 import { tr } from "../../shared/i18n";
-import { locateInMarkdown, revisionEditsOf, splitFrontmatter } from "./revision";
+import { applyRevisionEdits, locateInMarkdown, revisionEditsOf, splitFrontmatter } from "./revision";
+import { letterRunVersions } from "./model";
 
 type SavePageResult = { ok: boolean; modifiedAt?: string };
 
@@ -38,6 +39,7 @@ async function rewritePage(run: WikiRun, reverse: boolean): Promise<number[]> {
     groups.set(pageId, [...(groups.get(pageId) ?? []), { index, edit }]);
   });
   const failed: number[] = [];
+  const planned: Array<{ pageId: string; page: WikiPage; markdown: string }> = [];
   for (const [pageId, items] of groups) {
     const page = await api<WikiPage>(apiPageHref(pageId));
     const { frontmatter, body } = splitFrontmatter(page.markdown);
@@ -49,16 +51,34 @@ async function rewritePage(run: WikiRun, reverse: boolean): Promise<number[]> {
       if (!range) { failed.push(index); continue; }
       text = text.slice(0, range.start) + to + text.slice(range.end);
     }
-    if (text === body) continue;
-    await api<SavePageResult>(apiPageHref(pageId), { method: "PUT", body: JSON.stringify({ markdown: frontmatter + text, expectedModifiedAt: page.modifiedAt }) });
+    if (text !== body) planned.push({ pageId, page, markdown: frontmatter + text });
   }
-  return failed.sort((a, b) => a - b);
+  // 任何一条对不上原文，整轮都不落盘，避免留下没有采纳记录的一半修改。
+  if (failed.length) return failed.sort((a, b) => a - b);
+  for (const item of planned) {
+    await api<SavePageResult>(apiPageHref(item.pageId), { method: "PUT", body: JSON.stringify({ markdown: item.markdown, expectedModifiedAt: item.page.modifiedAt }) });
+  }
+  return [];
+}
+
+/** 回信的改写先核对能不能落到它所基于的版本上，免得记成已采纳却在版本记录里看不到变化。 */
+async function checkLetterEdit(run: WikiRun, runs: WikiRun[]): Promise<number[]> {
+  const target = pageTarget(run);
+  const edits = revisionEditsOf(run);
+  if (!edits) throw new Error(tr("这轮回答里没有找到改写提议"));
+  const page = await api<WikiPage>(apiPageHref(target.pageId));
+  const baseId = target.baseVersionId ?? "original";
+  const base = baseId === "original" ? page.markdown : letterRunVersions(runs, target.pageId, page.markdown).find((version) => version.id === baseId)?.markdown;
+  return base === undefined ? edits.map((_, index) => index) : applyRevisionEdits(base, edits).failed;
 }
 
 /** 采纳。信不改原信，只记下决定、由页面据此多出一个版本；主线和人物页原地改写。页面上找不到原文时返回对不上的那几条的序号。 */
-export async function adoptRevision(run: WikiRun): Promise<{ failed: number[] }> {
+export async function adoptRevision(run: WikiRun, runs: WikiRun[] = []): Promise<{ failed: number[] }> {
   if (rewritesPage(run)) {
     const failed = await rewritePage(run, false);
+    if (failed.length) return { failed };
+  } else {
+    const failed = await checkLetterEdit(run, runs);
     if (failed.length) return { failed };
   }
   await decideRevision(run.id, "adopted");

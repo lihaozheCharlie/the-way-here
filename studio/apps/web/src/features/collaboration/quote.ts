@@ -33,6 +33,12 @@ export function quoteRequest(quote: AgentQuote, options: { intent?: AgentIntent;
   };
 }
 
+/** 顶栏「聊聊」：读到哪一块就带哪一块；没有就回到整页对话，并清掉可能残留的旧引用。 */
+export function topbarAgentRequest(context: AgentContext): OpenContextAgentRequest {
+  if (!context.focus) return { dropQuote: true };
+  return quoteRequest(context.focus, { intent: "chat", baseVersionId: context.focusBaseVersionId });
+}
+
 /** 带着某一块内容的那段对话；同一页上别的对话（比如给这封信换视角重读）不算。 */
 export function boundQuoteThread(runs: WikiRun[] | undefined, pageId?: string): AgentThread | undefined {
   if (!pageId || !runs) return undefined;

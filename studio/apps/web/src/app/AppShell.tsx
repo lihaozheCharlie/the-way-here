@@ -16,7 +16,7 @@ import { QuickCapture } from "../features/desktop/QuickCapture";
 import { useInspector } from "../features/desktop/InspectorContext";
 import { AgentDock } from "../features/collaboration/Collaboration";
 import { openContextAgent } from "../features/collaboration/model";
-import { quoteRequest } from "../features/collaboration/quote";
+import { topbarAgentRequest } from "../features/collaboration/quote";
 import { openDesktopWindow, type DesktopCommand } from "../features/desktop/bridge";
 import { Dreams } from "../features/dreams/Dreams";
 import React, { useEffect, useRef, useState } from "react";
@@ -183,12 +183,7 @@ export function AppShell({ revision }: { revision: number }) {
   const toggleInspector = () => {
     if (suspendedInspectorMenu === activeMenu) { setSuspendedInspectorMenu(undefined); return; }
     if (menuInspectorOpen) { updateInspector(false); return; }
-    const focus = inspector.context.focus;
-    if (focus) {
-      openContextAgent(quoteRequest(focus, { intent: "chat", baseVersionId: inspector.context.focusBaseVersionId }));
-      return;
-    }
-    updateInspector(true);
+    openContextAgent(topbarAgentRequest(inspector.context));
   };
   useEffect(() => setSuspendedInspectorMenu(undefined), [activeMenu]);
   useEffect(() => {

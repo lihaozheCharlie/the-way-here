@@ -67,12 +67,40 @@ describe("applying revision decisions", () => {
     expect(mocks.api.mock.calls.some(([url]) => String(url).includes("/revision"))).toBe(false);
   });
 
+  it("leaves the page untouched when one of several proposed edits cannot be placed", async () => {
+    const target = { kind: "page-revision" as const, pageId: "wiki/line", label: "主线" };
+    mocks.api.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/pages/wiki/line" && !init?.method) return page("wiki/line", "# 主线\n\n先把事做完。\n\n另一句还在。\n");
+      throw new Error(`unexpected ${init?.method || "GET"} ${url}`);
+    });
+    const edits = [{ original: "先把事做完。", revised: "先把要紧的事做完。" }, { original: "页面上没有这一句。", revised: "改不了" }];
+    const result = await adoptRevision(run({ outputTarget: target, contextQuote: lineQuote, result: { finalAnswer: `${REVISION_START}${JSON.stringify({ edits })}${REVISION_END}` } }));
+    expect(result.failed).toEqual([1]);
+    expect(mocks.api.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+    expect(mocks.api.mock.calls.some(([url]) => String(url).includes("/revision"))).toBe(false);
+  });
+
   it("records a letter correction without touching the original letter file", async () => {
     const target = { kind: "page-revision" as const, pageId: "wiki/letter", label: "一封信", baseVersionId: "original" };
-    mocks.api.mockResolvedValue({ id: "run-1", result: { revision: { decision: "adopted" } } });
+    mocks.api.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/pages/wiki/letter" && !init?.method) return page("wiki/letter", "# 一封信\n\n你总觉得自己不够好。\n");
+      if (url === "/api/runs/run-1/revision") return { id: "run-1", result: { revision: { decision: "adopted" } } };
+      throw new Error(`unexpected ${init?.method || "GET"} ${url}`);
+    });
     const result = await adoptRevision(run({ outputTarget: target, result: { finalAnswer: answer("你总觉得自己不够好。", "你常常担心自己做得不够。") } }));
     expect(result.failed).toEqual([]);
-    expect(mocks.api.mock.calls).toEqual([["/api/runs/run-1/revision", { method: "POST", body: JSON.stringify({ decision: "adopted" }) }]]);
+    expect(mocks.api.mock.calls.map(([url, init]) => `${init?.method || "GET"} ${url}`)).toEqual(["GET /api/pages/wiki/letter", "POST /api/runs/run-1/revision"]);
+  });
+
+  it("does not record a letter correction that no longer matches its base version", async () => {
+    const target = { kind: "page-revision" as const, pageId: "wiki/letter", label: "一封信", baseVersionId: "original" };
+    mocks.api.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/pages/wiki/letter" && !init?.method) return page("wiki/letter", "# 一封信\n\n信里已经换了说法。\n");
+      throw new Error(`unexpected ${init?.method || "GET"} ${url}`);
+    });
+    const result = await adoptRevision(run({ outputTarget: target, result: { finalAnswer: answer("你总觉得自己不够好。", "你常常担心自己做得不够。") } }));
+    expect(result.failed).toEqual([0]);
+    expect(mocks.api.mock.calls.some(([url]) => String(url).includes("/revision"))).toBe(false);
   });
 
   it("reverses the page on undo only for an adopted page correction, and just clears kept decisions", async () => {

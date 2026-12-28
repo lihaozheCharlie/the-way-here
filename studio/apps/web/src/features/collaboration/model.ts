@@ -42,6 +42,8 @@ export type OpenContextAgentRequest = {
   quote?: AgentQuote;
   /** 这一轮是想聊聊，还是想纠正。 */
   intent?: "chat" | "fix";
+  /** 顶栏在没有可带阅读块时打开整页对话：若面板还停在引用对话，清回页面的普通对话，否则保留原有的页面会话恢复。 */
+  dropQuote?: boolean;
 };
 
 export type AgentAutoSubmission = {

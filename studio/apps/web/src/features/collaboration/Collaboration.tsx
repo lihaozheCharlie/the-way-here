@@ -102,7 +102,7 @@ function QuoteBox({ quote, focusKey, onFocusChange }: { quote: AgentQuote; focus
 }
 
 /** 一轮纠正提议的卡片：原文、改为、理由；采纳之前不改任何内容。 */
-function RevisionCard({ run, edits, onRework, onChanged, onError }: { run: WikiRun; edits: RevisionEdit[]; onRework?: () => void; onChanged: () => void; onError: (message: string) => void }) {
+function RevisionCard({ run, edits, runs, onRework, onChanged, onError }: { run: WikiRun; edits: RevisionEdit[]; runs: WikiRun[]; onRework?: () => void; onChanged: () => void; onError: (message: string) => void }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -114,7 +114,7 @@ function RevisionCard({ run, edits, onRework, onChanged, onError }: { run: WikiR
     setNotice("");
     onError("");
     try {
-      const result = kind === "adopt" ? await adoptRevision(run) : kind === "keep" ? (await keepRevision(run), { failed: [] }) : await undoRevision(run);
+      const result = kind === "adopt" ? await adoptRevision(run, runs) : kind === "keep" ? (await keepRevision(run), { failed: [] }) : await undoRevision(run);
       if (result.failed.length) { setNotice(t("页面上的原文已经变了，这一段没改成。可以重新聊聊这一句。")); return; }
       onChanged();
     } catch (reason: any) {
@@ -211,6 +211,11 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
   const [agentIntent, setAgentIntent] = useState<AgentIntent>("chat");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // applyRequest 会被事件监听长期持有；判断当前是否停在引用对话要读最新状态，不能读创建时的闭包。
+  const quoteRef = useRef(quote);
+  quoteRef.current = quote;
+  const runIdRef = useRef(runId);
+  runIdRef.current = runId;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const restoredContextRef = useRef("");
   const submittingRef = useRef(false);
@@ -229,6 +234,25 @@ export function AgentDock({ revision, context, initialRunId = "", initialRequest
     if (announce) window.dispatchEvent(new Event("show-inspector"));
     restoredContextRef.current = contextIdentity;
     setError("");
+    if (request.dropQuote) {
+      const staleQuote = Boolean(quoteRef.current) || Boolean(runIdRef.current && (runList || []).find((item) => item.id === runIdRef.current)?.contextQuote);
+      if (!staleQuote) return;
+      setQuote(undefined);
+      setQuoteFocus(undefined);
+      setAgentIntent("chat");
+      setRunId("");
+      setHistoryReturnRunId("");
+      setView("compose");
+      setDraft("");
+      setAttachedContext(undefined);
+      setMode(resolveComposerMode(context.defaultMode, context.defaultOutputTarget));
+      setConversationMode("auto");
+      setOutputTarget(context.defaultOutputTarget);
+      setSourceContext(context.defaultSourceContext);
+      setRunContextOverride(undefined);
+      focusQuoteOnPage(undefined, undefined);
+      return;
+    }
     if (request.runId) {
       setAttachedContext(undefined);
       const target = (runList || []).find((run) => run.id === request.runId);
@@ -797,7 +821,7 @@ export function ContextualRunPanel({ agent, runId, revision, runList, onRunId, o
           <time>{new Date(threadRun.createdAt).toLocaleString(uiDateLocale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time>
         </>} /> : inProgress ? visibleDraft && <AgentAnswer answer={visibleDraft} run={threadRun} revision={revision} inlineEvidence streaming />
           : threadRun.status === "interrupted" ? null : edits ? null : <div className="context-run-missing"><b>{threadRun.error ? tr("这次没有顺利完成") : tr("这轮没有留下可读回答")}</b><p>{threadRun.error ? tr(threadRun.error) : tr("可以在下方继续聊，或者把范围说得更具体一些。")}</p></div>}
-        {edits ? <RevisionCard run={threadRun} edits={edits} onRework={isCurrent ? () => { setReply(tr("再调整一下：")); replyTextareaRef.current?.focus(); } : undefined} onChanged={() => { setActionRevision((value) => value + 1); if (isCurrent) setReply(""); }} onError={setActionError} /> : null}
+        {edits ? <RevisionCard run={threadRun} edits={edits} runs={runList} onRework={isCurrent ? () => { setReply(tr("再调整一下：")); replyTextareaRef.current?.focus(); } : undefined} onChanged={() => { setActionRevision((value) => value + 1); if (isCurrent) setReply(""); }} onError={setActionError} /> : null}
         {progress && <>
           <div className="context-run-progress" role="status">
             <span className={threadRun.status === "waiting-approval" ? "" : "context-run-progress-icon"}><Icon name={progress.icon} size={16} /></span>
