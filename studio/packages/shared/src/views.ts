@@ -183,3 +183,77 @@ export interface LettersView {
   threads: LetterThread[];
   years: string[];
 }
+
+/** 总览路上每条理解属于哪一类；维度同时用于颜色筛选。 */
+export type OverviewItemKind = "line" | "event" | "cycle" | "system" | "model" | "people" | "ask";
+export type OverviewDimension = "line" | "cycle" | "system" | "model" | "people" | "ask";
+
+/** 分量的组成部分，加起来再封顶 100。 */
+export interface OverviewWeightParts {
+  base: number;
+  evidence: number;
+  recent: number;
+  span: number;
+  links: number;
+  importance: number;
+}
+
+export interface OverviewEvidenceRef {
+  id?: string;
+  title: string;
+  date?: string;
+  isSource: boolean;
+}
+
+export interface OverviewAsk {
+  question: string;
+  currentUnderstanding: string;
+  reason: string;
+  unknown: string;
+}
+
+export interface OverviewItem {
+  id: string;
+  pageId?: string;
+  relativePath?: string;
+  title: string;
+  /** 路上的短标签；不改变页面标题。 */
+  short: string;
+  summary: string;
+  /** 页面开头摘录，供演示库的英文覆盖与阅读侧页使用。 */
+  excerpt?: string;
+  kind: OverviewItemKind;
+  dimension: OverviewDimension;
+  stageId: string;
+  /** 它一路涉及的阶段，按路的前后顺序。 */
+  stageIds: string[];
+  weight: number;
+  weightParts: OverviewWeightParts;
+  evidenceCount: number;
+  evidence: OverviewEvidenceRef[];
+  relatedIds: string[];
+  start?: string;
+  end?: string;
+  latestDate?: string;
+  ask?: OverviewAsk;
+}
+
+export interface OverviewStage {
+  id: string;
+  pageId?: string;
+  relativePath?: string;
+  title: string;
+  short: string;
+  range: string;
+  summary: string;
+  excerpt?: string;
+  current: boolean;
+  lane: number;
+  order: number;
+}
+
+export interface KnowledgeOverviewView {
+  stages: OverviewStage[];
+  items: OverviewItem[];
+  meta: { pageCount: number; sourceCount: number };
+}

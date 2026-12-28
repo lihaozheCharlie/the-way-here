@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KnowledgeRuntime } from "../runtime/knowledge-runtime.js";
 import type { PageCategory } from "@the-way-here/shared";
-import { buildCards, buildFocusWorkspace, buildGraph, buildLetters, buildLifeMap, buildMentalModels, buildQuotes, buildRelationships, buildTimeline, buildToday } from "@the-way-here/life-views";
+import { buildCards, buildFocusWorkspace, buildGraph, buildKnowledgeOverview, buildLetters, buildLifeMap, buildMentalModels, buildQuotes, buildRelationships, buildTimeline, buildToday } from "@the-way-here/life-views";
 import { PhotoMemoryStore } from "../modules/imports/photo-memory-store.js";
 
 export function registerViewRoutes(app: FastifyInstance, knowledge: KnowledgeRuntime): void {
@@ -12,6 +12,7 @@ export function registerViewRoutes(app: FastifyInstance, knowledge: KnowledgeRun
   });
   app.get("/api/views/timeline", async () => buildTimeline(knowledge.index));
   app.get("/api/views/life-map", async () => buildLifeMap(knowledge.index));
+  app.get("/api/views/overview", async () => buildKnowledgeOverview(knowledge.index));
   app.get<{ Querystring: { knowledgeBaseId?: string } }>("/api/views/relationships", async (request, reply) => {
     let index;
     try { index = (await knowledge.resolve(request.query.knowledgeBaseId)).index; }

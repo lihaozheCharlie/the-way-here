@@ -93,7 +93,7 @@ it.each([
     for (const url of [
       "/api/health", "/api/vault", "/api/storage/policy", "/api/pages", "/api/sources/folders",
       "/api/capture/history?knowledgeBaseId=default", "/api/build/skills", "/api/lenses",
-      "/api/views/today", "/api/views/timeline", "/api/views/life-map", "/api/views/letters",
+      "/api/views/today", "/api/views/timeline", "/api/views/life-map", "/api/views/overview", "/api/views/letters",
       "/api/views/relationships", "/api/views/graph", "/api/views/cards/cycles",
     ]) {
       expect((await runtime.app.inject(url)).statusCode, url).toBe(200);

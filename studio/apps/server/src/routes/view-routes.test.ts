@@ -56,3 +56,29 @@ it("expands the requested state signal even when its name contains a percent sig
     await app.close(); await knowledge?.close(); await rm(root,{recursive:true,force:true});
   }
 });
+
+it("builds the overview road from the active knowledge base only", async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "twh-overview-route-")));
+  let knowledge: KnowledgeRuntime | undefined;
+  const app = Fastify();
+  try {
+    await writeFile(path.join(root, "the-way-here.config.yaml"), `version: 3\ndefaultKnowledgeBase: first\nknowledgeBases:\n  first:\n    name: First\n    paths:\n      wiki: vault/first/wiki\n      sources: vault/first/sources\n  second:\n    name: Second\n    paths:\n      wiki: vault/second/wiki\n      sources: vault/second/sources\n`);
+    for (const [id, title] of [["first", "匿名主线甲"], ["second", "匿名主线乙"]]) {
+      const folder = path.join(root, `vault/${id}/wiki/01 个人主线`);
+      await mkdir(folder, { recursive: true });
+      await writeFile(path.join(folder, `${title}.md`), `---\nStart: 2026-01-01\nend: 2026-06-01\n---\n# ${title}\n\n## 核心判断\n\n匿名判断。`);
+    }
+    knowledge = await KnowledgeRuntime.create(root, "first");
+    registerViewRoutes(app, knowledge);
+    const overview = await app.inject("/api/views/overview");
+    expect(overview.statusCode).toBe(200);
+    expect(overview.json().items.map((item: { title: string }) => item.title)).toContain("匿名主线甲");
+    expect(overview.body).not.toContain("匿名主线乙");
+    await knowledge.activate("second");
+    const active = await app.inject("/api/views/overview");
+    expect(active.json().items.map((item: { title: string }) => item.title)).toContain("匿名主线乙");
+    expect(active.body).not.toContain("匿名主线甲");
+  } finally {
+    await app.close(); await knowledge?.close(); await rm(root, { recursive: true, force: true });
+  }
+});

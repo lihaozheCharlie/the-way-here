@@ -58,6 +58,14 @@ export {
   type LetterViewItem,
   type LetterThread,
   type LettersView,
+  type KnowledgeOverviewView,
+  type OverviewItem,
+  type OverviewItemKind,
+  type OverviewDimension,
+  type OverviewStage,
+  type OverviewEvidenceRef,
+  type OverviewWeightParts,
+  type OverviewAsk,
 } from "./views.js";
 export {
   type AgentRuntimeId,

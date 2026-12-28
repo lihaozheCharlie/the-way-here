@@ -32,7 +32,7 @@ Finder 显示与移到废纸篓由服务端调用 macOS `open -R` / Finder Apple
 
 ## 视图摘要与正文边界
 
-`WikiIndex.getSummary(id)` 与 `list()` 使用同一字段白名单，只返回 `WikiPageSummary`；`get(id)` 供文档阅读和正文解析使用。`life-views` 的关联链接统一经 `resolveLink` 读取摘要，人生阶段与代表事件同样读取摘要，避免 TypeScript 结构兼容把 `WikiPage` 全文带入摘要字段。此刻、状态详情、人生轨迹、人与世界和回信列表的关联页面不包含正文、章节、属性或链接集合；文档详情、思维模型、金句与结构卡片按其契约保留所需正文。
+`WikiIndex.getSummary(id)` 与 `list()` 使用同一字段白名单，只返回 `WikiPageSummary`；`get(id)` 供文档阅读和正文解析使用。`life-views` 的关联链接统一经 `resolveLink` 读取摘要，人生阶段与代表事件同样读取摘要，避免 TypeScript 结构兼容把 `WikiPage` 全文带入摘要字段。此刻、状态详情、人生轨迹、人与世界、已有理解总览和回信列表的关联页面不包含正文、章节、属性或链接集合；文档详情、思维模型、金句与结构卡片按其契约保留所需正文。已有理解总览只返回阶段、条目摘要、分量来源、依据与相连条目的引用，侧页正文另按页面读取。
 
 匿名长文回归覆盖上述视图的关联关系和响应体积，防止同一主题的全文随多个引用重复传输，触发桌面端响应大小上限。
 
@@ -302,7 +302,7 @@ flowchart LR
 
 - `packages/shared/src/`：按 `content`、`config`、`sources`、`photos`、`skills`、`views`、`agents`、`runs` 组织契约。`isTerminalRunStatus` 统一运行锁、来源状态与前端对话的结束状态判断。
 - `packages/wiki-core/src/config.ts`：工作区注册表、路径边界及模型供应商配置的运行时校验；`page-paths.ts`：页面身份和分类；`markdown.ts`：正文、元数据、章节和链接解析；`wiki-index.ts`：文件索引、链接解析、查询和搜索。不把配置校验混进索引构建。
-- `packages/life-views/src/`：`today.ts` 负责当前状态与证据工作区，`life-map.ts` 负责阶段及事件归属，`collections.ts` 负责卡片、模型、金句与回信；回信视图只从元数据提供原始来源线索，供独立人物视角写信使用，不传入旧回信正文。`relationships.ts` 负责人物及图关系。日期、表格和页面链接工具统一在 `page-utils.ts`。阶段关联在事件归属确定后只计算一次。
+- `packages/life-views/src/`：`today.ts` 负责当前状态与证据工作区，`life-map.ts` 负责阶段及事件归属，`collections.ts` 负责卡片、模型、金句与回信；回信视图只从元数据提供原始来源线索，供独立人物视角写信使用，不传入旧回信正文。`relationships.ts` 负责人物及图关系，`overview.ts` 负责已有理解总览的阶段、条目、分量与跨段关系（`GET /api/views/overview`）。日期、表格和页面链接工具统一在 `page-utils.ts`。阶段关联在事件归属确定后只计算一次。
 - `packages/run-manager/src/run-store.ts`：运行记录、按知识库隔离的写锁、审批、串行更新与旧运行记录迁移；`snapshots.ts`：快照及差异；`run-record.ts`：记录编码和兼容读取；`state-paths.ts`：操作系统状态目录。
 - `packages/codex-bridge`：只封装 Codex app-server 协议，不引入产品流程。
 

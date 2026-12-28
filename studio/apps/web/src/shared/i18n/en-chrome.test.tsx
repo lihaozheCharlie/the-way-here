@@ -9,7 +9,7 @@ import { LetterLensChoices } from "../../features/knowledge/LetterLensPicker";
 import { FileBrowserItem } from "../FileBrowser";
 import { FileMenu } from "../FileMenu";
 import { demoSeedExcerpts } from "./demo-excerpt-data";
-import { TagSummary } from "../../features/knowledge/UnderstandingDigest";
+import { TagSummary } from "../../features/knowledge/TagSummary";
 import { SearchResults } from "../../features/knowledge/SearchResults";
 import { Cards } from "../../features/knowledge/Cards";
 import { MentalModels } from "../../features/knowledge/MentalModels";
@@ -134,17 +134,18 @@ describe("English chrome", () => {
     expect(html).not.toContain("网络中断");
   });
 
-  it("flags a failed refresh of the latest understanding in English", () => {
+  it("renders the overview road in English and flags a failed refresh", () => {
     mocks.useApi.mockImplementation((url: string) => {
       if (url === "/api/vault") return { data: vault, loading: false };
-      if (url === "/api/pages?sources=false") return { data: [], loading: false, refreshError: "网络中断" };
+      if (url === "/api/views/overview") return { data: { stages: [], items: [], meta: { pageCount: 0, sourceCount: 0 } }, loading: false, refreshError: "网络中断" };
       return { data: undefined, loading: false };
     });
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/knowledge"]}><ActiveLibraryProvider id="demo"><KnowledgeHome revision={0} /></ActiveLibraryProvider></MemoryRouter>);
-    expect(html).toContain("Understanding");
-    const warning = "Couldn’t load the latest understanding. You can still open categories.";
-    expect(html.split(warning).length - 1).toBe(4);
+    expect(html).toContain("The you I have read");
+    expect(html).toContain("No understanding on the road yet");
+    expect(html).toContain("The last refresh failed. This is the previous copy.");
     expect(html).not.toContain("网络中断");
+    expect(chromeText(html)).not.toMatch(CJK);
   });
 
   it("translates the reasoning lenses", () => {
@@ -212,7 +213,7 @@ describe("English chrome", () => {
 
   it("translates digest tags and search excerpts from demo payloads", () => {
     const tags = renderToStaticMarkup(<ActiveLibraryProvider id="demo"><TagSummary tags={["wiki/个人主线", "主线/从证明自己到建设选择权", "来源/wiki", "类型/wiki", "循环/立志中断后又重新开始", "系统/家庭系统", "思维模型/把评价当信息，不当判决"]} /></ActiveLibraryProvider>);
-    expect(chromeText(tags)).toContain("Wiki/Personal thread");
+    expect(chromeText(tags)).toContain("Thread/From proving yourself");
     expect(chromeText(tags)).toContain("System/Family system");
     expect(chromeText(tags)).not.toMatch(CJK);
     const stored = "sources/照片记忆/一张新城市餐桌的照片.md";
