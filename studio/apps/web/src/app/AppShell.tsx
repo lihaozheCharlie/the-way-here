@@ -127,6 +127,8 @@ export function AppShell({ revision }: { revision: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
+  const navigationTypeRef = useRef(navigationType);
+  navigationTypeRef.current = navigationType;
   // 偏好设置停在哪一页记在地址上（/preferences?tab=…），默认外观里它始终是设置窗口的那一页路由。
   const [preferencesTab, choosePreferencesTab] = useSettingsTab();
   const { notice: dreamNotice, dismiss: dismissDreamNotice } = useDesktopNotifications(location.pathname, vault?.knowledgeBaseId);
@@ -192,10 +194,11 @@ export function AppShell({ revision }: { revision: number }) {
     window.addEventListener("show-inspector", show); window.addEventListener("hide-inspector", hide);
     return () => { window.removeEventListener("show-inspector", show); window.removeEventListener("hide-inspector", hide); };
   }, [activeMenu]);
+  // 只在换路由路径时滚到顶并移焦点到主区；同页改 ?stage= 等查询参数不能抢焦点或把页面拉回顶部。
   useEffect(() => {
-    if (navigationType !== "POP") document.getElementById("main-content")?.scrollTo({ top: 0 });
+    if (navigationTypeRef.current !== "POP") document.getElementById("main-content")?.scrollTo({ top: 0 });
     document.getElementById("main-content")?.focus({ preventScroll: true });
-  }, [location.pathname, navigationType]);
+  }, [location.pathname]);
 
   async function switchKnowledgeBase(knowledgeBaseId: string, destinationAfterSwitch?: string) {
     if (!vault || knowledgeBaseId === vault.knowledgeBaseId || knowledgeBaseSwitching) return;

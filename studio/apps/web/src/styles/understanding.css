@@ -1,8 +1,8 @@
 /* 「已有理解」信息架构与页面视觉，选择器全部限制在该路由家族。 */
 
-.page-frame:has(.understanding-overview), .page-frame:has(.understanding-self-page), .page-frame:has(.understanding-life-page), .page-frame:has(.understanding-people-page) { width: min(1600px, calc(100% - 96px)); padding-right: 0; padding-left: 0; }
+.page-frame:has(.understanding-overview), .page-frame:has(.understanding-self-page), .page-frame:has(.understanding-people-page) { width: min(1600px, calc(100% - 96px)); padding-right: 0; padding-left: 0; }
 
-.understanding-overview, .understanding-self-page, .understanding-life-page, .understanding-people-page {
+.understanding-overview, .understanding-self-page, .understanding-people-page {
   --understanding-self: var(--accent);
   --understanding-self-soft: var(--surface-tinted);
   --understanding-life: var(--accent);
@@ -254,30 +254,12 @@
   .understanding-self-page .insights-btn-primary { transition: background-color .15s var(--ease); }
 }
 
-.understanding-timeline { width: min(var(--content-wide), 100%); max-width: none; margin-bottom: 30px; }
-.understanding-timeline-item { position: relative; width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; padding: 0; color: inherit; background: transparent; border: 0; text-align: left; }
-.understanding-timeline-item::before { position: absolute; top: 0; bottom: 0; left: 11px; width: 2px; background: color-mix(in srgb, var(--understanding-life) 24%, transparent); content: ""; }
-.understanding-timeline-item:first-child::before { top: 12px; }
-.understanding-timeline-item:last-child::before { bottom: calc(100% - 13px); }
-.understanding-timeline-item > i { position: relative; z-index: 1; width: 10px; height: 10px; margin: 18px 0 0 7px; background: var(--understanding-life); border: 3px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 2px var(--understanding-life); }
-.understanding-timeline-item > div { margin-bottom: 13px; padding: 15px 18px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); transition: background-color .18s var(--ease), border-color .18s var(--ease); }
-button.understanding-timeline-item:hover > div,
-.understanding-timeline-item.is-selected > div { background: var(--understanding-life-soft); border-color: var(--understanding-life); }
-.understanding-timeline-item.is-turning > i { width: 15px; height: 15px; margin-top: 16px; margin-left: 4.5px; background: var(--paper); border-width: 3px; box-shadow: 0 0 0 4px var(--understanding-life-soft); }
-.understanding-timeline-item.is-parallel > div { margin-left: 36px; border-style: dashed; }
-.understanding-timeline-item.is-now > i { background: var(--faint); box-shadow: 0 0 0 2px var(--faint); }
-.understanding-timeline-item.is-now > div { padding-top: 13px; padding-bottom: 13px; background: transparent; border: 0; }
-.understanding-timeline-item span { display: block; margin-bottom: 5px; color:var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
-.understanding-timeline-item b { display: block; margin-bottom: 4px; font-size: 13.5px; font-weight: 670; }
-.understanding-timeline-item p { margin: 0; color:var(--ink-soft); font-size: 12px; line-height: 1.58; }
-.understanding-timeline-item small { display: block; margin-top: 8px; color: var(--understanding-life); font-size: 12px; }
-.understanding-life-page .stage-focus { width: min(var(--content-wide), 100%); max-width: none; border-radius: var(--radius-control); }
 @media (max-width: 1180px) {
   .understanding-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 680px) {
-  .page-frame:has(.understanding-overview), .page-frame:has(.understanding-self-page), .page-frame:has(.understanding-life-page), .page-frame:has(.understanding-people-page) { width: calc(100% - 28px); }
+  .page-frame:has(.understanding-overview), .page-frame:has(.understanding-self-page), .page-frame:has(.understanding-people-page) { width: calc(100% - 28px); }
   .understanding-entry-grid { grid-template-columns: 1fr; }
   .understanding-overview-lede p,
   .understanding-banner p { max-width: 100%; }
@@ -287,7 +269,6 @@ button.understanding-timeline-item:hover > div,
   .understanding-banner-count b { font-size: 22px; }
   .understanding-banner-count span { margin: 0; }
   .understanding-overview-foot { align-items: start; flex-direction: column; }
-  .understanding-timeline-item.is-parallel > div { margin-left: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

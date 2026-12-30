@@ -16,6 +16,7 @@ import { MentalModels } from "../../features/knowledge/MentalModels";
 import { Relationships } from "../../features/knowledge/Relationships";
 import { QuestionsHub } from "../../features/overview/QuestionsHub";
 import { KnowledgeHome } from "../../features/overview/KnowledgeHome";
+import { Timeline } from "../../features/knowledge/Timeline";
 import { SourceProperties } from "../DocumentProperties";
 import { SourceKnowledgeConnections } from "../../features/sources/Sources";
 import { LetterLensPicker } from "../../features/knowledge/LetterLensPicker";
@@ -295,5 +296,26 @@ describe("English chrome", () => {
     expect(people).toContain("Counterexamples");
     expect(people).toContain("Long term partner");
     expect(people).not.toMatch(CJK);
+  });
+
+  it("renders the life track page without Chinese chrome when content is English", () => {
+    const mk = (id: string, title: string, cat: "life-stages" | "events" | "entities" | "systems", start?: string) => ({
+      id, title, relativePath: `wiki/${id}.md`, excerpt: `Notes about ${title}`, category: cat,
+      aliases: [], tags: [], locations: [], sources: [], modifiedAt: "2026-02-20", isSource: false, start,
+    });
+    const stages = [
+      { page: mk("s1", "University years", "life-stages"), range: "2013-2017", focus: "Learning to choose a direction", lane: 0, order: 0, current: false,
+        relatedEvents: [mk("e1", "Joined the club", "events", "2014-03-01")], relatedPeople: [mk("p1", "Sam", "entities")],
+        relatedPlaces: [mk("pl1", "Beijing", "entities")], relatedSystems: [mk("sys1", "Reading habit", "systems")], relatedLetters: [] },
+      { page: mk("s2", "Independent work", "life-stages"), range: "2018-now", focus: "Building a sustainable rhythm", lane: 0, order: 1, current: true,
+        relatedEvents: [], relatedPeople: [], relatedPlaces: [], relatedSystems: [], relatedLetters: [] },
+    ];
+    mocks.useApi.mockImplementation((url: string) => url === "/api/views/life-map" ? { data: { stages, events: stages[0]!.relatedEvents }, loading: false } : { data: undefined, loading: false });
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={["/timeline"]}><ActiveLibraryProvider id="en-lib"><Timeline revision={0} /></ActiveLibraryProvider></MemoryRouter>);
+    expect(html).toContain("Life track");
+    expect(html).toContain("Independent work");
+    expect(html).toContain("Current stage");
+    expect(html).toContain("Add an experience");
+    expect(chromeText(html)).not.toMatch(CJK);
   });
 });

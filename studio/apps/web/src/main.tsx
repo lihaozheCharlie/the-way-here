@@ -14,6 +14,7 @@ import "./styles/refinements.css";
 import "./styles/archive-theme.css";
 import "./styles/understanding.css";
 import "./styles/overview.css";
+import "./styles/life-track.css";
 import "./styles/relationships.css";
 import "./styles/sources-redesign.css";
 import "./styles/letters-redesign.css";

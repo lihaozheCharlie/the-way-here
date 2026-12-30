@@ -84,6 +84,8 @@ export function BookAppShell({ revision }: { revision: number }) {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
+  const navigationTypeRef = useRef(navigationType);
+  navigationTypeRef.current = navigationType;
   // /preferences 这条路由上的页签记在地址上（设置窗口、浏览器）；盖在主窗口书上的那张活页纸用下面自己的状态。
   const [routeSettingsTab, chooseRouteSettingsTab] = useSettingsTab();
   const bookPage: BookPageDef | undefined = bookPageAt(location.pathname, location.search);
@@ -167,9 +169,9 @@ export function BookAppShell({ revision }: { revision: number }) {
   useEffect(() => { sheetHoldsFocus.current = settingsOpen; }, [settingsOpen]);
   useEffect(() => {
     if (sheetHoldsFocus.current) return;
-    if (navigationType !== "POP") document.getElementById("main-content")?.scrollTo({ top: 0 });
+    if (navigationTypeRef.current !== "POP") document.getElementById("main-content")?.scrollTo({ top: 0 });
     document.getElementById("main-content")?.focus({ preventScroll: true });
-  }, [location.pathname, navigationType]);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (plain) return;

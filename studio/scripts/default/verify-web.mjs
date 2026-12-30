@@ -359,14 +359,77 @@ validation:
   record('letter list, original reading and composer open without a desktop bridge');
 
   await go('/timeline');
-  const stageButtons = page.locator('button.understanding-timeline-item');
-  await expect(stageButtons.first()).toBeVisible();
-  const stageCount = await stageButtons.count();
-  if (stageCount > 1) await stageButtons.nth(1).click();
-  await expect(page.locator('.stage-network-header h2')).toBeVisible();
-  await page.getByRole('button', { name: /预览阶段：/ }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const stageNodes = page.locator('.lm-node');
+  await expect(stageNodes.first()).toBeVisible();
+  await expect(page.locator('main h1')).toHaveText('人生轨迹');
+  expect(await stageNodes.count()).toBe(5);
+  // 演示库的阶段没有 current 标记，默认选中时间最靠后的主线段。
+  await expect(stageNodes.last()).toHaveAttribute('aria-pressed', 'true');
+  const detailTitle = page.locator('.lm-detail-head h3');
+  await expect(detailTitle).toContainText('互联网大厂');
+
+  await stageNodes.nth(1).click();
+  await expect(stageNodes.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(detailTitle).toHaveText('高中：从被评价到完成考试');
+  expect(new URL(page.url()).searchParams.get('stage')).toBeTruthy();
+  await expect.poll(() => page.locator('.lm-pointer').evaluate(el => {
+    const pointer = el.getBoundingClientRect();
+    const node = document.querySelector('.lm-node[aria-pressed="true"]').getBoundingClientRect();
+    const pointerCenter = pointer.left + pointer.width / 2;
+    return Math.abs(pointerCenter - (node.left + node.width / 2));
+  })).toBeLessThan(4);
+
+  // 详情右上「下一段」、键盘 ←/→ 都走同一套从左到右的阶段顺序；焦点在节点上时方向键同步移动焦点。
+  await page.locator('.lm-stepper').getByRole('button', { name: /下一段/ }).click();
+  await expect(stageNodes.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+  await page.keyboard.press('ArrowLeft');
+  await expect(stageNodes.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(stageNodes.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await stageNodes.nth(2).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(stageNodes.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(stageNodes.nth(1)).toBeFocused();
+
+  // 关键事件与阶段标题打开同一只只读预览，Esc 关闭且不改选中的阶段。
+  await page.locator('.lm-event').first().click();
+  await expect(page.locator('dialog.stage-document-dialog')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.stage-document-dialog')).toHaveCount(0);
+  await page.locator('.lm-title-btn').click();
+  await expect(page.locator('dialog.stage-document-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.stage-document-dialog')).toHaveCount(0);
+  await expect(stageNodes.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  record('horizontal track selection, pointer alignment, stepper/keyboard order and stage previews work');
+
+  // 压低窗口让轨迹能滚出主滚动区：吸顶迷你条浮出、切阶段后「回到轨迹」滚回顶部并收起。
+  await page.setViewportSize({ width: 1440, height: 400 });
+  await page.locator('.main-area').evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+  await expect(page.locator('.lm-mini-slot')).toHaveClass(/is-visible/);
+  expect(await page.locator('.lm-track').evaluate(el => {
+    const main = el.closest('.main-area');
+    return el.getBoundingClientRect().bottom < main.getBoundingClientRect().top;
+  })).toBe(true);
+  const miniFirst = page.locator('.lm-mchip').first();
+  await miniFirst.click();
+  await expect(miniFirst).toHaveAttribute('aria-pressed', 'true');
+  await expect(miniFirst).toBeFocused();
+  await expect(stageNodes.first()).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.lm-mini').getByRole('button', { name: /回到轨迹/ }).click();
+  await expect(page.locator('.lm-mini-slot')).not.toHaveClass(/is-visible/);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  await page.locator('.lm-track-tools').getByRole('button', { name: '回到现在', exact: true }).click();
+  await expect(stageNodes.last()).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.lm-cta').click();
+  await expect(page.locator('.context-agent-panel')).toBeVisible();
+  await expect(page.locator('.context-agent-composer textarea')).toHaveValue(/我想起一件属于「/);
+  await page.locator('.context-agent-panel button[aria-label="关闭对话窗口"]').first().click();
+  await expect(page.locator('.context-agent-panel')).toBeHidden();
+  record('sticky mini switcher, back-to-track/now and stage experience handoff to agent work');
+
   await go('/questions');
   await page.evaluate(() => window.addEventListener('open-context-agent', event => { window.webVerificationTopic = event.detail; }, { once: true }));
   await page.getByRole('button', { name: '聊聊这个', exact: false }).first().click();
@@ -375,7 +438,7 @@ validation:
   expect(await page.evaluate(() => window.webVerificationTopic?.mode)).toBe("auto");
   await expect(page.locator(".agent-mode-picker summary")).toContainText("自动模式");
   await expect(page.locator('.context-agent-composer textarea')).toHaveAttribute('placeholder', /已经带上了这页的上下文/);
-  record('timeline selection, stage preview and evidence-bound topic conversation work');
+  record('evidence-bound topic conversation works from Questions');
 
   await go('/sources');
   const expandFolders = page.getByRole('button', { name: '展开文件夹栏', exact: true });
