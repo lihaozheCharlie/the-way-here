@@ -18,11 +18,12 @@ input,textarea { caret-color:var(--accent-primary); }
 .desktop-icon { display:grid; place-items:center; padding:0; border:0; background:transparent; color:var(--ink-soft); }
 .desktop-icon:hover,.desktop-icon.selected { background:var(--surface-tinted); color:var(--accent-primary); }
 .desktop-sidebar { grid-column:1; grid-row:2; display:flex; flex-direction:column; min-height:0; overflow:auto; }
-.desktop-identity { display:flex; align-items:center; gap:8px; padding:0 8px 12px; font-size:13px; }
-.desktop-app-mark { width:28px; height:28px; display:block; flex:none; }
+.desktop-identity { display:flex; align-items:center; gap:10px; padding:2px 8px 14px; font-size:15px; }
+.desktop-identity b { white-space:nowrap; }
+.desktop-app-mark { width:40px; height:40px; display:block; flex:none; }
 .desktop-sidebar .global-kb-switcher { width:100%; height:auto; display:block; padding:0; background:transparent; border:0; border-radius:var(--radius-control); margin-bottom:20px; }
 .desktop-sidebar .global-kb-trigger { padding:6px 8px; width:100%; border:1px solid var(--line); }
-.desktop-sidebar .global-kb-menu { position:fixed; top:125px; left:12px; width:340px; z-index:1000; }
+.desktop-sidebar .global-kb-menu { position:fixed; top:141px; left:12px; width:340px; z-index:1000; }
 .desktop-navigation { display:flex; flex-direction:column; gap:3px; }
 .desktop-nav-row { display:flex; position:relative; }
 .desktop-nav-row > a { display:flex; align-items:center; gap:9px; width:100%; text-decoration:none; font-weight:500; }
@@ -89,7 +90,7 @@ input,textarea { caret-color:var(--accent-primary); }
 .preference-row small { color:var(--ink-soft); font-size:13px; }
 button.desktop-primary { color:var(--paper); background:var(--accent-primary); border-color:var(--accent-primary); }
 .quick-capture { margin:auto; }
-@media(max-width:1150px) { :root { --desktop-sidebar:180px; --desktop-inspector:290px; } .desktop-shell .page-frame { padding:22px 20px 40px; } .desktop-shell .questions-topic-grid { grid-template-columns:1fr; } }
+@media(max-width:1150px) { :root { --desktop-sidebar:180px; --desktop-inspector:290px; } .desktop-identity { gap:8px; font-size:14px; } .desktop-app-mark { width:34px; height:34px; } .desktop-sidebar .global-kb-menu { top:135px; } .desktop-shell .page-frame { padding:22px 20px 40px; } .desktop-shell .questions-topic-grid { grid-template-columns:1fr; } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
 .voice-input-button { flex:none; display:inline-grid; place-items:center; width:28px; height:28px; padding:6px!important; margin:3px; border:0!important; border-radius:50%!important; color:var(--accent-primary)!important; background:var(--surface-tinted)!important; vertical-align:middle; }
 .voice-input-button svg { width:15px; height:15px; }
@@ -333,5 +334,5 @@ html:has(.quick-capture),body:has(.quick-capture),#root:has(.quick-capture) { mi
 .desktop-shell .organized-sources-page .source-vault > .source-preview { display:block; }
 
 /* 顶栏「聊聊」：图标加文字，常驻、静止；打开时实心。 */
-.desktop-icon.agent-toggle-label { display:inline-flex; align-items:center; gap:6px; width:auto; height:28px; padding:0 11px 0 9px; border-radius:var(--radius-pill); background:var(--accent-soft); color:var(--accent); font-size:12.5px; font-weight:600; white-space:nowrap; }
+.desktop-icon.agent-toggle-label { display:inline-flex; align-items:center; gap:7px; width:auto; height:30px; padding:0 12px 0 10px; border-radius:var(--radius-pill); background:var(--accent-soft); color:var(--accent); font-size:14px; font-weight:400; white-space:nowrap; }
 .desktop-icon.agent-toggle-label:hover, .desktop-icon.agent-toggle-label.selected { background:var(--accent); color:var(--paper); }

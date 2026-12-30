@@ -359,10 +359,10 @@ export function AppShell({ revision }: { revision: number }) {
         <div className="desktop-window-space" aria-hidden="true" />
         <span className="desktop-window-title">{windowTitle}</span>
         {!utilityWindow ? <><button className="desktop-icon" aria-label={t("搜索与命令")} title={t("搜索与命令 ⌘K")} onClick={searchWindow.show}><Icon name="search" size={17} /></button>
-        {!localConversation && !detached ? <button ref={agentToggleRef} className={`desktop-icon agent-toggle agent-toggle-label${inspectorOpen ? " selected" : ""}`} aria-label={inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")} aria-pressed={inspectorOpen} onClick={toggleInspector}><Icon name="spark" size={15} /><span className="agent-toggle-text">{t("聊聊")}</span></button> : null}</> : null}
+        {!localConversation && !detached ? <button ref={agentToggleRef} className={`desktop-icon agent-toggle agent-toggle-label${inspectorOpen ? " selected" : ""}`} aria-label={inspectorOpen ? t("收起Agent对话") : t("打开Agent对话")} aria-pressed={inspectorOpen} onClick={toggleInspector}><Icon name="spark" size={16} /><span className="agent-toggle-text">{t("聊聊")}</span></button> : null}</> : null}
       </header>
       <aside className="desktop-sidebar" aria-label={t("侧边栏")}>
-        <div className="desktop-identity"><img className="desktop-app-mark" src="/brand/app-icon.svg?v=app-icon-5" width={28} height={28} alt="" aria-hidden="true" /><b>The Way Here</b></div>
+        <div className="desktop-identity"><img className="desktop-app-mark" src="/brand/app-icon.svg?v=app-icon-5" width={40} height={40} alt="" aria-hidden="true" /><b>The Way Here</b></div>
         {vault ? <GlobalKnowledgeBaseSwitcher vault={vault} disabled={knowledgeBaseSwitching} onChange={(id) => void switchKnowledgeBase(id)} onCreate={() => setCreateKnowledgeBaseOpen(true)} onOpenExisting={canOpenExisting ? openExistingKnowledgeBase : undefined} onDelete={setDeleteKnowledgeBaseTarget} /> : null}
         <nav id="main-navigation" className="desktop-navigation" aria-label={t("主要导航")} onClickCapture={event => { if ((event.target as Element).closest("a")) { setSuspendedInspectorMenu(activeMenu); window.dispatchEvent(new Event("suspend-floating-windows")); } }}>
           {navigation.map((item) => <React.Fragment key={item.to}>
