@@ -1,6 +1,7 @@
 import { tr, uiDateLocale, useActiveLibraryId, useDemoLabels } from "../../shared/i18n";
 import { useRef, useState } from "react";
 import { useRememberedPreview } from "../../shared/use-remembered-preview";
+import { previewPageIdFromHref, PageAnchor } from "../../shared/routing";
 import { NavLink } from "react-router-dom";
 import type { SourceImportBatch, TodayView, WikiRun } from "@the-way-here/shared";
 import { readPreference, writePreference } from "../../shared/preference-storage";
@@ -153,7 +154,7 @@ export function QuestionsHub({ revision }: { revision: number }) {
               <button type="button" onClick={() => { setSelectedQuestionId(question.id); openLifeConversation(question); }}>{tr(topicStatus(question.id) === "built" ? "回看对话" : topicStatus(question.id) === "paused" ? "继续聊" : "聊聊这个") + " "}<Icon name="arrow" size={15} /></button>
               {question.kind === "understanding" && question.pageId
                 ? <button type="button" className="questions-evidence-button" onClick={() => { if (question.pageId) evidencePreview.open(question.pageId); }}>{question.sourceLabel || tr("查看依据")}</button>
-                : question.sourceHref ? <NavLink to={question.sourceHref} state={{ returnTo: "/questions", returnLabel: tr("返回值得聊聊") }}>{question.sourceLabel || tr("查看依据")}</NavLink> : null}
+                : question.sourceHref ? (previewPageIdFromHref(question.sourceHref) ? <PageAnchor pageId={previewPageIdFromHref(question.sourceHref)!} href={question.sourceHref}>{question.sourceLabel || tr("查看依据")}</PageAnchor> : <NavLink to={question.sourceHref}>{question.sourceLabel || tr("查看依据")}</NavLink>) : null}
             </footer>
           </article>;
         })}

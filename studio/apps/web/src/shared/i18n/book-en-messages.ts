@@ -1927,6 +1927,8 @@ export const bookEnMessages: Record<string, string> = {
   "共享许可默认关闭，更换运行方式或模型厂商需要重新同意。撤回会阻止新任务并停止活动任务；已发送的内容不会自动从第三方删除。": "Sharing is off unless you allow it. Switching how this runs, or the model provider, asks for your agreement again. Revoking it blocks new tasks and stops ones already running. What’s already been sent isn’t deleted from the third party on its own.",
   "关闭抽屉回到“讲故事”，核对后点击“收进理解”。": "Close the drawer and return to “Tell the story”. Check it, then click “Fold into Understanding”.",
   "关闭文件预览": "Close file preview",
+  "上一篇": "Previous",
+  "打开整页": "Open full page",
   "关键事件": "Key events",
   "关联最多": "Most linked",
   "关系网络": "Relationship web",

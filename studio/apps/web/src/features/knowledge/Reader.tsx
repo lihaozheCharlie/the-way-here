@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type { SourceImportBatch, WikiPage } from "@the-way-here/shared";
 import { useApi } from "../../shared/use-api";
 import { graphCategoryNames } from "../../shared/categories";
@@ -7,7 +7,7 @@ import { type ReturnContext, apiPageHref } from "../../shared/routing";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { openContextAgent } from "../collaboration/model";
 import { EditableDocument, ReadOnlyDocument } from "../../shared/markdown";
-import { PageLink, pageHref } from "../../shared/routing";
+import { PageAnchor, PageLink, pageHref } from "../../shared/routing";
 import { Empty, Icon, Loading } from "../../shared/ui";
 import { usePublishReaderLocation } from "./reader-location";
 import { useDemoLabels, useI18n, tr } from "../../shared/i18n";
@@ -38,9 +38,9 @@ export function Reader({ revision }: { revision: number }) {
         <h3>{t("证据与关联")}</h3>
         {buildProvenance.length > 0 && <div className="knowledge-build-provenance"><b>{t("这条理解怎样形成")}</b>{buildProvenance.map(({ batch, file }) => {
           const sourceId = file.storedPath.replace(/\.md$/i, "");
-          return <div key={`${batch.id}-${file.storedPath}`}><span>{t("来自：${name}", { name: file.originalName })}</span>{file.buildKind !== "direct" && <span>{t("经由：一次对话沉淀")}</span>}<NavLink to={`/sources?${new URLSearchParams({ file: sourceId })}`}>{t("查看原始记录")}</NavLink>{file.buildRunId ? <button type="button" onClick={() => openContextAgent({ runId: file.buildRunId })}>{t("查看对话全文")}</button> : null}</div>;
+          return <div key={`${batch.id}-${file.storedPath}`}><span>{t("来自：${name}", { name: file.originalName })}</span>{file.buildKind !== "direct" && <span>{t("经由：一次对话沉淀")}</span>}<PageAnchor pageId={sourceId} href={`/sources?${new URLSearchParams({ file: sourceId })}`}>{t("查看原始记录")}</PageAnchor>{file.buildRunId ? <button type="button" onClick={() => openContextAgent({ runId: file.buildRunId })}>{t("查看对话全文")}</button> : null}</div>;
         })}</div>}
-        {page.sources.length > 0 && <><b>{t("来源")}</b><ul>{page.sources.map((source) => <li key={source}>{source}</li>)}</ul></>}
+        {page.sources.length > 0 && <><b>{t("来源")}</b><ul>{page.sources.map((source) => <li key={source}>{/\.md$/i.test(source) ? <PageAnchor pageId={source.replace(/\.md$/i, "")}>{source.split("/").at(-1)?.replace(/\.md$/i, "")}</PageAnchor> : source}</li>)}</ul></>}
         {page.incomingLinks.length > 0 && <><b>{t("被这些页面引用")}</b><ul>{page.incomingLinks.map((source) => <li key={source.id}><PageLink page={source} /></li>)}</ul></>}
   </div> : undefined;
 

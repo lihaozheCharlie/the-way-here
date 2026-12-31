@@ -75,6 +75,8 @@ button.primary-action { margin-left: 0; }
 .reader { min-width: 0; font-size: 15px; line-height: 1.9; }
 .context-back { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; margin: 0 0 24px; padding: 7px 10px; color: var(--accent-primary); background: transparent; border: 1px solid var(--line); border-radius: var(--radius-control); font-size: 12px; font-weight: 720; transition: color .18s var(--ease), background .18s var(--ease), border-color .18s var(--ease); }
 .context-back:hover { color: var(--accent-primary); background: var(--surface-tinted); border-color: color-mix(in srgb, var(--accent) 24%, transparent); }
+.page-preview-open-full, .page-preview-back { display: inline-flex; align-items: center; flex: none; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); color: var(--accent-ink); font-size: 12px; font-weight: 600; line-height: 1.5; text-decoration: none; cursor: pointer; }
+.page-preview-open-full:hover, .page-preview-back:hover { background: var(--surface-tinted); border-color: color-mix(in srgb, var(--accent) 24%, transparent); text-decoration: none; }
 .reader-meta { display: flex; gap: 12px; margin-bottom: 9px; color: var(--muted); font-size: 12px; letter-spacing: .06em; }
 .reader h1 { max-width: 18ch; margin: 4px 0 30px; font-size: clamp(30px, 4vw, 45px); line-height: 1.18; letter-spacing: -.03em; }
 .reader h2 { margin: 38px 0 12px; font-size: 22px; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DreamCitation, DreamCollection, DreamFinding, DreamRun } from "@the-way-here/shared";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { pageHref } from "../../shared/routing";
+import { Link, useSearchParams } from "react-router-dom";
+import { PageAnchor } from "../../shared/routing";
 import { openContextAgent } from "../collaboration/model";
 import { tr } from "../../shared/i18n";
 import { DreamCrumb, DreamHeading } from "./DreamInputs";
@@ -27,13 +27,12 @@ export function DreamFork({ count = 3, animate = false }: { count?: number; anim
   </svg>;
 }
 
-function Evidence({ items, run }: { items: DreamCitation[]; run: DreamRun }) {
-  const location = useLocation();
+function Evidence({ items }: { items: DreamCitation[] }) {
   if (!items.length) return null;
   const unique = [...new Map(items.map(item => [evidenceKey(item), item])).values()];
   return <ul className="dream-evidence">{unique.map((cite, i) => <li key={cite.pageId + cite.line + i}>
     {cite.pageId.startsWith("dream-") ? <b>{tr("你的自述")}</b> :
-      <Link to={pageHref(cite.pageId)} state={{ returnTo: "/dreams/" + run.id + location.search, returnLabel: tr("返回梦境") }}>{cite.pageId.split("/").at(-1)} · {tr("第 ${line} 行", { line: cite.line })}</Link>}
+      <PageAnchor pageId={cite.pageId}>{cite.pageId.split("/").at(-1)} · {tr("第 ${line} 行", { line: cite.line })}</PageAnchor>}
     {cite.date && <time className="dream-cite-date" dateTime={cite.date}>{cite.date}</time>}<p>{tr("「${quote}」", { quote: cite.quote })}</p>
   </li>)}</ul>;
 }
@@ -151,8 +150,8 @@ function PathExplorer({ run, fork, correct }: { run: DreamRun; fork: (node: Path
         {(selected.entry || selected.evidence?.length) && <details key={selected.id} className="dream-version">
           <summary>{tr("查看依据与核对")}</summary>
           {selected.entry && <><FindingBadge verdict={selected.entry.review.verdict} /><p>{selected.entry.review.text}</p></>}
-          <Evidence run={run} items={selected.evidence ?? reviewEvidence} />
-          {!!basis.length && <><h4>{tr("推演时的依据")}</h4><Evidence run={run} items={basis} /></>}
+          <Evidence items={selected.evidence ?? reviewEvidence} />
+          {!!basis.length && <><h4>{tr("推演时的依据")}</h4><Evidence items={basis} /></>}
         </details>}
         <div className="dream-actions">{selected.entry && <button onClick={() => fork(selected)}>{tr("以这个节点再梦一次")}</button>}<button onClick={() => correct(selected)}>{tr("我觉得不对，补充一下")}</button></div>
       </> : <p className="dream-muted">{tr("点一个节点，看看那时你会怎么做。实线是现实，虚线是梦里的路。")}</p>}
@@ -245,7 +244,7 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
       {report.changed && <p>{report.changed}</p>}
       <div className="dream-filters">{Object.entries(verdicts).map(([key,label]) => <span key={key} className={`dream-status ${key}`}>{nodes.filter(n=>n.review.verdict===key).length} {tr(label)}</span>)}
         {!!report.backtest?.length && <span className="dream-status">{tr("回测命中")} {hits}/{report.backtest.length}</span>}</div>
-      {!!report.backtest?.length && <details><summary>{tr("查看回测依据")}</summary>{report.backtest.map(({claim,review},i) => <div key={i}><p>{claim}</p><p>{tr(verdicts[review.verdict])} · {review.text}</p><Evidence items={review.evidence} run={run} /></div>)}</details>}
+      {!!report.backtest?.length && <details><summary>{tr("查看回测依据")}</summary>{report.backtest.map(({claim,review},i) => <div key={i}><p>{claim}</p><p>{tr(verdicts[review.verdict])} · {review.text}</p><Evidence items={review.evidence} /></div>)}</details>}
     </details>}
     {(report.branchLimitReason || report.branches.some(branch => branch.gaps.length > 0)) && <details className="dream-panel dream-version">
       <summary>{tr("查看推演里的资料缺口")}</summary>
@@ -258,7 +257,7 @@ export function DreamDetail({ run, previous, previousMissing, collection, busy, 
       {corrected.map((entry, i) => <div key={i}><h4>{entry.horizon}</h4>
         {entry.review.revision && <p>{entry.review.revision}</p>}
         <p>{tr("原推演")}{tr("　")}{entry.possibility}</p>
-        <p>{entry.review.text}</p><Evidence run={run} items={entry.review.evidence} />
+        <p>{entry.review.text}</p><Evidence items={entry.review.evidence} />
       </div>)}
     </details>}
     <section className="dream-section">{takeaways.length > 0 && <h2>{tr("带回现实")}</h2>}

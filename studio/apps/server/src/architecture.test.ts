@@ -20,7 +20,7 @@ const allowedPackages: Record<string, string[]> = {
 function sourceFiles(directory: string): string[] {
   return readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap((entry) => {
     const relative = `${directory}/${entry.name}`;
-    if (entry.isDirectory()) return sourceFiles(relative);
+    if (entry.isDirectory()) return entry.name === "test-support" ? [] : sourceFiles(relative);
     return /\.(?:tsx?|[cm]js)$/.test(relative) && !/\.(?:test|d)\.(?:tsx?|[cm]js)$/.test(relative) ? [relative] : [];
   });
 }

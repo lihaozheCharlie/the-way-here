@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { BookPage, PagerMore } from "../../shared/book/BookPage";
 import { columnAt, useColumnPager, type ColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
-import { pageHref, type ReturnContext } from "../../shared/routing";
+import { pageHref, previewPageIdFromHref, useOpenPreviewPage } from "../../shared/routing";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { AgentDock } from "../collaboration/Collaboration";
 import type { AgentContext, OpenContextAgentRequest } from "../collaboration/model";
@@ -77,7 +77,6 @@ export function BookTalk({ revision, libraryId }: { revision: number; libraryId:
   const demo = useDemoLabels();
   const { topicId = "" } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const turn = useBookTurn();
   const topics = useTalkTopics(revision, libraryId);
   const index = topics.open.findIndex((topic) => topic.id === topicId);
@@ -93,7 +92,7 @@ export function BookTalk({ revision, libraryId }: { revision: number; libraryId:
   const pageContext: AgentContext = { scope: t("值得聊聊"), title: title ?? topicId, summary: question ? [question.currentUnderstanding, question.reason].filter(Boolean).join("\n") : undefined, suggestions: [] };
   // 对话区挂上去之后，它拿到的页面上下文就不再变。
   const docked = useDockedContext(topicId, request ? pageContext : undefined);
-  const here: ReturnContext = { returnTo: `${location.pathname}${location.search}`, returnLabel: t("返回这个话题") };
+  const openPreview = useOpenPreviewPage();
   const count = topics.open.length;
   const basis = question ? demo.title(question.basis[0] ?? "") : generated ? t("从你说的方向「${direction}」出发", { direction: generated.direction }) : past ? t("之前聊过的话") : "";
   // today 还没到的时候这一页是什么还说不准：先不说「找不到了」。
@@ -137,13 +136,14 @@ export function BookTalk({ revision, libraryId }: { revision: number; libraryId:
   }
 
   const basisLink = question?.pageId ? pageHref(question.pageId) : question?.sourceHref;
+  const basisPageId = question?.pageId ?? previewPageIdFromHref(question?.sourceHref);
 
   return <>
     <BookPage page="talk" pager={pager} tools={<>
       <button type="button" disabled={index <= 0} onClick={() => jump(-1)}>‹ {t("上一个")}</button>
       {count && index >= 0 ? <span>{index + 1} / {count}</span> : null}
       <button type="button" disabled={index < 0 || index >= count - 1} onClick={() => jump(1)}>{t("下一个")} ›</button>
-      {basisLink ? <Link to={basisLink} state={here}>{t("依据")} ›</Link> : null}
+      {basisPageId ? <button type="button" onClick={() => openPreview(basisPageId)}>{t("依据")} ›</button> : basisLink ? <Link to={basisLink}>{t("依据")} ›</Link> : null}
       {question ? <button type="button" onClick={setAside}>{t("不聊这个")}</button> : null}
     </>}>
       <div className="wr talk">

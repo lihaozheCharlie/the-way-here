@@ -1,14 +1,15 @@
 import { useEffect } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useReturnContext } from "./routing";
+import { previewPageIdFromHref, useOpenPreviewPage } from "./routing";
+import { isPlainPrimaryClick } from "./page-preview";
 import { markdownWithoutFrontmatter } from "./document-model";
 import { NoteProperties } from "./DocumentProperties";
 
 export function MarkdownBody({ children, headingPrefix, properties }: { children: string; headingPrefix?: string; properties?: Record<string, unknown> }) {
-  const returnContext = useReturnContext();
   const location = useLocation();
+  const openPreview = useOpenPreviewPage();
   useEffect(() => {
     if (!headingPrefix || !location.hash) return;
     let target: string;
@@ -26,7 +27,15 @@ export function MarkdownBody({ children, headingPrefix, properties }: { children
   let headingIndex = 0;
   const nextHeadingId = () => headingPrefix ? `${headingPrefix}-heading-${headingIndex++}` : undefined;
   return <>{hasProperties && !hasLevelOneHeading ? <NoteProperties properties={properties!} /> : null}<ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-    a: ({ href, children: label }) => href?.startsWith("/page/") ? <NavLink to={href} state={returnContext}>{label}</NavLink> : <a href={href} target="_blank" rel="noreferrer">{label}</a>,
+    a: ({ href, children: label }) => {
+      const pageId = previewPageIdFromHref(href);
+      if (!pageId) return <a href={href} target="_blank" rel="noreferrer">{label}</a>;
+      return <a href={href} data-preview-link="true" onClick={(event) => {
+        if (!isPlainPrimaryClick(event)) return;
+        event.preventDefault();
+        openPreview(pageId, href);
+      }}>{label}</a>;
+    },
     p: ({ node, children }) => <p data-source-line={node?.position?.start.line}>{children}</p>,
     li: ({ node, children, ...props }) => <li {...props} data-source-line={node?.position?.start.line}>{children}</li>,
     pre: ({ node, children }) => <pre data-source-line={node?.position?.start.line}>{children}</pre>,

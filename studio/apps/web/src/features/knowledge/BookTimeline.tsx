@@ -6,7 +6,6 @@ import { ChapterCatalog, type CatalogEntry } from "../../shared/book/ChapterCata
 import { SheetHead } from "../../shared/book/Sheet";
 import { pagerFromEnd, pagerStart, useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
-import { pageHref } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
 import { uiDateLocale, useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -87,11 +86,10 @@ export function BookTimeline({ revision }: { revision: number }) {
     <PageAgentContext context={context} />
   </>;
 
-  // 这一段牵出的东西分三组放在右边的窄栏里；每一枚点得动，翻到对应的那一页。
   const groups: Array<{ key: string; label: string; pages: WikiPageSummary[]; open: (page: WikiPageSummary) => void }> = ([
-    { key: "people", label: "相关的人", pages: selected.relatedPeople, open: (page: WikiPageSummary) => go(`${pageHref(page.id)}?from=stage&stage=${encodeURIComponent(selected.page.id)}`) },
+    { key: "people", label: "相关的人", pages: selected.relatedPeople, open: (page: WikiPageSummary) => setReading(page.id) },
     { key: "places", label: "地点", pages: selected.relatedPlaces, open: (page: WikiPageSummary) => setReading(page.id) },
-    { key: "systems", label: "生活系统", pages: selected.relatedSystems, open: (page: WikiPageSummary) => go(`/insights?${new URLSearchParams({ it: "sys", item: page.id })}`) },
+    { key: "systems", label: "生活系统", pages: selected.relatedSystems, open: (page: WikiPageSummary) => setReading(page.id) },
   ]).filter((group) => group.pages.length);
   return <>
     <BookPage page="stage" pager={pager} overlay={reader}
@@ -122,7 +120,7 @@ export function BookTimeline({ revision }: { revision: number }) {
           </div>)}
           {selected.relatedLetters.length ? <div className="tgroup">
             <div className="pencil-note">{t("近况回信")}</div>
-            <div className="lv">{selected.relatedLetters.map((letter) => <button key={letter.id} type="button" className="chip" onClick={() => go(`/letters?${new URLSearchParams({ letter: letter.id })}`)}>{heading(letter)}<small>{letter.start || letter.modifiedAt.slice(0, 10)}</small></button>)}</div>
+            <div className="lv">{selected.relatedLetters.map((letter) => <button key={letter.id} type="button" className="chip" onClick={() => setReading(letter.id)}>{heading(letter)}<small>{letter.start || letter.modifiedAt.slice(0, 10)}</small></button>)}</div>
           </div> : null}
           {!groups.length && !selected.relatedLetters.length ? <p className="book-note">{t("这一段还没有牵出别的东西。")}</p> : null}
         </aside>

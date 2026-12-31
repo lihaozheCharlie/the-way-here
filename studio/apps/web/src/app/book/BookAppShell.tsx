@@ -1,4 +1,5 @@
 import { usePanelPreference } from "../../shared/use-panel-preference";
+import { PagePreviewProvider } from "../../features/knowledge/PagePreviewProvider";
 import { useRememberedWindow } from "../../shared/use-remembered-preview";
 import { FloatingAgentPanel } from "../../features/desktop/FloatingAgentPanel";
 import { ConversationWindow } from "../../features/desktop/ConversationWindow";
@@ -398,7 +399,7 @@ export function BookAppShell({ revision }: { revision: number }) {
     onOpenPersonal={() => personalKnowledgeBase && void switchKnowledgeBase(personalKnowledgeBase.id)}
   /> : null;
   return (
-    <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><div className={`app-shell desktop-shell${plain ? " book-plain" : " book-app"}${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${window.desktop ? " native-desktop" : ""}`}>
+    <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><PagePreviewProvider revision={revision}><div className={`app-shell desktop-shell${plain ? " book-plain" : " book-app"}${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${window.desktop ? " native-desktop" : ""}`}>
       <a className="skip-link" href="#main-content">{t("跳到主要内容")}</a>
       {plain ? <>
         <header className="desktop-titlebar">
@@ -464,6 +465,6 @@ export function BookAppShell({ revision }: { revision: number }) {
         onOpenExisting={canOpenExisting ? () => { closePreferences(); void openExistingKnowledgeBase(); } : undefined}
         onDelete={(knowledgeBase) => { closePreferences(); setDeleteKnowledgeBaseTarget(knowledgeBase); }} /> : undefined} /></SheetOnDesk> : null}
       <TruncatedTextTooltip />
-    </div></ActiveLibraryProvider></ReaderLocationProvider>
+    </div></PagePreviewProvider></ActiveLibraryProvider></ReaderLocationProvider>
   );
 }

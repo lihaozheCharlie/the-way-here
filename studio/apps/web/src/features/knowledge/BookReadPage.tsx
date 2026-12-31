@@ -5,7 +5,7 @@ import { BookPage, PagerMore } from "../../shared/book/BookPage";
 import { useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { documentHeadingPrefix, editableMarkdownDocument, MarkdownBody } from "../../shared/markdown";
-import { apiPageHref, pageHref } from "../../shared/routing";
+import { apiPageHref, pageHref, useOpenPreviewPage } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
 import { FileMenu } from "../../shared/FileMenu";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
@@ -23,6 +23,7 @@ export function BookReadPage({ revision }: { revision: number }) {
   const { data: page, loading, error } = useApi<WikiPage>(pageId ? apiPageHref(pageId) : "", revision);
   usePublishReaderLocation(page && pageId ? { pageId, isSource: page.isSource, category: page.category } : undefined);
   const [root, cols, pager] = useColumnPager(pageId);
+  const openPreview = useOpenPreviewPage();
   // 从人与世界的目录点进来，回去还回那份目录；其余照这一页是原始材料还是整理出来的页面。
   // 从哪一章点开的，纸页上的「‹」就翻回那一章；从一段人生里点开的，翻回那一段。
   const query = new URLSearchParams(location.search);
@@ -62,8 +63,8 @@ export function BookReadPage({ revision }: { revision: number }) {
             <MarkdownBody headingPrefix={documentHeadingPrefix(page.id)}>{body}</MarkdownBody>
             {sources.length || incoming.length ? <div className="rtr">
               <div className="pencil-note">{t("证据与关联")}</div>
-              {sources.length ? <div className="rt"><i>{t("来源")}</i><span>{sources.map((item) => <button key={item.id} type="button" className="chip" onClick={() => go(pageHref(item.id))}>{demo.title(item.label)}</button>)}</span></div> : null}
-              {incoming.length ? <div className="rt"><i>{t("被这些页面引用")}</i><span>{incoming.map((item) => <button key={item.id} type="button" className="chip" onClick={() => go(pageHref(item.id))}>{demo.heading(item.relativePath, item.excerpt) || demo.title(item.title)}</button>)}</span></div> : null}
+              {sources.length ? <div className="rt"><i>{t("来源")}</i><span>{sources.map((item) => <button key={item.id} type="button" className="chip" onClick={() => openPreview(item.id)}>{demo.title(item.label)}</button>)}</span></div> : null}
+              {incoming.length ? <div className="rt"><i>{t("被这些页面引用")}</i><span>{incoming.map((item) => <button key={item.id} type="button" className="chip" onClick={() => openPreview(item.id)}>{demo.heading(item.relativePath, item.excerpt) || demo.title(item.title)}</button>)}</span></div> : null}
             </div> : null}
           </> : null}
         </div></div>

@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { DreamCollection, DreamEnvironment, DreamPointCandidate, DreamPointDescription, DreamPointInput, DreamRun, DreamRunListItem } from "@the-way-here/shared";
 import { api } from "../../api";
 import { useApi } from "../../shared/use-api";
-import { pageHref } from "../../shared/routing";
+import { PageAnchor } from "../../shared/routing";
 import { ConfirmDeleteDialog } from "../../shared/ConfirmDeleteDialog";
 import { Icon } from "../../shared/ui";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -124,7 +124,7 @@ function Points({ points, described, runs, fresh, discovering, discovery, choose
                 <button disabled={busy} aria-pressed={preference === "saved"} onClick={() => prefer(key, preference === "saved" ? null : "saved")}>{preference === "saved" ? tr("取消收藏入梦点") : tr("收藏入梦点")}</button>
                 {point.source.kind !== "self-described" && <button disabled={busy} onClick={() => prefer(key, "ignored")}>{tr("这不是分岔，忽略")}</button>}
               </>}
-              {"pageId" in point.source && <Link className="dream-button" to={pageHref(point.source.pageId)} state={{returnTo:"/dreams/points",returnLabel: tr("返回入梦点")}}>{tr("查看原始依据")}</Link>}{point.source.kind === "conversation" && <Link className="dream-button" to={`/conversation?detached=true&run=${point.source.pointId}`}>{tr("查看原对话")}</Link>}</div>
+              {"pageId" in point.source && <PageAnchor className="dream-button" pageId={point.source.pageId}>{tr("查看原始依据")}</PageAnchor>}{point.source.kind === "conversation" && <Link className="dream-button" to={`/conversation?detached=true&run=${point.source.pointId}`}>{tr("查看原对话")}</Link>}</div>
           </div>
         </details>;
       })}

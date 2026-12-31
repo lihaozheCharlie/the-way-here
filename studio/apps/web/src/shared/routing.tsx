@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { WikiPageSummary } from "@the-way-here/shared";
 
 import { subscribeLiveRevision } from "./live-revision";
+import { isPlainPrimaryClick, usePagePreviewContext } from "./page-preview";
 import { useDemoLabels, tr } from "./i18n";
 
 export type ReturnContext = { returnTo: string; returnLabel: string };
@@ -34,6 +35,33 @@ function readerPageId(pathname: string): string {
   }).join("/");
 }
 
+export function previewPageIdFromHref(href: string | undefined): string | undefined {
+  if (!href || !href.startsWith("/") || href.startsWith("//")) return undefined;
+  const url = new URL(href, "http://localhost");
+  const decode = (segment: string) => {
+    try { return decodeURIComponent(segment); } catch { return segment; }
+  };
+  if (url.pathname.startsWith("/page/")) {
+    const id = url.pathname.slice(6).split("/").filter(Boolean).map(decode).join("/");
+    return id || undefined;
+  }
+  if (url.pathname === "/letters") return url.searchParams.get("letter") || undefined;
+  if (url.pathname === "/sources" || url.pathname === "/sources/files") {
+    return url.searchParams.get("file") || undefined;
+  }
+  return undefined;
+}
+
+export function useOpenPreviewPage(): (pageId: string, href?: string) => void {
+  const preview = usePagePreviewContext();
+  const navigate = useNavigate();
+  const returnContext = useReturnContext();
+  return useCallback((pageId: string, href?: string) => {
+    if (preview) preview(pageId);
+    else navigate(href || pageHref(pageId), { state: returnContext });
+  }, [preview, navigate, returnContext]);
+}
+
 export function isSourceSectionPage(pathname: string, search: string, state: ReturnContext | null | undefined): boolean {
   if (!pathname.startsWith("/page/")) return false;
   const pageId = readerPageId(pathname);
@@ -56,10 +84,18 @@ export function useReturnContext(): ReturnContext {
   return { returnTo: `${location.pathname}${location.search}`, returnLabel: returnLabelForPath(location.pathname) };
 }
 
+export function PageAnchor({ pageId, href = pageHref(pageId), className, children }: { pageId: string; href?: string; className?: string; children?: ReactNode }) {
+  const openPreview = useOpenPreviewPage();
+  return <a data-overflow-tooltip="off" data-preview-link="true" href={href} className={className} onClick={(event) => {
+    if (!isPlainPrimaryClick(event)) return;
+    event.preventDefault();
+    openPreview(pageId, href);
+  }}>{children}</a>;
+}
+
 export function PageLink({ page, className = "", children }: { page: WikiPageSummary; className?: string; children?: ReactNode }) {
-  const returnContext = useReturnContext();
   const demo = useDemoLabels();
-  return <NavLink data-overflow-tooltip="off" to={pageDestination(page)} state={returnContext} className={className}>{children || demo.title(page.title)}</NavLink>;
+  return <PageAnchor pageId={page.id} href={pageDestination(page)} className={className}>{children || demo.title(page.title)}</PageAnchor>;
 }
 
 function returnLabelForPath(pathname: string): string {
@@ -77,6 +113,8 @@ function returnLabelForPath(pathname: string): string {
   if (pathname.startsWith("/cards/personal-lines")) return tr("返回个人主线");
   if (pathname.startsWith("/cards/cycles")) return tr("返回反复循环");
   if (pathname.startsWith("/cards/systems")) return tr("返回现实系统");
+  if (pathname === "/dreams/points") return tr("返回入梦点");
+  if (pathname.startsWith("/dreams")) return tr("返回梦境");
   if (pathname.startsWith("/page/")) return tr("返回上一篇内容");
   return tr("返回上一页");
 }

@@ -5,7 +5,7 @@ import { BookPage, PagerMore } from "../../shared/book/BookPage";
 import { pagerFromEnd, pagerStart, useColumnPager } from "../../shared/book/paging";
 import { useBookTurn } from "../../shared/book/turn";
 import { documentHeadingPrefix, MarkdownBody, markdownWithoutSourceRelations, editableMarkdownDocument } from "../../shared/markdown";
-import { apiPageHref, pageHref, type ReturnContext } from "../../shared/routing";
+import { apiPageHref, pageHref, PageAnchor, type ReturnContext } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
 import { useDemoLabels, useI18n } from "../../shared/i18n";
 import { PageAgentContext } from "../desktop/InspectorContext";
@@ -140,7 +140,7 @@ export function BookRecordPage({ revision, knowledgeBaseId }: { revision: number
         <PagerMore pager={pager} className="lg" />
         <aside className="marg" aria-label={t("牵出的线索")}>
           <div className="pencil-note">{t("牵出的线索")}</div>
-          {shownThreads.map((item) => <Link key={item.id} className="chip" to={pageHref(item.id)} state={returnContext}>{demo.title(item.title)}</Link>)}
+          {shownThreads.map((item) => <PageAnchor key={item.id} className="chip" pageId={item.id}>{demo.title(item.title)}</PageAnchor>)}
           {threads.length ? null : <p className="book-note">{t("还没有牵出别的线索。")}</p>}
           {threadPages > 1 ? <div className="mpg">
             <button type="button" aria-label={t("上一组线索")} disabled={threadPage === 0} onClick={() => setThreadSheet({ id, page: threadPage - 1 })}>‹</button>

@@ -14,12 +14,12 @@ import { FileMenu } from "../../shared/FileMenu";
 import { SearchField } from "../../shared/form-controls";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NavLink, useLocation, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import type { VaultInfo, PaymentJourneyClueState, PaymentJourneyCluster, PaymentJourneySummary, SourceFolderSummary, SourceImportBatch, WikiPage, WikiPageSummary } from "@the-way-here/shared";
 import { api } from "../../api";
 import { graphCategoryNames } from "../../shared/categories";
 import { tr, useDemoLabels, useI18n } from "../../shared/i18n";
-import { pageDestination, pageHref, type ReturnContext } from "../../shared/routing";
+import { PageAnchor, PageLink, pageHref } from "../../shared/routing";
 import { useApi } from "../../shared/use-api";
 import { PageAgentContext } from "../desktop/InspectorContext";
 import { openContextAgent } from "../collaboration/model";
@@ -166,27 +166,25 @@ function ImportedBatchGuide({ batch, busyPath, onStart, onStartAll, onDefer }: {
 export function SourceKnowledgeConnections({ page }: { page: WikiPage }) {
   const { t } = useI18n();
   const demo = useDemoLabels();
-  const location = useLocation();
   const [expanded, setExpanded] = useState(false);
   const related = (page.relatedPages || []).filter((item) => item.category !== "maintenance");
   if (!related.length) return null;
   const letter = related.find((item) => item.category === "letters");
   const knowledge = related.filter((item) => item.id !== letter?.id);
   const shown = expanded ? knowledge : knowledge.slice(0, 8);
-  const returnContext: ReturnContext = { returnTo: `${location.pathname}${location.search}`, returnLabel: tr("返回这篇原始记录") };
   return <details className="source-knowledge-connections">
     <summary>{t("查看关联结果 · ${count}", { count: related.length })}</summary>
-    {letter && <NavLink className="source-letter-feature" to={pageDestination(letter)} state={returnContext}>
+    {letter && <PageLink className="source-letter-feature" page={letter}>
       <div><span><Icon name="spark" size={15} />{t("近况回信")}</span><h3>{demo.heading(letter.relativePath, letter.excerpt) || demo.title(letter.title)}</h3><p>{(letter.excerpt && demo.excerpt(letter.relativePath, letter.excerpt)) || t("沿着这篇记录，留下一封可以从未来回看的信。")}</p></div>
       <i><Icon name="arrow" size={17} /></i>
-    </NavLink>}
+    </PageLink>}
     {shown.length > 0 && <nav className="source-related-knowledge" aria-label={t("这篇原始记录关联的页面")}>
-      {shown.map((item) => <NavLink key={item.id} to={pageHref(item.id)} state={returnContext}>
+      {shown.map((item) => <PageAnchor key={item.id} pageId={item.id} href={pageHref(item.id)}>
         <span>{t(graphCategoryNames[item.category] || item.category)}</span>
         <b>{demo.heading(item.relativePath, item.excerpt) || demo.title(item.title)}</b>
         <i><Icon name="arrow" size={14} /></i>
         <p className="source-related-peek" data-overflow-tooltip="off">{(item.excerpt && demo.excerpt(item.relativePath, item.excerpt)) || t("打开页面继续阅读完整内容。")}</p>
-      </NavLink>)}
+      </PageAnchor>)}
     </nav>}
     {knowledge.length > 8 && <button type="button" className="source-related-more" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? t("收起部分页面") : t("查看全部 ${count} 个关联页面", { count: knowledge.length })}<Icon name={expanded ? "back" : "arrow"} size={14} /></button>}
   </details>;

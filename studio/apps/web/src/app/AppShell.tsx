@@ -1,4 +1,5 @@
 import { usePanelPreference } from "../shared/use-panel-preference";
+import { PagePreviewProvider } from "../features/knowledge/PagePreviewProvider";
 import { useDismissLayer } from "../shared/use-dismiss-layer";
 import { useRememberedWindow } from "../shared/use-remembered-preview";
 import { FloatingAgentPanel } from "../features/desktop/FloatingAgentPanel";
@@ -356,7 +357,7 @@ export function AppShell({ revision }: { revision: number }) {
     ? <div className="knowledge-base-error" role="alert">{t("暂时无法读取知识库，请刷新重试。")} {tr(vaultError)} <button type="button" onClick={() => setVaultRetry(value => value + 1)}>{t("重试")}</button></div>
     : <p role="status">{t("正在打开知识库…")}</p>;
   return (
-    <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><div className={`app-shell desktop-shell${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${inspectorOpen && !utilityWindow && !detached && !localConversation ? " inspector-visible" : ""}${localConversation ? " local-conversation-mode" : ""}${window.desktop ? " native-desktop" : ""}`}>
+    <ReaderLocationProvider publish={setReaderLocation}><ActiveLibraryProvider id={vault?.knowledgeBaseId}><PagePreviewProvider revision={revision}><div className={`app-shell desktop-shell${utilityWindow ? " utility-window" : ""}${detached ? " detached-window" : ""}${inspectorOpen && !utilityWindow && !detached && !localConversation ? " inspector-visible" : ""}${localConversation ? " local-conversation-mode" : ""}${window.desktop ? " native-desktop" : ""}`}>
       <a className="skip-link" href="#main-content">{t("跳到主要内容")}</a>
       <header className="desktop-titlebar">
         <div className="desktop-window-space" aria-hidden="true" />
@@ -457,6 +458,6 @@ export function AppShell({ revision }: { revision: number }) {
         />;
       })() : null}
       <TruncatedTextTooltip />
-    </div></ActiveLibraryProvider></ReaderLocationProvider>
+    </div></PagePreviewProvider></ActiveLibraryProvider></ReaderLocationProvider>
   );
 }

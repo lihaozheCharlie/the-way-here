@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import type { KnowledgeOverviewView, OverviewEvidenceRef, OverviewItem, OverviewStage, WikiPage } from "@the-way-here/shared";
 import { apiPageHref, pageHref } from "../../shared/routing";
+import { isPlainPrimaryClick } from "../../shared/page-preview";
 import { useApi } from "../../shared/use-api";
 import { MarkdownBody } from "../../shared/markdown";
 import { Icon, Loading } from "../../shared/ui";
@@ -60,6 +61,7 @@ function SheetPageContent({ pageId, revision, onPageLink }: { pageId: string; re
   if (error || !page) return <p className="overview-sheet-note" role={error ? "alert" : undefined}>{error ? t(error) : t("正文暂时读不出来")}</p>;
   const markdown = demo.englishDocument(page.relativePath, page.markdown, page.outgoingLinks) ?? page.renderedMarkdown;
   return <div className="overview-sheet-prose" onClickCapture={(event) => {
+    if (!isPlainPrimaryClick(event)) return;
     const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
     const href = anchor?.getAttribute("href") ?? "";
     if (!href.startsWith("/page/")) return;

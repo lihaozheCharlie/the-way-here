@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { NavLink } from "react-router-dom";
+import { PageAnchor, previewPageIdFromHref, pageHref } from "../../shared/routing";
 import type { WikiRun } from "@the-way-here/shared";
 import { Icon } from "../../shared/ui";
-import { pageHref, useReturnContext } from "../../shared/routing";
 import { wikiPageIdFromChange } from "./wiki-change-link";
 import { ReadOnlyPageDialog } from "../knowledge/ReadOnlyPageDialog";
 import { useRememberedPreview } from "../../shared/use-remembered-preview";
@@ -19,18 +18,17 @@ function tr(message: string, params?: Record<string, string | number | null | un
 }
 
 export function AgentMarkdown({ text, onCitation, citationIds }: { text: string; citationIds?: string[]; onCitation?: (pageId: string) => void }) {
-  const returnContext = useReturnContext();
   return <ReactMarkdown remarkPlugins={[remarkGfm, remarkAnswerCitations]} components={{ a: ({ href, children }) => {
     const citation = citationFromHref(href);
     if (citation && onCitation) return <button type="button" className="agent-citation-button" aria-label={tr("查看引用：${citation.fileName}", { "citation.fileName": citation.fileName })} onClick={() => onCitation(citation.pageId)}><Icon name="source" size={13} /><span>{citationIds?.includes(citation.pageId) ? citationIds.indexOf(citation.pageId) + 1 : tr("引用")}</span><span className="agent-citation-tooltip" role="tooltip">{citation.fileName}</span></button>;
     const local = localWikiHref(href);
-    return local ? <NavLink to={local} state={returnContext}>{children}</NavLink> : <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+    const pageId = previewPageIdFromHref(local);
+    return local && pageId ? <PageAnchor pageId={pageId} href={local}>{children}</PageAnchor> : <a href={href} target="_blank" rel="noreferrer">{children}</a>;
   } }}>{text}</ReactMarkdown>;
 }
 
 export function AgentAnswer({ answer, run, revision = 0, inlineEvidence = false, streaming = false, actions }: { actions?: ReactNode; streaming?: boolean; answer: string; run: WikiRun; revision?: number; inlineEvidence?: boolean }) {
   const citation = useRememberedPreview(`agent-citation:${run.id}`);
-  const returnContext = useReturnContext();
   const { prose, wiki } = splitWikiUpdate(answer);
   const citationIds = inlineEvidence ? answerCitationIds(prose) : undefined;
   const wikiRoot = run.configSnapshot?.paths.wiki.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
@@ -47,7 +45,7 @@ export function AgentAnswer({ answer, run, revision = 0, inlineEvidence = false,
     {run.status === "completed" && savedChanges.length > 0 && <p className="agent-understanding-receipt" role="status"><Icon name="library" size={15} /><span>{tr("理解有更新。")}</span>{savedChanges.map((change) => {
       const pageId = wikiPageIdFromChange(change.path, wikiRoot);
       const label = change.path.split("/").at(-1)?.replace(/\.md$/i, "") || tr("查看");
-      return pageId ? <NavLink key={change.path} to={pageHref(pageId)} state={returnContext}>{label}</NavLink> : <span key={change.path}>{label}</span>;
+      return pageId ? <PageAnchor key={change.path} pageId={pageId} href={pageHref(pageId)}>{label}</PageAnchor> : <span key={change.path}>{label}</span>;
     })}</p>}
     {!streaming && (wiki || changes.length > 0) && <details className="agent-wiki-update">
       <summary><span className="agent-artifact-icon"><Icon name="library" size={17} /></span><span className="agent-artifact-heading"><b>{tr("Wiki 更新")}</b><small>{changes.length ? tr("${changes.length} 个文件变化", { "changes.length": changes.length }) : tr("本轮提出的更新内容")}</small></span><span className={`agent-artifact-badge ${!changes.length || failed ? "warning" : ""}`}>{status}</span><Icon name="down" size={16} /></summary>
